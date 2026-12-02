@@ -7,6 +7,7 @@ class ModelCommon;
 class Object3dCommon;
 class RailShooterCameraRig;
 struct Vector3;
+struct Vector4;
 
 class KrakenChasePreview {
 public:
@@ -17,7 +18,10 @@ public:
         Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition);
     void Update(float deltaTime);
     void Draw() const;
-    void DrawImGui() const;
+    bool GetCloudOpening(Vector4& centerRadius, Vector4& directionStrength) const;
+    void DrawCloudWake(const Camera& camera) const;
+    void DrawImGui();
+    void ToggleTentacleLength();
     bool IsActive() const;
 
 private:

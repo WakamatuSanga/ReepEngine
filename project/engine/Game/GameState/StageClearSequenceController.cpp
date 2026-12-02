@@ -27,7 +27,7 @@ constexpr float kClimbRadians = 20.0f * std::numbers::pi_v<float> / 180.0f;
 constexpr float kDepartureAcceleration = 96.0f;
 constexpr float kContrailLife = 0.72f;
 constexpr std::array<Vector3, 2> kWingTips{{{-0.7906f, -0.110f, -0.344f}, {0.7906f, -0.110f, -0.344f}}};
-bool midbossClearEnabled = true;
+bool midbossClearEnabled = false;
 float departureBlurStrength = 0.24f;
 
 Vector3 Axis(const Matrix4x4& frame, int row) {

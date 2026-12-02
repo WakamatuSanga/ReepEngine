@@ -250,6 +250,20 @@ void Object3dCommon::CreateGraphicsPipelineStates()
         b.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
         CreatePSO(BlendMode::kNormal, b);
     }
+    // Mark only depth-tested fragments that can use the full volumetric cloud coverage.
+    {
+        auto cloudOccludable = graphicsPipelineStateDesc;
+        auto& stencil = cloudOccludable.DepthStencilState;
+        stencil.StencilEnable = TRUE;
+        stencil.StencilReadMask = D3D12_DEFAULT_STENCIL_READ_MASK;
+        stencil.StencilWriteMask = 1;
+        stencil.FrontFace = { D3D12_STENCIL_OP_KEEP, D3D12_STENCIL_OP_KEEP,
+            D3D12_STENCIL_OP_REPLACE, D3D12_COMPARISON_FUNC_ALWAYS };
+        stencil.BackFace = stencil.FrontFace;
+        hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(
+            &cloudOccludable, IID_PPV_ARGS(&cloudOccludableState_));
+        assert(SUCCEEDED(hr));
+    }
     // The selected aircraft alone draw an inverted hull. Keep depth and normal MRT intact.
     {
         auto outline=graphicsPipelineStateDesc;
@@ -344,6 +358,13 @@ void Object3dCommon::CommonDrawSetting(BlendMode blendMode)
     dxCommon_->GetCommandList()->SetPipelineState(graphicsPipelineStates_[(size_t)blendMode].Get());
     // プリミティブトポロジーをセット
     dxCommon_->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+}
+
+void Object3dCommon::CommonDrawCloudOccludableSetting() {
+    CommonDrawSetting(BlendMode::kNormal);
+    auto* commandList = dxCommon_->GetCommandList();
+    commandList->SetPipelineState(cloudOccludableState_.Get());
+    commandList->OMSetStencilRef(1);
 }
 
 void Object3dCommon::CommonDrawOutlineSetting(){

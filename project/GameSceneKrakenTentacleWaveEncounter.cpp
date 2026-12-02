@@ -53,7 +53,8 @@ void GameScene::DrawKrakenTentacleWaveEncounterImGui() {
     if (ImGui::Button(IsKrakenChasePreviewActive() ? "本体追撃をもう一度 (F7)" : "本体追撃を試走 (F7)")) {
         krakenChaseStartRequested_ = true;
     }
-    if (krakenChasePreview_) krakenChasePreview_->DrawImGui();
+    if (!krakenChasePreview_) krakenChasePreview_ = std::make_unique<KrakenChasePreview>();
+    krakenChasePreview_->DrawImGui();
     ImGui::Separator();
 #endif
     if (krakenTentacleWaveEncounter_) {

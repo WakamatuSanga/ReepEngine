@@ -70,6 +70,7 @@ public:
     void SetFlowReferenceRig(const RailShooterCameraRig* rig) { flowReferenceRig_ = rig; }
     void SetExternalBoostExtraFlowSpeed(float extraSpeed);
     void SetInfluenceFields(const Vector4* centersAndRadius, const Vector4* params, uint32_t count);
+    void SetTransientCloudOpening(const Vector4& centerRadius, const Vector4& directionStrength);
     void SetCloudInfluenceEnabled(bool enabled);
     void SetCameraForwardTunnelSettings(bool enabled, float length, float radius, float clearStrength);
     void ApplyGameModePerformancePreset();
@@ -149,6 +150,8 @@ private:
         Vector4 accumulatedLayerFlowOffsets; // far x/z, sea x/z
         Vector4 comparisonShadow{},comparisonHighlight{},comparisonSun{},comparisonSunColor{},targetComposition{},seaRefinement{},seaContour{},depthControl{},depthStyle{},depthSea{};
         std::array<Vector4,16> bankCenters{},bankRadii{};
+        Vector4 openingCenterRadius{};
+        Vector4 openingDirectionStrength{};
     };
 
     struct CloudCompositeConstants {
@@ -233,6 +236,8 @@ private:
     uint32_t cloudBufferWidth_ = 0;
     uint32_t cloudBufferHeight_ = 0;
     CloudPassConstants* constantData_ = nullptr;
+    Vector4 openingCenterRadius_{};
+    Vector4 openingDirectionStrength_{};
     CloudCompositeConstants* compositeConstantData_ = nullptr;
     bool diagnosticDisableCloudComposite_ = false;
     bool diagnosticDisableDepthAwareUpsample_ = false;

@@ -1,4 +1,4 @@
-﻿#include "Engine/Game/GameState/StageCombatState.h"
+#include "Engine/Game/GameState/StageCombatState.h"
 #include "Engine/Graphics/Particle/GpuParticleSystem.h"
 #include "GameScene.h"
 #include "MyGame.h"
@@ -6,6 +6,7 @@
 #include "TitleScene.h"
 #include "Engine/Core/RuntimeModeController.h"
 #include "Engine/Game/Camera/RailShooterCameraRig.h"
+#include "Engine/Game/Boss/Kraken/KrakenChasePreview.h"
 #include "Engine/Game/GameState/StageStartSequenceController.h"
 #include "Engine/Game/GameState/StageClearSequenceController.h"
 #include "Engine/Game/GameState/PlayerDeathSequenceController.h"
@@ -40,6 +41,11 @@ void GameScene::Update() {
         if (input->TriggerKey(DIK_PAUSE)) stageCombatState_->SetPaused(!stageCombatState_->IsPaused());
         GpuParticleSystem::SetSimulationPaused(stageCombatState_->IsPaused());
         if (stageCombatState_->IsPaused()) {
+#ifdef USE_IMGUI
+            if (input->TriggerKey(DIK_F8) && IsKrakenChasePreviewActive()) {
+                krakenChasePreview_->ToggleTentacleLength();
+            }
+#endif
             if (input->TriggerKey(DIK_T)) SceneManager::GetInstance()->ChangeScene(std::make_unique<TitleScene>());
             return;
         }

@@ -230,6 +230,9 @@ LockedWingSmokePass::LockedWingSmokePass(DirectXCommon& dx, SrvManager& srv, Sty
         density_ = 1.55f;
         expansion_ = 1.2f;
         lifetime_ = 0.8f;
+    } else if (style_ == Style::CloudWake) {
+        expansion_ = 0.96f;
+        lifetime_ = 0.92f;
     }
     renderInitFailed_ = !render_->Initialize(dx_);
 }
@@ -268,16 +271,21 @@ bool LockedWingSmokePass::EmitBurst(const Vector3& center, float scale) {
     return true;
 }
 
+void LockedWingSmokePass::EmitCloudWisp(const Vector3& origin, const Vector3& drift, float scale, float age) {
+    if (style_ != Style::CloudWake || !IsEnabled() || age < 0.0f || age >= lifetime_) return;
+    AppendPuff(origin, drift, NextVariation(), scale, age);
+}
+
 float LockedWingSmokePass::NextVariation() {
     const unsigned seed = ++sequence_ * 747796405u + 2891336453u;
     return static_cast<float>((seed >> 15) & 1023u) / 1023.0f;
 }
 
-void LockedWingSmokePass::AppendPuff(const Vector3& origin, const Vector3& drift, float variation, float scale) {
+void LockedWingSmokePass::AppendPuff(const Vector3& origin, const Vector3& drift, float variation, float scale, float age) {
     if (puffs_.size() == kPuffCapacity) {
         puffs_.pop_front();
     }
-    puffs_.push_back({origin, drift, time_, 17.0f * variation, scale});
+    puffs_.push_back({origin, drift, time_ - age, 17.0f * variation, scale});
 }
 
 void LockedWingSmokePass::Update(float deltaTime) {
@@ -381,9 +389,9 @@ void LockedWingSmokePass::Draw(const Camera& camera) {
     context.cloudHeight = height;
     context.viewSteps = 6;
     context.resolution = 0.5f;
-    // The burst is included in the enclosing AfterCloud span.
-    const auto token = burst ? GpuTimestampProfiler::kInvalidToken
-        : profiler.Begin(commands, GpuTimestampProfiler::Stage::MissileSmoke, context);
+    const auto token = style_ == Style::Exhaust
+        ? profiler.Begin(commands, GpuTimestampProfiler::Stage::MissileSmoke, context)
+        : GpuTimestampProfiler::kInvalidToken;
     const D3D12_VIEWPORT lowViewport{0, 0, static_cast<float>(width), static_cast<float>(height), 0, 1};
     const D3D12_VIEWPORT fullViewport{0, 0, static_cast<float>(outputWidth), static_cast<float>(outputHeight), 0, 1};
     const D3D12_RECT fullScissor{0, 0, static_cast<LONG>(outputWidth), static_cast<LONG>(outputHeight)};

@@ -27,6 +27,7 @@ public:
     void CommonDrawSetting(BlendMode blendMode = BlendMode::kNormal);
 
     void CommonDrawOutlineSetting();
+    void CommonDrawCloudOccludableSetting();
 
     // ゲッター
     DirectXCommon* GetDxCommon() const { return dxCommon_; }
@@ -44,4 +45,5 @@ private:
     // ブレンドモードごとのPSOを配列で持つ
     std::vector<Microsoft::WRL::ComPtr<ID3D12PipelineState>> graphicsPipelineStates_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> outlineState_;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> cloudOccludableState_;
 };

@@ -9,9 +9,9 @@ namespace {
 float Hash(int station,int lane,int salt){uint32_t n=static_cast<uint32_t>(station)*0x9e3779b9u+static_cast<uint32_t>(lane)*0x85ebca6bu+static_cast<uint32_t>(salt)*0xc2b2ae35u;n^=n>>16;n*=0x7feb352du;n^=n>>15;n*=0x846ca68bu;n^=n>>16;return static_cast<float>(n&0xffffff)/16777216.f;}
 float Smooth(float a,float b,float x){float t=std::clamp((x-a)/(b-a),0.f,1.f);return t*t*(3-2*t);}
 }
-CloudSceneryLayout CloudSceneryLayout::Build(const Camera* camera,const RailShooterCameraRig* rig,const RenderStyleComparison::CloudCompositionSettings& c,const Vector3& integratedFlow){
+CloudSceneryLayout CloudSceneryLayout::Build(const Camera* camera,const RailShooterCameraRig* rig,const RenderStyleComparison::CloudCompositionSettings& c,const Vector3& integratedFlow,float railLookAhead){
     CloudSceneryLayout result;if(!camera||!c.depthLayout)return result;
-    const auto fallback=camera->GetWorldMatrix();const float baseDistance=rig?rig->GetSceneryDistance():fallback.m[3][2];
+    const auto fallback=camera->GetWorldMatrix();const float baseDistance=rig?rig->GetSceneryDistance()+railLookAhead:fallback.m[3][2];
     const auto reference=rig?rig->SampleSceneryFrame(baseDistance):fallback;
     // Rail/straight cameras already advance in world space. A stationary gameplay
     // camera uses the one existing integrated Flow, never a second time clock.

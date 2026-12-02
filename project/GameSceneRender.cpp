@@ -7,6 +7,7 @@
 #include "Engine/Core/GpuTimestampProfiler.h"
 #include "Engine/Core/RuntimeModeController.h"
 #include "Engine/Editor/SkinningEditor.h"
+#include "Engine/Game/Boss/Kraken/KrakenChasePreview.h"
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossController.h"
 #include "Engine/Game/Effect/CombatEffectController.h"
 #include "Engine/Game/Effect/GameplaySpeedLineController.h"
@@ -156,7 +157,14 @@ void GameScene::DrawSceneRender() {
     }
 
     profiler.End(commandList, mainToken);
-    if (volumetricCloudPass) volumetricCloudPass->MarkGpuScene();
+    if (volumetricCloudPass) {
+        Vector4 centerRadius{}, directionStrength{};
+        if (krakenChasePreview_ && !shadowDebugSettings.disableEffects) {
+            krakenChasePreview_->GetCloudOpening(centerRadius, directionStrength);
+        }
+        volumetricCloudPass->SetTransientCloudOpening(centerRadius, directionStrength);
+        volumetricCloudPass->MarkGpuScene();
+    }
     if (isVolumetricCloudVisible_ && !shadowDebugSettings.disableClouds && volumetricCloudPass && cloudVolume_) {
         if (cloudProjectedBounds_.isVisible && !cloudProjectedBounds_.isPassSkipped) {
             dxCommon->TransitionDepthBuffer(
@@ -179,6 +187,11 @@ void GameScene::DrawSceneRender() {
     }
 
     const auto afterToken = profiler.Begin(commandList, GpuTimestampProfiler::Stage::AfterCloud, {});
+    if (krakenChasePreview_ && camera_ && cloudVolume_ && volumetricCloudPass && volumetricCloudPass->IsEnabled()
+        && volumetricCloudPass->GetForceMode() != VolumetricCloudPass::ForceMode::ForceSkip
+        && isVolumetricCloudVisible_ && !shadowDebugSettings.disableClouds && !shadowDebugSettings.disableEffects) {
+        krakenChasePreview_->DrawCloudWake(*camera_);
+    }
     if (clearActive) stageClear_->DrawDepartureEffects();
     if (combatVisible && krakenTentacleMidboss_) krakenTentacleMidboss_->DrawAfterCloud();
     if(combatVisible){

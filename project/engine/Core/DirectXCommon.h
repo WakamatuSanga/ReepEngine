@@ -127,6 +127,7 @@ public:
     D3D12_CPU_DESCRIPTOR_HANDLE GetDepthTextureSRVCPUHandle() const { return depthTextureSRVHandleCPU_; }
     D3D12_GPU_DESCRIPTOR_HANDLE GetDepthTextureSRVGPUHandle() const { return depthTextureSRVHandleGPU_; }
     uint32_t GetDepthTextureSRVIndex() const { return depthTextureSRVIndex_; }
+    D3D12_GPU_DESCRIPTOR_HANDLE GetSceneStencilSRV() const { return sceneStencilSRVGPU_; }
     const std::array<float, 4>& GetRenderTextureClearColor() const { return renderTextureClearColor_; }
     uint32_t GetRenderTextureWidth() const { return renderTextureWidth_; }
     uint32_t GetRenderTextureHeight() const { return renderTextureHeight_; }
@@ -266,6 +267,8 @@ private:
     D3D12_CPU_DESCRIPTOR_HANDLE depthTextureSRVHandleCPU_{};
     D3D12_GPU_DESCRIPTOR_HANDLE depthTextureSRVHandleGPU_{};
     uint32_t depthTextureSRVIndex_ = 0;
+    D3D12_CPU_DESCRIPTOR_HANDLE sceneStencilSRVCPU_{};
+    D3D12_GPU_DESCRIPTOR_HANDLE sceneStencilSRVGPU_{};
     D3D12_CPU_DESCRIPTOR_HANDLE dissolveNoiseTextureSRVHandleCPU_{};
     D3D12_GPU_DESCRIPTOR_HANDLE dissolveNoiseTextureSRVHandleGPU_{};
     uint32_t dissolveNoiseTextureSRVIndex_ = 0;

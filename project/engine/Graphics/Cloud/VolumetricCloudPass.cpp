@@ -289,6 +289,13 @@ void VolumetricCloudPass::SetExternalBoostExtraFlowSpeed(float extraSpeed)
     externalBoostExtraFlowSpeed_ = std::clamp(extraSpeed, 0.0f, 30.0f);
 }
 
+void VolumetricCloudPass::SetTransientCloudOpening(const Vector4& centerRadius, const Vector4& directionStrength) {
+    // Rebuild while the opening moves or changes size, and once when it closes.
+    if (centerRadius.w > 0.0f || openingCenterRadius_.w > 0.0f) hasValidCloudBuffer_ = false;
+    openingCenterRadius_ = centerRadius;
+    openingDirectionStrength_ = directionStrength;
+}
+
 void VolumetricCloudPass::SetInfluenceFields(const Vector4* centersAndRadius, const Vector4* params, uint32_t count)
 {
     const uint32_t clampedCount = std::clamp(count, 0u, 16u);
@@ -421,6 +428,8 @@ void VolumetricCloudPass::UpdateConstantBuffer(const Camera* camera, const Cloud
     const auto& composition=RenderStyleComparison::GetCloudSettings();
     const auto scenery=CloudSceneryLayout::Build(camera,flowReferenceRig_,composition,accumulatedFlowOffset_);
     constantData_->bankCenters=style.depthControl.x>0?scenery.centers:std::array<Vector4,16>{};constantData_->bankRadii=style.depthControl.x>0?scenery.radii:std::array<Vector4,16>{};
+    constantData_->openingCenterRadius = openingCenterRadius_;
+    constantData_->openingDirectionStrength = openingDirectionStrength_;
     constantData_->depthSea=style.depthControl.x>0?Vector4{scenery.referenceY-composition.seaBelow,composition.seaThickness*.5f,composition.enableSea?1.f:0.f,composition.seaWidth*.5f}:Vector4{};
     constantData_->padding1 = 0.0f;
     constantData_->padding2 = 0.0f;
