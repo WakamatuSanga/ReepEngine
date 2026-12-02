@@ -2,7 +2,8 @@
 
 // Gameplay-only settings. Missing JSON members retain these defaults.
 struct FlightTuning {
-    float cameraDistance = 3.30f;
+    // 自機の両脇に雲や敵機の動きを見渡せる余白を確保する初期距離。
+    float cameraDistance = 2.00f;
     float viewExpansion = 1.28f;
     float cameraRoll = 0.052f;
     float cameraPitch = 0.010f;
@@ -26,7 +27,8 @@ struct FlightTuning {
     float orbitVertical = 0.45f;
     float depthShrink = 0.32f;
     float vignette = 0.48f;
-    float cloudSpeed = 60.0f;
+    // 前進速度の引き上げに合わせ、通常飛行で横を流れる雲の速さを上げる。
+    float cloudSpeed = 68.0f;
     float defeatAmplitude = 0.60f;
     float defeatDuration = 0.28f;
     float cancelAmplitude = 0.30f;

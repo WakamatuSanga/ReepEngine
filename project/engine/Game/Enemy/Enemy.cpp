@@ -45,13 +45,17 @@ namespace {
         return {};
     }
 
-    Model* LoadSharedFileModel(const std::string& resolvedPath, std::string& texturePath) {
+    Model* LoadSharedFileModel(const std::string& resolvedPath, bool isDefaultFighter, std::string& texturePath) {
         if (resolvedPath.empty()) return nullptr;
         auto* models = ModelManager::GetInstance();
         models->LoadModel(resolvedPath);
         Model* model = models->FindModel(resolvedPath);
         if (model) {
-            texturePath = ToGenericString(std::filesystem::path(resolvedPath).parent_path() / "textures" / "Material.003_baseColor.png");
+            const std::filesystem::path modelFile(resolvedPath);
+            // B案は機体の配色をまとめた専用テクスチャを同じフォルダに置く。
+            texturePath = ToGenericString(isDefaultFighter
+                ? modelFile.parent_path() / (modelFile.stem().string() + "_baseColor.png")
+                : modelFile.parent_path() / "textures" / "Material.003_baseColor.png");
             if (!std::filesystem::exists(texturePath)) texturePath = ResolveResourcePath("resources/obj/axis/uvChecker.png");
             if (!texturePath.empty()) {
                 auto* textures = TextureManager::GetInstance();
@@ -158,7 +162,7 @@ Enemy::~Enemy() = default;
 
 bool Enemy::PrepareSharedVisualResources(const std::string& modelPath) {
     std::string texturePath;
-    Model* model = LoadSharedFileModel(ResolveResourcePath(modelPath), texturePath);
+    Model* model = LoadSharedFileModel(ResolveResourcePath(modelPath), modelPath == kDefaultModelPath, texturePath);
     return model && model->GetVertexCount() > 0 && !texturePath.empty();
 }
 
@@ -443,7 +447,7 @@ void Enemy::StartSpawnAnimationFrom(
     finalSpawnRotation_ = rotation_;
     activeFinalRotation_ = rotation_;
     alignStartRotation_ = rotation_;
-    alignTargetRotation_ = AddVector3(rotation_, modelRotationOffset_);
+    alignTargetRotation_ = ComputeFlightVisualRotation(rotation_);
     position_ = spawnStartPosition_;
     previousMotionPosition_ = position_;
     worldMotionVelocity_ = {};
@@ -505,10 +509,10 @@ void Enemy::LoadModel() {
         useFallbackModel_ = true;
         loadStatus_ = "Using lightweight enemy primitive.";
     } else if (!resolvedModelPath_.empty()) {
-        model_ = LoadSharedFileModel(resolvedModelPath_, texturePath_);
+        model_ = LoadSharedFileModel(resolvedModelPath_, modelPath_ == kDefaultModelPath, texturePath_);
         if (model_) {
             loadStatus_ =
-                !texturePath_.empty() && std::filesystem::path(texturePath_).filename().string() == "Material.003_baseColor.png"
+                !texturePath_.empty() && std::filesystem::path(texturePath_).filename() != "uvChecker.png"
                 ? "Enemy model loaded."
                 : "Enemy model loaded. Texture missing, using fallback texture.";
         }
@@ -534,7 +538,7 @@ void Enemy::UpdateObjectTransform() {
     if ((state_ == State::Spawning || state_ == State::AligningToPlayer) && spawnFaceDownDuringSpawn_) {
         visualModelRotation_ = rotation_;
     } else {
-        visualModelRotation_ = AddVector3(rotation_, modelRotationOffset_);
+        visualModelRotation_ = ComputeFlightVisualRotation(rotation_);
     }
     object_->SetRotate(visualModelRotation_);
     object_->SetScale(scale_);
@@ -555,7 +559,7 @@ void Enemy::UpdateSpawnAnimation(float deltaTime) {
     if (currentSpawnT_ < 1.0f) {
         if (spawnFaceDownDuringSpawn_) {
             const Vector3 downRotation = MakeSpawnFacingDownVisualRotation(spawnSpinAngle_);
-            const Vector3 targetRotation = AddVector3(ComputePlayerFacingRotation(), modelRotationOffset_);
+            const Vector3 targetRotation = ComputeFlightVisualRotation(ComputePlayerFacingRotation());
             rotation_ = LerpEulerShortest(downRotation, targetRotation, currentSpawnFacingWeight_);
             spawnVisualRotation_ = rotation_;
         }
@@ -571,7 +575,7 @@ void Enemy::BeginAlignToPlayer() {
     activeFinalRotation_ = ComputePlayerFacingRotation();
     finalSpawnRotation_ = activeFinalRotation_;
     alignStartRotation_ = rotation_;
-    alignTargetRotation_ = spawnFaceDownDuringSpawn_ ? AddVector3(activeFinalRotation_, modelRotationOffset_) : activeFinalRotation_;
+    alignTargetRotation_ = spawnFaceDownDuringSpawn_ ? ComputeFlightVisualRotation(activeFinalRotation_) : activeFinalRotation_;
     alignElapsed_ = 0.0f;
     currentAlignT_ = 0.0f;
 
@@ -610,7 +614,7 @@ void Enemy::ApplySpawnCompleteFacing() {
     }
     finalSpawnRotation_ = rotation_;
     activeFinalRotation_ = rotation_;
-    alignTargetRotation_ = spawnFaceDownDuringSpawn_ ? AddVector3(activeFinalRotation_, modelRotationOffset_) : activeFinalRotation_;
+    alignTargetRotation_ = spawnFaceDownDuringSpawn_ ? ComputeFlightVisualRotation(activeFinalRotation_) : activeFinalRotation_;
 }
 
 Vector3 Enemy::MakeSpawnFacingDownVisualRotation(float spinAngle) const {
@@ -618,7 +622,7 @@ Vector3 Enemy::MakeSpawnFacingDownVisualRotation(float spinAngle) const {
         return { kPi * 0.5f, spinAngle, 0.0f };
     }
 
-    // Enemy.obj is corrected for gameplay with a yaw offset. During entry we
+    // The fighter mesh is corrected for gameplay with a yaw offset. During entry we
     // use a direct visual rotation so the corrected model points downward and
     // spins around its nose instead of orbiting sideways.
     return { spinAngle, 0.0f, -kPi * 0.5f };
@@ -631,6 +635,15 @@ Vector3 Enemy::ComputePlayerFacingRotation() const {
     }
     forward.y = 0.0f;
     return MakeYawRotationFromForward(forward);
+}
+
+Vector3 Enemy::ComputeFlightVisualRotation(const Vector3& rotation) const {
+    Vector3 visualRotation = AddVector3(rotation, modelRotationOffset_);
+    // B案の機首が逆を向かないよう、飛行姿勢にだけ180度の補正を加える。
+    if (!useFallbackModel_ && modelPath_ == kDefaultModelPath) {
+        visualRotation.y -= kPi;
+    }
+    return visualRotation;
 }
 
 float Enemy::ApplyAlignCurve(float t) const {

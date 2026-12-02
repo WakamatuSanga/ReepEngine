@@ -31,7 +31,7 @@ namespace {
         float separationDelay;
     };
 
-    // The aircraft assets are centered at these pivots in Enemy.obj's local space.
+    // B案の破片モデルは、通常敵のローカル座標でこの支点に合わせてある。
     constexpr std::array kFragments{
         FragmentTuning{ "Left", -0.82f, { -0.25f, 0.5f, -3.2f }, { -5.6f, 3.7f, -1.8f }, 0.018f },
         FragmentTuning{ "Body", 0.0f, { 0.3f, -0.25f, 0.05f }, { 3.7f, -2.8f, 2.4f }, 0.085f },
@@ -80,21 +80,18 @@ bool EnemyBreakupEffect::Prepare() {
 
     auto& models = *ModelManager::GetInstance();
     auto& textures = *TextureManager::GetInstance();
-    const std::string enemyTexture = "resources/Enemy/textures/Material.003_baseColor.png";
     const std::string whiteTexture = "resources/human/white.png";
-    textures.LoadTexture(enemyTexture);
     textures.LoadTexture(whiteTexture);
-    const auto enemyTextureIndex = textures.GetTextureIndexByFilePath(enemyTexture);
     const auto whiteTextureIndex = textures.GetTextureIndexByFilePath(whiteTexture);
 
+    // 撃破時も、通常敵と同じ外装テクスチャを参照する翼・胴体を使う。
     for (size_t index = 0; index < kFragmentCount; ++index) {
-        const std::string stem = std::string("resources/Enemy/EnemyBreakup") + kFragments[index].name;
+        const std::string stem = std::string("resources/Enemy/VentralTurretFighter/Breakup") + kFragments[index].name;
         shells_[index] = LoadPiece(models, stem + ".obj");
         cutFaces_[index] = LoadPiece(models, stem + "Cut.obj");
         if (!shells_[index] || !cutFaces_[index] || !cutFaces_[index]->HasMaterial()) {
             return false;
         }
-        shells_[index]->SetTextureIndex(enemyTextureIndex);
         cutFaces_[index]->SetTextureIndex(whiteTextureIndex);
         cutFaces_[index]->SetMaterialColor({0.12f, 0.11f, 0.11f, 1.0f});
     }

@@ -178,7 +178,8 @@ private:
     float localOffsetY_ = 0.0f;
     float moveLimitX_ = 2.5f;
     float moveLimitY_ = 1.4f;
-    float moveSpeed_ = 3.0f;
+    // 回避時の上下左右の切り返しを速くするための初期移動速度。
+    float moveSpeed_ = 3.5f;
     Vector2 gameplayMovementMin_{};
     Vector2 gameplayMovementMax_{};
     bool gameplayMovementViewportValid_ = false;

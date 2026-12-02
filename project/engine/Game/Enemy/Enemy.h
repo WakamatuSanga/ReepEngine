@@ -10,7 +10,8 @@ class Object3dCommon;
 struct EnemyBreakupPose;
 
 class Enemy {
-    static constexpr const char* kDefaultModelPath = "resources/Enemy/Enemy.obj";
+    // 通常敵は後方砲塔を備えたB案の機体を使用する。
+    static constexpr const char* kDefaultModelPath = "resources/Enemy/VentralTurretFighter/VentralTurretFighter.obj";
 
 public:
     enum class State {
@@ -137,6 +138,7 @@ private:
     void ApplySpawnCompleteFacing();
     Vector3 MakeSpawnFacingDownVisualRotation(float spinAngle) const;
     Vector3 ComputePlayerFacingRotation() const;
+    Vector3 ComputeFlightVisualRotation(const Vector3& rotation) const;
     float ApplyAlignCurve(float t) const;
 
     Object3dCommon* object3dCommon_ = nullptr;

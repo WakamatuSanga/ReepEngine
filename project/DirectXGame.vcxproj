@@ -875,6 +875,17 @@
           DestinationFiles="@(SavedWaveJson->'$(TargetDir)resources\waves\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
   </Target>
+  <!-- OBJと対応するMTL・テクスチャを、実行ファイル側にもまとめて配置する。 -->
+  <Target Name="CopyStageAircraftModels" AfterTargets="Build">
+    <ItemGroup>
+      <StageFighterAssets Include="$(ProjectDir)resources\Enemy\VentralTurretFighter\*.*" />
+      <StageCarrierAssets Include="$(ProjectDir)resources\midboss\carrier\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(StageFighterAssets)"
+          DestinationFolder="$(TargetDir)resources\Enemy\VentralTurretFighter\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(StageCarrierAssets)"
+          DestinationFolder="$(TargetDir)resources\midboss\carrier\" SkipUnchangedFiles="true" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>
