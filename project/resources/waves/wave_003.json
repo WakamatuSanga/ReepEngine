@@ -3,7 +3,7 @@
   "name": "Cloud Pass Formations",
   "delay": 0.0,
   "clearCondition": "AllDead",
-  "nextWaveId": "wave_004",
+  "nextWaveId": "wave_carrier_battle",
   "clearDelayAfterAllDead": 1.0,
   "clearDelayAfterAllEscaped": 0.65,
   "enemies": [

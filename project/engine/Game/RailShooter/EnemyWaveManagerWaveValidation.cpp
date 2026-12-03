@@ -4,8 +4,8 @@
 #include <unordered_set>
 
 void EnemyWaveManager::LoadStep9AWaves() {
-    constexpr std::array<const char*, 3> kWaveIds = {
-        "wave_003", "wave_004", "wave_005"
+    constexpr std::array<const char*, 5> kWaveIds = {
+        "wave_carrier", "wave_003", "wave_carrier_battle", "wave_004", "wave_005"
     };
     for (const char* waveId : kWaveIds) {
         std::string result;

@@ -308,11 +308,7 @@ void KrakenTentacleWaveEncounterController::PreRailUpdate(
     }
 
     if (state_ == KrakenTentacleWaveEncounterState::WaitingForWave4) {
-        if (IsNextWaveCurrent()) {
-            ++unexpectedWaveChangeCount_;
-            EnterError("Wave 4を開始せずにWave 5へ移行しました。");
-            return;
-        }
+        // 通常進行では母艦の本戦を経てWave 5へ進む。ここでは旧触手戦の指名を待つ。
         if (!IsTargetWaveCurrent()) {
             const bool warningPending = waveManager_->IsWaitingForStartWarning(
                 KrakenTentacleWaveEncounterConfig::kTargetWaveId);

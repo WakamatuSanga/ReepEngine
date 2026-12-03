@@ -26,6 +26,9 @@
 namespace {
 constexpr float kScale = 0.64f;
 constexpr float kCatchDepth = 54.0f;
+constexpr float kBattleApproachTime = 2.0f;
+constexpr float kPatrolFirstShotTime = 3.1f;
+constexpr float kPatrolCannonRecovery = 8.5f;
 constexpr int kArmorHp = 100;
 constexpr int kSweepUnlockHp = 70;
 constexpr int kHeavyBeamUnlockHp = 40;
@@ -81,11 +84,13 @@ constexpr Point kCloudLoopRoute[]{
     {10.9f, 66.0f, -29.0f, 103.0f},
     {13.4f, -9.0f, -33.0f, 98.0f},
 };
-constexpr Point kClosingRoute[]{
+constexpr Point kPatrolCenter{0.0f, -6.0f, 1.1f, 96.0f};
+constexpr Point kCombatPosition{0.0f, 1.5f, 0.4f, kCatchDepth};
+constexpr Point kPatrolEntryRoute[]{
     {0.0f,  -9.0f, -33.0f, 98.0f},
     {3.3f,  -7.0f,   0.0f, 87.0f},
-    {6.7f,  -3.0f,   0.2f, 74.0f},
-    {10.2f,  1.5f,   0.4f, kCatchDepth},
+    {6.7f,  -4.0f,   0.7f, 90.0f},
+    {10.2f, kPatrolCenter.x, kPatrolCenter.y, kPatrolCenter.depth},
 };
 
 struct Door {
@@ -119,7 +124,7 @@ constexpr Launch kCloudLoopLaunches[]{
     {7.00f, 2, { .62f, .39f}, 25.0f},
     {7.58f, 2, { .32f, .16f}, 28.0f},
 };
-constexpr Launch kClosingLaunches[]{
+constexpr Launch kPatrolEntryLaunches[]{
     {4.05f, 1, {-.58f, .40f}, 25.0f},
     {4.65f, 1, { .54f, .12f}, 27.0f},
 };
@@ -145,6 +150,17 @@ Vector3 Unit(const Vector3& value, const Vector3& fallback) {
 float Smooth(float t) {
     t = std::clamp(t, 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
+}
+
+// レール前方に距離を保ち、通常敵と同じ画面内でゆっくり上下左右に漂う。
+RouteSample SamplePatrol(float age) {
+    constexpr float lateralRate = .34f;
+    constexpr float lateralAmplitude = 7.0f;
+    auto point = kPatrolCenter;
+    point.x += lateralAmplitude * (1.0f - std::cos(age * lateralRate));
+    point.y += .85f * (1.0f - std::cos(age * .77f));
+    point.depth += 3.6f * (1.0f - std::cos(age * .24f));
+    return {point, lateralAmplitude * lateralRate * std::sin(age * lateralRate)};
 }
 
 RouteSample Sample(std::span<const Point> route, float age) {
@@ -189,12 +205,12 @@ struct CarrierMidbossController::ChasePass {
 
 const CarrierMidbossController::ChasePass* CarrierMidbossController::GetChasePass() const {
     static constexpr ChasePass reveal{kRevealRoute, kRevealLaunches, -1.0f, Phase::CloudLoop};
-    static constexpr ChasePass loop{kCloudLoopRoute, kCloudLoopLaunches, 4.15f, Phase::Closing};
-    static constexpr ChasePass closing{kClosingRoute, kClosingLaunches, 7.55f, Phase::Combat};
+    static constexpr ChasePass loop{kCloudLoopRoute, kCloudLoopLaunches, 4.15f, Phase::PatrolEntry};
+    static constexpr ChasePass patrolEntry{kPatrolEntryRoute, kPatrolEntryLaunches, 7.55f, Phase::Patrol};
     switch (phase_) {
     case Phase::Reveal: return &reveal;
     case Phase::CloudLoop: return &loop;
-    case Phase::Closing: return &closing;
+    case Phase::PatrolEntry: return &patrolEntry;
     default: return nullptr;
     }
 }
@@ -235,7 +251,8 @@ void CarrierMidbossController::Reset() {
     SetRailHold(false);
     SetPhase(Phase::Waiting);
     waveRevision_ = 0;
-    // 再登場時は同じ船体に新品の装甲と演出状態を割り当てる。
+    // ステージの初期化時に、装甲と母艦の飛行・演出状態を戻す。
+    patrolTimeAtBattleStart_ = 0.0f;
     nextLaunch_ = 0;
     nextDefeatSmokeTime_ = 0.0f;
     defeatSmokeSocket_ = 0;
@@ -254,6 +271,8 @@ void CarrierMidbossController::SetPhase(Phase phase) {
     nextLaunch_ = 0;
     if (const auto* pass = GetChasePass()) {
         nextAttackTime_ = pass->cannonTime;
+    } else if (phase == Phase::Patrol) {
+        nextAttackTime_ = kPatrolFirstShotTime;
     } else {
         nextAttackTime_ = phase == Phase::Combat ? 1.0f : -1.0f;
     }
@@ -278,8 +297,15 @@ void CarrierMidbossController::SetRailHold(bool hold) {
     railHeld_ = hold;
 }
 
-bool CarrierMidbossController::CanCompleteWave(std::uint64_t waveRevision) const {
-    return !prepared_ || (phase_ == Phase::Finished && waveRevision_ == waveRevision);
+std::string_view CarrierMidbossController::GetHeldWaveId() const {
+    if (!prepared_) return {};
+    // WARNING終了フレームに公開される本戦を、公開前から完了保留にする。
+    const bool battle = waves_->IsCurrentWave(kBattleWaveId) || waves_->IsWaitingForStartWarning(kBattleWaveId);
+    const std::string_view waveId = battle ? kBattleWaveId : kWaveId;
+    const auto releasePhase = battle ? Phase::Finished : Phase::Patrol;
+    if (phase_ == releasePhase && waves_->IsCurrentWave(waveId) &&
+        waveRevision_ == waves_->GetCurrentWaveRevision()) return {};
+    return waveId;
 }
 
 float CarrierMidbossController::GetHealthDisplayRate() const {
@@ -289,31 +315,55 @@ float CarrierMidbossController::GetHealthDisplayRate() const {
 void CarrierMidbossController::Update(float deltaTime, bool gameplayActive) {
     if (!prepared_) return;
     const float dt = std::clamp(deltaTime, 0.0f, 0.1f);
-    if (phase_ == Phase::Finished && (!waves_->IsCurrentWave(kWaveId) || waveRevision_ == waves_->GetCurrentWaveRevision())) {
+    const bool pursuit = waves_->IsCurrentWave(kWaveId);
+    const bool battle = waves_->IsCurrentWave(kBattleWaveId);
+    const bool battleWarning = waves_->IsWaitingForStartWarning(kBattleWaveId);
+    const bool fighterWave = waves_->IsCurrentWave("wave_002") || waves_->IsCurrentWave("wave_003");
+    const auto revision = waves_->GetCurrentWaveRevision();
+    // 次ウェーブを待つ間にも、遠方にいる同じ母艦の位置を連続させる。
+    const bool betweenWaves = phase_ == Phase::Patrol && revision != 0 && waves_->GetCurrentWaveId().empty();
+    const bool patrol = fighterWave || battleWarning || betweenWaves;
+    if (phase_ == Phase::Finished && ((!pursuit && !battle && !fighterWave) || waveRevision_ == revision)) {
         if (gameplayActive) defeatSmoke_->Update(dt);
         return;
     }
-    if (!waves_->IsCurrentWave(kWaveId)) {
+    if (!pursuit && !battle && !patrol) {
         if (phase_ != Phase::Waiting) Reset();
         return;
     }
     if (!gameplayActive || !rail_->GetProjectileRailFrame().valid) return;
-    const auto revision = waves_->GetCurrentWaveRevision();
-    if (waveRevision_ != revision) {
+    if (pursuit && waveRevision_ != revision) {
         Reset();
         waveRevision_ = revision;
         SetPhase(Phase::Reveal);
+    } else if (battle && waveRevision_ != revision) {
+        // WARNINGの直前まで漂っていた船体位置から、傷や煙の状態を引き継いで接近する。
+        if (phase_ == Phase::Patrol) patrolTimeAtBattleStart_ = phaseTime_;
+        else Reset();
+        waveRevision_ = revision;
+        SetPhase(Phase::BattleApproach);
+    } else if (!pursuit && !battle && phase_ != Phase::Patrol) {
+        Reset();
+        SetPhase(Phase::Patrol);
     }
     phaseTime_ += dt;
     if (const auto* pass = GetChasePass(); pass && phaseTime_ >= pass->route.back().time) {
         const float remainder = phaseTime_ - pass->route.back().time;
         SetPhase(pass->next);
         phaseTime_ = remainder;
+    } else if (phase_ == Phase::BattleApproach && phaseTime_ >= kBattleApproachTime) {
+        const float remainder = phaseTime_ - kBattleApproachTime;
+        SetPhase(Phase::Combat);
+        phaseTime_ = remainder;
     }
     UpdatePose();
     UpdateHatches();
-    if (GetChasePass()) UpdateLaunches();
-    if (GetChasePass() || phase_ == Phase::Combat) UpdateAttack(dt);
+    if (GetChasePass()) {
+        UpdateLaunches();
+        UpdateAttack(dt);
+    } else if (phase_ == Phase::Combat || (phase_ == Phase::Patrol && fighterWave && !battleWarning)) {
+        UpdateAttack(dt);
+    }
     UpdateHullHits();
     if (phase_ == Phase::Sinking) EmitDefeatSmoke();
     if (visible_) launchSmoke_->Update(dt);
@@ -325,10 +375,21 @@ void CarrierMidbossController::Update(float deltaTime, bool gameplayActive) {
 
 void CarrierMidbossController::UpdatePose() {
     const auto railFrame = rail_->GetProjectileRailFrame();
-    RouteSample sample{kClosingRoute[std::size(kClosingRoute) - 1]};
+    RouteSample sample{kCombatPosition};
     auto& point = sample.point;
     if (const auto* pass = GetChasePass()) {
         sample = Sample(pass->route, phaseTime_);
+    } else if (phase_ == Phase::Patrol) {
+        sample = SamplePatrol(phaseTime_);
+    } else if (phase_ == Phase::BattleApproach) {
+        const auto patrol = SamplePatrol(patrolTimeAtBattleStart_ + phaseTime_);
+        const float fraction = phaseTime_ / kBattleApproachTime;
+        const float blend = Smooth(fraction);
+        point.x = std::lerp(patrol.point.x, point.x, blend);
+        point.y = std::lerp(patrol.point.y, point.y, blend);
+        point.depth = std::lerp(patrol.point.depth, point.depth, blend);
+        sample.lateralSpeed = (1.0f - blend) * patrol.lateralSpeed +
+            (kCombatPosition.x - patrol.point.x) * 6.0f * fraction * (1.0f - fraction) / kBattleApproachTime;
     } else if (phase_ == Phase::Combat) {
         point.y += std::sin(phaseTime_ * 1.2f) * .20f;
     } else if (phase_ == Phase::Sinking) {
@@ -452,7 +513,7 @@ void CarrierMidbossController::UpdateAttack(float deltaTime) {
     case Attack::PursuitCannon:
         if (age < kCannonChargeTime) return;
         FireCannon(muzzle, ResolveCannonTarget(muzzle), attack_);
-        FinishAttack(0.0f);
+        FinishAttack(phase_ == Phase::Patrol ? kPatrolCannonRecovery : 0.0f);
         break;
     case Attack::Burst:
         UpdateBurst(age);

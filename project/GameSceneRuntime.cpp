@@ -69,6 +69,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <string_view>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -495,10 +496,8 @@ void GameScene::UpdateSceneRuntime() {
         eventActionDispatcher_->Update();
     }
     if (enemyWaveManager_) {
-        // 発艦・砲撃・交戦が終わるまで母艦のWaveの完了を保留する。
-        const bool holdCarrier = carrierMidboss_ &&
-            !carrierMidboss_->CanCompleteWave(enemyWaveManager_->GetCurrentWaveRevision());
-        enemyWaveManager_->Update(gameplayDeltaTime, holdCarrier ? CarrierMidbossController::kWaveId : "");
+        const auto heldWave = carrierMidboss_ ? carrierMidboss_->GetHeldWaveId() : std::string_view{};
+        enemyWaveManager_->Update(gameplayDeltaTime, heldWave);
     }
     PostWaveUpdateKrakenTentacleWaveEncounter(gameplayDeltaTime);
     if (stageCombatState_) stageCombatState_->UpdateProgress(gameplayDeltaTime, isGameMode && !presentationBeforeUpdate

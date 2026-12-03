@@ -71,7 +71,9 @@ public:
     }
     size_t GetCurrentWaveIndex() const { return currentWaveIndex_; }
 
-    bool ConfigureExternalWaveObjective(std::string_view targetWaveId);
+    enum class ExternalObjectiveScope { StageRoute, AllowManualWave };
+    bool ConfigureExternalWaveObjective(std::string_view targetWaveId,
+        ExternalObjectiveScope scope = ExternalObjectiveScope::StageRoute);
     bool SetExternalWaveObjectiveCompleted(bool completed);
     void ClearExternalWaveObjective();
     bool IsExternalWaveObjectiveConfigured() const;

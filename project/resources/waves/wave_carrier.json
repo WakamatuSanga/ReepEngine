@@ -1,6 +1,6 @@
 {
   "waveId": "wave_carrier",
-  "name": "Vertical Launch Carrier",
+  "name": "Vertical Launch Carrier Pursuit",
   "delay": 0,
   "clearCondition": "AllDead",
   "nextWaveId": "wave_002",

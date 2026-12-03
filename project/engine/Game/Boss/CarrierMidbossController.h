@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 
 class BeamBatchRenderer;
 class Camera;
@@ -26,6 +27,7 @@ class SrvManager;
 class CarrierMidbossController {
 public:
     static constexpr char kWaveId[] = "wave_carrier";
+    static constexpr char kBattleWaveId[] = "wave_carrier_battle";
 
     CarrierMidbossController();
     ~CarrierMidbossController();
@@ -39,11 +41,11 @@ public:
     void Draw() const;
     void DrawEffects() const;
 
-    bool CanCompleteWave(std::uint64_t waveRevision) const;
+    std::string_view GetHeldWaveId() const;
     float GetHealthDisplayRate() const;
 
 private:
-    enum class Phase { Waiting, Reveal, CloudLoop, Closing, Combat, Sinking, Finished };
+    enum class Phase { Waiting, Reveal, CloudLoop, PatrolEntry, Patrol, BattleApproach, Combat, Sinking, Finished };
     enum class Attack { None, PursuitCannon, Burst, Sweep, HeavyBeam };
     enum class AttackCue { None, SweepAim, SweepBeam, HeavyAim, HeavyBeam };
     struct ChasePass;
@@ -93,6 +95,7 @@ private:
     Phase phase_ = Phase::Waiting;
     std::uint64_t waveRevision_ = 0;
     float phaseTime_ = 0.0f;
+    float patrolTimeAtBattleStart_ = 0.0f;
     float depth_ = 0.0f;
     float savedRailMultiplier_ = 1.0f;
     float cannonAimRailDistance_ = 0.0f;
