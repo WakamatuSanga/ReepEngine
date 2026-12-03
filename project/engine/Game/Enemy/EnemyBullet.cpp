@@ -1,4 +1,5 @@
 ﻿#include "EnemyBullet.h"
+#include "Engine/Game/Collision/ProjectileHitBox.h"
 #include "Engine/Graphics/Model/Model.h"
 #include "Engine/Graphics/Model/ModelManager.h"
 #include "Engine/Graphics/Object3d/Object3d.h"
@@ -108,6 +109,8 @@ bool EnemyBullet::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
     object3dCommon_ = object3dCommon;
     camera_ = camera;
     currentTime_ = 0.0f;
+    previousTime_ = 0.0f;
+    useBodyHitBox_ = false;
     isActive_ = false;
     isDead_ = true;
     deathReason_ = "初期化中";
@@ -159,6 +162,7 @@ void EnemyBullet::Update(float deltaTime) {
     }
 
     const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    previousTime_ = currentTime_;
     currentTime_ += safeDeltaTime;
     if (currentTime_ >= lifeTime_) {
         Kill("生存時間終了");
@@ -302,6 +306,17 @@ Vector3 EnemyBullet::GetStepPosition(float fraction) const {
     return {std::lerp(previousPosition_.x, position_.x, fraction),
         std::lerp(previousPosition_.y, position_.y, fraction),
         std::lerp(previousPosition_.z, position_.z, fraction)};
+}
+
+float EnemyBullet::GetStepElapsedTime(float fraction) const {
+    return std::lerp(previousTime_, currentTime_, fraction);
+}
+
+ProjectileHitBox EnemyBullet::GetModelHitBox(float fraction) const {
+    // メッシュ表示時は OBJ（または軽量球）の外寸を機体軸補正後の姿勢で囲う。
+    const Vector3 halfSize = useFallbackModel_ ? Vector3{1.0f, 1.0f, 1.0f} : Vector3{1.0f, 0.248f, 0.272f};
+    const auto world = MatrixMath::MakeAffine(scale_, visualModelRotation_, GetStepPosition(fraction));
+    return MakeProjectileHitBox(world, halfSize);
 }
 
 float EnemyBullet::GetClosestStepFraction(const Vector3& startCenter, const Vector3& endCenter,

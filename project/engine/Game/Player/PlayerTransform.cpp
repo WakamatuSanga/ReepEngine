@@ -1,6 +1,7 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
 #include "Player.h"
 #include "FlightTuning.h"
+#include "Engine/Game/Collision/ProjectileHitBox.h"
 
 #include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Graphics/Model/Model.h"
@@ -134,6 +135,29 @@ Transform Player::GetVisualTransform() const {
     const float visual=RenderStyleComparison::PlayerDisplayScale();
     return {{modelScale_.x*displayScale_.x*visual,modelScale_.y*displayScale_.y*visual,modelScale_.z*displayScale_.z*visual}, displayRotationActive_ ? displayRotation_ : visualFinalRotation_, GetDisplayWorldPosition()};
 }
+PlayerProjectileHitBoxes Player::GetProjectileHitBoxes() const {
+    struct PartBounds {
+        Vector3 center;
+        Vector3 halfSize;
+        float yaw;
+    };
+    // player.obj の読み込み後の軸（左右 X、上下 Y、前後 Z）で各部位を囲う。
+    constexpr std::array<PartBounds, 3> parts{{
+        {{ 0.00f, -0.064f,  0.000f}, {0.248f, 0.168f, 0.952f},  0.00f},
+        {{-0.50f, -0.103f, -0.290f}, {0.326f, 0.036f, 0.305f}, -0.28f},
+        {{ 0.50f, -0.103f, -0.290f}, {0.326f, 0.036f, 0.305f},  0.28f},
+    }};
+    const auto pose = GetVisualTransform();
+    const auto modelToWorld = MatrixMath::MakeAffine(pose.scale, pose.rotate, pose.translate);
+    PlayerProjectileHitBoxes boxes;
+    for (size_t i = 0; i < parts.size(); ++i) {
+        const auto& part = parts[i];
+        const auto boxToModel = MatrixMath::MakeAffine({1, 1, 1}, {0, part.yaw, 0}, part.center);
+        boxes.parts[i] = MakeProjectileHitBox(MatrixMath::Multipty(boxToModel, modelToWorld), part.halfSize);
+    }
+    return boxes;
+}
+
 void Player::SetDisplayPose(const Vector3& translationOffset, const Vector3& rotation) {
     displayRotation_ = rotation;
     displayRotationActive_ = true;
@@ -403,11 +427,6 @@ void Player::UpdateObjectTransform() {
     object_->SetTranslate(GetDisplayWorldPosition());
     object_->SetRotate(displayRotationActive_ ? displayRotation_ : visualFinalRotation_);
     object_->SetScale(GetVisualTransform().scale);
-    if (hitRadiusObject_) {
-        hitRadiusObject_->SetTranslate(worldPosition_);
-        hitRadiusObject_->SetRotate({});
-        hitRadiusObject_->SetScale({ hitRadius_, hitRadius_, hitRadius_ });
-    }
 }
 
 void Player::UpdateVisualTilt(float deltaTime) {

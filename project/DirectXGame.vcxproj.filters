@@ -140,6 +140,7 @@
   <ItemGroup>
     <ClCompile Include="engine\Game\Effect\GpuParticleFollowingEffect.cpp" />
     <ClCompile Include="GameSceneDeathPresentation.cpp" />
+    <ClCompile Include="engine\Game\Boss\CarrierMidbossController.cpp" />
     <ClCompile Include="externals\imgui\imgui.cpp">
       <Filter>imgui</Filter>
     </ClCompile>
@@ -437,6 +438,9 @@
       <Filter>ソース ファイル\engine\Game\Collision</Filter>
     </ClCompile>
     <ClCompile Include="engine\Game\Collision\PlayerEnemyBulletCollision.cpp">
+      <Filter>ソース ファイル\engine\Game\Collision</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\Game\Collision\ProjectileHitBox.cpp">
       <Filter>ソース ファイル\engine\Game\Collision</Filter>
     </ClCompile>
     <ClCompile Include="engine\Game\Effect\GameplaySpeedLineController.cpp">
@@ -1184,6 +1188,9 @@
     <ClInclude Include="engine\Game\Collision\PlayerEnemyBulletCollision.h">
       <Filter>ヘッダー ファイル\engine\Game\Collision</Filter>
     </ClInclude>
+    <ClInclude Include="engine\Game\Collision\ProjectileHitBox.h">
+      <Filter>ヘッダー ファイル\engine\Game\Collision</Filter>
+    </ClInclude>
     <ClInclude Include="engine\Game\Effect\GameplaySpeedLineController.h">
       <Filter>ヘッダー ファイル\engine\Game\Effect</Filter>
     </ClInclude>
@@ -1514,6 +1521,7 @@
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenTentacleMidbossController.h">
       <Filter>ヘッダー ファイル\engine\Game\Boss\Kraken</Filter>
     </ClInclude>
+    <ClInclude Include="engine\Game\Boss\CarrierMidbossController.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenChasePreview.h">
       <Filter>ヘッダー ファイル\engine\Game\Boss\Kraken</Filter>
     </ClInclude>

@@ -1,0 +1,10 @@
+{
+  "waveId": "wave_carrier",
+  "name": "Vertical Launch Carrier",
+  "delay": 0,
+  "clearCondition": "AllDead",
+  "nextWaveId": "wave_002",
+  "clearDelayAfterAllDead": 0.5,
+  "clearDelayAfterAllEscaped": 0.5,
+  "enemies": []
+}

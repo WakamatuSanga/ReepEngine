@@ -1,7 +1,11 @@
 ﻿#pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Game/Collision/ProjectileHitBox.h"
 #include <cstdint>
 
+#ifdef USE_IMGUI
+class Camera;
+struct ImDrawList;
+#endif
 class EnemyBulletManager;
 class Player;
 class BoostController;
@@ -31,11 +35,18 @@ public:
     void ResetPlayerSweep() { hasPreviousPlayerPosition_ = false; }
     void SetEvadeController(BoostController* controller) { evadeController_ = controller; }
     void DrawImGui();
+    bool TryDamageFromCarrierBeam(const ProjectileHitBox& first, const ProjectileHitBox& last,
+        float liveStart, float liveEnd, bool damageAllowed);
+#ifdef USE_IMGUI
+    void DrawHitboxOverlay(const Camera& camera, ImDrawList& drawList,
+        const Vector2& viewOrigin, const Vector2& viewSize) const;
+#endif
 
 private:
     Player* player_ = nullptr;
     BoostController* evadeController_ = nullptr;
     Vector3 previousPlayerPosition_{};
+    PlayerProjectileHitBoxes previousPlayerBoxes_{};
     bool hasPreviousPlayerPosition_ = false;
     EnemyBulletManager* bulletManager_ = nullptr;
     PlayerDeathSequenceController* deathSequence_ = nullptr;
@@ -45,6 +56,18 @@ private:
     ImpactDistortionController* impactDistortionController_ = nullptr;
     PlayerDamageFeedbackController* damageFeedbackController_ = nullptr;
     bool enableCollision_ = true;
+#ifdef USE_IMGUI
+    bool showBulletCenterBoundary_ = false;
+    bool showPlayerHitBoxes_ = false;
+    bool showEnemyHitBoxes_ = false;
+    bool showCarrierBeamHitBox_ = false;
+    ProjectileHitBox carrierBeamBox_{};
+    uint64_t carrierBeamFrame_ = 0;
+    PlayerProjectileHit lastCarrierBeamContact_{};
+    uint64_t lastCarrierBeamContactFrame_ = 0;
+    PlayerProjectileHit lastBoxContact_{};
+    uint64_t lastBoxContactFrame_ = 0;
+#endif
     bool lastHit_ = false;
     bool lastBlockedByBarrelRoll_ = false;
     bool lastBlockedByDamageInvincible_ = false;

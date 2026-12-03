@@ -29,6 +29,7 @@ class EnemyAttackController;
 class EnemyDefeatEffectController;
 class EnemyBulletManager;
 class EnemyLaserTelegraphController;
+class CarrierMidbossController;
 class EnemyManager;
 class EnemySpawnActionBridge;
 class EnemyWaveManager;
@@ -172,6 +173,7 @@ private:
     bool krakenChaseStartRequested_ = false;
     std::unique_ptr<EnemyDefeatEffectController> enemyDefeatEffectController_;
     std::unique_ptr<EnemyManager> enemyManager_;
+    std::unique_ptr<CarrierMidbossController> carrierMidboss_;
     std::unique_ptr<InfluenceFieldManager> influenceFieldManager_;
     std::unique_ptr<EnemyBulletManager> enemyBulletManager_;
     std::unique_ptr<EnemyLaserTelegraphController> enemyLaserTelegraphController_;

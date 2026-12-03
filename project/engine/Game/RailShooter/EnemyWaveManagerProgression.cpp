@@ -151,10 +151,10 @@ void EnemyWaveManager::UpdateWaveProgression(float deltaTime) {
         }
 
         const EnemyWaveDefinition& wave = waves_[activeWave.waveIndex];
-        if (activeWave.spawnedCount < wave.enemies.size() || activeWave.endedCount < wave.enemies.size()) {
+        if (activeWave.spawnedCount < wave.enemies.size() || activeWave.endedCount < activeWave.spawnedCount) {
             continue;
         }
-        if (!PassExternalObjectiveCompletionGate(wave.waveId)) {
+        if (wave.waveId == heldWaveId_ || !PassExternalObjectiveCompletionGate(wave.waveId)) {
             continue;
         }
 

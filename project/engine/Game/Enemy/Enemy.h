@@ -52,6 +52,10 @@ public:
         shotInterval_ = interval;
     }
     bool AdvanceShotTiming(float deltaTime, bool groupShotDue, float defaultInterval);
+    void SetRearTurretShot(float delay);
+    float GetRearTurretCharge() const;
+    Vector3 GetShotOrigin() const;
+    void SetFlightPose(const Vector3& position, const Vector3& forward, float pitch, float bank);
     void SetRotation(const Vector3& rotation);
     void SetScale(const Vector3& scale);
     void SetVelocity(const Vector3& velocity);
@@ -90,6 +94,8 @@ public:
         float spawnDuration,
         float spawnSpinSpeedDegrees,
         float spawnAttackDelay);
+
+    void StartCarrierLaunch(const Vector3& hatch, const Vector3& formationPosition);
 
     void Damage(int amount);
     bool TryClaimDefeatReward() { if (!isDead_ || hp_ > 0 || defeatRewardClaimed_) return false; defeatRewardClaimed_ = true; return true; }
@@ -154,6 +160,7 @@ private:
     std::string loadStatus_ = "Not initialized";
     float nextShotTime_ = -1.0f;
     float shotInterval_ = 0.0f;
+    bool rearTurretShot_ = false;
 
     Vector3 spawnStartPosition_{ 0.0f, 0.0f, 0.0f };
     Vector3 spawnTargetPosition_{ 0.0f, 0.0f, 0.0f };
@@ -191,6 +198,7 @@ private:
     float alignElapsed_ = 0.0f;
     float alignDuration_ = 0.2f;
     float currentAlignT_ = 0.0f;
+    bool carrierLaunch_ = false;
     float spawnGlideArcHeight_ = 1.0f;
     int hp_ = 10;
 #ifdef USE_IMGUI

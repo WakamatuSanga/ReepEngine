@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 #include <random>
 
 #ifdef USE_IMGUI
@@ -49,18 +48,6 @@ bool TryGetBandXAtNdc(const Matrix4x4& viewProjection, const Vector3& center,
     return std::isfinite(bandX) && centerClipW + bandX * rightClipW > 0.0f;
 }
 
-bool TryProjectBandEdge(const Matrix4x4& viewProjection, const Vector3& world,
-    float& ndcY, float& ndcDepth) {
-    const auto clip = [&](int column) {
-        return Dot(world, {viewProjection.m[0][column], viewProjection.m[1][column],
-            viewProjection.m[2][column]}) + viewProjection.m[3][column];
-    };
-    const float w = clip(3);
-    if (!std::isfinite(w) || w <= 0.00001f) return false;
-    ndcY = clip(1) / w;
-    ndcDepth = clip(2) / w;
-    return std::isfinite(ndcY) && ndcDepth >= 0.0f && ndcDepth <= 1.0f;
-}
 }
 
 KrakenTentacleMidbossController::Impl::SweepSettings
@@ -145,9 +132,9 @@ bool KrakenTentacleMidbossController::Impl::CaptureSweepBand() {
     // Project the attack capsule's vertical bounds once, at the start of the warning.
     const auto& viewProjection = camera->GetViewProjectionMatrix();
     const Vector3 halfHeight = Scale(up, sweep.settings.bandHalfHeight);
-    if (!TryProjectBandEdge(viewProjection, Add(sweep.bandCenter, halfHeight),
+    if (!BeamBatchRenderer::TryProjectWarningEdge(viewProjection, Add(sweep.bandCenter, halfHeight),
             sweep.warningTop.ndcY, sweep.warningTop.ndcDepth) ||
-        !TryProjectBandEdge(viewProjection, Subtract(sweep.bandCenter, halfHeight),
+        !BeamBatchRenderer::TryProjectWarningEdge(viewProjection, Subtract(sweep.bandCenter, halfHeight),
             sweep.warningBottom.ndcY, sweep.warningBottom.ndcDepth) ||
         sweep.warningTop.ndcY <= sweep.warningBottom.ndcY) {
         return false;
@@ -183,20 +170,8 @@ void KrakenTentacleMidbossController::Impl::DrawSweepWarning() {
 
     const auto& top = sweep.warningTop;
     const auto& bottom = sweep.warningBottom;
-    const Vector3 a{-1.0f, top.ndcY, top.ndcDepth};
-    const Vector3 b{-1.0f, bottom.ndcY, bottom.ndcDepth};
-    const Vector3 c{1.0f, top.ndcY, top.ndcDepth};
-    const Vector3 d{1.0f, bottom.ndcY, bottom.ndcDepth};
-    const std::vector<BeamBatchRenderer::Vertex> band{
-        {a, {0, 0}}, {b, {0, 1}}, {c, {1, 0}},
-        {b, {0, 1}}, {d, {1, 1}}, {c, {1, 0}},
-    };
-    const float t = std::clamp(stateElapsedTime / sweep.settings.warning, 0.0f, 1.0f);
-    const float pulse = 0.5f - 0.5f * std::cos(t * 4.0f * std::numbers::pi_v<float>);
-    const Vector4 warningRed{1.0f, 0.045f, 0.055f, 1.0f};
-    sweepWarningRenderer->Draw(band, camera, 1.0f, 0.18f + pulse * 0.035f,
-        0.0f, 1.0f, 1.0f, stateElapsedTime, BeamBatchRenderer::kWarningRectangleMode,
-        0.0f, &warningRed);
+    sweepWarningRenderer->DrawSweepWarningBand(*camera, {top.ndcY, top.ndcDepth},
+        {bottom.ndcY, bottom.ndcDepth}, stateElapsedTime, sweep.settings.warning);
 }
 
 void KrakenTentacleMidbossController::Impl::DrawSweepImGui() {

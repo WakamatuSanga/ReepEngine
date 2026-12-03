@@ -1,4 +1,5 @@
 ﻿#include "GameScene.h"
+#include "Engine/Game/Boss/CarrierMidbossController.h"
 #include "MyGame.h"
 #include "Engine/Core/FrameTimer.h"
 #include "Engine/Core/GameViewport.h"
@@ -33,6 +34,7 @@ void GameScene::UpdateDeathPresentation() {
     if (stageCombatState_) stageCombatState_->SetGameplayActive(false);
     if (!deathPresentationEntered_) {
         deathPresentationEntered_=true;
+        if (carrierMidboss_) carrierMidboss_->Reset();
         if (gameplaySpeedLineController_) gameplaySpeedLineController_->Reset();
         if (playerJetExhaustController_) playerJetExhaustController_->ResetDisplayState();
         if (warningUIController_) warningUIController_->HideWarning();

@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cassert>
 #include <cstring>
+#include <cmath>
+#include <numbers>
 #include <d3dcompiler.h>
 
 struct BeamBatchRenderer::PipelineBundle {
@@ -105,7 +107,7 @@ void BeamBatchRenderer::Draw(
     else if ((mode == 8u || mode == 9u || mode==10u || mode==11u) && solidProjectilePipeline_) commandList->SetPipelineState(solidProjectilePipeline_.Get());
     else {
         const bool useAlphaBlend = mode == 6u || mode == 7u || mode == 14u || mode == 15u ||
-            mode == kWarningRectangleMode;
+            mode == kWarningRectangleMode || mode == kCarrierSweepBeamMode || mode == kCarrierHeavyBeamMode;
         commandList->SetPipelineState(useAlphaBlend && normalProjectilePipeline_
             ? normalProjectilePipeline_.Get() : pipelineState_.Get());
     }
@@ -113,6 +115,49 @@ void BeamBatchRenderer::Draw(
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
     commandList->SetGraphicsRootConstantBufferView(0, constantResource_->GetGPUVirtualAddress());
     commandList->DrawInstanced(static_cast<UINT>(vertices.size()), 1, 0, 0);
+}
+
+bool BeamBatchRenderer::TryProjectWarningEdge(const Matrix4x4& viewProjection, const Vector3& world,
+    float& ndcY, float& ndcDepth) {
+    const auto clip = [&](int column) {
+        return world.x * viewProjection.m[0][column] + world.y * viewProjection.m[1][column] +
+            world.z * viewProjection.m[2][column] + viewProjection.m[3][column];
+    };
+    const float w = clip(3);
+    if (!std::isfinite(w) || w <= .00001f) return false;
+    ndcY = clip(1) / w;
+    ndcDepth = clip(2) / w;
+    return std::isfinite(ndcY) && ndcDepth >= 0.0f && ndcDepth <= 1.0f;
+}
+
+void BeamBatchRenderer::DrawSweepWarningBand(const Camera& camera, const Vector2& topYAndDepth,
+    const Vector2& bottomYAndDepth, float elapsed, float duration) {
+    DrawWarningRectangle(camera, {-1.0f, 1.0f}, topYAndDepth, bottomYAndDepth, false, elapsed, duration);
+}
+
+void BeamBatchRenderer::DrawHalfScreenWarning(const Camera& camera, bool rightHalf, float elapsed, float duration) {
+    // 薙ぎ払いと同じ赤を使い、縦の境界で回避側を示す。
+    const Vector2 horizontalRange = rightHalf ? Vector2{0.0f, 1.0f} : Vector2{-1.0f, 0.0f};
+    DrawWarningRectangle(camera, horizontalRange, {1.0f, 0.0f}, {-1.0f, 0.0f}, true, elapsed, duration);
+}
+
+void BeamBatchRenderer::DrawWarningRectangle(const Camera& camera, const Vector2& horizontalRange,
+    const Vector2& topYAndDepth, const Vector2& bottomYAndDepth, bool verticalEdges, float elapsed, float duration) {
+    if (duration <= 0.0f || topYAndDepth.x <= bottomYAndDepth.x) return;
+    const Vector3 a{horizontalRange.x, topYAndDepth.x, topYAndDepth.y};
+    const Vector3 b{horizontalRange.x, bottomYAndDepth.x, bottomYAndDepth.y};
+    const Vector3 c{horizontalRange.y, topYAndDepth.x, topYAndDepth.y};
+    const Vector3 d{horizontalRange.y, bottomYAndDepth.x, bottomYAndDepth.y};
+    const auto uv = [verticalEdges](float u, float v) { return verticalEdges ? Vector2{v, u} : Vector2{u, v}; };
+    const std::vector<Vertex> band{
+        {a, uv(0, 0)}, {b, uv(0, 1)}, {c, uv(1, 0)},
+        {b, uv(0, 1)}, {d, uv(1, 1)}, {c, uv(1, 0)},
+    };
+    const float t = std::clamp(elapsed / duration, 0.0f, 1.0f);
+    const float pulse = 0.5f - 0.5f * std::cos(t * 4.0f * std::numbers::pi_v<float>);
+    const Vector4 warningRed{1.0f, 0.045f, 0.055f, 1.0f};
+    Draw(band, &camera, 1.0f, .18f + pulse * .035f, 0.0f, 1.0f, 1.0f, elapsed,
+        kWarningRectangleMode, 0.0f, &warningRed);
 }
 
 bool BeamBatchRenderer::CreateRootSignature() {

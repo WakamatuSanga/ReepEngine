@@ -18,6 +18,7 @@ class PlayerBulletCancelEffectController;
 class PlayerDamageFeedbackController;
 class PlayerAfterimageController;
 class CameraShakeController;
+struct PlayerProjectileHitBoxes;
 
 class Player {
 public:
@@ -41,6 +42,7 @@ public:
     void Update(float deltaTime, BoostController* boost = nullptr, float normalMovementDeltaTime = -1.0f);
     void RefreshCameraPresentation(float deltaTime);
     Transform GetVisualTransform() const;
+    PlayerProjectileHitBoxes GetProjectileHitBoxes() const;
     Vector3 GetDisplayWorldPosition() const;
     void SetDisplayTranslationOffset(const Vector3& offset);
     void SetDisplayPose(const Vector3& translationOffset, const Vector3& rotation);
@@ -49,6 +51,10 @@ public:
     void SetDisplayOpacity(float alpha) { displayOpacity_=alpha; }
     void Draw();
     void DrawImGui(PlayerDamageFeedbackController* damageFeedbackController = nullptr);
+#ifdef USE_IMGUI
+    void DrawHitRadiusToggleImGui();
+    bool IsHitRadiusOverlayEnabled() const { return showHitRadius_; }
+#endif
 
     void SetGameViewInputActive(bool isActive);
     void SetActionDebugVisualsEnabled(bool isEnabled);
@@ -136,7 +142,6 @@ private:
     Camera* camera_ = nullptr;
     std::unique_ptr<Object3d> object_;
     Model* model_ = nullptr;
-    std::unique_ptr<Object3d> hitRadiusObject_;
     std::unique_ptr<PlayerActionController> actionController_;
     std::unique_ptr<PlayerAfterimageController> afterimages_;
     float boostEnvelope_ = 0.0f;
@@ -145,7 +150,6 @@ private:
     float boostDepth_ = 0.0f;
     Vector3 boostAttitude_{};
     float boostRollRadians_ = 0;
-    Model* hitRadiusModel_ = nullptr;
     std::string modelPath_ = "resources/Player/player.obj";
     std::string resolvedModelPath_;
     std::string texturePath_;
@@ -198,7 +202,9 @@ private:
     float visualTiltSmoothSpeed_ = 10.0f;
     bool enablePlayer_ = true;
     bool showPlayer_ = true;
+#ifdef USE_IMGUI
     bool showHitRadius_ = false;
+#endif
     bool useFallbackModel_ = false;
     bool useLightweightVisual_ = false;
     bool enableVisualTilt_ = true;

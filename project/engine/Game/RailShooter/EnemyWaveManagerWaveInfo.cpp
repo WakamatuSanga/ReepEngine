@@ -133,7 +133,7 @@ void EnemyWaveManager::RefreshCurrentWaveDiagnostics() {
     currentWaveDataValid_ = true;
     currentWaveBaseComplete_ =
         current->spawnedCount >= definition.enemies.size() &&
-        current->endedCount >= definition.enemies.size();
+        current->endedCount >= current->spawnedCount;
     currentWaveFinalComplete_ = currentWaveBaseComplete_ &&
-        DoesExternalObjectiveAllowCompletion(definition.waveId);
+        definition.waveId != heldWaveId_ && DoesExternalObjectiveAllowCompletion(definition.waveId);
 }

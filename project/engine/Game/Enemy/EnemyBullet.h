@@ -8,6 +8,7 @@ class Camera;
 class Model;
 class Object3d;
 class Object3dCommon;
+struct ProjectileHitBox;
 
 class EnemyBullet {
 public:
@@ -37,6 +38,10 @@ public:
     void Kill(const std::string& reason = "外部処理");
     const Vector3& GetPreviousPosition() const { return previousPosition_; }
     Vector3 GetStepPosition(float fraction) const;
+    float GetStepElapsedTime(float fraction) const;
+    ProjectileHitBox GetModelHitBox(float fraction) const;
+    void SetUsesBodyHitBox(bool enabled) { useBodyHitBox_ = enabled; }
+    bool UsesBodyHitBox() const { return useBodyHitBox_; }
     float GetClosestStepFraction(const Vector3& startCenter, const Vector3& endCenter,
         const Vector3& axes, float startFraction = 0.0f) const;
     bool TryClaimScore() { if (scoreClaimed_) return false; scoreClaimed_ = true; return true; }
@@ -90,6 +95,8 @@ private:
     float radius_ = 0.15f;
     float lifeTime_ = 6.0f;
     float currentTime_ = 0.0f;
+    float previousTime_ = 0.0f;
+    bool useBodyHitBox_ = false;
     bool isActive_ = true;
     bool isDead_ = false;
     bool useFallbackModel_ = false;

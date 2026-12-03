@@ -42,7 +42,8 @@ struct SmokeConstants {
     Vector4 projection;
     UINT outputWidth, outputHeight, width, height;
     UINT tileColumns;
-    float density, nearPlane, padding;
+    float density, nearPlane;
+    UINT appearance;
 };
 static_assert(sizeof(GpuPuff) == 24);
 static_assert(sizeof(SmokeConstants) == 112);
@@ -230,6 +231,14 @@ LockedWingSmokePass::LockedWingSmokePass(DirectXCommon& dx, SrvManager& srv, Sty
         density_ = 1.55f;
         expansion_ = 1.2f;
         lifetime_ = 0.8f;
+    } else if (style_ == Style::HeavyBurst) {
+        density_ = 2.15f;
+        expansion_ = 1.45f;
+        lifetime_ = 2.10f;
+    } else if (style_ == Style::FlameBurst) {
+        density_ = 5.4f;
+        expansion_ = 1.32f;
+        lifetime_ = .26f;
     } else if (style_ == Style::CloudWake) {
         expansion_ = 0.96f;
         lifetime_ = 0.92f;
@@ -256,11 +265,16 @@ void LockedWingSmokePass::Emit(const Vector3& nozzle, const Vector3& direction) 
         variation, 1.0f);
 }
 
+bool LockedWingSmokePass::IsBurstStyle() const {
+    return style_ == Style::Burst || style_ == Style::HeavyBurst || style_ == Style::FlameBurst;
+}
+
 bool LockedWingSmokePass::EmitBurst(const Vector3& center, float scale) {
-    if (style_ != Style::Burst || !IsEnabled()) {
+    if (!IsBurstStyle() || !IsEnabled()) {
         return false;
     }
-    const float safeScale = std::clamp(scale, 0.65f, 1.5f);
+    const float maxScale = style_ == Style::HeavyBurst ? 4.8f : style_ == Style::FlameBurst ? 1.9f : 1.5f;
+    const float safeScale = std::clamp(scale, 0.65f, maxScale);
     const float offset = 0.24f * safeScale;
     const float speed = 1.6f * safeScale;
     for (const auto& direction : kBurstDirections) {
@@ -312,12 +326,14 @@ void LockedWingSmokePass::Draw(const Camera& camera) {
         return;
     }
 
-    const bool burst = style_ == Style::Burst;
+    const bool burst = IsBurstStyle();
+    const bool flame = style_ == Style::FlameBurst;
+    const UINT appearance = style_ == Style::HeavyBurst ? 1u : flame ? 2u : 0u;
     const auto& projection = camera.GetProjectionMatrix();
     const SmokeConstants settings{camera.GetViewWorldMatrix(),
         {projection.m[0][0], projection.m[1][1], projection.m[2][2], projection.m[3][2]},
         outputWidth, outputHeight, width, height, (width + kTileSize - 1) / kTileSize,
-        density_, camera.GetNearClip(), 0.0f};
+        density_, camera.GetNearClip(), appearance};
     gpu.visiblePuffs.clear();
     std::fill(gpu.tileEntries.begin(), gpu.tileEntries.end(), 0u);
     D3D12_RECT bounds{static_cast<LONG>(width), static_cast<LONG>(height), 0, 0};
@@ -327,7 +343,7 @@ void LockedWingSmokePass::Draw(const Camera& camera) {
         const float age = time_ - puff.birthTime;
         const float fade = 1.0f - Smooth(0.38f * lifetime_, lifetime_, age);
         if (fade < 0.004f) continue;
-        const float bloom = Smooth(0.0f, burst ? 0.18f : 0.28f, age);
+        const float bloom = Smooth(0.0f, flame ? .055f : burst ? .18f : .28f, age);
         const float radius = ((burst ? 0.32f : 0.095f)
             + expansion_ * (bloom * (burst ? 0.40f : 0.34f) + age * 0.12f))
             * (0.88f + puff.seed * (0.24f / 17.0f)) * puff.scale;
@@ -434,7 +450,7 @@ void LockedWingSmokePass::Draw(const Camera& camera) {
 
 void LockedWingSmokePass::DrawImGui() {
 #ifdef USE_IMGUI
-    const bool burst = style_ == Style::Burst;
+    const bool burst = IsBurstStyle();
     ImGui::SeparatorText(burst ? "ステージ1 撃破の立体煙" : "立体排気煙");
     if (ImGui::Checkbox(burst ? "撃破の煙を描画" : "排気煙を描画", &enabled_) && !enabled_) Reset();
     ImGui::SliderFloat("煙の濃さ", &density_, 0.0f, 2.0f, "%.2f");

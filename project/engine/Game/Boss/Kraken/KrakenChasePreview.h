@@ -15,7 +15,7 @@ public:
     ~KrakenChasePreview();
 
     bool Start(ModelCommon& modelCommon, Object3dCommon& objectCommon,
-        Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition);
+        Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition, float sideBankTravel);
     void Update(float deltaTime);
     void Draw() const;
     bool GetCloudOpening(Vector4& centerRadius, Vector4& directionStrength) const;

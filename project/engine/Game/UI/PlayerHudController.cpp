@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <numbers>
 #include <sstream>
 namespace { float Smooth(float t) { t=std::clamp(t,0.0f,1.0f); return t*t*(3-2*t); } }
 PlayerHudController::PlayerHudController() = default;
@@ -78,6 +79,14 @@ void PlayerHudController::Initialize(SpriteCommon* s, PlayerDamageFeedbackContro
     errorTexture_=textures->GetTextureIndexByFilePath("resources/ui/system-error.png");
     const auto& errorMetadata=textures->GetMetaData(errorTexture_);
     errorTextureSize_={static_cast<float>(errorMetadata.width),static_cast<float>(errorMetadata.height)};
+    constexpr auto kCautionArrowPath = "resources/ui/CautionArrow.png";
+    constexpr auto kTurretChargePath = "resources/particle/circle2.png";
+    textures->LoadTexture(kCautionArrowPath);
+    cautionArrowTexture_ = textures->GetTextureIndexByFilePath(kCautionArrowPath);
+    textures->LoadTexture(kTurretChargePath);
+    rearTurretChargeTexture_ = textures->GetTextureIndexByFilePath(kTurretChargePath);
+    const auto& charge = textures->GetMetaData(rearTurretChargeTexture_);
+    rearTurretChargeTextureSize_ = {static_cast<float>(charge.width), static_cast<float>(charge.height)};
     for(auto& sprite:pool_) {sprite=std::make_unique<Sprite>();sprite->Initialize(sprites_);sprite->SetTextureSampling(true);}
     Reset();
 }
@@ -98,16 +107,17 @@ Vector2 PlayerHudController::Map(Vector2 p,int group) const {
     const float y=group>=2?top_+height_+(p.y-1080)*scale_:top_+p.y*scale_;
     return {x+jitter_*scale_,y};
 }
-void PlayerHudController::DrawItem(uint32_t texture,Vector2 position,Vector2 size,int group,float alpha,Vector2 origin,Vector2 uvSize,bool frame){
+void PlayerHudController::DrawItem(uint32_t texture,Vector2 position,Vector2 size,int group,float alpha,Vector2 origin,Vector2 uvSize,bool frame,float rotation,Vector3 tint){
     if(used_>=pool_.size() || alpha<=0 || size.x<=0 || size.y<=0)return;
     auto& sprite=*pool_[used_++];sprite.SetTextureIndex(texture);
     sprite.SetTextureLeftTop(origin);sprite.SetTextureSize(uvSize.x>0?uvSize:size);
     sprite.SetCanvasSize({sprites_->GetDxCommon()->GetBackBufferViewport().Width,sprites_->GetDxCommon()->GetBackBufferViewport().Height});
     sprite.SetPosition(Map(position,group));sprite.SetSize({size.x*scale_,size.y*scale_});
+    sprite.SetRotation(rotation);
     sprite.SetTextureAlphaScale(frame?panelScale_:1,frame?frameAlpha_:1);
     const bool error=death_&&death_->IsActiveOrFinished();
     sprite.SetTextureAlertTint(error);
-    const auto color=error?errorColor_:Vector3{1,1,1};
+    const auto color=error?errorColor_:tint;
     sprite.SetColor({color.x,color.y,color.z,alpha*groupAlpha_*(frame?1:textAlpha_)*(error?death_->GetHudVisibility()*errorAlpha_:1)});sprite.Update();sprite.Draw();
 }
 void PlayerHudController::DrawPart(const std::string& name,int group,float alpha,float fill){
@@ -171,6 +181,34 @@ void PlayerHudController::DrawSystemErrors(int group){
             {width*crop,22*errorTextScale_},group,alpha,{}, {errorTextureSize_.x*crop,errorTextureSize_.y});
     }
 }
+void PlayerHudController::DrawOvertakeCue() {
+    if (!waves_ || !combat_ || !combat_->IsGameplayActive() || (death_ && death_->IsActiveOrFinished())) return;
+
+    using CueKind = EnemyWaveManager::OvertakeCue::Kind;
+    const auto cue = waves_->GetOvertakeCue();
+    if (cue.kind == CueKind::None) return;
+
+    groupAlpha_ = 1.0f;
+    jitter_ = 0.0f;
+    const Vector2 center{cue.uv.x * width_ / scale_, cue.uv.y * height_ / scale_};
+    if (cue.kind == CueKind::RearTurret) {
+        const float half = std::lerp(4.0f, 11.0f, cue.alpha);
+        DrawItem(rearTurretChargeTexture_, {center.x - half, center.y - half}, {half * 2.0f, half * 2.0f},
+            0, cue.alpha, {}, rearTurretChargeTextureSize_, false, 0.0f, {1.0f, 0.40f, 0.08f});
+        return;
+    }
+
+    // 添付画像の透明な余白を除き、進入口の内側へ向けて表示する。
+    constexpr Vector2 kArrowOrigin{300.0f, 326.0f};
+    constexpr Vector2 kArrowSourceSize{642.0f, 618.0f};
+    constexpr Vector2 kArrowSize{104.0f, 100.0f};
+    const bool fromRight = cue.kind == CueKind::RightEntry;
+    const float pivot = fromRight ? 0.5f : -0.5f;
+    DrawItem(cautionArrowTexture_, {center.x + kArrowSize.x * pivot, center.y + kArrowSize.y * pivot},
+        kArrowSize, 0, cue.alpha, kArrowOrigin, kArrowSourceSize, false,
+        fromRight ? std::numbers::pi_v<float> : 0.0f);
+}
+
 void PlayerHudController::Draw(){auto v=sprites_->GetDxCommon()->GetBackBufferViewport();DrawInRect(0,0,v.Width,v.Height);}
 void PlayerHudController::DrawInRect(float l,float t,float w,float h){
     if(!enabled_||!sprites_||w<=1||h<=1)return;
@@ -180,4 +218,17 @@ void PlayerHudController::DrawInRect(float l,float t,float w,float h){
     dx->GetCommandList()->RSSetViewports(1,&viewport);sprites_->CommonDrawSetting(true);
     for(int group=0;group<4;++group)DrawGroup(group);
     dx->GetCommandList()->RSSetScissorRects(1,&scissor);
+    DrawOvertakeCue();
+    if (midbossHealthRate_ >= 0.0f) {
+        // 母艦の装甲ゲージをステージ進捗の下に表示する。
+        groupAlpha_ = 1.0f;
+        jitter_ = 0.0f;
+        const auto& label = parts_.at("hp-label");
+        const auto& track = parts_.at("hp-track");
+        const auto& fill = parts_.at("hp-fill");
+        DrawItem(label.texture, {709, 139}, label.size, 1, 1.0f);
+        DrawItem(track.texture, {760, 141}, {450, 30}, 1, 1.0f, {}, track.size);
+        DrawItem(fill.texture, {760, 141}, {450 * midbossHealthRate_, 30}, 1, 1.0f,
+            {}, {fill.size.x * midbossHealthRate_, fill.size.y});
+    }
 }

@@ -1,5 +1,6 @@
 ﻿#include "Engine/Game/GameState/StageCombatState.h"
 #include "GameScene.h"
+#include "Engine/Game/Boss/CarrierMidbossController.h"
 #include "MyGame.h"
 #include "ParticleContestDemo.h"
 #include "SceneManager.h"
@@ -431,6 +432,7 @@ void GameScene::UpdateSceneRuntime() {
     if (playerBulletEnemyCollision_) {
         playerBulletEnemyCollision_->Update(contestDemo);
     }
+    if (carrierMidboss_) carrierMidboss_->Update(gameplayDeltaTime, ordinaryCombat);
     if (enemyAttackController_ && !contestDemo) {
         enemyAttackController_->Update(gameplayDeltaTime);
     }
@@ -493,7 +495,10 @@ void GameScene::UpdateSceneRuntime() {
         eventActionDispatcher_->Update();
     }
     if (enemyWaveManager_) {
-        enemyWaveManager_->Update(gameplayDeltaTime);
+        // 発艦・砲撃・交戦が終わるまで母艦のWaveの完了を保留する。
+        const bool holdCarrier = carrierMidboss_ &&
+            !carrierMidboss_->CanCompleteWave(enemyWaveManager_->GetCurrentWaveRevision());
+        enemyWaveManager_->Update(gameplayDeltaTime, holdCarrier ? CarrierMidbossController::kWaveId : "");
     }
     PostWaveUpdateKrakenTentacleWaveEncounter(gameplayDeltaTime);
     if (stageCombatState_) stageCombatState_->UpdateProgress(gameplayDeltaTime, isGameMode && !presentationBeforeUpdate

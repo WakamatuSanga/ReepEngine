@@ -98,6 +98,17 @@ void GameSceneDebugGui::DrawImGui(DirectXCommon* dxCommon, bool showDebugUi, Vol
         DrawGameViewImGui(dxCommon);
     } else {
         ClearGameViewDebugState();
+        if (dxCommon && scene_->playerEnemyBulletCollision_ && scene_->camera_) {
+            // ウィンドウが拡大されても、判定枠を提示前のゲーム描画ピクセルに合わせる。
+            ImGuiViewport* viewport = ImGui::GetMainViewport();
+            const auto renderViewport = dxCommon->GetBackBufferViewport();
+            const auto framebufferScale = ImGui::GetIO().DisplayFramebufferScale;
+            scene_->playerEnemyBulletCollision_->DrawHitboxOverlay(
+                *scene_->camera_, *ImGui::GetForegroundDrawList(viewport),
+                {viewport->Pos.x + renderViewport.TopLeftX / framebufferScale.x,
+                    viewport->Pos.y + renderViewport.TopLeftY / framebufferScale.y},
+                {renderViewport.Width / framebufferScale.x, renderViewport.Height / framebufferScale.y});
+        }
     }
 #else
     (void)dxCommon;
@@ -208,6 +219,11 @@ void GameSceneDebugGui::DrawGameViewImGui(DirectXCommon* dxCommon) {
                     RefreshSkinningPreviewAfterEditorInput(false);
                 }
                 scene_->skinningEditor_->DrawDebugOverlay(scene_->camera_.get());
+            }
+            if (scene_->playerEnemyBulletCollision_ && scene_->camera_) {
+                scene_->playerEnemyBulletCollision_->DrawHitboxOverlay(
+                    *scene_->camera_, *ImGui::GetWindowDrawList(),
+                    {imageTopLeft.x, imageTopLeft.y}, {imageSize.x, imageSize.y});
             }
             scene_->DrawKrakenTentacleMidbossDebug();
             if (scene_->levelSceneRuntime_) {

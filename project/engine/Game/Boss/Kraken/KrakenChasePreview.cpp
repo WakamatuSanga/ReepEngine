@@ -111,14 +111,15 @@ struct CloudReturnRoute {
 };
 
 CloudReturnRoute FindCloudReturnRoute(const Camera& camera, const RailShooterCameraRig& rail,
-    float railDistance, float railSpeed, float nominalEntry = kNominalCloudEntry, size_t lane = 0) {
+    float railDistance, float railSpeed, float sideBankTravel, float nominalEntry = kNominalCloudEntry, size_t lane = 0) {
     const auto& settings = RenderStyleComparison::GetCloudSettings();
     if (!rail.IsCameraRigActive() || !RenderStyleComparison::IsTargetBackground()
         || RenderStyleComparison::GetSettings().presentation.stage < 3
         || !settings.depthLayout || !settings.volumetricBanks || !settings.enableCumulus) return {};
 
     const float lookAhead = railSpeed * (std::max)(0.0f, nominalEntry - kNominalCloudEntry);
-    const auto layout = CloudSceneryLayout::Build(&camera, &rail, settings, {}, lookAhead);
+    // 追撃開始時の実際の雲の配置から、突入先を選ぶ。
+    const auto layout = CloudSceneryLayout::Build(&camera, &rail, settings, {}, lookAhead, sideBankTravel);
     const float entryRailDistance = railDistance + railSpeed * nominalEntry;
     const auto entryFrame = rail.SampleSceneryFrame(entryRailDistance);
     const auto origin = FrameAxis(entryFrame, 3);
@@ -595,7 +596,7 @@ KrakenChasePreview::KrakenChasePreview() : impl_(std::make_unique<Impl>()) {}
 KrakenChasePreview::~KrakenChasePreview() = default;
 
 bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectCommon,
-    Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition) {
+    Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition, float sideBankTravel) {
     auto& state = *impl_;
     const auto frame = rail.GetProjectileRailFrame();
     const float railSpeed = rail.GetBaseRailSpeed() * rail.GetExistingRailSpeedScale();
@@ -613,13 +614,14 @@ bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectC
     state.playerForwardAtStart = (playerPosition.x - basis[3][0]) * basis[2][0]
         + (playerPosition.y - basis[3][1]) * basis[2][1] + (playerPosition.z - basis[3][2]) * basis[2][2];
     state.speed = railSpeed;
-    state.cloudRoute = state.cloudRouteRequested ? FindCloudReturnRoute(camera, rail, frame.railDistance, railSpeed)
+    state.cloudRoute = state.cloudRouteRequested
+        ? FindCloudReturnRoute(camera, rail, frame.railDistance, railSpeed, sideBankTravel)
         : CloudReturnRoute{};
     state.cloudRouteUnavailable = state.cloudRouteRequested && !state.cloudRoute.IsValid();
     state.secondCloudRoute = {};
     state.secondDeparture = 0.0f;
     if (state.twoCyclesRequested && state.cloudRoute.IsValid()) {
-        state.secondCloudRoute = FindCloudReturnRoute(camera, rail, frame.railDistance, railSpeed,
+        state.secondCloudRoute = FindCloudReturnRoute(camera, rail, frame.railDistance, railSpeed, sideBankTravel,
             state.cloudRoute.entryTime + kSecondEntrySpacing, 1);
         const float nextDeparture = state.cloudRoute.entryTime + kNextParallel + 0.42f - kParallelSwimStart;
         state.secondDeparture = kParallelSwimStart

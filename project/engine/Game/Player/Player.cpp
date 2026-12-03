@@ -90,12 +90,6 @@ void Player::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
     object_->SetCamera(camera_);
     object_->SetStyleTarget(RenderStyleComparison::Target::Player);
     object_->SetEnvironmentMapEnabled(false);
-    hitRadiusObject_ = std::make_unique<Object3d>();
-    hitRadiusObject_->Initialize(object3dCommon_);
-    hitRadiusObject_->SetCamera(camera_);
-    hitRadiusObject_->SetEnvironmentMapEnabled(false);
-    hitRadiusModel_ = ModelManager::GetInstance()->CreateSphere("PlayerHitRadiusSphere", 16);
-    hitRadiusObject_->SetModel(hitRadiusModel_);
     actionController_ = std::make_unique<PlayerActionController>();
     actionController_->Initialize(object3dCommon_, camera_);
     afterimages_ = std::make_unique<PlayerAfterimageController>();
@@ -107,7 +101,6 @@ void Player::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
     UpdateWorldPosition();
     UpdateObjectTransform();
     object_->Update();
-    hitRadiusObject_->Update();
 }
 
 void Player::Finalize() {
@@ -116,8 +109,6 @@ void Player::Finalize() {
         actionController_->Finalize();
     }
     actionController_.reset();
-    hitRadiusObject_.reset();
-    hitRadiusModel_ = nullptr;
     object_.reset();
     model_ = nullptr;
 }
@@ -218,7 +209,6 @@ void Player::Update(float deltaTime, BoostController* boost, float normalMovemen
         GetVisualTransform());
     if (!normalFlightPresentation_) {
         object_->Update();
-        if (hitRadiusObject_) hitRadiusObject_->Update();
     }
 }
 
@@ -234,7 +224,6 @@ void Player::RefreshCameraPresentation(float deltaTime) {
     // Object3d caches WVP in Update, so commit it only after the final camera.
     UpdateCenterVisibilityAssist(deltaTime);
     if (object_) object_->Update();
-    if (hitRadiusObject_) hitRadiusObject_->Update();
 }
 
 void Player::Draw() {
@@ -244,9 +233,6 @@ void Player::Draw() {
 
     object3dCommon_->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
     object_->Draw();
-    if (showHitRadius_ && hitRadiusObject_ && hitRadiusModel_) {
-        hitRadiusObject_->Draw();
-    }
     if (actionController_) {
         actionController_->DrawDebugVisuals();
     }
@@ -261,6 +247,12 @@ uint32_t Player::GetAfterimageDrawCount() const { return afterimages_ ? afterima
 void Player::SetCameraShakeController(CameraShakeController* controller) {
     if (actionController_) actionController_->SetCameraShakeController(controller);
 }
+#ifdef USE_IMGUI
+void Player::DrawHitRadiusToggleImGui() {
+    ImGui::Checkbox("自機の当たり判定を表示", &showHitRadius_);
+}
+#endif
+
 void Player::DrawImGui(PlayerDamageFeedbackController* damageFeedbackController) {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(360.0f, 420.0f), ImGuiCond_FirstUseEver);
@@ -426,7 +418,7 @@ void Player::DrawImGui(PlayerDamageFeedbackController* damageFeedbackController)
     ImGui::DragFloat("Distance From Camera", &distanceFromCamera_, 0.05f, 0.1f, 50.0f, "%.2f");
     ImGui::DragFloat("Event Trigger Radius", &eventTriggerRadius_, 0.01f, 0.0f, 10.0f, "%.2f");
     ImGui::SeparatorText("当たり判定 (Collision Radius)");
-    ImGui::Checkbox("Show Player Hit Radius", &showHitRadius_);
+    DrawHitRadiusToggleImGui();
     ImGui::DragFloat("Player Hit Radius", &hitRadius_, 0.01f, 0.0f, 10.0f, "%.2f");
     if (ImGui::Button("Hit Radius Small")) {
         hitRadius_ = 0.20f;

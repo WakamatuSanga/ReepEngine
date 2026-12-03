@@ -1,4 +1,5 @@
 #include "GameScene.h"
+#include "Engine/Game/Boss/CarrierMidbossController.h"
 
 #include "MyGame.h"
 #include "Engine/Game/Boss/Kraken/KrakenChasePreview.h"
@@ -10,6 +11,7 @@
 #include "Engine/Game/Player/BoostController.h"
 #include "Engine/Game/Player/Player.h"
 #include "Engine/Game/Player/PlayerBulletManager.h"
+#include "Engine/Graphics/Cloud/VolumetricCloudPass.h"
 #include "Engine/Graphics/Model/ModelManager.h"
 
 #ifdef USE_IMGUI
@@ -76,10 +78,13 @@ bool GameScene::StartKrakenChasePreview() {
     auto* objectCommon = MyGame::GetInstance()->GetObject3dCommon();
     if (!modelCommon || !objectCommon) return false;
     if (!krakenChasePreview_) krakenChasePreview_ = std::make_unique<KrakenChasePreview>();
+    const auto* clouds = MyGame::GetInstance()->GetVolumetricCloudPass();
+    const float sideBankTravel = clouds ? clouds->GetSideBankTravel() : 0.0f;
     if (!krakenChasePreview_->Start(*modelCommon, *objectCommon, *camera_, *railShooterCameraRig_,
-        player_->GetWorldPosition())) return false;
+        player_->GetWorldPosition(), sideBankTravel)) return false;
 
     krakenChaseAfterMidboss_ = false;
+    if (carrierMidboss_) carrierMidboss_->Reset();
     ResetKrakenTentacleWaveEncounter();
     if (boostController_) boostController_->Cancel();
     if (stageCombatState_) stageCombatState_->SetGameplayActive(false);

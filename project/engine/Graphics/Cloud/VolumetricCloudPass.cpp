@@ -426,7 +426,7 @@ void VolumetricCloudPass::UpdateConstantBuffer(const Camera* camera, const Cloud
     }
     constantData_->depthControl=style.depthControl;constantData_->depthStyle=style.depthStyle;
     const auto& composition=RenderStyleComparison::GetCloudSettings();
-    const auto scenery=CloudSceneryLayout::Build(camera,flowReferenceRig_,composition,accumulatedFlowOffset_);
+    const auto scenery=CloudSceneryLayout::Build(camera,flowReferenceRig_,composition,accumulatedFlowOffset_,0.0f,sideBankTravel_);
     constantData_->bankCenters=style.depthControl.x>0?scenery.centers:std::array<Vector4,16>{};constantData_->bankRadii=style.depthControl.x>0?scenery.radii:std::array<Vector4,16>{};
     constantData_->openingCenterRadius = openingCenterRadius_;
     constantData_->openingDirectionStrength = openingDirectionStrength_;

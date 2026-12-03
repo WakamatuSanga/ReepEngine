@@ -11,6 +11,9 @@ class EnemyBullet;
 class Object3dCommon;
 class ProjectileRailMotionAdapter;
 class StageCombatState;
+struct PlayerProjectileBoxSweep;
+struct PlayerProjectileHit;
+struct ProjectileHitBox;
 
 class EnemyBulletManager {
 public:
@@ -25,7 +28,8 @@ public:
     void DrawAfterCloud();
     void DrawImGui();
 
-    EnemyBullet* SpawnBullet(const Vector3& position, const Vector3& velocity);
+    enum class HitShape { Sphere, BodyBox };
+    EnemyBullet* SpawnBullet(const Vector3& position, const Vector3& velocity, HitShape shape = HitShape::Sphere);
     void SetProjectileRailMotionAdapter(ProjectileRailMotionAdapter* adapter) { projectileRailMotionAdapter_ = adapter; }
     void RecordProjectileShot(
         const Vector3& muzzle,
@@ -40,13 +44,23 @@ public:
     bool CheckHitAndKillFirstSweptSphere(const Vector3& startCenter, const Vector3& center, float radius,
         Vector3* hitPosition, float* lastDistance, float* lastRadiusSum, float* lastBulletRadius,
         bool playerCanceled, float startFraction);
+    bool CheckPlayerHitAndConsumeBullet(const Vector3& startCenter, const Vector3& center, float radius,
+        const PlayerProjectileBoxSweep* playerBoxes, PlayerProjectileHit& hit, bool playerCanceled, float startFraction);
     void SetCombatState(StageCombatState* state) { combatState_ = state; }
     void EvaluateEvade(const Vector3& previousPlayer, const Vector3& player, float radius, bool active,
         float bulletStepFraction = 1.0f);
     size_t GetBulletCount() const;
     size_t GetActiveCount() const;
+#ifdef USE_IMGUI
+    float GetDefaultRadius() const { return defaultRadius_; }
+    void CollectNormalBulletHitBoxes(std::vector<ProjectileHitBox>& boxes) const;
+#endif
 
 private:
+    bool UsesNormalBeamVisual() const;
+    ProjectileHitBox GetNormalBulletHitBox(const EnemyBullet& bullet, float fraction, bool beamBody) const;
+    bool FindNormalBulletContact(const EnemyBullet& bullet, const PlayerProjectileBoxSweep& playerBoxes,
+        float startFraction, PlayerProjectileHit& hit) const;
     void RemoveDeadBullets();
     void ApplyModelRotationOffsetToAllBullets();
 

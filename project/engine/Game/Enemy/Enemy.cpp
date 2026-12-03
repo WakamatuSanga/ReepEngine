@@ -357,6 +357,15 @@ void Enemy::SetRotation(const Vector3& rotation) {
     UpdateObjectTransform();
 }
 
+void Enemy::SetFlightPose(const Vector3& position, const Vector3& forward, float pitch, float bank) {
+    position_ = position;
+    desiredForward_ = Normalize(forward, desiredForward_);
+    rotation_ = MakeYawRotationFromForward(desiredForward_);
+    rotation_.x = pitch;
+    rotation_.z = bank;
+    UpdateObjectTransform();
+}
+
 void Enemy::SetScale(const Vector3& scale) {
     scale_ = scale;
     UpdateObjectTransform();
@@ -426,12 +435,22 @@ void Enemy::StartSpawnAnimation(
         spawnAttackDelay);
 }
 
+void Enemy::StartCarrierLaunch(const Vector3& hatch, const Vector3& formationPosition) {
+    // ハッチから上へ発進する機体には通常編隊の急降下演出を使わない。
+    spawnFaceDownDuringSpawn_ = false;
+    alignAfterSpawn_ = false;
+    enableCollisionDuringSpawn_ = false;
+    StartSpawnAnimationFrom(hatch, formationPosition, .82f, 0.0f, 0.0f);
+    carrierLaunch_ = true;
+}
+
 void Enemy::StartSpawnAnimationFrom(
     const Vector3& startPosition,
     const Vector3& targetPosition,
     float spawnDuration,
     float spawnSpinSpeedDegrees,
     float spawnAttackDelay) {
+    carrierLaunch_ = false;
     spawnTargetPosition_ = targetPosition;
     spawnStartPosition_ = startPosition;
     spawnDuration_ = (std::max)(0.01f, spawnDuration);
@@ -457,14 +476,34 @@ void Enemy::StartSpawnAnimationFrom(
     UpdateObjectTransform();
 }
 
+void Enemy::SetRearTurretShot(float delay) {
+    rearTurretShot_ = true;
+    nextShotTime_ = (std::max)(0.0f, delay);
+}
+
+float Enemy::GetRearTurretCharge() const {
+    constexpr float kChargeSeconds = 0.40f;
+    if (!rearTurretShot_ || !CanAttack() || nextShotTime_ < 0.0f) return 0.0f;
+    return std::clamp(1.0f - nextShotTime_ / kChargeSeconds, 0.0f, 1.0f);
+}
+
+Vector3 Enemy::GetShotOrigin() const {
+    if (!rearTurretShot_) return position_;
+
+    // B案の機体後方、胴体の下にある砲塔を弾と予告光の共通座標にする。
+    Vector3 muzzle = SubtractVector3(position_, ScaleVector3(desiredForward_, 0.72f * scale_.z));
+    muzzle.y -= 0.48f * scale_.y;
+    return muzzle;
+}
+
 bool Enemy::AdvanceShotTiming(float deltaTime, bool groupShotDue, float defaultInterval) {
     if (nextShotTime_ < 0.0f) {
-        return groupShotDue;
+        return !rearTurretShot_ && groupShotDue;
     }
     if (deltaTime <= 0.0f) return false;
     nextShotTime_ -= deltaTime;
     if (nextShotTime_ > 0.0f) return false;
-    nextShotTime_ = shotInterval_ > 0.0f ? shotInterval_ : defaultInterval;
+    nextShotTime_ = rearTurretShot_ ? -1.0f : (shotInterval_ > 0.0f ? shotInterval_ : defaultInterval);
     return true;
 }
 
@@ -549,8 +588,10 @@ void Enemy::UpdateSpawnAnimation(float deltaTime) {
     spawnElapsed_ += deltaTime;
     currentSpawnT_ = std::clamp(spawnElapsed_ / spawnDuration_, 0.0f, 1.0f);
     const float moveT = EaseOutCubic(currentSpawnT_);
-    position_ = LerpVector3(spawnStartPosition_, spawnTargetPosition_, moveT);
-    const float arc = std::sin(SmoothStep(currentSpawnT_) * kPi) * spawnGlideArcHeight_;
+    const float horizontalT = carrierLaunch_ ? EaseOutCubic(Remap01(currentSpawnT_, .26f, 1.0f)) : moveT;
+    position_ = LerpVector3(spawnStartPosition_, spawnTargetPosition_, horizontalT);
+    position_.y = std::lerp(spawnStartPosition_.y, spawnTargetPosition_.y, moveT);
+    const float arc = std::sin(SmoothStep(currentSpawnT_) * kPi) * (carrierLaunch_ ? 2.6f : spawnGlideArcHeight_);
     position_.y += arc;
     currentSpawnFacingWeight_ = facePlayerDuringSpawn_ ? SmoothStep(Remap01(currentSpawnT_, spawnFacePlayerStartT_, spawnFacePlayerEndT_)) : 0.0f;
     currentSpinWeight_ = 1.0f - SmoothStep(Remap01(currentSpawnT_, spawnSpinFadeStartT_, spawnSpinFadeEndT_));

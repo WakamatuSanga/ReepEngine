@@ -1,5 +1,6 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
 #include "GameScene.h"
+#include "Engine/Game/Boss/CarrierMidbossController.h"
 #include "MyGame.h"
 #include "SceneManager.h"
 #include "Engine/Graphics/Camera/Camera.h"
@@ -10,6 +11,7 @@
 #include "Engine/Graphics/Particle/GpuParticleSystem.h"
 #include "Engine/Game/Player/PlayerJetExhaustController.h"
 #include "Engine/Game/Player/PlayerBulletManager.h"
+#include "Engine/Game/Player/PlayerDamageFeedbackController.h"
 #include "Engine/Game/UI/PlayerHudController.h"
 #include "Engine/Level/LevelSceneRuntime.h"
 #include "Engine/Game/Enemy/EnemyManager.h"
@@ -23,6 +25,7 @@
 #include "Engine/Game/Player/PlayerRailFlightVisualTiltController.h"
 #include <stdexcept>
 #include "Engine/Core/FrameTimer.h"
+#include "Engine/Core/SrvManager.h"
 #include "Engine/Core/RuntimeModeController.h"
 #include "Engine/Game/Player/Player.h"
 #include "Engine/Game/Player/BoostController.h"
@@ -47,6 +50,15 @@ void GameScene::PrepareForPresentation() {
         throw std::runtime_error("Stage structure: " + (levelSceneRuntime_ ? levelSceneRuntime_->GetLastLoadStatus() : "missing runtime"));
     if (!enemyWaveManager_ || !enemyWaveManager_->PrepareForPresentation(levelSceneRuntime_->GetSceneData()))
         throw std::runtime_error("Stage wave dependencies could not be prepared");
+    if (!particleContest_) {
+        auto* game = MyGame::GetInstance();
+        carrierMidboss_ = std::make_unique<CarrierMidbossController>();
+        if (!carrierMidboss_->Initialize(*game->GetObject3dCommon(), *game->GetDxCommon(),
+            *SrvManager::GetInstance(), *camera_, *railShooterCameraRig_, *enemyWaveManager_,
+            *enemyBulletManager_, *playerBulletManager_, *combatEffectController_, *player_, *playerEnemyBulletCollision_)) {
+            throw std::runtime_error("Stage carrier assets could not be prepared");
+        }
+    }
     if (particleContest_) {
         std::string result;
         if (!enemyWaveManager_->StartParticleContestWave(result)) throw std::runtime_error(result);
@@ -137,6 +149,7 @@ void GameScene::DrawOverlay() {
         return;
     }
     if (playerHudController_) {
+        playerHudController_->SetMidbossHealthRate(carrierMidboss_ ? carrierMidboss_->GetHealthDisplayRate() : -1.0f);
         if ((!stageStart_ || !stageStart_->IsActive()) && runtimeModeController_->IsDebugMode() && gameViewport_) {
             const auto& rect = gameViewport_->GetGameViewportRect();
             playerHudController_->DrawInRect(rect.left, rect.top, rect.width, rect.height);

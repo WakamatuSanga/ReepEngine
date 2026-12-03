@@ -32,8 +32,17 @@ public:
     bool PrepareForPresentation(const LevelSceneData& sceneData);
     bool StartParticleContestWave(std::string& result);
     void Finalize();
-    void Update(float deltaTime);
+    void Update(float deltaTime, std::string_view heldWaveId = {});
+    bool LaunchFormationEnemy(const Vector3& hatch, const Vector2& lane, float depth, float approachDepth);
     void DrawImGui();
+
+    struct OvertakeCue {
+        enum class Kind { None, LeftEntry, RightEntry, RearTurret };
+        Kind kind = Kind::None;
+        Vector2 uv{};
+        float alpha = 0.0f;
+    };
+    OvertakeCue GetOvertakeCue() const;
 
     void SetPlayer(const Player* player) { player_ = player; }
     void SetRailRig(const RailShooterCameraRig* rig) { railRig_ = rig; }
@@ -134,8 +143,10 @@ private:
         float rotationDuringDrop = 720.0f;
         float railDistance = 0.0f;
         bool railFormation = false;
+        bool railOvertake = false;
         float formationForwardSpeed = 0.0f;
         float formationApproachDepth = 0.0f;
+        float formationLaneScaleFloor = 0.0f;
         float formationEntryDuration = 0.0f;
         Vector3 railPosition{};
         float anchorHold = 0.0f;
@@ -178,10 +189,12 @@ private:
     Vector3 ComputeFormationPosition(const WaveEnemyRuntime& runtime, float railDistance, float age,
         Vector3* forward = nullptr) const;
     void UpdateRailFormation(WaveEnemyRuntime& runtime, float deltaTime);
+    Vector3 ComputeOvertakePosition(float railDistance, float screenX, float screenY, float depth,
+        float travelDuration, float age, Vector3* forward = nullptr) const;
     Vector3 ComputeSpawnForward(const Vector3& spawnPosition) const;
     Vector3 ResolveApproachTarget() const;
     void RegisterWaveEnemy(Enemy* enemy, const EnemyWaveSpawnEntry& spawn, size_t waveIndex,
-        float railDistance, const Vector3& spawnPosition);
+        float railDistance, const Vector3& spawnPosition, float formationLaneScaleFloor = 0.0f);
     const WaveMovement& SelectMovement(const WaveEnemyRuntime& runtime) const;
     void UpdateWaveEnemyMovement(float deltaTime);
     void UpdateScreenAnchorEnemy(WaveEnemyRuntime& runtime, float deltaTime);
@@ -242,6 +255,7 @@ private:
     std::string pendingStartWaveId_;
     std::string pendingNextWaveId_;
     std::string currentWaveId_;
+    std::string heldWaveId_;
     std::string currentWaveNextWaveId_;
     std::string lastConfiguredExternalObjectiveWaveId_;
     std::string lastExternalObjectiveError_ = "なし";

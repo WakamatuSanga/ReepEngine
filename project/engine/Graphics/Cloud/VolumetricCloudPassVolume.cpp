@@ -17,6 +17,7 @@ void VolumetricCloudPass::ConfigureStillTitleBackground() {
     externalBoostExtraFlowSpeed_ = 0.0f;
     cloudFlowPhase_ = previousCloudFlowPhase_ = 0.0f;
     accumulatedFlowOffset_ = {};
+    sideBankTravel_ = 0.0f;
     accumulatedLayerFlowOffsets_ = {};
 }
 
@@ -229,6 +230,7 @@ void VolumetricCloudPass::UpdateCloudFlow(const Camera* camera, const CloudVolum
             deltaTime = elapsedTime - previousCloudElapsedTime_;
             if (deltaTime < 0.0f) {
                 accumulatedFlowOffset_ = {};
+                sideBankTravel_ = 0.0f;
                 accumulatedLayerFlowOffsets_ = {};
                 cloudFlowPhase_ = 0.0f;
                 previousCloudFlowPhase_ = 0.0f;
@@ -251,6 +253,13 @@ void VolumetricCloudPass::UpdateCloudFlow(const Camera* camera, const CloudVolum
     cloudFlowPhaseIncreasing_ = cloudFlowPhase_ + 0.0001f >= previousCloudFlowPhase_;
     if (!cloudFlowPhaseIncreasing_) {
         cloudFlowPhaseDecreasedWarning_ = true;
+    }
+
+    if (settings_.enableCloudFlow_ && gameplayFlowActive_ && flowReferenceRig_ && flowReferenceRig_->HasGameplayRail()) {
+        // 中ボス戦でレールが減速・停止した分だけ、左右の雲は通常巡航の速さで流し続ける。
+        const float hold = 1.0f - flowReferenceRig_->GetExternalEncounterRailSpeedMultiplier();
+        const float cruiseSpeed = flowReferenceRig_->GetBaseRailSpeed() * flowReferenceRig_->GetExistingRailSpeedScale();
+        sideBankTravel_ += (std::max)(0.0f, cruiseSpeed) * hold * safeDeltaTime;
     }
 
     const float travel = currentCloudFlowSpeed_ * safeDeltaTime;

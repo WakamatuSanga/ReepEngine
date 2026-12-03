@@ -22,7 +22,17 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
             float visible = saturate((sceneZ - smoke.b) / max(0.015, smoke.a - smoke.b));
             float bilinear = (x == 0 ? 1.0 - weight.x : weight.x) * (y == 0 ? 1.0 - weight.y : weight.y);
             float alpha = smoke.g * visible * bilinear;
-            result += float4(float3(0.91, 0.95, 1.0) * smoke.r * alpha, alpha);
+            float3 color = float3(0.91, 0.95, 1.0) * smoke.r;
+            if (gSmoke.appearance == kHeavySmokeAppearance)
+            {
+                color = float3(0.78, 0.82, 0.88) * (0.008 + 0.074 * smoke.r);
+            }
+            else if (gSmoke.appearance == kFlameAppearance)
+            {
+                float heat = smoothstep(0.35, 0.68, smoke.r) * smoothstep(0.45, 0.98, smoke.g);
+                color = lerp(float3(0.73, 0.014, 0.004), float3(1.4, 0.43, 0.024), heat);
+            }
+            result += float4(color * alpha, alpha);
         }
     }
     return result;

@@ -14,6 +14,8 @@ class DirectXCommon;
 class BeamBatchRenderer {
 public:
     static constexpr uint32_t kWarningRectangleMode = 18;
+    static constexpr uint32_t kCarrierSweepBeamMode = 19;
+    static constexpr uint32_t kCarrierHeavyBeamMode = 20;
 
     struct Vertex {
         Vector3 position;
@@ -24,6 +26,11 @@ public:
 
     bool Initialize(DirectXCommon* dxCommon, bool preserveDestinationAlpha = false, bool normalProjectileBlend = false, size_t initialVertexCapacity = 0);
     bool IsInitialized() const { return initialized_; }
+    static bool TryProjectWarningEdge(const Matrix4x4& viewProjection, const Vector3& world,
+        float& ndcY, float& ndcDepth);
+    void DrawSweepWarningBand(const Camera& camera, const Vector2& topYAndDepth,
+        const Vector2& bottomYAndDepth, float elapsed, float duration);
+    void DrawHalfScreenWarning(const Camera& camera, bool rightHalf, float elapsed, float duration);
     void Draw(
         const std::vector<Vertex>& vertices,
         const Camera* camera,
@@ -46,6 +53,8 @@ private:
         Vector4 projectileCamera;
     };
 
+    void DrawWarningRectangle(const Camera& camera, const Vector2& horizontalRange,
+        const Vector2& topYAndDepth, const Vector2& bottomYAndDepth, bool verticalEdges, float elapsed, float duration);
     bool CreateRootSignature();
     bool CreatePipelineState(bool preserveDestinationAlpha, bool normalProjectileBlend);
     bool EnsureVertexCapacity(size_t vertexCount);

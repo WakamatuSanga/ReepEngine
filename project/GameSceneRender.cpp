@@ -1,5 +1,6 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
 #include "GameScene.h"
+#include "Engine/Game/Boss/CarrierMidbossController.h"
 #include "MyGame.h"
 #include "Engine/Game/GameState/StageStartSequenceController.h"
 #include "Engine/Game/GameState/StageClearSequenceController.h"
@@ -115,6 +116,7 @@ void GameScene::DrawSceneRender() {
         playerBulletManager_->Draw();
     }
     const auto enemyAircraftToken=profiler.Begin(commandList,GpuTimestampProfiler::Stage::Aircraft,{});
+    if (carrierMidboss_ && combatVisible) carrierMidboss_->Draw();
     if (enemyManager_ && combatVisible) {
         enemyManager_->Draw();
     }
@@ -193,6 +195,7 @@ void GameScene::DrawSceneRender() {
         krakenChasePreview_->DrawCloudWake(*camera_);
     }
     if (clearActive) stageClear_->DrawDepartureEffects();
+    if (carrierMidboss_ && combatVisible && !shadowDebugSettings.disableEffects) carrierMidboss_->DrawEffects();
     if (combatVisible && krakenTentacleMidboss_) krakenTentacleMidboss_->DrawAfterCloud();
     if(combatVisible){
         if(playerBulletManager_)playerBulletManager_->DrawAfterCloud(!shadowDebugSettings.disableEffects);

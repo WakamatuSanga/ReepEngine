@@ -42,7 +42,7 @@ public:
 
     Enemy* SpawnEnemy(const std::string& enemyType = "Default", Vector3 position = { 0.0f, 0.0f, 10.0f });
     Enemy* SpawnEnemy(const std::string& enemyType, Vector3 position, const Vector3& forward,
-        int hitPoints = 0, bool faceTravelDirection = false);
+        int hitPoints = 0, bool faceTravelDirection = false, bool animateSpawn = true);
     Enemy* SpawnEnemyAt(const Vector3& position);
     Enemy* SpawnEnemyAt(const Vector3& position, const std::string& enemyType);
     Enemy* SpawnEnemyAt(const Vector3& position, const std::string& enemyType, const Vector3& forward);
