@@ -55,12 +55,14 @@ void GameScene::DrawSceneRender() {
     const bool stageStartActive = stageStart_ && stageStart_->IsActive();
     const bool clearActive = stageClear_ && stageClear_->IsActive();
     const bool deathActive = playerDeathSequenceController_ && playerDeathSequenceController_->IsActiveOrFinished();
-    const bool aircraftVisible = (!stageStartActive || stageStart_->IsAircraftVisible()) &&
+    const bool carrierCaptureActive = carrierMidboss_ && carrierMidboss_->IsCaptureActive();
+    const bool aircraftVisible = (!carrierCaptureActive || carrierMidboss_->ShowsCaptureAircraft()) &&
+        (!stageStartActive || stageStart_->IsAircraftVisible()) &&
         (!deathActive || playerDeathSequenceController_->IsAircraftVisible()) &&
         (!clearActive || stageClear_->IsAircraftVisible());
     const bool chasePreviewActive = IsKrakenChasePreviewActive();
-    const bool combatVisible = !clearActive && !deathActive && !chasePreviewActive;
-    const bool effectsVisible = !chasePreviewActive && (!clearActive || (aircraftVisible && !stageClear_->IsResultBackground()));
+    const bool combatVisible = !clearActive && !deathActive && !chasePreviewActive && !carrierCaptureActive;
+    const bool effectsVisible = !carrierCaptureActive && !chasePreviewActive && (!clearActive || (aircraftVisible && !stageClear_->IsResultBackground()));
     const bool shouldDrawDebugVisuals =
         !stageStartActive && combatVisible && runtimeModeController_ ? runtimeModeController_->ShouldDrawLevelDebug() : false;
     const RuntimeModeController::ShadowLikeDebugSettings shadowDebugSettings =
@@ -116,7 +118,7 @@ void GameScene::DrawSceneRender() {
         playerBulletManager_->Draw();
     }
     const auto enemyAircraftToken=profiler.Begin(commandList,GpuTimestampProfiler::Stage::Aircraft,{});
-    if (carrierMidboss_ && combatVisible) carrierMidboss_->Draw();
+    if (carrierMidboss_ && (combatVisible || carrierCaptureActive)) carrierMidboss_->Draw();
     if (enemyManager_ && combatVisible) {
         enemyManager_->Draw();
     }
@@ -145,13 +147,13 @@ void GameScene::DrawSceneRender() {
     if (aircraftVisible && playerJetExhaustController_ && !shadowDebugSettings.disableEffects && !shadowDebugSettings.disableGpuParticle) {
         playerJetExhaustController_->Draw();
     }
-    if (!clearActive && playerSonicBoostRingController_ && !shadowDebugSettings.disableEffects) {
+    if (!clearActive && !carrierCaptureActive && playerSonicBoostRingController_ && !shadowDebugSettings.disableEffects) {
         playerSonicBoostRingController_->Draw();
     }
-    if (!clearActive && playerBarrelRollRingController_ && !shadowDebugSettings.disableEffects) {
+    if (!clearActive && !carrierCaptureActive && playerBarrelRollRingController_ && !shadowDebugSettings.disableEffects) {
         playerBarrelRollRingController_->Draw();
     }
-    if (!clearActive && playerBulletCancelEffectController_ && !shadowDebugSettings.disableEffects) {
+    if (!clearActive && !carrierCaptureActive && playerBulletCancelEffectController_ && !shadowDebugSettings.disableEffects) {
         playerBulletCancelEffectController_->Draw();
     }
     if (effectsVisible && enemyDefeatEffectController_ && !shadowDebugSettings.disableEffects) {
@@ -161,8 +163,10 @@ void GameScene::DrawSceneRender() {
     profiler.End(commandList, mainToken);
     if (volumetricCloudPass) {
         Vector4 centerRadius{}, directionStrength{};
-        if (krakenChasePreview_ && !shadowDebugSettings.disableEffects) {
-            krakenChasePreview_->GetCloudOpening(centerRadius, directionStrength);
+        if (!shadowDebugSettings.disableEffects) {
+            const bool captureOpening = carrierCaptureActive &&
+                carrierMidboss_->GetCaptureCloudOpening(centerRadius, directionStrength);
+            if (!captureOpening && krakenChasePreview_) krakenChasePreview_->GetCloudOpening(centerRadius, directionStrength);
         }
         volumetricCloudPass->SetTransientCloudOpening(centerRadius, directionStrength);
         volumetricCloudPass->MarkGpuScene();
@@ -195,7 +199,9 @@ void GameScene::DrawSceneRender() {
         krakenChasePreview_->DrawCloudWake(*camera_);
     }
     if (clearActive) stageClear_->DrawDepartureEffects();
-    if (carrierMidboss_ && combatVisible && !shadowDebugSettings.disableEffects) carrierMidboss_->DrawEffects();
+    if (carrierMidboss_ && (combatVisible || carrierCaptureActive) && !shadowDebugSettings.disableEffects) {
+        carrierMidboss_->DrawEffects();
+    }
     if (combatVisible && krakenTentacleMidboss_) krakenTentacleMidboss_->DrawAfterCloud();
     if(combatVisible){
         if(playerBulletManager_)playerBulletManager_->DrawAfterCloud(!shadowDebugSettings.disableEffects);
@@ -213,13 +219,13 @@ void GameScene::DrawSceneRender() {
     if (aircraftVisible && playerJetExhaustController_ && !shadowDebugSettings.disableEffects && !shadowDebugSettings.disableGpuParticle) {
         playerJetExhaustController_->DrawAfterCloud();
     }
-    if (!clearActive && playerSonicBoostRingController_ && !shadowDebugSettings.disableEffects) {
+    if (!clearActive && !carrierCaptureActive && playerSonicBoostRingController_ && !shadowDebugSettings.disableEffects) {
         playerSonicBoostRingController_->DrawAfterCloud();
     }
-    if (!clearActive && playerBarrelRollRingController_ && !shadowDebugSettings.disableEffects) {
+    if (!clearActive && !carrierCaptureActive && playerBarrelRollRingController_ && !shadowDebugSettings.disableEffects) {
         playerBarrelRollRingController_->DrawAfterCloud();
     }
-    if (!clearActive && playerBulletCancelEffectController_ && !shadowDebugSettings.disableEffects) {
+    if (!clearActive && !carrierCaptureActive && playerBulletCancelEffectController_ && !shadowDebugSettings.disableEffects) {
         playerBulletCancelEffectController_->DrawAfterCloud();
     }
     if (effectsVisible && enemyDefeatEffectController_ && !shadowDebugSettings.disableEffects) {

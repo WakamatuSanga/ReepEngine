@@ -141,6 +141,7 @@
     <ClCompile Include="engine\Game\Effect\GpuParticleFollowingEffect.cpp" />
     <ClCompile Include="GameSceneDeathPresentation.cpp" />
     <ClCompile Include="engine\Game\Boss\CarrierMidbossController.cpp" />
+    <ClCompile Include="engine\Game\Boss\CarrierCaptureSequence.cpp" />
     <ClCompile Include="externals\imgui\imgui.cpp">
       <Filter>imgui</Filter>
     </ClCompile>
@@ -1522,6 +1523,7 @@
       <Filter>ヘッダー ファイル\engine\Game\Boss\Kraken</Filter>
     </ClInclude>
     <ClInclude Include="engine\Game\Boss\CarrierMidbossController.h" />
+    <ClInclude Include="engine\Game\Boss\CarrierCaptureSequence.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenChasePreview.h">
       <Filter>ヘッダー ファイル\engine\Game\Boss\Kraken</Filter>
     </ClInclude>

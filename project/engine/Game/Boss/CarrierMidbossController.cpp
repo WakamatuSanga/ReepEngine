@@ -1,4 +1,5 @@
 #include "CarrierMidbossController.h"
+#include "CarrierCaptureSequence.h"
 
 #include "Engine/Game/Camera/RailShooterCameraRig.h"
 #include "Engine/Game/Effect/CombatEffectController.h"
@@ -30,6 +31,7 @@ constexpr float kBattleApproachTime = 2.0f;
 constexpr float kPatrolFirstShotTime = 3.1f;
 constexpr float kPatrolCannonRecovery = 8.5f;
 constexpr int kArmorHp = 100;
+constexpr int kCaptureArmorHp = kArmorHp / 5;
 constexpr int kSweepUnlockHp = 70;
 constexpr int kHeavyBeamUnlockHp = 40;
 constexpr float kCannonChargeTime = .85f;
@@ -50,8 +52,6 @@ constexpr float kShellSpeed = 32.0f;
 constexpr float kEntranceYaw = 10.0f * std::numbers::pi_v<float> / 180.0f;
 constexpr float kMaxSteeringBank = 9.0f * std::numbers::pi_v<float> / 180.0f;
 constexpr Vector3 kSternMuzzle{-0.30f, 2.91f, -15.60f};
-constexpr Vector3 kDefeatSmokeSockets[]{{-5.3f, 1.5f, -14.4f}, {4.9f, 2.6f, -12.6f},
-    {-2.7f, 3.0f, -5.2f}, {3.4f, 2.9f, 2.2f}, {-1.0f, 2.5f, 9.0f}};
 constexpr char kModelFolder[] = "resources/midboss/carrier/";
 
 struct Point {
@@ -241,7 +241,8 @@ bool CarrierMidbossController::Initialize(Object3dCommon& objects, DirectXCommon
     if (!attackRenderer_->Initialize(&dx, true, true, 36)) return false;
     launchSmoke_ = std::make_unique<LockedWingSmokePass>(dx, srv, LockedWingSmokePass::Style::Burst);
     muzzleFlame_ = std::make_unique<LockedWingSmokePass>(dx, srv, LockedWingSmokePass::Style::FlameBurst);
-    defeatSmoke_ = std::make_unique<LockedWingSmokePass>(dx, srv, LockedWingSmokePass::Style::HeavyBurst);
+    capture_ = std::make_unique<CarrierCaptureSequence>();
+    if (!capture_->Initialize(objects, dx, srv, camera, *hullModel_, kScale)) return false;
     prepared_ = true;
     Reset();
     return true;
@@ -254,15 +255,13 @@ void CarrierMidbossController::Reset() {
     // ステージの初期化時に、装甲と母艦の飛行・演出状態を戻す。
     patrolTimeAtBattleStart_ = 0.0f;
     nextLaunch_ = 0;
-    nextDefeatSmokeTime_ = 0.0f;
-    defeatSmokeSocket_ = 0;
     hp_ = kArmorHp;
     visible_ = false;
     hullOpacity_ = 0.0f;
     heavyRightHalf_ = false;
     if (launchSmoke_) launchSmoke_->Reset();
     if (muzzleFlame_) muzzleFlame_->Reset();
-    if (defeatSmoke_) defeatSmoke_->Reset();
+    if (capture_) capture_->Reset();
 }
 
 void CarrierMidbossController::SetPhase(Phase phase) {
@@ -309,11 +308,44 @@ std::string_view CarrierMidbossController::GetHeldWaveId() const {
 }
 
 float CarrierMidbossController::GetHealthDisplayRate() const {
-    return phase_ == Phase::Combat ? static_cast<float>(hp_) / kArmorHp : -1.0f;
+    const bool thresholdShot = IsCaptureActive() && !capture_->IsEmergenceDue() && capture_->ShowsAircraft();
+    return phase_ == Phase::Combat || thresholdShot ? static_cast<float>(hp_) / kArmorHp : -1.0f;
+}
+
+bool CarrierMidbossController::IsCaptureActive() const { return phase_ == Phase::Capture; }
+bool CarrierMidbossController::ShowsCaptureAircraft() const { return !IsCaptureActive() || capture_->ShowsAircraft(); }
+bool CarrierMidbossController::IsCaptureEmergenceDue() const { return IsCaptureActive() && capture_->IsEmergenceDue(); }
+
+Vector3 CarrierMidbossController::GetCaptureEmergenceOrigin() const { return capture_->GetEmergenceOrigin(); }
+
+bool CarrierMidbossController::GetCaptureCloudOpening(Vector4& centerRadius, Vector4& directionStrength) const {
+    return IsCaptureActive() && capture_->GetCloudOpening(centerRadius, directionStrength);
+}
+
+void CarrierMidbossController::AdvanceCapture(float deltaTime) {
+    if (IsCaptureActive()) capture_->Advance(deltaTime);
+}
+
+void CarrierMidbossController::UpdateCaptureVisuals(const Camera* followCamera) {
+    if (!IsCaptureActive()) return;
+    capture_->Update(followCamera);
+    visible_ = capture_->HasIntactHull();
+    if (visible_) {
+        position_ = capture_->GetHullPosition();
+        hullRotation_ = capture_->GetHullRotation();
+        hull_->SetTransform({{kScale,kScale,kScale},MatrixMath::ExtractEulerXYZ(hullRotation_),position_});
+        hull_->Update();
+        UpdateHatches();
+    }
+    if (capture_->IsFinished()) SetPhase(Phase::Finished);
+}
+
+void CarrierMidbossController::ReleaseRailForKrakenChase() {
+    if (IsCaptureActive()) SetRailHold(false);
 }
 
 void CarrierMidbossController::Update(float deltaTime, bool gameplayActive) {
-    if (!prepared_) return;
+    if (!prepared_ || IsCaptureActive()) return;
     const float dt = std::clamp(deltaTime, 0.0f, 0.1f);
     const bool pursuit = waves_->IsCurrentWave(kWaveId);
     const bool battle = waves_->IsCurrentWave(kBattleWaveId);
@@ -324,7 +356,6 @@ void CarrierMidbossController::Update(float deltaTime, bool gameplayActive) {
     const bool betweenWaves = phase_ == Phase::Patrol && revision != 0 && waves_->GetCurrentWaveId().empty();
     const bool patrol = fighterWave || battleWarning || betweenWaves;
     if (phase_ == Phase::Finished && ((!pursuit && !battle && !fighterWave) || waveRevision_ == revision)) {
-        if (gameplayActive) defeatSmoke_->Update(dt);
         return;
     }
     if (!pursuit && !battle && !patrol) {
@@ -365,12 +396,9 @@ void CarrierMidbossController::Update(float deltaTime, bool gameplayActive) {
         UpdateAttack(dt);
     }
     UpdateHullHits();
-    if (phase_ == Phase::Sinking) EmitDefeatSmoke();
     if (visible_) launchSmoke_->Update(dt);
     else launchSmoke_->Reset();
     muzzleFlame_->Update(dt);
-    defeatSmoke_->Update(dt);
-    if (phase_ == Phase::Sinking && phaseTime_ >= 2.4f) SetPhase(Phase::Finished);
 }
 
 void CarrierMidbossController::UpdatePose() {
@@ -392,9 +420,6 @@ void CarrierMidbossController::UpdatePose() {
             (kCombatPosition.x - patrol.point.x) * 6.0f * fraction * (1.0f - fraction) / kBattleApproachTime;
     } else if (phase_ == Phase::Combat) {
         point.y += std::sin(phaseTime_ * 1.2f) * .20f;
-    } else if (phase_ == Phase::Sinking) {
-        point.y -= 26.0f * Smooth(phaseTime_ / 2.3f);
-        point.x += 7.0f * Smooth(phaseTime_ / 2.3f);
     } else {
         return;
     }
@@ -410,8 +435,7 @@ void CarrierMidbossController::UpdatePose() {
         : 0.0f;
     const float yaw = std::atan2(railFrame.forward.x, railFrame.forward.z) + entranceYaw;
     // 横移動の速さに合わせて艦首を軸に傾け、横移動が止まると水平へ戻す。
-    const float bank = phase_ == Phase::Sinking ? .31f * Smooth(phaseTime_ / 2.0f)
-        : -kMaxSteeringBank * std::tanh(sample.lateralSpeed / 10.0f);
+    const float bank = -kMaxSteeringBank * std::tanh(sample.lateralSpeed / 10.0f);
     hullRotation_ = MatrixMath::Multipty(MatrixMath::MakeRotateZ(bank), MatrixMath::MakeRotateY(yaw));
     const Vector3 rotation = MatrixMath::ExtractEulerXYZ(hullRotation_);
     hull_->SetTransform({{kScale, kScale, kScale}, rotation, position_});
@@ -720,20 +744,8 @@ void CarrierMidbossController::DrawAttackCue() const {
         BeamBatchRenderer::kCarrierSweepBeamMode, 0.0f, &tint);
 }
 
-void CarrierMidbossController::EmitDefeatSmoke() {
-    if (phaseTime_ > 1.55f || phaseTime_ < nextDefeatSmokeTime_) return;
-    // 沈んでいく船体の複数箇所から、間隔をずらして黒煙を出す。
-    if (defeatSmokeSocket_ == 0) {
-        for (const auto& socket : kDefeatSmokeSockets) defeatSmoke_->EmitBurst(HullPoint(socket), 1.70f);
-    }
-    const auto& socket = kDefeatSmokeSockets[defeatSmokeSocket_ % std::size(kDefeatSmokeSockets)];
-    defeatSmoke_->EmitBurst(HullPoint(socket), 2.00f);
-    ++defeatSmokeSocket_;
-    nextDefeatSmokeTime_ = phaseTime_ + .14f;
-}
-
 void CarrierMidbossController::UpdateHullHits() {
-    if (hullOpacity_ < .30f || phase_ == Phase::Sinking) return;
+    if (hullOpacity_ < .30f) return;
     // 船体に沿って複数の判定を置き、回頭時も雲の上下で命中位置を揃える。
     constexpr struct HullSection { float z; float radius; } sections[]{
         {14.0f, 3.0f}, {9.0f, 4.4f}, {3.0f, 5.5f}, {-3.0f, 5.7f}, {-9.0f, 5.0f}, {-14.0f, 4.2f}
@@ -747,18 +759,22 @@ void CarrierMidbossController::UpdateHullHits() {
             &hit, &damage, nullptr, nullptr, nullptr)) continue;
         effects_->PlayPlayerBulletHitEnemy(hit, false, 1.35f);
         if (phase_ != Phase::Combat) continue;
-        hp_ = (std::max)(0, hp_ - (std::max)(1, damage));
-        if (hp_ == 0) {
-            SetPhase(Phase::Sinking);
-            defeatSmoke_->EmitBurst(hit, 1.95f);
+        hp_ = (std::max)(kCaptureArmorHp, hp_ - (std::max)(1, damage));
+        // 大きなダメージで閾値をまたいでも、HP20%で捕縛ムービーへ一度だけ切り替える。
+        if (hp_ == kCaptureArmorHp) {
+            capture_->Start(position_, hullRotation_);
+            SetPhase(Phase::Capture);
             break;
         }
     }
 }
 
 void CarrierMidbossController::Draw() const {
+    if (IsCaptureActive()) capture_->Draw();
     if (!visible_) return;
-    objects_->CommonDrawCloudOccludableSetting();
+    // 締め付けを見せる間は本体の輪郭を保ち、沈む破片には通常の雲の遮蔽を戻す。
+    if (IsCaptureActive()) objects_->CommonDrawSetting();
+    else objects_->CommonDrawCloudOccludableSetting();
     hullModel_->SetMaterialOpacity(hullOpacity_);
     hull_->Draw();
     for (std::size_t i = 0; i < hatches_.size(); ++i) {
@@ -768,11 +784,14 @@ void CarrierMidbossController::Draw() const {
 }
 
 void CarrierMidbossController::DrawEffects() const {
+    if (IsCaptureActive()) {
+        capture_->DrawEffects();
+        return;
+    }
     if (phase_ == Phase::Waiting) return;
     if (phase_ != Phase::Finished) {
         launchSmoke_->Draw(*camera_);
         muzzleFlame_->Draw(*camera_);
         DrawAttackCue();
     }
-    defeatSmoke_->Draw(*camera_);
 }

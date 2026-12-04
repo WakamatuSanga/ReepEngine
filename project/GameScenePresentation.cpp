@@ -1,10 +1,12 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
 #include "GameScene.h"
 #include "Engine/Game/Boss/CarrierMidbossController.h"
+#include "Engine/Game/Boss/Kraken/KrakenChasePreview.h"
 #include "MyGame.h"
 #include "SceneManager.h"
 #include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Graphics/Cloud/CloudVolume.h"
+#include "Engine/Graphics/Model/ModelManager.h"
 #include "Engine/Graphics/Object3d/Object3d.h"
 #include "Engine/Graphics/Skybox/Skybox.h"
 #include "Engine/Graphics/Sprite/Sprite.h"
@@ -58,6 +60,10 @@ void GameScene::PrepareForPresentation() {
             *enemyBulletManager_, *playerBulletManager_, *combatEffectController_, *player_, *playerEnemyBulletCollision_)) {
             throw std::runtime_error("Stage carrier assets could not be prepared");
         }
+        if (!krakenChasePreview_) krakenChasePreview_ = std::make_unique<KrakenChasePreview>();
+        auto* models = ModelManager::GetInstance()->GetModelCommon();
+        if (!models || !krakenChasePreview_->Prepare(*models, *game->GetObject3dCommon(), *camera_))
+            throw std::runtime_error("Stage Kraken emergence model could not be prepared");
     }
     if (particleContest_) {
         std::string result;
@@ -134,7 +140,8 @@ void GameScene::PrepareForPresentation() {
 }
 
 bool GameScene::UsesFullscreenScenePresentation() const {
-    return !stageStart_ || stageStart_->IsActive() || (stageClear_ && stageClear_->IsActive());
+    return !stageStart_ || stageStart_->IsActive() || (stageClear_ && stageClear_->IsActive())
+        || (carrierMidboss_ && carrierMidboss_->IsCaptureActive());
 }
 bool GameScene::BlocksDebugUiForPresentation() const { return UsesFullscreenScenePresentation(); }
 void GameScene::OnPresentationRevealed() { if (stageStart_) stageStart_->OnPresentationRevealed(); }
@@ -146,6 +153,10 @@ void GameScene::DrawOverlay() {
     if (stageClear_ && stageClear_->IsActive()) {
         if (gameViewport_) gameViewport_->SetGameplayCursorHidden(false);
         stageClear_->DrawOverlay();
+        return;
+    }
+    if (carrierMidboss_ && carrierMidboss_->IsCaptureActive() && carrierMidboss_->GetHealthDisplayRate() < 0.0f) {
+        if (gameViewport_) gameViewport_->SetGameplayCursorHidden(false);
         return;
     }
     if (playerHudController_) {

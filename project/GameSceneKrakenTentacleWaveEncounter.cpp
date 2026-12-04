@@ -5,12 +5,23 @@
 #include "Engine/Game/Boss/Kraken/KrakenChasePreview.h"
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossController.h"
 #include "Engine/Game/Boss/Kraken/KrakenTentacleWaveEncounterController.h"
+#include "Engine/Game/Camera/RailShooterCameraRig.h"
+#include "Engine/Game/Collision/PlayerEnemyBulletCollision.h"
+#include "Engine/Game/Effect/CombatSlowMotionController.h"
+#include "Engine/Game/Effect/GameplaySpeedLineController.h"
+#include "Engine/Game/Effect/PostEffectController.h"
 #include "Engine/Game/Enemy/EnemyBulletManager.h"
 #include "Engine/Game/Enemy/EnemyManager.h"
 #include "Engine/Game/GameState/StageCombatState.h"
 #include "Engine/Game/Player/BoostController.h"
 #include "Engine/Game/Player/Player.h"
 #include "Engine/Game/Player/PlayerBulletManager.h"
+#include "Engine/Game/Player/PlayerJetExhaustController.h"
+#include "Engine/Game/UI/PlayerHudController.h"
+#include "Engine/Graphics/Camera/Camera.h"
+
+#include <algorithm>
+#include <optional>
 #include "Engine/Graphics/Cloud/VolumetricCloudPass.h"
 #include "Engine/Graphics/Model/ModelManager.h"
 
@@ -72,7 +83,7 @@ bool GameScene::TryBeginKrakenChaseAfterMidboss() {
         && StartKrakenChasePreview();
 }
 
-bool GameScene::StartKrakenChasePreview() {
+bool GameScene::StartKrakenChasePreview(const Vector3* carrierEmergence) {
     if (!camera_ || !player_ || !railShooterCameraRig_) return false;
     auto* modelCommon = ModelManager::GetInstance()->GetModelCommon();
     auto* objectCommon = MyGame::GetInstance()->GetObject3dCommon();
@@ -81,11 +92,14 @@ bool GameScene::StartKrakenChasePreview() {
     const auto* clouds = MyGame::GetInstance()->GetVolumetricCloudPass();
     const float sideBankTravel = clouds ? clouds->GetSideBankTravel() : 0.0f;
     if (!krakenChasePreview_->Start(*modelCommon, *objectCommon, *camera_, *railShooterCameraRig_,
-        player_->GetWorldPosition(), sideBankTravel)) return false;
+        player_->GetWorldPosition(), sideBankTravel, carrierEmergence)) return false;
 
     krakenChaseAfterMidboss_ = false;
-    if (carrierMidboss_) carrierMidboss_->Reset();
-    ResetKrakenTentacleWaveEncounter();
+    krakenChaseFromCarrier_ = carrierEmergence != nullptr;
+    if (!krakenChaseFromCarrier_) {
+        if (carrierMidboss_) carrierMidboss_->Reset();
+        ResetKrakenTentacleWaveEncounter();
+    }
     if (boostController_) boostController_->Cancel();
     if (stageCombatState_) stageCombatState_->SetGameplayActive(false);
     if (playerBulletManager_) playerBulletManager_->DeleteAllBullets();
@@ -100,6 +114,56 @@ bool GameScene::IsKrakenChasePreviewActive() const {
 
 void GameScene::UpdateKrakenChasePreview(float deltaTime) {
     krakenChasePreview_->Update(deltaTime);
+    if (krakenChaseFromCarrier_ && krakenChasePreview_->IsFinished()) {
+        krakenChasePreview_->Stop();
+        krakenChaseFromCarrier_ = false;
+    }
+}
+
+void GameScene::UpdateCarrierCapturePresentation(float deltaTime) {
+    const float dt = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    // 本戦の弾やロック状態を残さず、演出中のプレイヤー操作を止める。
+    if (!carrierCaptureEntered_) {
+        carrierCaptureEntered_ = true;
+        carrierEmergenceRequested_ = false;
+        if (stageCombatState_) stageCombatState_->SetGameplayActive(false);
+        if (boostController_) boostController_->Cancel();
+        if (combatSlowMotionController_) combatSlowMotionController_->Reset();
+        if (gameplaySpeedLineController_) gameplaySpeedLineController_->Reset();
+        if (playerJetExhaustController_) playerJetExhaustController_->ResetDisplayState();
+        if (playerBulletManager_) playerBulletManager_->DeleteAllBullets();
+        if (enemyBulletManager_) enemyBulletManager_->DeleteAllBullets();
+        if (playerEnemyBulletCollision_) playerEnemyBulletCollision_->ResetPlayerSweep();
+        if (player_) player_->SetGameViewInputActive(false);
+    }
+
+    carrierMidboss_->AdvanceCapture(dt);
+    float chaseDelta = dt;
+    if (!carrierEmergenceRequested_ && carrierMidboss_->IsCaptureEmergenceDue()) {
+        carrierEmergenceRequested_ = true;
+        const auto emergence = carrierMidboss_->GetCaptureEmergenceOrigin();
+        // 浮上する本体の足元を、母艦が沈んだ雲の位置へ合わせる。
+        if (StartKrakenChasePreview(&emergence)) {
+            carrierMidboss_->ReleaseRailForKrakenChase();
+            chaseDelta = 0.0f;
+        }
+    }
+
+    std::optional<Camera> followCamera;
+    if (krakenChaseFromCarrier_ && railShooterCameraRig_) {
+        railShooterCameraRig_->SetRuntimeContext(player_.get(), boostController_.get(), true, false, true);
+        railShooterCameraRig_->Update(chaseDelta);
+        railShooterCameraRig_->UpdatePlayerFollow(chaseDelta, chaseDelta);
+        camera_->Update();
+        followCamera = *camera_;
+    }
+    carrierMidboss_->UpdateCaptureVisuals(followCamera ? &*followCamera : nullptr);
+    if (krakenChaseFromCarrier_) UpdateKrakenChasePreview(chaseDelta);
+    if (player_) player_->RefreshCameraPresentation(0.0f);
+    if (playerHudController_) playerHudController_->Update(dt);
+    if (postEffectController_) postEffectController_->Update(dt, dt);
+    UpdateSceneScenery(dt);
+    if (!carrierMidboss_->IsCaptureActive()) carrierCaptureEntered_ = false;
 }
 
 void GameScene::DrawKrakenChasePreview() const {

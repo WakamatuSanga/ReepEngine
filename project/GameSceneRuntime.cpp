@@ -92,6 +92,10 @@ void GameScene::UpdateSceneRuntime() {
         SceneManager::GetInstance()->ChangeScene(std::make_unique<TitleScene>());
         return;
     }
+    if (carrierMidboss_ && carrierMidboss_->IsCaptureActive()) {
+        UpdateCarrierCapturePresentation(unscaledDeltaTime);
+        return;
+    }
     if (runtimeModeController_) {
         runtimeModeController_->BeginCameraModeSwitchDiagnostics(camera_.get());
         runtimeModeController_->Update(input);
@@ -433,7 +437,13 @@ void GameScene::UpdateSceneRuntime() {
     if (playerBulletEnemyCollision_) {
         playerBulletEnemyCollision_->Update(contestDemo);
     }
-    if (carrierMidboss_) carrierMidboss_->Update(gameplayDeltaTime, ordinaryCombat);
+    if (carrierMidboss_) {
+        carrierMidboss_->Update(gameplayDeltaTime, ordinaryCombat);
+        if (carrierMidboss_->IsCaptureActive()) {
+            UpdateCarrierCapturePresentation(0.0f);
+            return;
+        }
+    }
     if (enemyAttackController_ && !contestDemo) {
         enemyAttackController_->Update(gameplayDeltaTime);
     }

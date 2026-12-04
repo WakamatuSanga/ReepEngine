@@ -10,6 +10,7 @@
 
 class BeamBatchRenderer;
 class Camera;
+class CarrierCaptureSequence;
 class CombatEffectController;
 class DirectXCommon;
 class EnemyBulletManager;
@@ -40,12 +41,20 @@ public:
     void Update(float deltaTime, bool gameplayActive);
     void Draw() const;
     void DrawEffects() const;
+    bool IsCaptureActive() const;
+    bool ShowsCaptureAircraft() const;
+    bool IsCaptureEmergenceDue() const;
+    Vector3 GetCaptureEmergenceOrigin() const;
+    bool GetCaptureCloudOpening(Vector4& centerRadius, Vector4& directionStrength) const;
+    void AdvanceCapture(float deltaTime);
+    void UpdateCaptureVisuals(const Camera* followCamera);
+    void ReleaseRailForKrakenChase();
 
     std::string_view GetHeldWaveId() const;
     float GetHealthDisplayRate() const;
 
 private:
-    enum class Phase { Waiting, Reveal, CloudLoop, PatrolEntry, Patrol, BattleApproach, Combat, Sinking, Finished };
+    enum class Phase { Waiting, Reveal, CloudLoop, PatrolEntry, Patrol, BattleApproach, Combat, Capture, Finished };
     enum class Attack { None, PursuitCannon, Burst, Sweep, HeavyBeam };
     enum class AttackCue { None, SweepAim, SweepBeam, HeavyAim, HeavyBeam };
     struct ChasePass;
@@ -67,7 +76,6 @@ private:
     void DrawHeavyBeam() const;
     void CaptureSweepWarning(const Vector3& up);
     void UpdateSweep(const Vector3& muzzle, float elapsed, float deltaTime, bool wasFiring);
-    void EmitDefeatSmoke();
     Vector3 ResolveCannonTarget(const Vector3& muzzle) const;
     void DrawAttackCue() const;
     void UpdateHullHits();
@@ -90,7 +98,7 @@ private:
     std::unique_ptr<BeamBatchRenderer> attackRenderer_;
     std::unique_ptr<LockedWingSmokePass> launchSmoke_;
     std::unique_ptr<LockedWingSmokePass> muzzleFlame_;
-    std::unique_ptr<LockedWingSmokePass> defeatSmoke_;
+    std::unique_ptr<CarrierCaptureSequence> capture_;
 
     Phase phase_ = Phase::Waiting;
     std::uint64_t waveRevision_ = 0;
@@ -101,8 +109,6 @@ private:
     float cannonAimRailDistance_ = 0.0f;
     float nextAttackTime_ = 0.0f;
     float hullOpacity_ = 0.0f;
-    float nextDefeatSmokeTime_ = 0.0f;
-    std::size_t defeatSmokeSocket_ = 0;
     std::size_t nextLaunch_ = 0;
     int burstRounds_ = 0;
     Attack attack_ = Attack::None;

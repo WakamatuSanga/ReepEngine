@@ -354,6 +354,11 @@ struct KrakenChasePreview::Impl {
     float opacity = 0.0f;
     float speed = 0.0f;
     float playerForwardAtStart = 0.0f;
+    bool fromCarrierCapture = false;
+    Vector3 emergenceOrigin{};
+    Vector3 emergenceOffset{};
+    float emergenceLead = 0.0f;
+    size_t emergenceWisps = 0;
     bool cloudRouteRequested = false;
     bool cloudRouteUnavailable = false;
     bool twoCyclesRequested = false;
@@ -451,7 +456,17 @@ struct KrakenChasePreview::Impl {
             : cloudRoute.IsValid() ? 9.0f * Ease(5.36f, 5.93f, at) : 0.0f;
         const float forward = playerForwardAtStart + 24.0f + separation
             + (ApproachGap(at) - 31.5f) * gapScale + SwimLead(at) + finAdvance + 1.8f * exitTime * exitTime;
-        const auto approach = TransformPoint({ 1.35f * lateral, height, forward }, nominal);
+        const float captureLead = fromCarrierCapture ? emergenceLead * (1.0f - Ease(6.1f, 9.8f, at)) : 0.0f;
+        auto approach = TransformPoint({ 1.35f * lateral, height, forward + captureLead }, nominal);
+        if (fromCarrierCapture) {
+            const float weight = 1.0f - Ease(1.75f, 5.1f, at);
+            approach = LerpPosition(approach, TransformPoint(emergenceOffset, nominal), weight);
+            // 雲を抜けるまでは母艦が沈んだ地点を中心に、ひれの推進を徐々に追撃へつなぐ。
+            approach.y += weight * (height + 15.0f);
+            const auto front = FrameAxis(nominal, 2);
+            const float lead = weight * (4.2f * Ease(.55f, 2.8f, at) + finAdvance);
+            approach = {approach.x + front.x * lead, approach.y + front.y * lead, approach.z + front.z * lead};
+        }
         if (!cloudRoute.IsValid()) return approach;
 
         if (HasTwoCycles()) {
@@ -491,6 +506,14 @@ struct KrakenChasePreview::Impl {
 
     bool CloudOpening(Vector4& centerRadius, Vector4& directionStrength) const {
         if (!active || time >= EndTime()) return false;
+        if (fromCarrierCapture && time < 2.8f) {
+            const float strength = Ease(.15f,.95f,time) * (1.0f - Ease(1.8f,2.8f,time));
+            if (strength > 0.0f) {
+                centerRadius = {emergenceOrigin.x,emergenceOrigin.y - 2.0f,emergenceOrigin.z,5.5f + 4.3f * strength};
+                directionStrength = {0,1,0,strength};
+                return true;
+            }
+        }
         for (const auto& crossing : crossings) {
             if (crossing.entryTime <= 0.0f) continue;
             const float age = time - crossing.entryTime;
@@ -509,6 +532,16 @@ struct KrakenChasePreview::Impl {
     void UpdateCloudWake(float elapsed) {
         if (!cloudWake || elapsed <= 0.0f) return;
         cloudWake->Update(elapsed);
+        if (fromCarrierCapture) {
+            for (; emergenceWisps < 14; ++emergenceWisps) {
+                const float at = .85f + .105f * static_cast<float>(emergenceWisps);
+                if (at > time) break;
+                const auto bodyWorld = SampleBodyPose(at).world;
+                const float azimuth = 2.40f * static_cast<float>(emergenceWisps);
+                const auto p = TransformPoint({2.1f * std::cos(azimuth),2.5f,1.4f * std::sin(azimuth)},bodyWorld);
+                cloudWake->EmitCloudWisp(p, {1.8f * std::cos(azimuth),.55f,1.6f * std::sin(azimuth)}, 4.65f, time-at);
+            }
+        }
         for (auto& crossing : crossings) {
             if (crossing.entryTime <= 0.0f) continue;
             const float start = crossing.entryTime + kCloudWakeDelay;
@@ -551,6 +584,7 @@ struct KrakenChasePreview::Impl {
         const auto nominal = SampleNominalRailFrame(at);
         const auto position = FlightPosition(at, nominal);
         auto orientation = RouteRotation(at);
+        if (fromCarrierCapture) orientation.x -= .82f * (1.0f - Ease(.55f, 2.95f, at));
         const float flank = Ease(4.15f, 5.15f, at) * (1.0f - Ease(6.55f, 7.5f, at));
         orientation.y += kRadians * (14.0f * flank + 10.0f * Ease(kRouteEnd, 10.4f, at));
         if (cloudRoute.IsValid() && at > kCloudTurnStart) {
@@ -595,14 +629,20 @@ struct KrakenChasePreview::Impl {
 KrakenChasePreview::KrakenChasePreview() : impl_(std::make_unique<Impl>()) {}
 KrakenChasePreview::~KrakenChasePreview() = default;
 
+bool KrakenChasePreview::Prepare(ModelCommon& modelCommon, Object3dCommon& objectCommon, Camera& camera) {
+    auto& state = *impl_;
+    if (!state.loadAttempted) state.Load(modelCommon, objectCommon, camera);
+    return state.objectCommon != nullptr;
+}
+
 bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectCommon,
-    Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition, float sideBankTravel) {
+    Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition,
+    float sideBankTravel, const Vector3* carrierEmergence) {
     auto& state = *impl_;
     const auto frame = rail.GetProjectileRailFrame();
     const float railSpeed = rail.GetBaseRailSpeed() * rail.GetExistingRailSpeedScale();
     if (!frame.valid || !frame.gameModeActive || !(railSpeed > 0.0f)) return false;
-    if (!state.loadAttempted) state.Load(modelCommon, objectCommon, camera);
-    if (!state.objectCommon) return false;
+    if (!Prepare(modelCommon, objectCommon, camera)) return false;
 
     // Snapshot the nominal rail path once, including its bends. Subsequent
     // player input, boosts and camera offsets cannot change this trajectory.
@@ -610,10 +650,21 @@ bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectC
         const float distance = frame.railDistance + railSpeed * static_cast<float>(i) / kRailSamplesPerSecond;
         state.nominalRailFrames[i] = rail.SampleSceneryFrame(distance);
     }
-    const auto& basis = state.nominalRailFrames.front().m;
-    state.playerForwardAtStart = (playerPosition.x - basis[3][0]) * basis[2][0]
-        + (playerPosition.y - basis[3][1]) * basis[2][1] + (playerPosition.z - basis[3][2]) * basis[2][2];
+    const auto& basis = state.nominalRailFrames.front();
+    const auto origin = FrameAxis(basis, 3);
+    const auto forward = FrameAxis(basis, 2);
+    state.playerForwardAtStart = Dot(RouteDisplacement(playerPosition, origin), forward);
     state.speed = railSpeed;
+    state.fromCarrierCapture = carrierEmergence != nullptr;
+    state.emergenceWisps = 0;
+    state.emergenceLead = 0.0f;
+    if (carrierEmergence) {
+        state.emergenceOrigin = *carrierEmergence;
+        const auto offset = RouteDisplacement(*carrierEmergence, origin);
+        state.emergenceOffset = {Dot(offset, FrameAxis(basis, 0)), Dot(offset, FrameAxis(basis, 1)) - 15.0f,
+            Dot(offset, forward)};
+        state.emergenceLead = (std::max)(0.0f, state.emergenceOffset.z - state.playerForwardAtStart - 28.0f);
+    }
     state.cloudRoute = state.cloudRouteRequested
         ? FindCloudReturnRoute(camera, rail, frame.railDistance, railSpeed, sideBankTravel)
         : CloudReturnRoute{};
@@ -628,7 +679,7 @@ bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectC
             + kSecondDepartureInterval * std::ceil(nextDeparture / kSecondDepartureInterval);
     }
     state.PrepareCloudCrossings();
-    if (state.cloudRoute.IsValid() && !state.cloudWake) {
+    if ((state.fromCarrierCapture || state.cloudRoute.IsValid()) && !state.cloudWake) {
         state.cloudWake = std::make_unique<LockedWingSmokePass>(
             *objectCommon.GetDxCommon(), *SrvManager::GetInstance(), LockedWingSmokePass::Style::CloudWake);
     }
@@ -651,7 +702,7 @@ void KrakenChasePreview::Update(float deltaTime) {
 void KrakenChasePreview::Draw() const {
     const auto& state = *impl_;
     if (!state.active || state.time >= state.EndTime() || state.opacity <= 0.0f) return;
-    const bool cloudOccludable = state.cloudRoute.IsValid();
+    const bool cloudOccludable = state.fromCarrierCapture || state.cloudRoute.IsValid();
     state.body.Draw(*state.objectCommon, cloudOccludable);
 }
 
@@ -718,3 +769,5 @@ void KrakenChasePreview::DrawImGui() {
 }
 
 bool KrakenChasePreview::IsActive() const { return impl_->active; }
+bool KrakenChasePreview::IsFinished() const { return impl_->active && impl_->time >= impl_->EndTime(); }
+void KrakenChasePreview::Stop() { impl_->active = false; }

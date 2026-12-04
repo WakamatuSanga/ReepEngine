@@ -139,6 +139,7 @@
     <ClCompile Include="engine\Game\Effect\GpuParticleFollowingEffect.cpp" />
     <ClCompile Include="GameSceneDeathPresentation.cpp" />
     <ClCompile Include="engine\Game\Boss\CarrierMidbossController.cpp" />
+    <ClCompile Include="engine\Game\Boss\CarrierCaptureSequence.cpp" />
     <ClCompile Include="engine\Audio\Audio.cpp" />
     <ClCompile Include="engine\Animation\AnimationClip.cpp" />
     <ClCompile Include="engine\Editor\Camera\EditorCameraController.cpp" />
@@ -630,6 +631,7 @@
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenTentacleAttackWholeSlam.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenTentacleMidbossController.h" />
     <ClInclude Include="engine\Game\Boss\CarrierMidbossController.h" />
+    <ClInclude Include="engine\Game\Boss\CarrierCaptureSequence.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenChasePreview.h" />
     <ClInclude Include="engine\Game\KrakenTentacleWeakPointAnchorSnapshot.h" />
     <ClInclude Include="engine\Game\KrakenTentacleFramingSnapshot.h" />

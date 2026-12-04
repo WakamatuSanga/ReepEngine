@@ -123,7 +123,8 @@ private:
     void DrawKrakenTentacleWaveEncounterImGui();
     void ResetKrakenTentacleWaveEncounter();
     bool TryBeginKrakenChaseAfterMidboss();
-    bool StartKrakenChasePreview();
+    bool StartKrakenChasePreview(const Vector3* carrierEmergence = nullptr);
+    void UpdateCarrierCapturePresentation(float deltaTime);
     bool IsKrakenChasePreviewActive() const;
     void UpdateKrakenChasePreview(float deltaTime);
     void DrawKrakenChasePreview() const;
@@ -171,6 +172,9 @@ private:
     std::unique_ptr<KrakenChasePreview> krakenChasePreview_;
     bool krakenChaseAfterMidboss_ = false;
     bool krakenChaseStartRequested_ = false;
+    bool carrierCaptureEntered_ = false;
+    bool carrierEmergenceRequested_ = false;
+    bool krakenChaseFromCarrier_ = false;
     std::unique_ptr<EnemyDefeatEffectController> enemyDefeatEffectController_;
     std::unique_ptr<EnemyManager> enemyManager_;
     std::unique_ptr<CarrierMidbossController> carrierMidboss_;
