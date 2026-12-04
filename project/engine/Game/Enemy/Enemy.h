@@ -103,7 +103,7 @@ public:
     void Revive(int hp);
 #ifdef USE_IMGUI
     void SetDebugHpOne(bool enabled) {
-        if (!isActive_ || isDead_ || state_ == State::Dead || hp_ <= 0) {
+        if (!isActive_ || isDead_ || GetState() == State::Dead || hp_ <= 0) {
             debugOriginalHp_ = 0;
             return;
         }
@@ -119,11 +119,12 @@ public:
 
     bool IsActive() const { return isActive_; }
     bool IsDead() const { return isDead_; }
-    bool CanAttack() const { return state_ == State::Active && isActive_ && !isDead_; }
+    bool CanAttack() const { return GetState() == State::Active && isActive_ && !isDead_; }
     bool CanReceivePlayerBullet() const {
-        return isActive_ && !isDead_ && (state_ == State::Active || (state_ == State::Spawning && enableCollisionDuringSpawn_));
+        const State state = GetState();
+        return isActive_ && !isDead_ && (state == State::Active || (state == State::Spawning && enableCollisionDuringSpawn_));
     }
-    State GetState() const { return state_; }
+    State GetState() const;
     const std::string& GetEnemyId() const { return enemyId_; }
     const std::string& GetEnemyType() const { return enemyType_; }
     const Vector3& GetPosition() const { return position_; }
@@ -136,10 +137,12 @@ public:
     int GetHp() const { return hp_; }
 
 private:
+    class LifecycleState;
+
     void LoadModel();
     void UpdateObjectTransform();
     void UpdateSpawnAnimation(float deltaTime);
-    void BeginAlignToPlayer();
+    void PrepareAlignment();
     void UpdateAlignToPlayer(float deltaTime);
     void ApplySpawnCompleteFacing();
     Vector3 MakeSpawnFacingDownVisualRotation(float spinAngle) const;
@@ -218,5 +221,5 @@ private:
     bool alignAfterSpawn_ = true;
     SpawnSpinAxisMode spawnSpinAxisMode_ = SpawnSpinAxisMode::AroundForward;
     AlignSmoothType alignSmoothType_ = AlignSmoothType::SmoothStep;
-    State state_ = State::Active;
+    const LifecycleState* lifecycle_;
 };

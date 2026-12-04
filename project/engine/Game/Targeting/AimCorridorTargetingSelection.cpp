@@ -6,7 +6,127 @@
 
 #include <algorithm>
 
-void AimCorridorTargetingController::SwitchCandidate(
+class AimCorridorTargetingController::AcquisitionState {
+public:
+    explicit AcquisitionState(AimLockState state) : state_(state) {}
+    virtual ~AcquisitionState() = default;
+
+    AimLockState GetState() const { return state_; }
+    virtual const AcquisitionState& UpdateTracked(AimCorridorTargetingController& controller,
+        const ProjectedTarget& current, float deltaTime) const = 0;
+
+    const AcquisitionState& Search(AimCorridorTargetingController& controller) const {
+        if (const auto* best = controller.FindBestCandidate()) {
+            return controller.SwitchCandidate(*best, "最良候補を選択");
+        }
+        return *this;
+    }
+
+    static const AcquisitionState& For(AimLockState state);
+
+protected:
+    const AcquisitionState* TrySwitchWhileAcquiring(AimCorridorTargetingController& controller,
+        const ProjectedTarget& current, float deltaTime) const {
+        controller.targetHoldElapsed_ += deltaTime;
+        const auto* best = controller.FindBestCandidate();
+        if (best && best->runtimeId != current.runtimeId
+            && controller.targetHoldElapsed_ >= controller.targetHoldTime_
+            && best->score + controller.targetSwitchMargin_ < current.score) {
+            return &controller.SwitchCandidate(*best, "切替余裕値を満たす候補へ変更");
+        }
+        return nullptr;
+    }
+
+private:
+    class None;
+    class Progressing;
+    class Locked;
+    AimLockState state_;
+};
+
+class AimCorridorTargetingController::AcquisitionState::None final : public AcquisitionState {
+public:
+    None() : AcquisitionState(AimLockState::None) {}
+
+    const AcquisitionState& UpdateTracked(AimCorridorTargetingController& controller,
+        const ProjectedTarget& current, float deltaTime) const override {
+        if (const auto* next = TrySwitchWhileAcquiring(controller, current, deltaTime)) return *next;
+        return *this;
+    }
+};
+
+class AimCorridorTargetingController::AcquisitionState::Progressing final : public AcquisitionState {
+public:
+    explicit Progressing(AimLockState state) : AcquisitionState(state) {}
+
+    const AcquisitionState& UpdateTracked(AimCorridorTargetingController& controller,
+        const ProjectedTarget& current, float deltaTime) const override {
+        if (const auto* next = TrySwitchWhileAcquiring(controller, current, deltaTime)) return *next;
+
+        // Candidate becomes Acquiring and consumes this frame's time immediately.
+        controller.lockElapsed_ += deltaTime;
+        controller.lockProgress_ = std::clamp(controller.lockElapsed_ / controller.lockAcquireTime_, 0.0f, 1.0f);
+        if (controller.lockElapsed_ >= controller.lockAcquireTime_) {
+            controller.lockedTargetId_ = current.runtimeId;
+            controller.lockedTargetWorldPosition_ = current.worldPosition;
+            controller.lockedTargetAimPosition_ = current.worldPosition;
+            controller.lockProgress_ = 1.0f;
+            controller.lockedHoldElapsed_ = 0.0f;
+            ++controller.lockCompletedCount_;
+            controller.lastSwitchReason_ = "ロック取得完了";
+            return For(AimLockState::Locked);
+        }
+        return For(AimLockState::Acquiring);
+    }
+};
+
+class AimCorridorTargetingController::AcquisitionState::Locked final : public AcquisitionState {
+public:
+    Locked() : AcquisitionState(AimLockState::Locked) {}
+
+    const AcquisitionState& UpdateTracked(AimCorridorTargetingController& controller,
+        const ProjectedTarget& current, float deltaTime) const override {
+        if (!controller.mouseAimViewport_ && controller.IsTargetHeld(current.runtimeId)) {
+            if (const auto* next = controller.FindBestCandidate()) {
+                return controller.SwitchCandidate(*next, "成立済みロックを保持して次の候補を取得");
+            }
+        }
+        controller.lockedHoldElapsed_ += deltaTime;
+        controller.lockedTargetId_ = current.runtimeId;
+        controller.lockedTargetWorldPosition_ = current.worldPosition;
+        controller.lockedTargetAimPosition_ = current.worldPosition;
+        controller.lockProgress_ = 1.0f;
+        return *this;
+    }
+};
+
+const AimCorridorTargetingController::AcquisitionState&
+AimCorridorTargetingController::AcquisitionState::For(AimLockState state) {
+    static const None none;
+    static const Progressing candidate(AimLockState::Candidate);
+    static const Progressing acquiring(AimLockState::Acquiring);
+    static const Locked locked;
+    switch (state) {
+    case AimLockState::None: return none;
+    case AimLockState::Candidate: return candidate;
+    case AimLockState::Acquiring: return acquiring;
+    case AimLockState::Locked: return locked;
+    }
+    return none;
+}
+
+AimCorridorTargetingController::AimCorridorTargetingController()
+    : acquisitionState_(&AcquisitionState::For(AimLockState::None)) {}
+
+AimCorridorTargetingController::AimLockState AimCorridorTargetingController::GetLockState() const {
+    return acquisitionState_->GetState();
+}
+
+void AimCorridorTargetingController::SetLockState(AimLockState state) {
+    acquisitionState_ = &AcquisitionState::For(state);
+}
+
+const AimCorridorTargetingController::AcquisitionState& AimCorridorTargetingController::SwitchCandidate(
     const ProjectedTarget& target,
     const char* reason) {
     const bool previousWasKraken = currentTargetValid_ &&
@@ -18,14 +138,13 @@ void AimCorridorTargetingController::SwitchCandidate(
         (previousWasKraken || nextIsKraken)) {
         ++krakenCandidateSwitchCount_;
     }
-    if (lockState_ == AimLockState::Acquiring && previousWasKraken) {
+    if (GetLockState() == AimLockState::Acquiring && previousWasKraken) {
         ++krakenAcquireResetCount_;
     }
     candidateTargetId_ = target.runtimeId;
     lockedTargetId_.clear();
     currentTarget_ = target;
     currentTargetValid_ = true;
-    lockState_ = AimLockState::Candidate;
     currentCandidateScore_ = target.score;
     lockElapsed_ = 0.0f;
     lockProgress_ = 0.0f;
@@ -34,14 +153,15 @@ void AimCorridorTargetingController::SwitchCandidate(
     lockedHoldElapsed_ = 0.0f;
     lastSwitchReason_ = reason ? reason : "候補を変更";
     if (!mouseAimViewport_ && nextIsKraken && target.overlapsVisibleRect) {
-        lockState_ = AimLockState::Locked;
         lockedTargetId_ = target.runtimeId;
         lockedTargetWorldPosition_ = target.worldPosition;
         lockedTargetAimPosition_ = target.worldPosition;
         lockProgress_ = 1.0f;
         ++lockCompletedCount_;
         lastSwitchReason_ = "触手への照準重なりで即時ロック";
+        return AcquisitionState::For(AimLockState::Locked);
     }
+    return AcquisitionState::For(AimLockState::Candidate);
 }
 
 void AimCorridorTargetingController::ClearTarget(
@@ -49,18 +169,18 @@ void AimCorridorTargetingController::ClearTarget(
     const char* reason) {
     const bool currentWasKraken = currentTargetValid_ &&
         currentTarget_.targetKind == PlayerLockOnTargetKind::KrakenWeakPoint;
-    if (currentWasKraken && lockState_ == AimLockState::Acquiring &&
+    if (currentWasKraken && GetLockState() == AimLockState::Acquiring &&
         lockElapsed_ > 0.0f) {
         ++krakenAcquireResetCount_;
     }
-    if (currentWasKraken && lockState_ == AimLockState::Locked &&
+    if (currentWasKraken && GetLockState() == AimLockState::Locked &&
         lockedHoldElapsed_ <= 0.1f) {
         ++krakenImmediateUnlockCount_;
     }
     if (currentWasKraken) {
         lastKrakenUnlockReason_ = reason ? reason : "対象を解除";
     }
-    if (countLockBreak && lockState_ == AimLockState::Locked) {
+    if (countLockBreak && GetLockState() == AimLockState::Locked) {
         ++lockBreakCount_;
     }
     candidateTargetId_.clear();
@@ -69,7 +189,7 @@ void AimCorridorTargetingController::ClearTarget(
     currentTargetValid_ = false;
     lockedTargetWorldPosition_ = {};
     lockedTargetAimPosition_ = {};
-    lockState_ = AimLockState::None;
+    SetLockState(AimLockState::None);
     currentCandidateScore_ = 0.0f;
     lockElapsed_ = 0.0f;
     lockProgress_ = 0.0f;
@@ -94,10 +214,11 @@ void AimCorridorTargetingController::UpdateSelection(float scaledDeltaTime) {
         currentTarget_ = *current;
         currentTargetValid_ = true;
         currentCandidateScore_ = current->score;
-        if (lockState_ == AimLockState::Locked) {
+        if (GetLockState() == AimLockState::Locked) {
             lockedTargetWorldPosition_ = current->worldPosition;
             lockedTargetAimPosition_ = current->worldPosition;
         }
+        // 解除猶予中は取得を進めず、制限を超えたフレームで候補を解除する。
         if (!current->overlapsSoftRect) {
             breakGraceElapsed_ += scaledDeltaTime;
             if (breakGraceElapsed_ > lockBreakGraceTime_) {
@@ -112,61 +233,18 @@ void AimCorridorTargetingController::UpdateSelection(float scaledDeltaTime) {
     }
 
     current = FindProjectedTarget(candidateTargetId_);
-    if (!current) {
-        if (const ProjectedTarget* best = FindBestCandidate()) {
-            SwitchCandidate(*best, "最良候補を選択");
-        }
-        return;
-    }
-
-    if (lockState_ == AimLockState::Locked) {
-        if (!mouseAimViewport_ && IsTargetHeld(current->runtimeId)) {
-            if (const ProjectedTarget* next = FindBestCandidate()) {
-                SwitchCandidate(*next, "成立済みロックを保持して次の候補を取得");
-                return;
-            }
-        }
-        lockedHoldElapsed_ += scaledDeltaTime;
-        lockedTargetId_ = current->runtimeId;
-        lockedTargetWorldPosition_ = current->worldPosition;
-        lockedTargetAimPosition_ = current->worldPosition;
-        lockProgress_ = 1.0f;
-        return;
-    }
-
-    targetHoldElapsed_ += scaledDeltaTime;
-    const ProjectedTarget* best = FindBestCandidate();
-    if (best && best->runtimeId != current->runtimeId
-        && targetHoldElapsed_ >= targetHoldTime_
-        && best->score + targetSwitchMargin_ < current->score) {
-        SwitchCandidate(*best, "切替余裕値を満たす候補へ変更");
-        return;
-    }
-
-    if (lockState_ == AimLockState::Candidate) {
-        lockState_ = AimLockState::Acquiring;
-    }
-    if (lockState_ == AimLockState::Acquiring) {
-        lockElapsed_ += scaledDeltaTime;
-        lockProgress_ = std::clamp(lockElapsed_ / lockAcquireTime_, 0.0f, 1.0f);
-        if (lockElapsed_ >= lockAcquireTime_) {
-            lockState_ = AimLockState::Locked;
-            lockedTargetId_ = current->runtimeId;
-            lockedTargetWorldPosition_ = current->worldPosition;
-            lockedTargetAimPosition_ = current->worldPosition;
-            lockProgress_ = 1.0f;
-            lockedHoldElapsed_ = 0.0f;
-            ++lockCompletedCount_;
-            lastSwitchReason_ = "ロック取得完了";
-        }
-    }
+    // 範囲判定後に現在の状態へ委譲し、返された状態を適用する。
+    const auto& next = current
+        ? acquisitionState_->UpdateTracked(*this, *current, scaledDeltaTime)
+        : acquisitionState_->Search(*this);
+    acquisitionState_ = &next;
 }
 
 void AimCorridorTargetingController::PublishVisualState(float unscaledDeltaTime) {
     AimCorridorVisualController::AimReticleVisualState visualState =
         AimCorridorVisualController::AimReticleVisualState::Normal;
     float visualProgress = lockProgress_;
-    AimLockState publishedLockState = lockState_;
+    AimLockState publishedLockState = GetLockState();
     if (debugForcedState_ >= 0) {
         publishedLockState = static_cast<AimLockState>(std::clamp(debugForcedState_, 0, 3));
         if (publishedLockState == AimLockState::Acquiring) {

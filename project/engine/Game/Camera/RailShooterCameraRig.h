@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Engine/math/Matrix4x4.h"
 #include <array>
 #include <cstddef>
@@ -94,7 +94,7 @@ public:
     void StartConfiguredGameplayRail();
     bool IsConfiguredGameplayRailActive() const { return gameplayStartRailActive_; }
     bool HasGameplayRail() const {
-        return IsCameraRigActive() && (mode_ == Mode::Rail || mode_ == Mode::RailFinishedStraight || mode_ == Mode::RailEndStopped);
+        return IsCameraRigActive() && (GetMode() == Mode::Rail || GetMode() == Mode::RailFinishedStraight || GetMode() == Mode::RailEndStopped);
     }
     bool IsCameraRigActive() const;
     RailFlightPoseSnapshot GetRailFlightPoseSnapshot(float lookAheadDistance) const;
@@ -122,6 +122,12 @@ public:
     float GetLastRailAdvance() const;
 
 private:
+    class ModeState;
+    class RailMode;
+
+    Mode GetMode() const;
+    void SetMode(Mode mode);
+
     struct RailCameraPose {
         Vector3 position{ 0.0f, 0.0f, 0.0f };
         Vector3 aheadPosition{ 0.0f, 0.0f, 0.0f };
@@ -135,7 +141,8 @@ private:
     bool FetchSelectedRailInfo();
     void UpdateStraight(float deltaTime);
     void UpdateRail(float deltaTime);
-    void UpdateRailBlend(float deltaTime);
+    bool AdvanceRailPose(float deltaTime);
+    bool UpdateRailBlend(float deltaTime);
     void UpdateRailFinishedStraight(float deltaTime);
     void ApplyInitialCameraFromLevel();
     void ApplyToCamera(float followDeltaTime = 0.0f);
@@ -325,7 +332,7 @@ private:
     float lookAtYOffset_ = -0.4f;
     float playerScreenYOffset_ = -0.2f;
     float compositionLookAhead_ = 10.0f;
-    Mode mode_ = Mode::Disabled;
+    const ModeState* modeState_;
     CameraRailStartMode railStartMode_ = CameraRailStartMode::BlendFromCurrentCameraToRail;
     RailEndBehavior railEndBehavior_ = RailEndBehavior::StopAtEnd;
     ClosestPointFallback closestPointFallback_ = ClosestPointFallback::FromRailStart;

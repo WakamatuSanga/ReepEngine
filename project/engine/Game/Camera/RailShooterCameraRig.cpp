@@ -115,7 +115,134 @@ namespace {
 
 }
 
-RailShooterCameraRig::RailShooterCameraRig() = default;
+// レール終端での次のモードは現在の状態が返し、カメラリグが適用する。
+class RailShooterCameraRig::ModeState {
+public:
+    explicit ModeState(Mode mode) : mode_(mode) {}
+    virtual ~ModeState() = default;
+
+    Mode GetMode() const { return mode_; }
+    virtual const ModeState& Update(RailShooterCameraRig& rig, float deltaTime) const = 0;
+    static const ModeState& For(Mode mode);
+
+private:
+    class Disabled;
+    class Straight;
+    class RailFinishedStraight;
+    class RailEndStopped;
+    Mode mode_;
+};
+
+class RailShooterCameraRig::ModeState::Disabled final : public ModeState {
+public:
+    Disabled() : ModeState(Mode::Disabled) {}
+
+    const ModeState& Update(RailShooterCameraRig& rig, float) const override {
+        rig.currentEvaluationValid_ = false;
+        if (rig.wasCameraRigActive_ && rig.restoreCameraOnDisable_ && !rig.UsesGameplayComposition()) {
+            rig.RestoreDebugHomeCamera();
+        }
+        if (rig.wasCameraRigActive_) {
+            rig.ResetBoostRailSpeedState();
+            rig.ResetRuntimeV2PoseState(false);
+            rig.ClearRuntimeV2ForceTests();
+        }
+        rig.wasCameraRigActive_ = false;
+        if (rig.UsesGameplayComposition()) rig.ApplyToCamera();
+        return *this;
+    }
+};
+
+class RailShooterCameraRig::ModeState::Straight final : public ModeState {
+public:
+    Straight() : ModeState(Mode::Straight) {}
+
+    const ModeState& Update(RailShooterCameraRig& rig, float deltaTime) const override {
+        rig.UpdateStraight(deltaTime);
+        return *this;
+    }
+};
+
+class RailShooterCameraRig::RailMode final : public ModeState {
+public:
+    RailMode() : ModeState(Mode::Rail) {}
+
+    const ModeState& Update(RailShooterCameraRig& rig, float deltaTime) const override {
+        if (!rig.railBlendActive_) return Advance(rig, deltaTime);
+        if (rig.UpdateRailBlend(deltaTime)) return Advance(rig, 0.0f);
+        return *this;
+    }
+
+    static const RailMode& Instance() {
+        static const RailMode rail;
+        return rail;
+    }
+
+    const ModeState& Advance(RailShooterCameraRig& rig, float deltaTime) const {
+        if (!rig.AdvanceRailPose(deltaTime)) return *this;
+
+        if (rig.railEndBehavior_ == RailEndBehavior::RestoreCamera) {
+            rig.enableCameraRig_ = false;
+            rig.lastStartResult_ = "Rail end reached: restored saved camera pose.";
+            rig.RestoreDebugHomeCamera();
+            rig.wasCameraRigActive_ = false;
+            return For(Mode::Disabled);
+        }
+
+        // Publish the rail endpoint before the context applies the next mode.
+        // Straight motion starts on the next update, as it did before.
+        rig.ApplyToCamera();
+        if (rig.railEndBehavior_ == RailEndBehavior::ContinueStraight) {
+            rig.lastStartResult_ = "Rail end reached: continue straight.";
+            return For(Mode::RailFinishedStraight);
+        }
+        rig.lastStartResult_ = "Rail end reached: stopped at end.";
+        return For(Mode::RailEndStopped);
+    }
+};
+
+class RailShooterCameraRig::ModeState::RailFinishedStraight final : public ModeState {
+public:
+    RailFinishedStraight() : ModeState(Mode::RailFinishedStraight) {}
+
+    const ModeState& Update(RailShooterCameraRig& rig, float deltaTime) const override {
+        rig.UpdateRailFinishedStraight(deltaTime);
+        return *this;
+    }
+};
+
+class RailShooterCameraRig::ModeState::RailEndStopped final : public ModeState {
+public:
+    RailEndStopped() : ModeState(Mode::RailEndStopped) {}
+
+    const ModeState& Update(RailShooterCameraRig& rig, float) const override {
+        rig.currentEvaluationValid_ = true;
+        rig.railEndReached_ = true;
+        return *this;
+    }
+};
+
+const RailShooterCameraRig::ModeState& RailShooterCameraRig::ModeState::For(Mode mode) {
+    static const Disabled disabled;
+    static const Straight straight;
+    static const RailFinishedStraight railFinishedStraight;
+    static const RailEndStopped railEndStopped;
+
+    switch (mode) {
+    case Mode::Straight: return straight;
+    case Mode::Rail: return RailMode::Instance();
+    case Mode::RailFinishedStraight: return railFinishedStraight;
+    case Mode::RailEndStopped: return railEndStopped;
+    case Mode::Disabled: return disabled;
+    }
+    return disabled;
+}
+
+RailShooterCameraRig::RailShooterCameraRig() : modeState_(&ModeState::For(Mode::Disabled)) {}
+
+RailShooterCameraRig::Mode RailShooterCameraRig::GetMode() const { return modeState_->GetMode(); }
+
+void RailShooterCameraRig::SetMode(Mode mode) { modeState_ = &ModeState::For(mode); }
 
 RailShooterCameraRig::~RailShooterCameraRig() = default;
 
@@ -171,7 +298,7 @@ void RailShooterCameraRig::Update(float deltaTime) {
     PrepareForPresentation();
     if (gameplayStartRailActive_ && runtimeContextInitialized_ && !gameModeActive_) return;
     if (UsesGameplayComposition() && !gameplayBaseInitialized_) {
-        if (!IsCameraRigActive() || (mode_ == Mode::Rail && !currentEvaluationValid_)) {
+        if (!IsCameraRigActive() || (GetMode() == Mode::Rail && !currentEvaluationValid_)) {
             // Initialize/initial-camera loading already captured the logical
             // basis. The live camera may now contain editor or visual offsets.
             currentPosition_ = AddVector3(currentPosition_, ScaleVector3(currentUp_, -cameraHeightOffset_));
@@ -179,58 +306,28 @@ void RailShooterCameraRig::Update(float deltaTime) {
         gameplayBaseInitialized_ = true;
     }
     if (!IsCameraRigActive()) {
-        currentEvaluationValid_ = false;
-        if (wasCameraRigActive_ && restoreCameraOnDisable_ && !UsesGameplayComposition()) {
-            RestoreDebugHomeCamera();
-        }
-        if (wasCameraRigActive_) {
-            ResetBoostRailSpeedState();
-            ResetRuntimeV2PoseState(false);
-            ClearRuntimeV2ForceTests();
-        }
-        wasCameraRigActive_ = false;
-        if (UsesGameplayComposition()) ApplyToCamera();
+        // Temporarily disabling the rig keeps the selected mode for resume.
+        ModeState::For(Mode::Disabled).Update(*this, 0.0f);
         return;
     }
 
-    if (!wasCameraRigActive_ && mode_ != Mode::Rail && !UsesGameplayComposition()) {
+    if (!wasCameraRigActive_ && GetMode() != Mode::Rail && !UsesGameplayComposition()) {
         SaveDebugHomeCameraIfNeeded();
         CaptureCameraPose();
     }
     wasCameraRigActive_ = true;
 
     const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
-    switch (mode_) {
-    case Mode::Straight:
-        UpdateStraight(safeDeltaTime);
-        break;
-    case Mode::Rail:
-        if (railBlendActive_) {
-            UpdateRailBlend(safeDeltaTime);
-        } else {
-            UpdateRail(safeDeltaTime);
-        }
-        break;
-    case Mode::RailFinishedStraight:
-        UpdateRailFinishedStraight(safeDeltaTime);
-        break;
-    case Mode::RailEndStopped:
-        currentEvaluationValid_ = true;
-        railEndReached_ = true;
-        break;
-    case Mode::Disabled:
-    default:
-        break;
-    }
+    modeState_ = &modeState_->Update(*this, safeDeltaTime);
 
     if (UsesGameplayComposition() ||
-        (IsCameraRigActive() && mode_ != Mode::Rail && mode_ != Mode::Disabled)) {
+        (IsCameraRigActive() && GetMode() != Mode::Rail && GetMode() != Mode::Disabled)) {
         ApplyToCamera();
     }
 }
 
 bool RailShooterCameraRig::IsCameraRigActive() const {
-    return camera_ && enableCameraRig_ && useCameraRig_ && mode_ != Mode::Disabled;
+    return camera_ && enableCameraRig_ && useCameraRig_ && GetMode() != Mode::Disabled;
 }
 
 void RailShooterCameraRig::SyncSelectedRailDefaults() {
@@ -285,17 +382,21 @@ void RailShooterCameraRig::UpdateStraight(float deltaTime) {
 }
 
 void RailShooterCameraRig::UpdateRail(float deltaTime) {
+    modeState_ = &RailMode::Instance().Advance(*this, deltaTime);
+}
+
+bool RailShooterCameraRig::AdvanceRailPose(float deltaTime) {
     if (!FetchSelectedRailInfo()) {
         currentEvaluationValid_ = false;
         lastStartResult_ = "Rail update skipped: selected rail info is unavailable.";
-        return;
+        return false;
     }
     SyncSelectedRailDefaults();
     if (selectedRailTotalLength_ <= kMinRailLength) {
         currentEvaluationValid_ = false;
         autoPlay_ = false;
         lastStartResult_ = "Rail update skipped: invalid selected rail length.";
-        return;
+        return false;
     }
 
     EnsureRuntimeV2Trial();
@@ -314,7 +415,7 @@ void RailShooterCameraRig::UpdateRail(float deltaTime) {
                 currentEvaluationValid_ = false;
                 autoPlay_ = false;
                 lastStartResult_ = "Rail end evaluation invalid; camera was not advanced.";
-                return;
+                return false;
             }
             if (!ApplyRuntimeV2Pose(endEvaluation, deltaTime, false)) {
                 currentPosition_ = endEvaluation.position;
@@ -328,23 +429,7 @@ void RailShooterCameraRig::UpdateRail(float deltaTime) {
             railEndReached_ = true;
             autoPlay_ = false;
             BuildBasis(currentForward_, { 0.0f, 1.0f, 0.0f }, currentRight_, currentUp_);
-            if (railEndBehavior_ == RailEndBehavior::RestoreCamera) {
-                mode_ = Mode::Disabled;
-                enableCameraRig_ = false;
-                lastStartResult_ = "Rail end reached: restored saved camera pose.";
-                RestoreDebugHomeCamera();
-                wasCameraRigActive_ = false;
-            } else {
-                ApplyToCamera();
-                if (railEndBehavior_ == RailEndBehavior::ContinueStraight) {
-                    mode_ = Mode::RailFinishedStraight;
-                    lastStartResult_ = "Rail end reached: continue straight.";
-                } else {
-                    mode_ = Mode::RailEndStopped;
-                    lastStartResult_ = "Rail end reached: stopped at end.";
-                }
-            }
-            return;
+            return true;
         } else if (railDistance_ < 0.0f) {
             railDistance_ = 0.0f;
             autoPlay_ = false;
@@ -362,7 +447,7 @@ void RailShooterCameraRig::UpdateRail(float deltaTime) {
     if (!evaluation.valid) {
         autoPlay_ = false;
         lastStartResult_ = "Rail evaluation invalid; camera was not updated.";
-        return;
+        return false;
     }
 
     if (!ApplyRuntimeV2Pose(evaluation, deltaTime, shouldLoop)) {
@@ -380,22 +465,23 @@ void RailShooterCameraRig::UpdateRail(float deltaTime) {
     }
     currentSegmentIndex_ = evaluation.segmentIndex;
     ApplyToCamera();
+    return false;
 }
 
-void RailShooterCameraRig::UpdateRailBlend(float deltaTime) {
+bool RailShooterCameraRig::UpdateRailBlend(float deltaTime) {
     if (!FetchSelectedRailInfo()) {
         currentEvaluationValid_ = false;
         railBlendActive_ = false;
         lastBlendValid_ = false;
         lastStartResult_ = "Rail blend stopped: selected rail info is unavailable.";
-        return;
+        return false;
     }
     if (selectedRailTotalLength_ <= kMinRailLength) {
         currentEvaluationValid_ = false;
         railBlendActive_ = false;
         lastBlendValid_ = false;
         lastStartResult_ = "Rail blend stopped: invalid selected rail length.";
-        return;
+        return false;
     }
 
     railBlendElapsed_ += (std::max)(0.0f, deltaTime);
@@ -412,11 +498,10 @@ void RailShooterCameraRig::UpdateRailBlend(float deltaTime) {
     currentEvaluationValid_ = true;
     ApplyToCamera();
 
-    if (t >= 1.0f) {
-        railBlendActive_ = false;
-        hasSmoothedForward_ = false;
-        UpdateRail(0.0f);
-    }
+    if (t < 1.0f) return false;
+    railBlendActive_ = false;
+    hasSmoothedForward_ = false;
+    return true;
 }
 
 void RailShooterCameraRig::UpdateRailFinishedStraight(float deltaTime) {
@@ -562,7 +647,7 @@ void RailShooterCameraRig::ResetCameraRigAndRestoreCamera() {
     currentEvaluationValid_ = false;
     railEndReached_ = false;
     autoPlay_ = false;
-    mode_ = Mode::Disabled;
+    SetMode(Mode::Disabled);
     enableCameraRig_ = false;
     previousRailId_.clear();
     previousSelectedRailIndex_ = -1;
@@ -606,7 +691,7 @@ void RailShooterCameraRig::StartRail() {
     railT_ = 0.0f;
     enableCameraRig_ = true;
     useCameraRig_ = true;
-    mode_ = Mode::Rail;
+    SetMode(Mode::Rail);
     hasSmoothedForward_ = false;
     railBlendActive_ = false;
     railBlendElapsed_ = 0.0f;
@@ -616,7 +701,7 @@ void RailShooterCameraRig::StartRail() {
 
 void RailShooterCameraRig::StopRail() {
     InvalidateProjectileRailContinuity();
-    mode_ = Mode::Disabled;
+    SetMode(Mode::Disabled);
     autoPlay_ = false;
     currentEvaluationValid_ = false;
     railEndReached_ = false;

@@ -25,11 +25,11 @@ RailShooterCameraRig::GetProjectileRailFrame() const {
     frame.railIndex = selectedRailIndex_;
     frame.railActive = HasGameplayRail();
     frame.running = frame.railActive && gameModeActive_ && externalEncounterRailSpeedMultiplier_ > 0.0f &&
-        ((mode_ == Mode::Rail && autoPlay_) || mode_ == Mode::RailFinishedStraight);
+        ((GetMode() == Mode::Rail && autoPlay_) || GetMode() == Mode::RailFinishedStraight);
     frame.runtimeV2Active = frame.railActive && runtimeV2PoseValid_ && !forceLegacyForward_;
     frame.gameModeActive = gameModeActive_;
     frame.valid = frame.railActive &&
-        (currentEvaluationValid_ || mode_ == Mode::RailFinishedStraight) &&
+        (currentEvaluationValid_ || GetMode() == Mode::RailFinishedStraight) &&
         IsFinite(frame.position) &&
         IsFinite(frame.right) &&
         IsFinite(frame.up) &&

@@ -82,7 +82,7 @@ void AimCorridorTargetingController::DrawImGui() {
     }
 
     if (ImGui::CollapsingHeader("ロック取得##LockAcquisition", ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::Text("現在のロック状態: %s", GetLockStateName(lockState_));
+        ImGui::Text("現在のロック状態: %s", GetLockStateName(GetLockState()));
         ImGui::DragFloat("ロック取得時間##LockAcquireTime", &lockAcquireTime_, 0.01f, 0.2f, 3.0f, "%.2f 秒");
         ImGui::Text("ロック経過時間: %.3f 秒", lockElapsed_);
         ImGui::ProgressBar(lockProgress_, ImVec2(-1.0f, 0.0f), "ロック進行率");
@@ -146,7 +146,7 @@ void AimCorridorTargetingController::DrawImGui() {
             lockElapsed_ = 0.0f;
             lockProgress_ = 0.0f;
             if (HasCandidate()) {
-                lockState_ = AimLockState::Candidate;
+                SetLockState(AimLockState::Candidate);
             }
         }
         if (ImGui::Button("推奨捕捉設定を適用##ApplyRecommendedCapture")) {

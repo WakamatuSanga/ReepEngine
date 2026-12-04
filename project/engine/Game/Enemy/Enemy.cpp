@@ -156,7 +156,87 @@ namespace {
     }
 }
 
-Enemy::Enemy() = default;
+// 出現から撃破までの更新と遷移は、現在の状態が決める。
+class Enemy::LifecycleState {
+public:
+    virtual ~LifecycleState() = default;
+    virtual State GetState() const = 0;
+    virtual const LifecycleState& Update(Enemy& enemy, float deltaTime) const = 0;
+
+    static const LifecycleState& For(State state);
+
+private:
+    class Spawning;
+    class Aligning;
+    class Active;
+    class Dead;
+};
+
+class Enemy::LifecycleState::Spawning final : public LifecycleState {
+public:
+    State GetState() const override { return State::Spawning; }
+
+    const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
+        enemy.UpdateSpawnAnimation(deltaTime);
+        if (enemy.currentSpawnT_ < 1.0f) return *this;
+
+        enemy.PrepareAlignment();
+        if (!enemy.alignAfterSpawn_ || enemy.alignDuration_ <= 0.0001f) {
+            enemy.ApplySpawnCompleteFacing();
+            return For(State::Active);
+        }
+        return For(State::AligningToPlayer);
+    }
+};
+
+class Enemy::LifecycleState::Aligning final : public LifecycleState {
+public:
+    State GetState() const override { return State::AligningToPlayer; }
+
+    const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
+        enemy.UpdateAlignToPlayer(deltaTime);
+        if (enemy.alignElapsed_ >= enemy.alignDuration_ + enemy.spawnAttackDelay_) {
+            enemy.ApplySpawnCompleteFacing();
+            return For(State::Active);
+        }
+        return *this;
+    }
+};
+
+class Enemy::LifecycleState::Active final : public LifecycleState {
+public:
+    State GetState() const override { return State::Active; }
+
+    const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
+        enemy.position_ = AddVector3(enemy.position_, ScaleVector3(enemy.velocity_, deltaTime));
+        return *this;
+    }
+};
+
+class Enemy::LifecycleState::Dead final : public LifecycleState {
+public:
+    State GetState() const override { return State::Dead; }
+    const LifecycleState& Update(Enemy&, float) const override { return *this; }
+};
+
+const Enemy::LifecycleState& Enemy::LifecycleState::For(State state) {
+    static const Spawning spawning;
+    static const Aligning aligning;
+    static const Active active;
+    static const Dead dead;
+
+    switch (state) {
+    case State::Spawning: return spawning;
+    case State::AligningToPlayer: return aligning;
+    case State::Dead: return dead;
+    case State::Active: return active;
+    }
+    return active;
+}
+
+Enemy::Enemy() : lifecycle_(&LifecycleState::For(State::Active)) {}
+
+Enemy::State Enemy::GetState() const { return lifecycle_->GetState(); }
 
 Enemy::~Enemy() = default;
 
@@ -173,7 +253,7 @@ void Enemy::Initialize(Object3dCommon* object3dCommon, Camera* camera, const std
     defeatRewardClaimed_ = false;
     isActive_ = true;
     isDead_ = false;
-    state_ = State::Active;
+    lifecycle_ = &LifecycleState::For(State::Active);
     hp_ = 10;
     previousMotionPosition_ = position_;
     worldMotionVelocity_ = {};
@@ -200,13 +280,7 @@ void Enemy::Update(float deltaTime) {
     }
 
     const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
-    if (state_ == State::Spawning) {
-        UpdateSpawnAnimation(safeDeltaTime);
-    } else if (state_ == State::AligningToPlayer) {
-        UpdateAlignToPlayer(safeDeltaTime);
-    } else {
-        position_ = AddVector3(position_, ScaleVector3(velocity_, safeDeltaTime));
-    }
+    lifecycle_ = &lifecycle_->Update(*this, safeDeltaTime);
     worldMotionVelocity_ = safeDeltaTime > 0.0f
         ? ScaleVector3(SubtractVector3(position_, previousMotionPosition_), 1.0f / safeDeltaTime)
         : Vector3{};
@@ -233,10 +307,10 @@ void Enemy::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::Text("Enemy ID: %s", enemyId_.c_str());
     ImGui::Text("Enemy Type: %s", enemyType_.c_str());
-    ImGui::Text("State: %s", ToStateLabel(state_));
+    ImGui::Text("State: %s", ToStateLabel(GetState()));
     ImGui::Text("Can Attack: %s", CanAttack() ? "true" : "false");
     ImGui::Text("Can Receive Player Bullet: %s", CanReceivePlayerBullet() ? "true" : "false");
-    ImGui::Text("Aligning To Player: %s", state_ == State::AligningToPlayer ? "true" : "false");
+    ImGui::Text("Aligning To Player: %s", GetState() == State::AligningToPlayer ? "true" : "false");
     ImGui::TextWrapped("Model Path: %s", modelPath_.c_str());
     ImGui::TextWrapped("Resolved Model Path: %s", resolvedModelPath_.empty() ? "(none)" : resolvedModelPath_.c_str());
     ImGui::TextWrapped("Texture Path: %s", texturePath_.empty() ? "(none)" : texturePath_.c_str());
@@ -470,7 +544,7 @@ void Enemy::StartSpawnAnimationFrom(
     position_ = spawnStartPosition_;
     previousMotionPosition_ = position_;
     worldMotionVelocity_ = {};
-    state_ = State::Spawning;
+    lifecycle_ = &LifecycleState::For(State::Spawning);
     isActive_ = true;
     isDead_ = false;
     UpdateObjectTransform();
@@ -524,14 +598,14 @@ void Enemy::Kill() {
 #endif
     isDead_ = true;
     isActive_ = false;
-    state_ = State::Dead;
+    lifecycle_ = &LifecycleState::For(State::Dead);
 }
 
 void Enemy::Revive(int hp) {
     hp_ = (std::max)(1, hp);
     isDead_ = false;
     isActive_ = true;
-    state_ = State::Active;
+    lifecycle_ = &LifecycleState::For(State::Active);
     previousMotionPosition_ = position_;
     worldMotionVelocity_ = {};
 }
@@ -574,7 +648,8 @@ void Enemy::UpdateObjectTransform() {
     }
 
     object_->SetTranslate(position_);
-    if ((state_ == State::Spawning || state_ == State::AligningToPlayer) && spawnFaceDownDuringSpawn_) {
+    const State state = GetState();
+    if ((state == State::Spawning || state == State::AligningToPlayer) && spawnFaceDownDuringSpawn_) {
         visualModelRotation_ = rotation_;
     } else {
         visualModelRotation_ = ComputeFlightVisualRotation(rotation_);
@@ -597,21 +672,15 @@ void Enemy::UpdateSpawnAnimation(float deltaTime) {
     currentSpinWeight_ = 1.0f - SmoothStep(Remap01(currentSpawnT_, spawnSpinFadeStartT_, spawnSpinFadeEndT_));
     spawnSpinAngle_ += spawnSpinSpeedRadians_ * currentSpinWeight_ * deltaTime;
 
-    if (currentSpawnT_ < 1.0f) {
-        if (spawnFaceDownDuringSpawn_) {
-            const Vector3 downRotation = MakeSpawnFacingDownVisualRotation(spawnSpinAngle_);
-            const Vector3 targetRotation = ComputeFlightVisualRotation(ComputePlayerFacingRotation());
-            rotation_ = LerpEulerShortest(downRotation, targetRotation, currentSpawnFacingWeight_);
-            spawnVisualRotation_ = rotation_;
-        }
-        return;
+    if (currentSpawnT_ < 1.0f && spawnFaceDownDuringSpawn_) {
+        const Vector3 downRotation = MakeSpawnFacingDownVisualRotation(spawnSpinAngle_);
+        const Vector3 targetRotation = ComputeFlightVisualRotation(ComputePlayerFacingRotation());
+        rotation_ = LerpEulerShortest(downRotation, targetRotation, currentSpawnFacingWeight_);
+        spawnVisualRotation_ = rotation_;
     }
-
-    position_ = spawnTargetPosition_;
-    BeginAlignToPlayer();
 }
 
-void Enemy::BeginAlignToPlayer() {
+void Enemy::PrepareAlignment() {
     position_ = spawnTargetPosition_;
     activeFinalRotation_ = ComputePlayerFacingRotation();
     finalSpawnRotation_ = activeFinalRotation_;
@@ -619,14 +688,6 @@ void Enemy::BeginAlignToPlayer() {
     alignTargetRotation_ = spawnFaceDownDuringSpawn_ ? ComputeFlightVisualRotation(activeFinalRotation_) : activeFinalRotation_;
     alignElapsed_ = 0.0f;
     currentAlignT_ = 0.0f;
-
-    if (!alignAfterSpawn_ || alignDuration_ <= 0.0001f) {
-        ApplySpawnCompleteFacing();
-        state_ = State::Active;
-        return;
-    }
-
-    state_ = State::AligningToPlayer;
 }
 
 void Enemy::UpdateAlignToPlayer(float deltaTime) {
@@ -636,11 +697,6 @@ void Enemy::UpdateAlignToPlayer(float deltaTime) {
     const float easedT = ApplyAlignCurve(rawT);
     rotation_ = LerpEulerShortest(alignStartRotation_, alignTargetRotation_, easedT);
     position_ = spawnTargetPosition_;
-
-    if (alignElapsed_ >= alignDuration_ + spawnAttackDelay_) {
-        ApplySpawnCompleteFacing();
-        state_ = State::Active;
-    }
 }
 
 void Enemy::ApplySpawnCompleteFacing() {

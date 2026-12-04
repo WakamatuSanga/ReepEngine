@@ -456,6 +456,7 @@
     <ClCompile Include="TitleForegroundPose.cpp" />
     <ClCompile Include="GameScenePresentation.cpp" />
     <ClCompile Include="GameSceneClearPresentation.cpp" />
+    <ClCompile Include="TitleLaunchSequence.cpp" />
     <ClCompile Include="TitleScene.cpp" />
     <ClCompile Include="TitleMissilePresentation.cpp" />
     <ClCompile Include="engine\Graphics\Cloud\CloudSceneryLayout.cpp" />

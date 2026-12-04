@@ -259,7 +259,7 @@ bool RailShooterCameraRig::StartRailByKeyWithSource(
     autoPlay_ = true;
     enableCameraRig_ = true;
     useCameraRig_ = true;
-    mode_ = Mode::Rail;
+    SetMode(Mode::Rail);
     hasSmoothedForward_ = false;
     railBlendActive_ = false;
     railBlendElapsed_ = 0.0f;
@@ -317,7 +317,7 @@ bool RailShooterCameraRig::StartRailByKeyWithSource(
 
 void RailShooterCameraRig::StopAndRestoreCamera() {
     InvalidateProjectileRailContinuity();
-    mode_ = Mode::Disabled;
+    SetMode(Mode::Disabled);
     autoPlay_ = false;
     currentEvaluationValid_ = false;
     railEndReached_ = false;

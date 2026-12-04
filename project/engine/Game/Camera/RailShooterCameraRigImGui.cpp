@@ -185,14 +185,14 @@ void RailShooterCameraRig::DrawImGui() {
     }
     ImGui::TextWrapped("Initial Camera Result: %s", lastInitialCameraResult_.c_str());
 
-    int modeIndex = static_cast<int>(mode_);
+    int modeIndex = static_cast<int>(GetMode());
     const char* modeNames[] = { "Manual / Disabled", "Straight", "Rail", "RailFinishedStraight", "RailEndStopped" };
     if (ImGui::Combo("Mode", &modeIndex, modeNames, IM_ARRAYSIZE(modeNames))) {
-        mode_ = static_cast<Mode>(modeIndex);
-        if (mode_ == Mode::Straight) {
+        SetMode(static_cast<Mode>(modeIndex));
+        if (GetMode() == Mode::Straight) {
             SaveDebugHomeCameraIfNeeded();
             CaptureCameraPose();
-        } else if (mode_ == Mode::Rail) {
+        } else if (GetMode() == Mode::Rail) {
             StartRail();
         }
     }
@@ -301,14 +301,14 @@ void RailShooterCameraRig::DrawImGui() {
         if (ImGui::SliderFloat("Rail Distance", &railDistance_, 0.0f, maxDistance, "%.3f")) {
             railDistance_ = ClampDistance(railDistance_, selectedRailTotalLength_);
             railT_ = NormalizeT(railDistance_, selectedRailTotalLength_);
-            if (mode_ == Mode::Rail && IsCameraRigActive()) {
+            if (GetMode() == Mode::Rail && IsCameraRigActive()) {
                 UpdateRail(0.0f);
             }
         }
         if (ImGui::SliderFloat("Rail T", &railT_, 0.0f, 1.0f, "%.3f")) {
             railT_ = std::clamp(railT_, 0.0f, 1.0f);
             railDistance_ = railT_ * selectedRailTotalLength_;
-            if (mode_ == Mode::Rail && IsCameraRigActive()) {
+            if (GetMode() == Mode::Rail && IsCameraRigActive()) {
                 UpdateRail(0.0f);
             }
         }
@@ -319,8 +319,8 @@ void RailShooterCameraRig::DrawImGui() {
     ImGui::SeparatorText("Camera Rig State");
     ImGui::Text("Active: %s", IsCameraRigActive() ? "true" : "false");
     ImGui::Text("Has Saved Camera Pose: %s", hasSavedCameraPose_ ? "true" : "false");
-    ImGui::Text("Mode: %s", ToModeLabel(mode_));
-    ImGui::Text("Current Mode: %s", ToModeLabel(mode_));
+    ImGui::Text("Mode: %s", ToModeLabel(GetMode()));
+    ImGui::Text("Current Mode: %s", ToModeLabel(GetMode()));
     ImGui::Text("Camera Rail Start Mode: %s", ToStartModeLabel(railStartMode_));
     ImGui::Text("Rail End Behavior: %s", ToRailEndBehaviorLabel(railEndBehavior_));
     ImGui::Text("Closest Failed Fallback: %s", ToClosestFallbackLabel(closestPointFallback_));

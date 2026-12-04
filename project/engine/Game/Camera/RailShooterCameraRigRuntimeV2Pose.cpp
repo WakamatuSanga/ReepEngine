@@ -245,7 +245,7 @@ void RailShooterCameraRig::ForceResyncRuntimeV2Pose() {
     InvalidateProjectileRailContinuity();
     hasPreviousRailForward_ = false;
     hasSmoothedForward_ = false;
-    if (mode_ == Mode::Rail && IsCameraRigActive()) UpdateRail(0.0f);
+    if (GetMode() == Mode::Rail && IsCameraRigActive()) UpdateRail(0.0f);
 }
 
 float RailShooterCameraRig::GetActiveRailTotalLength() const {

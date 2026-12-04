@@ -745,6 +745,9 @@
     <ClCompile Include="TitleForegroundPose.cpp" />
     <ClCompile Include="GameScenePresentation.cpp" />
     <ClCompile Include="GameSceneClearPresentation.cpp" />
+    <ClCompile Include="TitleLaunchSequence.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="TitleScene.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>

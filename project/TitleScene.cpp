@@ -1,4 +1,4 @@
-﻿#include "TitleScene.h"
+#include "TitleScene.h"
 #include "SceneManager.h"
 #include "GameScene.h" 
 #include "MyGame.h"    
@@ -139,7 +139,7 @@ void TitleScene::Finalize() {
 }
 
 void TitleScene::UpdateDisplay(float deltaTime) {
-    const auto previousPhase = sequence_.phase;
+    const auto previousPhase = sequence_.GetPhase();
     sequence_.Update(deltaTime);
     if (!camera_) return;
     auto* dxCommon = MyGame::GetInstance()->GetDxCommon();
@@ -147,8 +147,8 @@ void TitleScene::UpdateDisplay(float deltaTime) {
     if (height != 0) {
         camera_->SetAspectRatio(static_cast<float>(dxCommon->GetRenderTextureWidth()) / height);
     }
-    if (sequence_.phase == TitleLaunchSequence::Phase::Idle ||
-        sequence_.phase == TitleLaunchSequence::Phase::Align || previousPhase == TitleLaunchSequence::Phase::Align) {
+    if (sequence_.GetPhase() == TitleLaunchSequence::Phase::Idle ||
+        sequence_.GetPhase() == TitleLaunchSequence::Phase::Align || previousPhase == TitleLaunchSequence::Phase::Align) {
         // Arc around the stationary aircraft; flatten and center the view before flight.
         const auto orbit = TitleWaitingAircraft::MakeOrbitCamera(aircraftStart_.translate,
             sequence_.yaw, camera_->GetAspectRatio(), kCameraFov, kAircraftScale, sequence_.GetAlignmentProgress());
@@ -174,13 +174,13 @@ void TitleScene::UpdateDisplay(float deltaTime) {
         model_->SetMaterialOpacity(1.0f);
         aircraft_->Update();
         if (exhaust_) exhaust_->UpdateDisplay(deltaTime, aircraft_->GetTransform(), kGameplayModelScale,
-            sequence_.phase == TitleLaunchSequence::Phase::Fly || sequence_.phase == TitleLaunchSequence::Phase::Cover
+            sequence_.GetPhase() == TitleLaunchSequence::Phase::Fly || sequence_.GetPhase() == TitleLaunchSequence::Phase::Cover
                 ? 1.0f : 0.0f, 1.0f, true);
     }
     if (foreground_) foreground_->Update(deltaTime, aircraftStart_);
     if (sortieEffects_) sortieEffects_->Update(deltaTime,
         aircraft_ ? &aircraft_->GetTransform() : nullptr,
-        sequence_.phase == TitleLaunchSequence::Phase::Fly, aircraftVisibility_, sequence_.GetFlightProgress());
+        sequence_.GetPhase() == TitleLaunchSequence::Phase::Fly, aircraftVisibility_, sequence_.GetFlightProgress());
 }
 void TitleScene::StartLaunch(bool particleContest) {
     if (!CanStartLaunch()) return;
@@ -199,9 +199,9 @@ void TitleScene::Update() {
 #endif
     if (startClicked) StartLaunch();
     const float deltaTime = FrameTimer::GetInstance().GetGameplayDeltaTime();
-    if (logo_) logo_->Update(deltaTime, sequence_.phase != TitleLaunchSequence::Phase::Idle);
+    if (logo_) logo_->Update(deltaTime, sequence_.GetPhase() != TitleLaunchSequence::Phase::Idle);
     UpdateDisplay(deltaTime);
-    if (sequence_.phase == TitleLaunchSequence::Phase::Cover && !transitionRequested_) {
+    if (sequence_.GetPhase() == TitleLaunchSequence::Phase::Cover && !transitionRequested_) {
         transitionRequested_ = true;
         SceneManager::GetInstance()->ChangeSceneWithTitleClouds(std::make_unique<GameScene>(particleContestLaunch_));
     }
