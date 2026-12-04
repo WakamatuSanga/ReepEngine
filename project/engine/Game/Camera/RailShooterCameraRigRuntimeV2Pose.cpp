@@ -17,6 +17,7 @@ namespace {
 constexpr float kMinimumVectorLengthSquared = 0.0000001f;
 constexpr float kMinimumRailLength = 0.0001f;
 constexpr float kRadiansToDegrees = 180.0f / 3.14159265358979323846f;
+constexpr float kGameplayReferenceCameraDistance = 3.30f;
 
 Vector3 Add(const Vector3& a, const Vector3& b) {
     return { a.x + b.x, a.y + b.y, a.z + b.z };
@@ -244,7 +245,7 @@ void RailShooterCameraRig::ForceResyncRuntimeV2Pose() {
     InvalidateProjectileRailContinuity();
     hasPreviousRailForward_ = false;
     hasSmoothedForward_ = false;
-    if (mode_ == Mode::Rail && IsCameraRigActive()) UpdateRail(0.0f);
+    if (GetMode() == Mode::Rail && IsCameraRigActive()) UpdateRail(0.0f);
 }
 
 float RailShooterCameraRig::GetActiveRailTotalLength() const {
@@ -369,11 +370,16 @@ bool RailShooterCameraRig::BuildGameplayVisualPose([[maybe_unused]] float follow
     const float aspect = (std::max)(0.1f, camera_->GetAspectRatio());
     const float distanceScale = (std::max)(1.0f, (16.0f / 9.0f) / aspect);
     const auto& tuning = FlightTuning::Get();
+    const float referenceHeight = gameplayCameraHeight_ * distanceScale;
     const float distance = tuning.cameraDistance * distanceScale;
-    const float height = gameplayCameraHeight_ * distanceScale;
+    // 距離と高さを同じ比率で変え、近接時も自機が画面下側の同じ位置に映るようにする。
+    const float height = referenceHeight * (tuning.cameraDistance / kGameplayReferenceCameraDistance);
     const Vector3 basePosition = Add(Add(anchor, Scale(currentForward_, -distance)), Scale(currentUp_, height));
+    // 敵ウェーブなどの配置基準を保持し、カメラ調整による位置ずれを防ぐ。
+    const Vector3 referencePosition = Add(Add(anchor, Scale(currentForward_,
+        -kGameplayReferenceCameraDistance * distanceScale)), Scale(currentUp_, referenceHeight));
     gameplayReferenceFrame_ = MatrixMath::MakeIdentity4x4();
-    const Vector3 axes[] = { currentRight_, currentUp_, currentForward_, basePosition };
+    const Vector3 axes[] = { currentRight_, currentUp_, currentForward_, referencePosition };
     for (int row = 0; row < 4; ++row) {
         gameplayReferenceFrame_.m[row][0] = axes[row].x;
         gameplayReferenceFrame_.m[row][1] = axes[row].y;

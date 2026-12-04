@@ -156,6 +156,7 @@ void VolumetricCloudPass::CompositeCloudBuffer()
     commandList->SetGraphicsRootDescriptorTable(0, cloudColorSRVGPU_);
     commandList->SetGraphicsRootDescriptorTable(1, dxCommon_->GetDepthTextureSRVGPUHandle());
     commandList->SetGraphicsRootConstantBufferView(2, compositeConstantBuffer_->GetGPUVirtualAddress());
+    commandList->SetGraphicsRootDescriptorTable(3, dxCommon_->GetSceneStencilSRV());
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     commandList->DrawInstanced(3, 1, 0, 0);
     EndGpuMeasurement(gpuToken);

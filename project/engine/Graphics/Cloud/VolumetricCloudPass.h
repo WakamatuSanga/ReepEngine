@@ -50,6 +50,7 @@ public:
     // Synchronize shared scenery before the skybox and the existing cloud pass.
     void PrepareSceneryFlow(const Camera*,const CloudVolume*);
     const Vector3& GetSceneryFlowOffset() const {return accumulatedFlowOffset_;}
+    float GetSideBankTravel() const { return sideBankTravel_; }
     void Render(const Camera* camera, const CloudVolume* cloudVolume, const ProjectedBounds& projectedBounds);
     void DrawImGui();
     // The scene only asks whether diagnostic presentation owns this update.
@@ -67,9 +68,13 @@ public:
     void SetForceMode(ForceMode mode) { settings_.forceMode_ = mode; }
     ForceMode GetForceMode() const { return settings_.forceMode_; }
     void SetExternalFlowMultiplier(float multiplier);
-    void SetFlowReferenceRig(const RailShooterCameraRig* rig) { flowReferenceRig_ = rig; }
+    void SetFlowReferenceRig(const RailShooterCameraRig* rig) {
+        if (flowReferenceRig_ != rig) sideBankTravel_ = 0.0f;
+        flowReferenceRig_ = rig;
+    }
     void SetExternalBoostExtraFlowSpeed(float extraSpeed);
     void SetInfluenceFields(const Vector4* centersAndRadius, const Vector4* params, uint32_t count);
+    void SetTransientCloudOpening(const Vector4& centerRadius, const Vector4& directionStrength);
     void SetCloudInfluenceEnabled(bool enabled);
     void SetCameraForwardTunnelSettings(bool enabled, float length, float radius, float clearStrength);
     void ApplyGameModePerformancePreset();
@@ -149,6 +154,8 @@ private:
         Vector4 accumulatedLayerFlowOffsets; // far x/z, sea x/z
         Vector4 comparisonShadow{},comparisonHighlight{},comparisonSun{},comparisonSunColor{},targetComposition{},seaRefinement{},seaContour{},depthControl{},depthStyle{},depthSea{};
         std::array<Vector4,16> bankCenters{},bankRadii{};
+        Vector4 openingCenterRadius{};
+        Vector4 openingDirectionStrength{};
     };
 
     struct CloudCompositeConstants {
@@ -233,6 +240,8 @@ private:
     uint32_t cloudBufferWidth_ = 0;
     uint32_t cloudBufferHeight_ = 0;
     CloudPassConstants* constantData_ = nullptr;
+    Vector4 openingCenterRadius_{};
+    Vector4 openingDirectionStrength_{};
     CloudCompositeConstants* compositeConstantData_ = nullptr;
     bool diagnosticDisableCloudComposite_ = false;
     bool diagnosticDisableDepthAwareUpsample_ = false;
@@ -248,6 +257,7 @@ private:
     float cloudFlowPhase_ = 0.0f;
     const RailShooterCameraRig* flowReferenceRig_ = nullptr;
     Vector3 accumulatedFlowOffset_{};
+    float sideBankTravel_ = 0.0f;
     Vector4 accumulatedLayerFlowOffsets_{};
     float previousCloudElapsedTime_ = 0.0f;
     float previousCloudFlowPhase_ = 0.0f;

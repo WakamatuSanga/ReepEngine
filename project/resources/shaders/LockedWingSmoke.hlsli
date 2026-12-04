@@ -7,8 +7,11 @@ struct SmokeConstants
     uint tileColumns;
     float density;
     float nearPlane;
-    float padding;
+    uint appearance;
 };
+
+static const uint kHeavySmokeAppearance = 1u;
+static const uint kFlameAppearance = 2u;
 
 ConstantBuffer<SmokeConstants> gSmoke : register(b0);
 Texture2D<float> gDepth : register(t0);

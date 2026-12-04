@@ -242,7 +242,7 @@ Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, Vector3 position) 
 }
 
 Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, Vector3 position, const Vector3& forward,
-    int hitPoints, bool faceTravelDirection) {
+    int hitPoints, bool faceTravelDirection, bool animateSpawn) {
     if (!object3dCommon_ || !camera_) {
         return nullptr;
     }
@@ -277,12 +277,16 @@ Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, Vector3 position, 
     } else {
         enemy->SetForward(forward);
     }
-    enemy->StartSpawnAnimationFrom(
-        BuildSpawnStartPosition(position),
-        position,
-        spawnDuration_,
-        spawnSpinSpeedDegrees_,
-        spawnAttackDelay_);
+    if (animateSpawn) {
+        enemy->StartSpawnAnimationFrom(
+            BuildSpawnStartPosition(position),
+            position,
+            spawnDuration_,
+            spawnSpinSpeedDegrees_,
+            spawnAttackDelay_);
+    } else {
+        enemy->SetPosition(position);
+    }
     Enemy* enemyPtr = enemy.get();
 #ifdef USE_IMGUI
     enemy->SetDebugHpOne(debugHpOneEnabled_);

@@ -2,7 +2,11 @@
 
 #include "Engine/Animation/Skeleton.h"
 #include "Engine/Core/DirectXCommon.h"
+#include "Engine/Core/SrvManager.h"
 #include "Engine/Game/Camera/RailShooterCameraRig.h"
+#include "Engine/Graphics/Appearance/RenderStyleComparison.h"
+#include "Engine/Graphics/Cloud/CloudSceneryLayout.h"
+#include "Engine/Graphics/Effect/LockedWingSmokePass.h"
 #include "Engine/Graphics/Model/GltfSkeletonLoader.h"
 #include "Engine/Graphics/Model/GltfSkinnedModel.h"
 #include "Engine/Graphics/Object3d/Object3d.h"
@@ -13,7 +17,6 @@
 #include <cmath>
 #include <numbers>
 #include <string>
-#include <vector>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -25,23 +28,151 @@ constexpr int kExitEnd = 13;
 constexpr int kRailSamplesPerSecond = 8;
 constexpr float kGlide = 6.25f;
 constexpr float kModelScale = 0.82f;
+constexpr float kRefinedModelScale = 0.68f;
 constexpr float kRadians = std::numbers::pi_v<float> / 180.0f;
-constexpr const char* kHeadPath = "resources/final_boss/kraken_final_head.gltf";
-constexpr std::array kTentaclePaths{
-    "resources/midboss/parts/kraken_tentacle_variant_01.gltf",
-    "resources/midboss/parts/kraken_tentacle_variant_02.gltf",
-    "resources/midboss/parts/kraken_tentacle_variant_03.gltf",
-    "resources/midboss/parts/kraken_tentacle_variant_04.gltf",
-};
+constexpr float kTau = 2.0f * std::numbers::pi_v<float>;
+constexpr float kParallelSwimStart = 5.30f;
+constexpr float kSecondDepartureInterval = 1.84f;
+constexpr float kFinCruiseSpeed = 4.60f;
+constexpr float kChaseLeadGain = 33.6f;
+constexpr float kCloudTurnStart = 6.55f;
+constexpr float kNominalCloudEntry = 9.60f;
+constexpr float kCloudExitDuration = 6.40f;
+constexpr int kRailSampleEnd = 37;
+constexpr float kDiveRejoin = 3.10f;
+constexpr float kNextParallel = 8.35f;
+constexpr float kSecondEntrySpacing = 13.15f;
+constexpr float kFinalParallelDuration = 1.75f;
+constexpr float kExtendedTentacleLength = 1.45f;
+constexpr const char* kSquidPath = "resources/final_boss/kraken_chase_squid.gltf";
+constexpr size_t kFinRows = 37;
+constexpr size_t kArmCount = 8;
+constexpr size_t kArmSegments = 72;
+constexpr float kOpeningLead = 0.53f;
+constexpr float kCloudWakeDelay = 2.02f;
+constexpr float kWispInterval = 1.0f / 15.0f;
+constexpr size_t kWakeWispCount = 9;
 
 float Ease(float from, float to, float time) {
     const float u = std::clamp((time - from) / (to - from), 0.0f, 1.0f);
     return u * u * (3.0f - 2.0f * u);
 }
 
-// Integrated speed reduction from the supplied route. The relative gap
-// closes by 15.5 units, holds steady, then opens by 8 units.
-float ForwardGap(float time) {
+Vector3 FrameAxis(const Matrix4x4& frame, int axis) {
+    return { frame.m[axis][0], frame.m[axis][1], frame.m[axis][2] };
+}
+
+Vector3 RouteDisplacement(const Vector3& a, const Vector3& b) {
+    return { a.x - b.x, a.y - b.y, a.z - b.z };
+}
+
+Vector3 LerpPosition(const Vector3& from, const Vector3& to, float weight) {
+    return { std::lerp(from.x, to.x, weight), std::lerp(from.y, to.y, weight),
+        std::lerp(from.z, to.z, weight) };
+}
+
+float Dot(const Vector3& a, const Vector3& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+Vector3 TransformPoint(const Vector3& p, const Matrix4x4& frame) {
+    return {
+        frame.m[3][0] + p.x * frame.m[0][0] + p.y * frame.m[1][0] + p.z * frame.m[2][0],
+        frame.m[3][1] + p.x * frame.m[0][1] + p.y * frame.m[1][1] + p.z * frame.m[2][1],
+        frame.m[3][2] + p.x * frame.m[0][2] + p.y * frame.m[1][2] + p.z * frame.m[2][2],
+    };
+}
+
+struct CloudReturnRoute {
+    Matrix4x4 bankFrame{};
+    Vector3 radius{};
+    float entryTime = 0.0f;
+    float side = -1.0f;
+
+    bool IsValid() const { return entryTime > 0.0f; }
+
+    Vector3 Position(float time, float railSpeed, float finAdvance) const {
+        const float sinceEntry = time - entryTime;
+        const float emerge = Ease(1.0f, 2.85f, sinceEntry);
+        const float exit = Ease(4.25f, 7.2f, sinceEntry);
+        const float lateral = radius.x * (0.03f + 1.03f * emerge) - 92.0f * exit;
+        const float height = radius.y * (0.28f + 0.38f * emerge - 0.12f * Ease(3.5f, 4.6f, sinceEntry));
+        return TransformPoint({ lateral, height, railSpeed * sinceEntry + 0.05f * radius.z + finAdvance }, bankFrame);
+    }
+
+    Vector3 DivePosition(float time, float railSpeed, float strokeAdvance) const {
+        const float elapsed = time - entryTime;
+        const float rise = Ease(0.90f, 3.10f, elapsed);
+        const float inward = -side * radius.x * (0.06f + 1.29f * rise);
+        const float height = radius.y * (0.22f - 0.30f * Ease(-1.25f, 0.65f, elapsed)
+            + 0.81f * rise - 0.12f * Ease(3.2f, 5.0f, elapsed));
+        return TransformPoint({ inward, height, railSpeed * elapsed + 0.05f * radius.z + strokeAdvance }, bankFrame);
+    }
+};
+
+CloudReturnRoute FindCloudReturnRoute(const Camera& camera, const RailShooterCameraRig& rail,
+    float railDistance, float railSpeed, float sideBankTravel, float nominalEntry = kNominalCloudEntry, size_t lane = 0) {
+    const auto& settings = RenderStyleComparison::GetCloudSettings();
+    if (!rail.IsCameraRigActive() || !RenderStyleComparison::IsTargetBackground()
+        || RenderStyleComparison::GetSettings().presentation.stage < 3
+        || !settings.depthLayout || !settings.volumetricBanks || !settings.enableCumulus) return {};
+
+    const float lookAhead = railSpeed * (std::max)(0.0f, nominalEntry - kNominalCloudEntry);
+    // 追撃開始時の実際の雲の配置から、突入先を選ぶ。
+    const auto layout = CloudSceneryLayout::Build(&camera, &rail, settings, {}, lookAhead, sideBankTravel);
+    const float entryRailDistance = railDistance + railSpeed * nominalEntry;
+    const auto entryFrame = rail.SampleSceneryFrame(entryRailDistance);
+    const auto origin = FrameAxis(entryFrame, 3);
+    const auto forward = FrameAxis(entryFrame, 2);
+    const auto right = FrameAxis(entryFrame, 0);
+    constexpr float targetGap = 63.0f;
+    float bestError = 35.0f;
+    CloudReturnRoute route;
+    // The layout stores a left and a right bank at each rail station.
+    const float side = lane == 0 ? -1.0f : 1.0f;
+    for (size_t i = lane; i < layout.centers.size(); i += 2) {
+        const auto& center = layout.centers[i];
+        const auto& radius = layout.radii[i];
+        const Vector3 bankPosition{ center.x, center.y, center.z };
+        const auto offset = RouteDisplacement(bankPosition, origin);
+        const float gap = Dot(offset, forward);
+        const float error = std::abs(gap - targetGap);
+        if (radius.w <= 0.25f || side * Dot(offset, right) <= 11.0f || error >= bestError) continue;
+
+        bestError = error;
+        route.bankFrame = rail.SampleSceneryFrame(entryRailDistance + gap);
+        route.bankFrame.m[3][0] = center.x;
+        route.bankFrame.m[3][1] = center.y;
+        route.bankFrame.m[3][2] = center.z;
+        route.radius = { radius.x, radius.y, radius.z };
+        route.entryTime = nominalEntry + std::clamp((gap - targetGap) / railSpeed, -1.0f, 1.1f);
+        route.side = side;
+    }
+    return route;
+}
+
+float FinPhase(float time) {
+    return kTau * (1.14f * time + 0.018f * std::sin(1.35f * time));
+}
+
+float FinThrustOffset(float time) {
+    // Forward speed peaks during the downstroke of the fins.
+    return 0.48f * (std::cos(-2.62f) - std::cos(FinPhase(time) - 2.62f));
+}
+
+float SwimLead(float time) {
+    // Integrate a short symmetric speed ramp, then cruise at the preview's rate.
+    constexpr float rampTime = 0.45f;
+    const auto distance = [](float elapsed) {
+        const float u = std::clamp(elapsed / rampTime, 0.0f, 1.0f);
+        return rampTime * u * u * u * (1.0f - 0.5f * u) + (std::max)(0.0f, elapsed - rampTime);
+    };
+    const float elapsed = time - kParallelSwimStart;
+    return kFinCruiseSpeed * (distance(elapsed) - distance(elapsed - kChaseLeadGain / kFinCruiseSpeed));
+}
+
+// Integrated speed reduction while the player closes the approach gap by 15.5 units.
+float ApproachGap(float time) {
     constexpr float start = 2.28f, end = 5.30f;
     constexpr float maxSlowdown = 6.10f, totalLoss = 15.5f;
     constexpr float closeTime = end - start;
@@ -52,7 +183,7 @@ float ForwardGap(float time) {
         return maxSlowdown * rampTime * u * u * u * (1.0f - 0.5f * u);
     };
     if (time <= start) return 47.0f;
-    if (time >= end) return 31.5f + 8.0f * Ease(6.55f, 8.37f, time);
+    if (time >= end) return 31.5f;
     const float u = time - start;
     const float loss = u <= 0.5f * closeTime ? integral(u) : totalLoss - integral(closeTime - u);
     return 47.0f - loss;
@@ -66,14 +197,14 @@ Vector3 RouteRotation(float time) {
     return { -pitch * kRadians, -yaw * kRadians, roll * kRadians };
 }
 
-void ApplyWorldTransform(Object3d& object, const Matrix4x4& world) {
+void ApplyWorldTransform(Object3d& object, const Matrix4x4& world, float scale) {
     Matrix4x4 rotation = MatrixMath::MakeIdentity4x4();
     for (int row = 0; row < 3; ++row) {
         for (int column = 0; column < 3; ++column) {
-            rotation.m[row][column] = world.m[row][column] / kModelScale;
+            rotation.m[row][column] = world.m[row][column] / scale;
         }
     }
-    object.SetScale({ kModelScale, kModelScale, kModelScale });
+    object.SetScale({ scale, scale, scale });
     object.SetRotate(MatrixMath::ExtractEulerXYZ(rotation));
     object.SetTranslate({ world.m[3][0], world.m[3][1], world.m[3][2] });
     object.Update();
@@ -100,45 +231,121 @@ struct SkinnedPart {
         return true;
     }
 
-    void Draw(Object3dCommon& common) const {
+    void Draw(Object3dCommon& common, bool cloudOccludable) const {
         model->DispatchComputeSkinning(common.GetDxCommon()->GetCommandList());
-        common.CommonDrawSetting();
+        if (cloudOccludable) common.CommonDrawCloudOccludableSetting();
+        else common.CommonDrawSetting();
         object->Draw();
     }
 };
 
-struct Tentacle {
-    SkinnedPart part;
-    size_t socketIndex{};
-    Matrix4x4 meshToSocket{};
-    std::vector<Vector3> bindRotations;
+struct SquidSwimRig {
+    struct PoseJoint {
+        size_t index{};
+        Matrix4x4 bind{};
+    };
 
-    void Swim(float time, float phaseOffset) {
-        const float stroke = 0.055f + 0.08f * Ease(6.4f, 7.7f, time);
-        const auto& joints = part.skeleton->GetJoints();
-        // The chain root stays in its bind pose. Each successive joint
-        // samples an older stroke and turn, so the tips trail the body.
-        for (size_t joint = 1; joint < joints.size(); ++joint) {
-            const float along = static_cast<float>(joint) / static_cast<float>(joints.size() - 1);
-            const float delayedTime = (std::max)(0.0f, time - 0.6f * along);
-            const float phase = delayedTime * 4.1f + phaseOffset;
-            const float turnLag = RouteRotation(delayedTime).y - RouteRotation(time).y;
-            const auto& bind = bindRotations[joint];
-            part.skeleton->SetJointLocalRotation(joint, {
-                bind.x + along * (stroke * std::sin(phase) - 0.11f * (1.0f - Ease(0.4f, 2.2f, delayedTime))),
-                bind.y + along * 0.02f * std::sin(phase + 1.0f),
-                bind.z + along * (stroke * 0.55f * std::cos(phase) + turnLag * 0.28f),
-            });
+    struct Arm {
+        std::array<PoseJoint, kArmSegments + 1> joints;
+        float sectionLength{};
+    };
+
+    std::array<std::array<PoseJoint, kFinRows>, 2> fins;
+    std::array<Arm, kArmCount> arms;
+
+    bool Bind(const Skeleton& skeleton) {
+        const auto find = [&](const std::string& name, PoseJoint& joint) {
+            const int index = skeleton.FindJointIndex(name);
+            if (index < 0) return false;
+            joint.index = static_cast<size_t>(index);
+            joint.bind = skeleton.GetJoints()[joint.index].skeletonSpaceMatrix;
+            return true;
+        };
+        for (size_t side = 0; side < fins.size(); ++side) {
+            const std::string prefix = side == 0 ? "Fin_L_" : "Fin_R_";
+            for (size_t row = 0; row < kFinRows; ++row) {
+                if (!find(prefix + std::to_string(row), fins[side][row])) return false;
+            }
         }
-        part.skeleton->UpdateWorldTransforms();
-        part.model->UpdateSkinning();
+        for (size_t arm = 0; arm < arms.size(); ++arm) {
+            const std::string prefix = "Arm_" + std::to_string(arm) + "_";
+            auto& armRig = arms[arm];
+            for (size_t segment = 0; segment < armRig.joints.size(); ++segment) {
+                if (!find(prefix + std::to_string(segment), armRig.joints[segment])) return false;
+            }
+            const auto& first = armRig.joints.front().bind;
+            const auto& last = armRig.joints.back().bind;
+            const float length = Dot(RouteDisplacement(FrameAxis(last, 3), FrameAxis(first, 3)), FrameAxis(first, 2));
+            if (!std::isfinite(length) || length <= 0.0f) return false;
+            armRig.sectionLength = length / static_cast<float>(kArmSegments);
+        }
+        return true;
+    }
+
+    void Apply(Skeleton& skeleton, float time, float tentacleLength) const {
+        const float phase = FinPhase(time);
+        for (size_t side = 0; side < fins.size(); ++side) {
+            const float sign = side == 0 ? -1.0f : 1.0f;
+            for (size_t row = 0; row < kFinRows; ++row) {
+                const auto& joint = fins[side][row];
+                const float axial = static_cast<float>(row) / static_cast<float>(kFinRows - 1);
+                const float wave = phase - 2.60f * (1.0f - axial);
+                const float pitch = 0.77f * std::sin(wave + sign * 0.11f)
+                    * (0.83f + 0.17f * std::sin(std::numbers::pi_v<float> * axial));
+                Matrix4x4 bend = MatrixMath::MakeRotateY(sign * pitch);
+                // Match the preview's small sweep along the mantle as the fin bends.
+                bend.m[0][1] = sign * 0.13f * std::sin(wave - 0.7f);
+                skeleton.SetJointSkeletonSpaceMatrix(joint.index, MatrixMath::Multipty(bend, joint.bind));
+            }
+        }
+        for (size_t arm = 0; arm < arms.size(); ++arm) {
+            ApplyArm(skeleton, arms[arm], kTau * 0.61f * time + 2.40f * static_cast<float>(arm), tentacleLength);
+        }
+    }
+
+private:
+    static Vector3 Unit(const Vector3& v) {
+        const float inverseLength = 1.0f / std::sqrt(Dot(v, v));
+        return { v.x * inverseLength, v.y * inverseLength, v.z * inverseLength };
+    }
+
+    static void ApplyArm(Skeleton& skeleton, const Arm& arm, float phase, float lengthScale) {
+        const float step = arm.sectionLength * lengthScale;
+        Vector3 previousTangent{ 0.0f, 0.0f, 1.0f };
+        Vector3 arc{};
+        for (size_t segment = 0; segment < arm.joints.size(); ++segment) {
+            const auto& joint = arm.joints[segment];
+            const float along = static_cast<float>(segment) / static_cast<float>(kArmSegments);
+            const float distance = static_cast<float>(segment) * arm.sectionLength;
+            const float influence = Ease(0.0f, 0.42f, distance) * (0.84f + 0.16f * along);
+            const float wave = phase - 5.8f * along;
+            const auto tangent = Unit({ 0.40f * influence * std::sin(wave),
+                0.35f * influence * std::cos(wave - 0.50f), 1.0f });
+            if (segment != 0) {
+                // Walk from the socket along the curve so the bend stays continuous.
+                arc.x += 0.5f * step * (previousTangent.x + tangent.x);
+                arc.y += 0.5f * step * (previousTangent.y + tangent.y);
+                arc.z += 0.5f * step * (previousTangent.z + tangent.z);
+            }
+            previousTangent = tangent;
+            const auto localX = Unit({ 1.0f - tangent.x * tangent.x,
+                -tangent.x * tangent.y, -tangent.x * tangent.z });
+            const auto localY = MatrixMath::Cross(tangent, localX);
+            const Matrix4x4 motion{ {
+                { localX.x, localX.y, localX.z, 0.0f },
+                { localY.x, localY.y, localY.z, 0.0f },
+                { tangent.x, tangent.y, tangent.z, 0.0f },
+                { arc.x, arc.y, arc.z - distance, 1.0f },
+            } };
+            skeleton.SetJointSkeletonSpaceMatrix(joint.index, MatrixMath::Multipty(motion, joint.bind));
+        }
     }
 };
 }
 
 struct KrakenChasePreview::Impl {
-    SkinnedPart head;
-    std::array<Tentacle, 8> tentacles;
+    SkinnedPart body;
+    SquidSwimRig swimRig;
     Object3dCommon* objectCommon = nullptr;
     const char* loadError = nullptr;
     bool loadAttempted = false;
@@ -147,44 +354,56 @@ struct KrakenChasePreview::Impl {
     float opacity = 0.0f;
     float speed = 0.0f;
     float playerForwardAtStart = 0.0f;
-    std::array<Matrix4x4, kExitEnd * kRailSamplesPerSecond + 1> nominalRailFrames{};
+    bool fromCarrierCapture = false;
+    Vector3 emergenceOrigin{};
+    Vector3 emergenceOffset{};
+    float emergenceLead = 0.0f;
+    size_t emergenceWisps = 0;
+    bool cloudRouteRequested = false;
+    bool cloudRouteUnavailable = false;
+    bool twoCyclesRequested = false;
+    float tentacleLength = 1.0f;
+    CloudReturnRoute cloudRoute;
+    CloudReturnRoute secondCloudRoute;
+    float secondDeparture = 0.0f;
+    struct CloudCrossing {
+        Vector3 position{};
+        Vector3 direction{};
+        float entryTime = 0.0f;
+        size_t emittedWisps = 0;
+    };
+    std::array<CloudCrossing, 2> crossings{};
+    std::unique_ptr<LockedWingSmokePass> cloudWake;
+    std::array<Matrix4x4, kRailSampleEnd * kRailSamplesPerSecond + 1> nominalRailFrames{};
+
+    bool HasTwoCycles() const { return secondCloudRoute.IsValid(); }
+
+    float EndTime() const {
+        if (HasTwoCycles()) return secondCloudRoute.entryTime + kNextParallel + kFinalParallelDuration;
+        return cloudRoute.IsValid() ? cloudRoute.entryTime + kCloudExitDuration : static_cast<float>(kExitEnd);
+    }
+
+    void SetTentacleLength(float ratio) {
+        tentacleLength = ratio;
+        if (active && time < EndTime()) ApplyPose();
+    }
 
     bool Load(ModelCommon& modelCommon, Object3dCommon& common, Camera& camera) {
         loadAttempted = true;
-        if (!head.Load(modelCommon, common, camera, kHeadPath)) {
-            loadError = kHeadPath;
+        if (!body.Load(modelCommon, common, camera, kSquidPath)) {
+            loadError = kSquidPath;
             return false;
         }
-        for (size_t i = 0; i < tentacles.size(); ++i) {
-            auto& tentacle = tentacles[i];
-            const int socket = head.skeleton->FindJointIndex("TentacleSocket_0" + std::to_string(i + 1));
-            if (socket < 0) {
-                loadError = "TentacleSocket_01–08";
-                return false;
-            }
-            tentacle.socketIndex = static_cast<size_t>(socket);
-            const char* path = kTentaclePaths[i % kTentaclePaths.size()];
-            if (!tentacle.part.Load(modelCommon, common, camera, path)) {
-                loadError = path;
-                return false;
-            }
-            const int root = tentacle.part.skeleton->FindJointIndex("Tentacle_Root");
-            const auto& joints = tentacle.part.skeleton->GetJoints();
-            if (root != 0 || joints.size() < 2) {
-                loadError = path;
-                return false;
-            }
-            const auto& attachment = joints[root].worldTranslate;
-            tentacle.meshToSocket = MatrixMath::MakeTranslate({ -attachment.x, -attachment.y, -attachment.z });
-            tentacle.bindRotations.reserve(joints.size());
-            for (const auto& joint : joints) tentacle.bindRotations.push_back(joint.localRotate);
+        if (!swimRig.Bind(*body.skeleton)) {
+            loadError = "Fin / Arm joints";
+            return false;
         }
         objectCommon = &common;
         return true;
     }
 
-    Matrix4x4 SampleNominalRailFrame() const {
-        const float sample = time * kRailSamplesPerSecond;
+    Matrix4x4 SampleNominalRailFrame(float at) const {
+        const float sample = at * kRailSamplesPerSecond;
         const size_t before = (std::min)(static_cast<size_t>(sample), nominalRailFrames.size() - 2);
         const float fraction = sample - static_cast<float>(before);
         const auto& a = nominalRailFrames[before].m;
@@ -203,54 +422,227 @@ struct KrakenChasePreview::Impl {
         return MatrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, rotation, position);
     }
 
-    void ApplyPose() {
-        const float exitTime = (std::max)(0.0f, time - kRouteEnd);
-        const float gapScale = (std::min)(1.35f, speed / kGlide * 0.85f);
-        const float lateral = -0.6f + 8.2f * Ease(0.75f, 3.45f, time) - 2.8f * Ease(3.7f, 5.8f, time)
-            + 4.1f * Ease(6.55f, kRouteEnd, time) + 1.5f * exitTime * exitTime;
-        const float height = -15.0f + 19.0f * Ease(0.0f, 1.95f, time) - 0.9f * Ease(4.4f, 5.85f, time)
-            + 1.1f * Ease(6.45f, kRouteEnd, time) + 0.38f * std::sin(3.5f * time);
-        const float forward = playerForwardAtStart + 24.0f
-            + (ForwardGap(time) - 31.5f) * gapScale + 1.8f * exitTime * exitTime;
-        auto orientation = RouteRotation(time);
-        const float flank = Ease(4.15f, 5.15f, time) * (1.0f - Ease(6.55f, 7.5f, time));
-        orientation.y += kRadians * (14.0f * flank + 10.0f * Ease(kRouteEnd, 10.4f, time));
+    float ClosePass(float at) const {
+        return Ease(4.15f, 5.35f, at) * (1.0f - Ease(6.15f, 6.85f, at));
+    }
 
+    Vector3 ParallelPosition(float at, const Matrix4x4& nominal, float side, float finAdvance) const {
+        const float secondStroke = at - secondDeparture;
+        const float surge = side == cloudRoute.side
+            ? 14.0f * Ease(0.26f, 1.34f, secondStroke) : 0.0f;
+        const float gap = playerForwardAtStart + 35.0f + finAdvance + surge;
+        return TransformPoint({ side * 4.8f, 3.1f, gap }, nominal);
+    }
+
+    Vector3 SampleCloudCycle(float at, const CloudReturnRoute& route, float departure, float finAdvance,
+        const Vector3& approach, const Vector3& parallel) const {
+        const auto aroundBank = route.DivePosition(at, speed, finAdvance);
+        if (at <= route.entryTime) {
+            return LerpPosition(approach, aroundBank, Ease(departure, route.entryTime, at));
+        }
+        const float rejoin = Ease(route.entryTime + kDiveRejoin, route.entryTime + kNextParallel, at);
+        return LerpPosition(aroundBank, parallel, rejoin);
+    }
+
+    Vector3 FlightPosition(float at, const Matrix4x4& nominal, float finAdvance) const {
+        const float exitTime = cloudRoute.IsValid() ? 0.0f : (std::max)(0.0f, at - kRouteEnd);
+        const float gapScale = (std::min)(1.35f, speed / kGlide * 0.85f);
+        const float lateral = -0.6f + 8.2f * Ease(0.75f, 3.45f, at) - 2.8f * Ease(3.7f, 5.8f, at)
+            + 4.1f * Ease(6.55f, kRouteEnd, at) + 1.5f * exitTime * exitTime;
+        const float height = -15.0f + 19.0f * Ease(0.0f, 1.95f, at) - 0.9f * Ease(4.4f, 5.85f, at)
+            + 1.1f * Ease(6.45f, kRouteEnd, at)
+            - 1.25f * ClosePass(at);
+        const float separation = HasTwoCycles() ? 9.0f * Ease(3.90f, 5.20f, at)
+            : cloudRoute.IsValid() ? 9.0f * Ease(5.36f, 5.93f, at) : 0.0f;
+        const float forward = playerForwardAtStart + 24.0f + separation
+            + (ApproachGap(at) - 31.5f) * gapScale + SwimLead(at) + finAdvance + 1.8f * exitTime * exitTime;
+        const float captureLead = fromCarrierCapture ? emergenceLead * (1.0f - Ease(6.1f, 9.8f, at)) : 0.0f;
+        auto approach = TransformPoint({ 1.35f * lateral, height, forward + captureLead }, nominal);
+        if (fromCarrierCapture) {
+            const float weight = 1.0f - Ease(1.75f, 5.1f, at);
+            approach = LerpPosition(approach, TransformPoint(emergenceOffset, nominal), weight);
+            // 雲を抜けるまでは母艦が沈んだ地点を中心に、ひれの推進を徐々に追撃へつなぐ。
+            approach.y += weight * (height + 15.0f);
+            const auto front = FrameAxis(nominal, 2);
+            const float lead = weight * (4.2f * Ease(.55f, 2.8f, at) + finAdvance);
+            approach = {approach.x + front.x * lead, approach.y + front.y * lead, approach.z + front.z * lead};
+        }
+        if (!cloudRoute.IsValid()) return approach;
+
+        if (HasTwoCycles()) {
+            const auto firstParallel = ParallelPosition(at, nominal, cloudRoute.side, finAdvance);
+            if (at < secondDeparture) {
+                return SampleCloudCycle(at, cloudRoute, kCloudTurnStart, finAdvance, approach, firstParallel);
+            }
+            const auto secondParallel = ParallelPosition(at, nominal, secondCloudRoute.side, finAdvance);
+            return SampleCloudCycle(at, secondCloudRoute, secondDeparture, finAdvance, firstParallel, secondParallel);
+        }
+        return LerpPosition(approach, cloudRoute.Position(at, speed, finAdvance), Ease(kCloudTurnStart, cloudRoute.entryTime, at));
+    }
+
+    Vector3 FlightPosition(float at, const Matrix4x4& nominal) const {
+        return FlightPosition(at, nominal, FinThrustOffset(at));
+    }
+
+    Vector3 FlightPosition(float at) const {
+        return FlightPosition(at, SampleNominalRailFrame(at));
+    }
+
+    void PrepareCloudCrossings() {
+        crossings = {};
+        const std::array entries{ cloudRoute.entryTime, secondCloudRoute.entryTime };
+        for (size_t i = 0; i < entries.size(); ++i) {
+            if (entries[i] <= 0.0f) continue;
+            auto& crossing = crossings[i];
+            crossing.entryTime = entries[i];
+            const float at = crossing.entryTime - kOpeningLead;
+            crossing.position = FlightPosition(at);
+            crossing.position.y += 1.1f;
+            const auto travel = RouteDisplacement(FlightPosition(at + 0.06f), FlightPosition(at - 0.06f));
+            const float length = std::hypot(travel.x, travel.y, travel.z);
+            if (length > 0.0001f) crossing.direction = { travel.x / length, travel.y / length, travel.z / length };
+        }
+    }
+
+    bool CloudOpening(Vector4& centerRadius, Vector4& directionStrength) const {
+        if (!active || time >= EndTime()) return false;
+        if (fromCarrierCapture && time < 2.8f) {
+            const float strength = Ease(.15f,.95f,time) * (1.0f - Ease(1.8f,2.8f,time));
+            if (strength > 0.0f) {
+                centerRadius = {emergenceOrigin.x,emergenceOrigin.y - 2.0f,emergenceOrigin.z,5.5f + 4.3f * strength};
+                directionStrength = {0,1,0,strength};
+                return true;
+            }
+        }
+        for (const auto& crossing : crossings) {
+            if (crossing.entryTime <= 0.0f) continue;
+            const float age = time - crossing.entryTime;
+            const float opening = Ease(-1.18f, -0.47f, age);
+            const float remaining = 1.0f - Ease(-0.04f, 1.27f, age);
+            const float strength = opening * remaining;
+            if (strength <= 0.0f) continue;
+            const float radius = 11.0f * std::lerp(0.25f, 1.0f, opening) * std::lerp(0.22f, 1.0f, remaining);
+            centerRadius = { crossing.position.x, crossing.position.y, crossing.position.z, radius };
+            directionStrength = { crossing.direction.x, crossing.direction.y, crossing.direction.z, strength };
+            return true;
+        }
+        return false;
+    }
+
+    void UpdateCloudWake(float elapsed) {
+        if (!cloudWake || elapsed <= 0.0f) return;
+        cloudWake->Update(elapsed);
+        if (fromCarrierCapture) {
+            for (; emergenceWisps < 14; ++emergenceWisps) {
+                const float at = .85f + .105f * static_cast<float>(emergenceWisps);
+                if (at > time) break;
+                const auto bodyWorld = SampleBodyPose(at).world;
+                const float azimuth = 2.40f * static_cast<float>(emergenceWisps);
+                const auto p = TransformPoint({2.1f * std::cos(azimuth),2.5f,1.4f * std::sin(azimuth)},bodyWorld);
+                cloudWake->EmitCloudWisp(p, {1.8f * std::cos(azimuth),.55f,1.6f * std::sin(azimuth)}, 4.65f, time-at);
+            }
+        }
+        for (auto& crossing : crossings) {
+            if (crossing.entryTime <= 0.0f) continue;
+            const float start = crossing.entryTime + kCloudWakeDelay;
+            for (auto& wisp = crossing.emittedWisps; wisp < kWakeWispCount; ++wisp) {
+                const float at = start + static_cast<float>(wisp) * kWispInterval;
+                if (at > time) break;
+                // Sample the pose at emission time even when a frame spans several wisps.
+                const auto bodyWorld = SampleBodyPose(at).world;
+                const auto step = RouteDisplacement(FlightPosition(at), FlightPosition(at - 1.0f / 30.0f));
+                const float phase = 1.72f * static_cast<float>(wisp);
+                const float age = time - at;
+                const auto mantle = TransformPoint({ 1.58f * std::cos(phase), 3.25f, 1.27f * std::sin(phase) }, bodyWorld);
+                cloudWake->EmitCloudWisp(mantle, { step.x * 6.8f - 0.32f, step.y * 6.8f + 0.14f, step.z * 6.8f }, 4.55f, age);
+                if (wisp % 2 != 0) {
+                    const auto root = TransformPoint({ 0.85f * std::sin(phase), 0.44f, 0.65f }, bodyWorld);
+                    cloudWake->EmitCloudWisp(root, { step.x * 3.6f - 0.48f, step.y * 3.6f + 0.22f, step.z * 3.6f }, 2.56f, age);
+                }
+            }
+        }
+    }
+
+    Vector3 CloudHeading(float at, const Matrix4x4& nominal) const {
+        constexpr float step = 0.025f;
+        // Steer along the route independently of the short pulses of forward speed.
+        const auto after = FlightPosition(at + step, SampleNominalRailFrame(at + step), 0.0f);
+        const auto before = FlightPosition(at - step, SampleNominalRailFrame(at - step), 0.0f);
+        const auto travel = RouteDisplacement(after, before);
+        const float x = Dot(travel, FrameAxis(nominal, 0));
+        const float y = Dot(travel, FrameAxis(nominal, 1));
+        const float z = Dot(travel, FrameAxis(nominal, 2));
+        return { -std::atan2(y, std::hypot(x, z)), std::atan2(x, z), 0.0f };
+    }
+
+    struct BodyPose {
+        Matrix4x4 world;
+        float scale;
+    };
+
+    BodyPose SampleBodyPose(float at) const {
+        const auto nominal = SampleNominalRailFrame(at);
+        const auto position = FlightPosition(at, nominal);
+        auto orientation = RouteRotation(at);
+        if (fromCarrierCapture) orientation.x -= .82f * (1.0f - Ease(.55f, 2.95f, at));
+        const float flank = Ease(4.15f, 5.15f, at) * (1.0f - Ease(6.55f, 7.5f, at));
+        orientation.y += kRadians * (14.0f * flank + 10.0f * Ease(kRouteEnd, 10.4f, at));
+        if (cloudRoute.IsValid() && at > kCloudTurnStart) {
+            const float weight = Ease(kCloudTurnStart, kCloudTurnStart + 1.25f, at);
+            const auto heading = CloudHeading(at, nominal);
+            const auto earlier = CloudHeading(at - 0.35f, nominal);
+            const float yawLag = std::remainder(earlier.y - heading.y, kTau) * weight;
+            orientation.x = std::lerp(orientation.x, heading.x, weight);
+            orientation.y = std::lerp(orientation.y, heading.y, weight);
+            orientation.z = std::lerp(orientation.z, std::clamp(0.8f * yawLag, -0.42f, 0.42f), weight);
+        }
         // The exported model's mantle points along +Y. Rotate it into the
         // engine's +Z flight axis around the center of the head.
         const auto centerModel = MatrixMath::MakeTranslate({ 0.0f, -5.1f, 0.0f });
         const auto bankTowardPlayer = MatrixMath::MakeRotateY(36.0f * flank * kRadians);
-        const auto modelAxis = MatrixMath::MakeAffine({ kModelScale, kModelScale, kModelScale },
+        const float departure = cloudRoute.IsValid() ? Ease(kCloudTurnStart, 7.15f, at) : 0.0f;
+        const float scale = HasTwoCycles() ? kRefinedModelScale :
+            kModelScale * (1.0f - (1.0f - departure) * 0.22f * ClosePass(at));
+        const auto modelAxis = MatrixMath::MakeAffine({ scale, scale, scale },
             { (90.0f + 8.0f * flank) * kRadians, 0.0f, 0.0f }, {});
         const auto modelToFlight = MatrixMath::Multipty(MatrixMath::Multipty(centerModel, bankTowardPlayer), modelAxis);
-        const auto flight = MatrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, orientation,
-            { 1.35f * lateral, height, forward });
-        const auto bodyWorld = MatrixMath::Multipty(MatrixMath::Multipty(modelToFlight, flight), SampleNominalRailFrame());
-        opacity = Ease(0.25f, 1.05f, time) * (1.0f - Ease(11.0f, kExitEnd, time));
-        head.model->SetOpacity(opacity);
-        ApplyWorldTransform(*head.object, bodyWorld);
-        for (size_t i = 0; i < tentacles.size(); ++i) {
-            auto& tentacle = tentacles[i];
-            tentacle.Swim(time, static_cast<float>(i) * 0.78f);
-            tentacle.part.model->SetOpacity(opacity);
-            const auto& socket = head.skeleton->GetJoints()[tentacle.socketIndex].skeletonSpaceMatrix;
-            const auto socketWorld = MatrixMath::Multipty(socket, bodyWorld);
-            ApplyWorldTransform(*tentacle.part.object, MatrixMath::Multipty(tentacle.meshToSocket, socketWorld));
-        }
+        auto flightWorld = MatrixMath::Multipty(
+            MatrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, orientation, {}), nominal);
+        flightWorld.m[3][0] = position.x;
+        flightWorld.m[3][1] = position.y;
+        flightWorld.m[3][2] = position.z;
+        return { MatrixMath::Multipty(modelToFlight, flightWorld), scale };
+    }
+
+    void ApplyPose() {
+        const auto pose = SampleBodyPose(time);
+        const float exitFade = HasTwoCycles() ? 1.0f - Ease(EndTime() - 0.65f, EndTime(), time)
+            : cloudRoute.IsValid() ? 1.0f : 1.0f - Ease(11.0f, kExitEnd, time);
+        opacity = Ease(0.25f, 1.05f, time) * exitFade;
+        swimRig.Apply(*body.skeleton, time, tentacleLength);
+        body.model->UpdateSkinning();
+        body.model->SetOpacity(opacity);
+        ApplyWorldTransform(*body.object, pose.world, pose.scale);
     }
 };
 
 KrakenChasePreview::KrakenChasePreview() : impl_(std::make_unique<Impl>()) {}
 KrakenChasePreview::~KrakenChasePreview() = default;
 
+bool KrakenChasePreview::Prepare(ModelCommon& modelCommon, Object3dCommon& objectCommon, Camera& camera) {
+    auto& state = *impl_;
+    if (!state.loadAttempted) state.Load(modelCommon, objectCommon, camera);
+    return state.objectCommon != nullptr;
+}
+
 bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectCommon,
-    Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition) {
+    Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition,
+    float sideBankTravel, const Vector3* carrierEmergence) {
     auto& state = *impl_;
     const auto frame = rail.GetProjectileRailFrame();
     const float railSpeed = rail.GetBaseRailSpeed() * rail.GetExistingRailSpeedScale();
     if (!frame.valid || !frame.gameModeActive || !(railSpeed > 0.0f)) return false;
-    if (!state.loadAttempted) state.Load(modelCommon, objectCommon, camera);
-    if (!state.objectCommon) return false;
+    if (!Prepare(modelCommon, objectCommon, camera)) return false;
 
     // Snapshot the nominal rail path once, including its bends. Subsequent
     // player input, boosts and camera offsets cannot change this trajectory.
@@ -258,10 +650,40 @@ bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectC
         const float distance = frame.railDistance + railSpeed * static_cast<float>(i) / kRailSamplesPerSecond;
         state.nominalRailFrames[i] = rail.SampleSceneryFrame(distance);
     }
-    const auto& basis = state.nominalRailFrames.front().m;
-    state.playerForwardAtStart = (playerPosition.x - basis[3][0]) * basis[2][0]
-        + (playerPosition.y - basis[3][1]) * basis[2][1] + (playerPosition.z - basis[3][2]) * basis[2][2];
+    const auto& basis = state.nominalRailFrames.front();
+    const auto origin = FrameAxis(basis, 3);
+    const auto forward = FrameAxis(basis, 2);
+    state.playerForwardAtStart = Dot(RouteDisplacement(playerPosition, origin), forward);
     state.speed = railSpeed;
+    state.fromCarrierCapture = carrierEmergence != nullptr;
+    state.emergenceWisps = 0;
+    state.emergenceLead = 0.0f;
+    if (carrierEmergence) {
+        state.emergenceOrigin = *carrierEmergence;
+        const auto offset = RouteDisplacement(*carrierEmergence, origin);
+        state.emergenceOffset = {Dot(offset, FrameAxis(basis, 0)), Dot(offset, FrameAxis(basis, 1)) - 15.0f,
+            Dot(offset, forward)};
+        state.emergenceLead = (std::max)(0.0f, state.emergenceOffset.z - state.playerForwardAtStart - 28.0f);
+    }
+    state.cloudRoute = state.cloudRouteRequested
+        ? FindCloudReturnRoute(camera, rail, frame.railDistance, railSpeed, sideBankTravel)
+        : CloudReturnRoute{};
+    state.cloudRouteUnavailable = state.cloudRouteRequested && !state.cloudRoute.IsValid();
+    state.secondCloudRoute = {};
+    state.secondDeparture = 0.0f;
+    if (state.twoCyclesRequested && state.cloudRoute.IsValid()) {
+        state.secondCloudRoute = FindCloudReturnRoute(camera, rail, frame.railDistance, railSpeed, sideBankTravel,
+            state.cloudRoute.entryTime + kSecondEntrySpacing, 1);
+        const float nextDeparture = state.cloudRoute.entryTime + kNextParallel + 0.42f - kParallelSwimStart;
+        state.secondDeparture = kParallelSwimStart
+            + kSecondDepartureInterval * std::ceil(nextDeparture / kSecondDepartureInterval);
+    }
+    state.PrepareCloudCrossings();
+    if ((state.fromCarrierCapture || state.cloudRoute.IsValid()) && !state.cloudWake) {
+        state.cloudWake = std::make_unique<LockedWingSmokePass>(
+            *objectCommon.GetDxCommon(), *SrvManager::GetInstance(), LockedWingSmokePass::Style::CloudWake);
+    }
+    if (state.cloudWake) state.cloudWake->Reset();
     state.time = 0.0f;
     state.active = true;
     state.ApplyPose();
@@ -270,27 +692,82 @@ bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectC
 
 void KrakenChasePreview::Update(float deltaTime) {
     auto& state = *impl_;
-    if (!state.active || state.time >= kExitEnd) return;
-    state.time = (std::min)(state.time + deltaTime, static_cast<float>(kExitEnd));
-    if (state.time < kExitEnd) state.ApplyPose();
+    if (!state.active || state.time >= state.EndTime()) return;
+    const float previous = state.time;
+    state.time = (std::min)(state.time + deltaTime, state.EndTime());
+    state.UpdateCloudWake(state.time - previous);
+    if (state.time < state.EndTime()) state.ApplyPose();
 }
 
 void KrakenChasePreview::Draw() const {
     const auto& state = *impl_;
-    if (!state.active || state.time >= kExitEnd || state.opacity <= 0.0f) return;
-    state.head.Draw(*state.objectCommon);
-    for (const auto& tentacle : state.tentacles) tentacle.part.Draw(*state.objectCommon);
+    if (!state.active || state.time >= state.EndTime() || state.opacity <= 0.0f) return;
+    const bool cloudOccludable = state.fromCarrierCapture || state.cloudRoute.IsValid();
+    state.body.Draw(*state.objectCommon, cloudOccludable);
 }
 
-void KrakenChasePreview::DrawImGui() const {
+bool KrakenChasePreview::GetCloudOpening(Vector4& centerRadius, Vector4& directionStrength) const {
+    return impl_->CloudOpening(centerRadius, directionStrength);
+}
+
+void KrakenChasePreview::DrawCloudWake(const Camera& camera) const {
+    const auto& state = *impl_;
+    if (state.active && state.time < state.EndTime() && state.cloudWake) {
+        state.cloudWake->Draw(camera);
+    }
+}
+
+void KrakenChasePreview::ToggleTentacleLength() {
+    const float next = impl_->tentacleLength == 1.0f ? kExtendedTentacleLength : 1.0f;
+    impl_->SetTentacleLength(next);
+}
+
+void KrakenChasePreview::DrawImGui() {
 #ifdef USE_IMGUI
     if (impl_->loadError) ImGui::Text("本体アセットの読み込みに失敗しました (%s)", impl_->loadError);
-    if (!impl_->active) return;
-    const float time = impl_->time;
-    const char* phase = time < 1.95f ? "浮上" : time < 4.4f ? "旋回・追撃" : time < 6.6f ? "並走"
-        : time < kRouteEnd ? "再加速" : time < kExitEnd ? "離脱" : "検証終了・レール飛行中";
+    auto& state = *impl_;
+    ImGui::Checkbox("案C：奥の雲から再浮上（次回開始時）", &state.cloudRouteRequested);
+    if (state.cloudRouteRequested) ImGui::Checkbox("雲の下を二周（次回開始時）", &state.twoCyclesRequested);
+    if (ImGui::RadioButton("触手 1.00倍", state.tentacleLength == 1.0f)) state.SetTentacleLength(1.0f);
+    ImGui::SameLine();
+    if (ImGui::RadioButton("触手 1.45倍", state.tentacleLength == kExtendedTentacleLength)) {
+        state.SetTentacleLength(kExtendedTentacleLength);
+    }
+    ImGui::TextUnformatted("同じ姿勢で比較するには Pause で停止して F8");
+    if (!state.active) return;
+
+    if (state.cloudRouteUnavailable) ImGui::TextUnformatted("利用できる立体雲が見つからないため、①を再生中");
+    const float time = state.time;
+    if (state.twoCyclesRequested && state.cloudRoute.IsValid() && !state.HasTwoCycles()) {
+        ImGui::TextUnformatted("改良候補に必要な奥の雲が見つからない場合は、案Cを再生します");
+    }
+    if (state.HasTwoCycles()) {
+        const bool second = time >= state.secondDeparture;
+        const auto& cycle = second ? state.secondCloudRoute : state.cloudRoute;
+        const float departure = second ? state.secondDeparture : kCloudTurnStart;
+        const float elapsed = time - cycle.entryTime;
+        const char* phase = time >= state.EndTime() ? "検証終了・レール飛行中"
+            : time < departure ? "並走・泳ぎ" : elapsed < 0.0f ? "斜め下へ潜行"
+            : elapsed < 0.90f ? "雲の下を通過" : elapsed < kDiveRejoin ? "再浮上"
+            : elapsed < kNextParallel ? "並走へ合流" : "遠方から並走";
+        ImGui::Text("改良案 %d周目　%s  %.2f 秒", second ? 2 : 1, phase, time);
+        return;
+    }
+    if (state.cloudRoute.IsValid() && time >= kCloudTurnStart) {
+        const float sinceEntry = time - state.cloudRoute.entryTime;
+        const char* phase = time >= state.EndTime() ? "検証終了・レール飛行中"
+            : sinceEntry < 0.0f ? "奥の雲へ離脱" : sinceEntry < 1.0f ? "雲を通過"
+            : sinceEntry < 2.85f ? "再浮上" : "遠方を飛行";
+        ImGui::Text("案C　%s  %.2f 秒", phase, time);
+        return;
+    }
+    const char* phase = time < 1.95f ? "浮上" : time < 4.4f ? "旋回・追撃"
+        : time < kParallelSwimStart ? "並走" : time < kRouteEnd ? "ひれで前進"
+        : time < kExitEnd ? "離脱" : "検証終了・レール飛行中";
     ImGui::Text("%s  %.2f 秒", phase, time);
 #endif
 }
 
 bool KrakenChasePreview::IsActive() const { return impl_->active; }
+bool KrakenChasePreview::IsFinished() const { return impl_->active && impl_->time >= impl_->EndTime(); }
+void KrakenChasePreview::Stop() { impl_->active = false; }

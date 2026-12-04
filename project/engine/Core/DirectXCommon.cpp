@@ -360,7 +360,7 @@ void DirectXCommon::PreDraw()
 
     // 深度クリア
     commandList->ClearDepthStencilView(
-        dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
+        dsvHandle, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, nullptr);
 
     // SRV ヒープをセット
     ID3D12DescriptorHeap* descriptorHeaps[] = { srvDescriptorHeap.Get() };
@@ -698,6 +698,20 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
         depthBuffer.Get(),
         DXGI_FORMAT_R24_UNORM_X8_TYPELESS,
         1);
+
+    if (sceneStencilSRVGPU_.ptr == 0) {
+        assert(srvManager->CanAllocate());
+        const auto index = srvManager->Allocate();
+        sceneStencilSRVCPU_ = srvManager->GetCPUDescriptorHandle(index);
+        sceneStencilSRVGPU_ = srvManager->GetGPUDescriptorHandle(index);
+    }
+    D3D12_SHADER_RESOURCE_VIEW_DESC stencilView{};
+    stencilView.Format = DXGI_FORMAT_X24_TYPELESS_G8_UINT;
+    stencilView.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    stencilView.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+    stencilView.Texture2D.MipLevels = 1;
+    stencilView.Texture2D.PlaneSlice = 1;
+    device->CreateShaderResourceView(depthBuffer.Get(), &stencilView, sceneStencilSRVCPU_);
 
     const size_t postEffectBufferSize = (sizeof(PostEffectParameters) + 0xff) & ~static_cast<size_t>(0xff);
     postEffectResource_ = CreateBufferResource(postEffectBufferSize * 2);

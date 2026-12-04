@@ -11,7 +11,7 @@ uint64_t AdvanceNonZeroRevision(uint64_t revision) {
 }
 
 bool EnemyWaveManager::ConfigureExternalWaveObjective(
-    std::string_view targetWaveId) {
+    std::string_view targetWaveId, ExternalObjectiveScope scope) {
     if (!initialized_ || finalizing_) {
         externalWaveObjective_ = {};
         lastExternalObjectiveError_ =
@@ -38,7 +38,7 @@ bool EnemyWaveManager::ConfigureExternalWaveObjective(
         AddLog(lastExternalObjectiveError_);
         return false;
     }
-    if (!IsWaveReachableFromAutoStart(targetWaveId)) {
+    if (scope == ExternalObjectiveScope::StageRoute && !IsWaveReachableFromAutoStart(targetWaveId)) {
         externalWaveObjective_ = {};
         lastExternalObjectiveError_ =
             "対象Wave IDが開始Waveからの進行経路にありません: " +

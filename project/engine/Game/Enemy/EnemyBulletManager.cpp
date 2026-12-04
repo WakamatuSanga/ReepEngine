@@ -3,6 +3,7 @@
 #include "Engine/Core/DebugUiWorkspace.h"
 #include "EnemyBulletManager.h"
 #include "EnemyBullet.h"
+#include "Engine/Game/Collision/ProjectileHitBox.h"
 #include "Engine/Game/GameState/StageCombatState.h"
 #include "Engine/Core/FrameTimer.h"
 #include "Engine/Game/RailShooter/ProjectileRailMotionAdapter.h"
@@ -71,9 +72,14 @@ void EnemyBulletManager::Update(float deltaTime) {
     }
 }
 
+bool EnemyBulletManager::UsesNormalBeamVisual() const {
+    return normalBeamVisual_ && normalBeamVisual_->IsReady() && RenderStyleComparison::IsTargetPresentation()
+        && RenderStyleComparison::GetSettings().presentation.stage >= 2;
+}
+
 void EnemyBulletManager::Draw() {
     FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::EnemyDrawMs);
-    const bool beams=normalBeamVisual_&&normalBeamVisual_->IsReady()&&RenderStyleComparison::IsTargetPresentation()&&RenderStyleComparison::GetSettings().presentation.stage>=2;
+    const bool beams = UsesNormalBeamVisual();
     if(beams)normalBeamVisual_->Begin();
     for (std::unique_ptr<EnemyBullet>& bullet : bullets_) {
         if (bullet) {
@@ -93,8 +99,7 @@ void EnemyBulletManager::Draw() {
 
 void EnemyBulletManager::DrawAfterCloud() {
     FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::EnemyDrawMs);
-    if(normalBeamVisual_&&RenderStyleComparison::IsTargetPresentation()&&RenderStyleComparison::GetSettings().presentation.stage>=2)
-        normalBeamVisual_->Draw(false);
+    if (UsesNormalBeamVisual()) normalBeamVisual_->Draw(false);
 }
 
 void EnemyBulletManager::DrawImGui() {
@@ -200,7 +205,7 @@ void EnemyBulletManager::DrawImGui() {
 #endif
 }
 
-EnemyBullet* EnemyBulletManager::SpawnBullet(const Vector3& position, const Vector3& velocity) {
+EnemyBullet* EnemyBulletManager::SpawnBullet(const Vector3& position, const Vector3& velocity, HitShape shape) {
     FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::EnemySpawnMs);
     if (!object3dCommon_ || !camera_) {
         Logger::Log("[EnemyBulletManager] SpawnBullet skipped: Object3dCommon or Camera is null");
@@ -218,6 +223,7 @@ EnemyBullet* EnemyBulletManager::SpawnBullet(const Vector3& position, const Vect
     bullet->SetRotation(defaultRotation_);
     bullet->SetModelRotationOffset(defaultModelRotationOffset_);
     bullet->SetRadius(defaultRadius_);
+    bullet->SetUsesBodyHitBox(shape == HitShape::BodyBox);
     bullet->SetUseLightweightVisual(useLightweightBulletVisual_);
 
     bullet->SetCombatLifetimeId(++nextCombatLifetimeId_);
@@ -300,57 +306,104 @@ bool EnemyBulletManager::CheckHitAndKillFirstSphere(const Vector3& center, float
     return CheckHitAndKillFirstSweptSphere(center, center, radius, hitPosition, nullptr, nullptr, nullptr, false, 1.0f);
 }
 
+
+ProjectileHitBox EnemyBulletManager::GetNormalBulletHitBox(const EnemyBullet& bullet, float fraction, bool beamBody) const {
+    return beamBody ? ProjectileBeamVisual::GetEnemyBodyHitBox(bullet, fraction) : bullet.GetModelHitBox(fraction);
+}
+
+#ifdef USE_IMGUI
+void EnemyBulletManager::CollectNormalBulletHitBoxes(std::vector<ProjectileHitBox>& boxes) const {
+    const bool beamBody = UsesNormalBeamVisual();
+    for (const auto& bullet : bullets_) {
+        if (bullet && bullet->UsesBodyHitBox() && bullet->IsActive() && !bullet->IsDead()) {
+            boxes.push_back(GetNormalBulletHitBox(*bullet, 1.0f, beamBody));
+        }
+    }
+}
+#endif
+
+bool EnemyBulletManager::FindNormalBulletContact(const EnemyBullet& bullet, const PlayerProjectileBoxSweep& playerBoxes,
+    float startFraction, PlayerProjectileHit& hit) const {
+    const bool beamBody = UsesNormalBeamVisual();
+    const auto sweepSegment = [&](float from, float to, const PlayerProjectileHitBoxes& fromBoxes,
+        const PlayerProjectileHitBoxes& toBoxes) {
+        const auto bulletStart = GetNormalBulletHitBox(bullet, from, beamBody);
+        const auto bulletEnd = GetNormalBulletHitBox(bullet, to, beamBody);
+        const auto contact = SweepProjectileAgainstPlayer(fromBoxes, toBoxes, bulletStart, bulletEnd);
+        if (!contact) return false;
+
+        hit = {};
+        hit.playerPart = static_cast<int>(contact->part);
+        const auto contactBox = InterpolateProjectileHitBox(bulletStart, bulletEnd, contact->fraction);
+        hit.position = contactBox.center;
+#ifdef USE_IMGUI
+        hit.bulletId = bullet.GetCombatLifetimeId();
+        hit.playerBox = InterpolateProjectileHitBox(
+            fromBoxes.parts[contact->part], toBoxes.parts[contact->part], contact->fraction);
+        hit.bulletBox = contactBox;
+#endif
+        return true;
+    };
+
+    // 弾が発射直後に伸びきるフレームでは、長さが変わる区間と一定の区間を分ける。
+    const float cap = beamBody ? ProjectileBeamVisual::GetEnemyBodyLengthCapFraction(bullet) : 1.0f;
+    if (cap > startFraction && cap < 1.0f) {
+        PlayerProjectileHitBoxes middle;
+        const float t = (cap - startFraction) / (1.0f - startFraction);
+        for (size_t i = 0; i < middle.parts.size(); ++i) {
+            middle.parts[i] = InterpolateProjectileHitBox(playerBoxes.start.parts[i], playerBoxes.end.parts[i], t);
+        }
+        if (sweepSegment(startFraction, cap, playerBoxes.start, middle)) return true;
+        return sweepSegment(cap, 1.0f, middle, playerBoxes.end);
+    }
+    return sweepSegment(startFraction, 1.0f, playerBoxes.start, playerBoxes.end);
+}
+
 bool EnemyBulletManager::CheckHitAndKillFirstSweptSphere(
-    const Vector3& startCenter,
-    const Vector3& center,
-    float radius,
-    Vector3* hitPosition,
-    float* lastDistance,
-    float* lastRadiusSum,
-    float* lastBulletRadius, bool playerCanceled, float startFraction) {
+    const Vector3& startCenter, const Vector3& center, float radius, Vector3* hitPosition,
+    float* lastDistance, float* lastRadiusSum, float* lastBulletRadius, bool playerCanceled, float startFraction) {
+    PlayerProjectileHit hit;
+    const bool contacted = CheckPlayerHitAndConsumeBullet(startCenter, center, radius, nullptr, hit, playerCanceled, startFraction);
+    if (hitPosition && contacted) *hitPosition = hit.position;
+    if (lastDistance) *lastDistance = hit.distance;
+    if (lastRadiusSum) *lastRadiusSum = hit.radiusSum;
+    if (lastBulletRadius) *lastBulletRadius = hit.bulletRadius;
+    return contacted;
+}
+
+bool EnemyBulletManager::CheckPlayerHitAndConsumeBullet(const Vector3& startCenter, const Vector3& center,
+    float radius, const PlayerProjectileBoxSweep* playerBoxes, PlayerProjectileHit& hit,
+    bool playerCanceled, float startFraction) {
     const float safeRadius = (std::max)(0.0f, radius);
-    if (lastDistance) {
-        *lastDistance = -1.0f;
-    }
-    if (lastRadiusSum) {
-        *lastRadiusSum = safeRadius;
-    }
-    if (lastBulletRadius) {
-        *lastBulletRadius = 0.0f;
-    }
-    for (std::unique_ptr<EnemyBullet>& bullet : bullets_) {
-        if (!bullet || !bullet->IsActive() || bullet->IsDead()) {
-            continue;
+    hit = {};
+    hit.radiusSum = safeRadius;
+    for (const auto& bullet : bullets_) {
+        if (!bullet || !bullet->IsActive() || bullet->IsDead()) continue;
+
+        if (playerBoxes && bullet->UsesBodyHitBox()) {
+            if (!FindNormalBulletContact(*bullet, *playerBoxes, startFraction, hit)) continue;
+        } else {
+            const float combinedRadius = safeRadius + bullet->GetRadius();
+            const float closestFraction = bullet->GetClosestStepFraction(startCenter, center, {1.0f, 1.0f, 1.0f}, startFraction);
+            const float playerFraction = startFraction < 1.0f ? (closestFraction - startFraction) / (1.0f - startFraction) : 1.0f;
+            const Vector3 closestCenter{std::lerp(startCenter.x, center.x, playerFraction),
+                std::lerp(startCenter.y, center.y, playerFraction), std::lerp(startCenter.z, center.z, playerFraction)};
+            const Vector3 closestBullet = bullet->GetStepPosition(closestFraction);
+            const float distanceSquared = DistanceSquared(closestCenter, closestBullet);
+            hit.distance = std::sqrt(distanceSquared);
+            hit.radiusSum = combinedRadius;
+            hit.bulletRadius = bullet->GetRadius();
+            if (!(distanceSquared <= combinedRadius * combinedRadius)) continue;
+            hit.position = closestBullet;
         }
 
-        const float combinedRadius = safeRadius + bullet->GetRadius();
-        const float closestFraction = bullet->GetClosestStepFraction(startCenter, center, {1.0f, 1.0f, 1.0f}, startFraction);
-        const float playerFraction = startFraction < 1.0f ? (closestFraction - startFraction) / (1.0f - startFraction) : 1.0f;
-        const Vector3 closestCenter{std::lerp(startCenter.x, center.x, playerFraction),
-            std::lerp(startCenter.y, center.y, playerFraction), std::lerp(startCenter.z, center.z, playerFraction)};
-        const Vector3 closestBullet = bullet->GetStepPosition(closestFraction);
-        const float distanceSquared = DistanceSquared(closestCenter, closestBullet);
-        if (lastDistance) {
-            *lastDistance = std::sqrt(distanceSquared);
+        // 胴体と翼にまたがる弾も、一発分の既存被弾・弾消去処理へ渡す。
+        if (bullet->IsCancelable()) {
+            if (playerCanceled && combatState_) combatState_->RecordBulletCancel(*bullet);
+            bullet->Kill("Playerとの衝突");
         }
-        if (lastRadiusSum) {
-            *lastRadiusSum = combinedRadius;
-        }
-        if (lastBulletRadius) {
-            *lastBulletRadius = bullet->GetRadius();
-        }
-        if (distanceSquared <= combinedRadius * combinedRadius) {
-            if (hitPosition) {
-                *hitPosition = closestBullet;
-            }
-            if (bullet->IsCancelable()) {
-                if (playerCanceled && combatState_) combatState_->RecordBulletCancel(*bullet);
-                bullet->Kill("Playerとの衝突");
-            }
-            return true;
-        }
+        return true;
     }
-
     return false;
 }
 

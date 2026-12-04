@@ -186,11 +186,11 @@ DrawKrakenNaturalLockDiagnosticsImGui() const {
     }
 
     ImGui::SeparatorText("状態遷移");
-    ImGui::Text("現在状態: %s", LockStateText(lockState_));
+    ImGui::Text("現在状態: %s", LockStateText(GetLockState()));
     ImGui::Text("候補対象識別子: %s",
         candidateTargetId_.empty() ? "なし" : candidateTargetId_.c_str());
     ImGui::Text("取得中対象識別子: %s",
-        lockState_ == AimLockState::Acquiring
+        GetLockState() == AimLockState::Acquiring
             ? candidateTargetId_.c_str() : "なし");
     ImGui::Text("ロック済み対象識別子: %s",
         lockedTargetId_.empty() ? "なし" : lockedTargetId_.c_str());

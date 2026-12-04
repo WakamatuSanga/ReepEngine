@@ -1,5 +1,6 @@
 Texture2D<float4> gCloudTexture : register(t0);
 Texture2D<float> gDepthTexture : register(t1);
+Texture2D<uint2> gSceneStencil : register(t2);
 SamplerState gSampler : register(s0);
 
 struct CloudCompositeConstants
@@ -26,11 +27,15 @@ struct VertexShaderOutput
     float2 texcoord : TEXCOORD0;
 };
 
-float LoadDepth(float2 uv)
+uint2 ScenePixel(float2 uv)
 {
     float2 textureSize = max(gComposite.outputTextureSize, float2(1.0f, 1.0f));
-    uint2 coord = min(uint2(saturate(uv) * textureSize), uint2(textureSize - 1.0f));
-    return gDepthTexture.Load(int3(coord, 0));
+    return min(uint2(saturate(uv) * textureSize), uint2(textureSize - 1.0f));
+}
+
+float LoadDepth(float2 uv)
+{
+    return gDepthTexture.Load(int3(ScenePixel(uv), 0));
 }
 
 float4 LoadPointCloud(float2 uv)
@@ -73,7 +78,9 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
 
     if (gComposite.enableGameplayObjectPreserve != 0u && gComposite.enableCloudDepthTest != 0u)
     {
-        preserveMask = (sceneDepth < 0.99999f) ? 1.0f : 0.0f;
+        // Bit 0 marks geometry that should receive the unattenuated, depth-tested cloud.
+        const bool cloudOccludable = (gSceneStencil.Load(int3(ScenePixel(uv), 0)).y & 1u) != 0;
+        preserveMask = (sceneDepth < 0.99999f && !cloudOccludable) ? 1.0f : 0.0f;
     }
 
     float4 preserveResult = cloud;

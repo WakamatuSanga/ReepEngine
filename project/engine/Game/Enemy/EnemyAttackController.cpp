@@ -179,12 +179,12 @@ void EnemyAttackController::ProcessEnemyShots(float deltaTime, bool groupShotDue
             continue;
         }
 
-        const Vector3 enemyPosition = enemy->GetPosition();
+        const Vector3 enemyPosition = enemy->GetShotOrigin();
         lastTargetPosition_ = ResolveShotTarget(enemyPosition);
         const Vector3 direction = Normalize(SubtractVector3(lastTargetPosition_, enemyPosition), { 0.0f, 0.0f, -1.0f });
         const Vector3 velocity = ScaleVector3(direction, bulletSpeed_);
         lastFireDirection_ = direction;
-        if (bulletManager_->SpawnBullet(enemyPosition, velocity)) {
+        if (bulletManager_->SpawnBullet(enemyPosition, velocity, EnemyBulletManager::HitShape::BodyBox)) {
             bulletManager_->RecordProjectileShot(
                 enemyPosition, lastTargetPosition_, direction, velocity);
             ++firedBulletCount_;

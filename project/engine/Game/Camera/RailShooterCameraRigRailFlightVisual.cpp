@@ -44,11 +44,11 @@ RailShooterCameraRig::GetRailFlightPoseSnapshot(float lookAheadDistance) const {
     snapshot.railIndex = selectedRailIndex_;
     snapshot.running =
         IsCameraRigActive() &&
-        mode_ == Mode::Rail &&
+        GetMode() == Mode::Rail &&
         autoPlay_;
 
     if (!IsCameraRigActive() ||
-        mode_ != Mode::Rail ||
+        GetMode() != Mode::Rail ||
         !currentEvaluationValid_ ||
         selectedRailId_.empty()) {
         return snapshot;
@@ -110,8 +110,8 @@ RailShooterCameraRig::GetRailFlightPoseSnapshot(float lookAheadDistance) const {
 }
 
 float RailShooterCameraRig::GetSceneryDistance() const {
-    if(mode_==Mode::Rail||mode_==Mode::RailEndStopped)return railDistance_;
-    if(mode_==Mode::RailFinishedStraight&&!selectedRailId_.empty()){
+    if(GetMode()==Mode::Rail||GetMode()==Mode::RailEndStopped)return railDistance_;
+    if(GetMode()==Mode::RailFinishedStraight&&!selectedRailId_.empty()){
         const float length=GetActiveRailTotalLength();const auto end=SampleSceneryFrame(length);const Vector3 p{end.m[3][0],end.m[3][1],end.m[3][2]};
         return length+(currentPosition_.x-p.x)*currentForward_.x+(currentPosition_.y-p.y)*currentForward_.y+(currentPosition_.z-p.z)*currentForward_.z;
     }
@@ -119,7 +119,7 @@ float RailShooterCameraRig::GetSceneryDistance() const {
 }
 Matrix4x4 RailShooterCameraRig::SampleSceneryFrame(float absoluteDistance) const {
     Vector3 p=currentPosition_,f=Normalize(currentForward_,{0,0,1});bool sampled=false;
-    const bool rail=mode_!=Mode::Disabled&&mode_!=Mode::Straight&&!selectedRailId_.empty();
+    const bool rail=GetMode()!=Mode::Disabled&&GetMode()!=Mode::Straight&&!selectedRailId_.empty();
     const bool loop=debugLoop_||selectedRailLoop_;float total=GetActiveRailTotalLength(),at=absoluteDistance;
     if(rail&&total>kMinimumRailLength){
         at=loop?WrapDistance(absoluteDistance,total):std::clamp(absoluteDistance,0.f,total);

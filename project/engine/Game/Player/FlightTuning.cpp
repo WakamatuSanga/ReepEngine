@@ -15,7 +15,8 @@ namespace {
 constexpr const char* kPath = "resources/gameplay/flight_tuning.json";
 struct Field { const char* key; const char* label; float FlightTuning::* value; float low; float high; };
 const Field fields[] = {
-    {"cameraDistance", "カメラと機体の距離", &FlightTuning::cameraDistance, 2.5f, 8},
+    // 読み込みとImGuiの両方で近接カメラの距離を調整できるようにする。
+    {"cameraDistance", "カメラと機体の距離", &FlightTuning::cameraDistance, 1.0f, 8},
     {"viewExpansion", "表示範囲の倍率", &FlightTuning::viewExpansion, 1.10f, 1.6f},
     {"cameraRoll", "操縦カメラ・ロール(rad)", &FlightTuning::cameraRoll, 0, .08f},
     {"cameraPitch", "操縦カメラ・上下(rad)", &FlightTuning::cameraPitch, 0, .025f},

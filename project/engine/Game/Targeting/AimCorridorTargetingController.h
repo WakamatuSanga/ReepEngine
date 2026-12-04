@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "Engine/math/Matrix4x4.h"
 
@@ -45,11 +45,11 @@ public:
     void DrawKrakenNaturalLockDiagnosticsImGui() const;
 
     bool HasCandidate() const { return !candidateTargetId_.empty(); }
-    bool HasLockedTarget() const { return !lockedTargetId_.empty() && lockState_ == AimLockState::Locked; }
+    bool HasLockedTarget() const { return !lockedTargetId_.empty() && GetLockState() == AimLockState::Locked; }
     const std::string& GetCandidateTargetId() const { return candidateTargetId_; }
     const std::string& GetLockedTargetId() const { return lockedTargetId_; }
     float GetLockProgress() const { return lockProgress_; }
-    AimLockState GetLockState() const { return lockState_; }
+    AimLockState GetLockState() const;
     const Vector3& GetLockedTargetWorldPosition() const { return lockedTargetWorldPosition_; }
     const Vector3& GetLockedTargetAimPosition() const { return lockedTargetAimPosition_; }
     bool TryGetLockedTargetSnapshot(PlayerLockOnTargetSnapshot& outSnapshot) const;
@@ -132,7 +132,9 @@ private:
     bool ProjectKrakenTarget(const PlayerLockOnTargetSnapshot& source,
         ProjectedTarget& target, KrakenNaturalLockTargetDiagnostic& diagnostic) const;
     void UpdateSelection(float scaledDeltaTime);
-    void SwitchCandidate(const ProjectedTarget& target, const char* reason);
+    class AcquisitionState;
+    void SetLockState(AimLockState state);
+    const AcquisitionState& SwitchCandidate(const ProjectedTarget& target, const char* reason);
     void ClearTarget(bool countLockBreak, const char* reason);
     void PublishVisualState(float unscaledDeltaTime);
     const ProjectedTarget* FindProjectedTarget(const std::string& runtimeId) const;
@@ -168,7 +170,7 @@ private:
     std::string lastSwitchReason_ = "対象なし";
     Vector3 lockedTargetWorldPosition_{};
     Vector3 lockedTargetAimPosition_{};
-    AimLockState lockState_ = AimLockState::None;
+    const AcquisitionState* acquisitionState_;
     float currentCandidateScore_ = 0.0f;
     float bestCandidateScore_ = 0.0f;
     float lockElapsed_ = 0.0f;

@@ -1,0 +1,5 @@
+newmtl VerticalLaunchCarrier
+Kd 1 1 1
+d 1
+illum 2
+map_Kd VerticalLaunchCarrier_baseColor.png

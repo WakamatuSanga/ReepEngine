@@ -1,5 +1,6 @@
 ﻿#include "Engine/Game/GameState/StageCombatState.h"
 #include "GameScene.h"
+#include "Engine/Game/Boss/CarrierMidbossController.h"
 #include "MyGame.h"
 #include "ParticleContestDemo.h"
 #include "SceneManager.h"
@@ -68,6 +69,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <string_view>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
@@ -88,6 +90,10 @@ void GameScene::UpdateSceneRuntime() {
 
     if (input->PushKey(DIK_T)) {
         SceneManager::GetInstance()->ChangeScene(std::make_unique<TitleScene>());
+        return;
+    }
+    if (carrierMidboss_ && carrierMidboss_->IsCaptureActive()) {
+        UpdateCarrierCapturePresentation(unscaledDeltaTime);
         return;
     }
     if (runtimeModeController_) {
@@ -431,6 +437,13 @@ void GameScene::UpdateSceneRuntime() {
     if (playerBulletEnemyCollision_) {
         playerBulletEnemyCollision_->Update(contestDemo);
     }
+    if (carrierMidboss_) {
+        carrierMidboss_->Update(gameplayDeltaTime, ordinaryCombat);
+        if (carrierMidboss_->IsCaptureActive()) {
+            UpdateCarrierCapturePresentation(0.0f);
+            return;
+        }
+    }
     if (enemyAttackController_ && !contestDemo) {
         enemyAttackController_->Update(gameplayDeltaTime);
     }
@@ -493,7 +506,8 @@ void GameScene::UpdateSceneRuntime() {
         eventActionDispatcher_->Update();
     }
     if (enemyWaveManager_) {
-        enemyWaveManager_->Update(gameplayDeltaTime);
+        const auto heldWave = carrierMidboss_ ? carrierMidboss_->GetHeldWaveId() : std::string_view{};
+        enemyWaveManager_->Update(gameplayDeltaTime, heldWave);
     }
     PostWaveUpdateKrakenTentacleWaveEncounter(gameplayDeltaTime);
     if (stageCombatState_) stageCombatState_->UpdateProgress(gameplayDeltaTime, isGameMode && !presentationBeforeUpdate

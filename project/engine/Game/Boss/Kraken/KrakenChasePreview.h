@@ -7,17 +7,25 @@ class ModelCommon;
 class Object3dCommon;
 class RailShooterCameraRig;
 struct Vector3;
+struct Vector4;
 
 class KrakenChasePreview {
 public:
     KrakenChasePreview();
     ~KrakenChasePreview();
 
+    bool Prepare(ModelCommon& modelCommon, Object3dCommon& objectCommon, Camera& camera);
     bool Start(ModelCommon& modelCommon, Object3dCommon& objectCommon,
-        Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition);
+        Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition,
+        float sideBankTravel, const Vector3* carrierEmergence = nullptr);
+    bool IsFinished() const;
+    void Stop();
     void Update(float deltaTime);
     void Draw() const;
-    void DrawImGui() const;
+    bool GetCloudOpening(Vector4& centerRadius, Vector4& directionStrength) const;
+    void DrawCloudWake(const Camera& camera) const;
+    void DrawImGui();
+    void ToggleTentacleLength();
     bool IsActive() const;
 
 private:

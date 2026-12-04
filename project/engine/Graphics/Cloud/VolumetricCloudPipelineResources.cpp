@@ -135,15 +135,15 @@ void VolumetricCloudPipelineResources::CreatePipelineState(DirectXCommon& dxComm
     assert(SUCCEEDED(hr));
 }
 void VolumetricCloudPipelineResources::CreateCompositeRootSignature(DirectXCommon& dxCommon) {
-    D3D12_DESCRIPTOR_RANGE descriptorRanges[2]{};
-    for (uint32_t i = 0; i < 2; ++i) {
+    D3D12_DESCRIPTOR_RANGE descriptorRanges[3]{};
+    for (uint32_t i = 0; i < _countof(descriptorRanges); ++i) {
         descriptorRanges[i].BaseShaderRegister = i;
         descriptorRanges[i].NumDescriptors = 1;
         descriptorRanges[i].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
         descriptorRanges[i].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
     }
 
-    D3D12_ROOT_PARAMETER rootParameters[3]{};
+    D3D12_ROOT_PARAMETER rootParameters[4]{};
     for (uint32_t i = 0; i < 2; ++i) {
         rootParameters[i].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         rootParameters[i].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
@@ -153,6 +153,8 @@ void VolumetricCloudPipelineResources::CreateCompositeRootSignature(DirectXCommo
     rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
     rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
     rootParameters[2].Descriptor.ShaderRegister = 0;
+    rootParameters[3] = rootParameters[1];
+    rootParameters[3].DescriptorTable.pDescriptorRanges = &descriptorRanges[2];
 
     D3D12_STATIC_SAMPLER_DESC staticSampler{};
     staticSampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;

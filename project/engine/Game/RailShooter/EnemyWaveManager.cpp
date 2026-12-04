@@ -1,4 +1,4 @@
-﻿#include "EnemyWaveManager.h"
+#include "EnemyWaveManager.h"
 #include "Engine/Game/Camera/RailShooterCameraRig.h"
 #include "Engine/Game/Enemy/Enemy.h"
 #include "Engine/Game/Enemy/EnemyManager.h"
@@ -26,6 +26,9 @@
 namespace {
     constexpr size_t kMaxWaveLogCount = 128;
     constexpr float kMinVectorLength = 0.00001f;
+    constexpr std::string_view kRailOvertakePattern = "RailOvertake";
+    constexpr float kOvertakeWarningLead = 0.45f;
+    constexpr float kOvertakeWarningEnd = 1.16f;
 
     float GetFormationEntryLane(float screenX) {
         return screenX < 0.0f ? -1.65f : 1.65f;
@@ -390,7 +393,8 @@ void EnemyWaveManager::SetGameModeActive(bool isGameMode) {
     gameModeWasActive_ = isGameMode;
 }
 
-void EnemyWaveManager::Update(float deltaTime) {
+void EnemyWaveManager::Update(float deltaTime, std::string_view heldWaveId) {
+    if (heldWaveId_ != heldWaveId) heldWaveId_ = heldWaveId;
     if (!enabled_ || !enemyManager_) {
         return;
     }
@@ -422,14 +426,18 @@ void EnemyWaveManager::Update(float deltaTime) {
                 continue;
             }
 
-            const bool isRailFormation = spawn.movePattern == "RailFormation";
+            const bool isOvertake = spawn.movePattern == kRailOvertakePattern;
+            const bool isRailFormation = spawn.movePattern == "RailFormation" || isOvertake;
             const bool followsRail = isRailFormation && railRig_ && railRig_->HasGameplayRail();
             const bool entersFromSide = isRailFormation && spawn.formationEntryDuration > 0.0f;
             const float railDistance = followsRail ? railRig_->GetSceneryDistance() : 0.0f;
             const float spawnX = entersFromSide ? GetFormationEntryLane(spawn.screenX) : spawn.screenX;
             Vector3 spawnForward{};
             Vector3 spawnPosition{};
-            if (followsRail) {
+            if (isOvertake) {
+                spawnPosition = ComputeOvertakePosition(railDistance, spawn.screenX, spawn.screenY, spawn.depth,
+                    spawn.anchorHold + spawn.anchorExitDuration, 0.0f, &spawnForward);
+            } else if (followsRail) {
                 spawnPosition = ComputeRailPosition(railDistance + spawn.depth, spawnX, spawn.screenY, &spawnForward);
             } else {
                 spawnPosition = entersFromSide
@@ -441,7 +449,7 @@ void EnemyWaveManager::Update(float deltaTime) {
             lastWaveSpawnedCount_ = activeWave.spawnedCount;
 
             if (Enemy* spawnedEnemy = enemyManager_->SpawnEnemy(spawn.enemyType, spawnPosition, spawnForward,
-                spawn.hitPoints, followsRail)) {
+                spawn.hitPoints, followsRail || isOvertake, !isOvertake)) {
                 if (IsScreenAnchorMovePattern(spawn.movePattern)) {
                     ConfigureScreenAnchorSpawn(spawnedEnemy, spawn, spawnPosition);
                 }
@@ -672,8 +680,39 @@ Vector3 EnemyWaveManager::ResolveApproachTarget() const {
     return { 0.0f, 0.0f, 0.0f };
 }
 
+bool EnemyWaveManager::LaunchFormationEnemy(const Vector3& hatch, const Vector2& lane, float depth, float approachDepth) {
+    if (!enemyManager_ || !railRig_ || !railRig_->HasGameplayRail()) return false;
+    auto* activeWave = FindActiveWave(currentWaveIndex_);
+    if (!activeWave) return false;
+
+    // 発進後は既存のレール編隊と同じ移動・攻撃・離脱処理に合流する。
+    EnemyWaveSpawnEntry spawn;
+    spawn.enemyType = "StraightDrone";
+    spawn.movePattern = "RailFormation";
+    spawn.screenX = lane.x;
+    spawn.screenY = lane.y;
+    spawn.depth = depth;
+    spawn.hitPoints = 5;
+    spawn.formationApproachDepth = approachDepth;
+    spawn.formationForwardSpeed = -3.0f;
+    spawn.anchorHold = 5.2f;
+    spawn.anchorExitDuration = 1.1f;
+    spawn.shotStartDelay = .8f;
+    spawn.shotInterval = 1.8f;
+    const float railDistance = railRig_->GetSceneryDistance();
+    Vector3 forward{};
+    const Vector3 target = ComputeRailPosition(railDistance + depth, spawn.screenX, spawn.screenY, &forward);
+    auto* enemy = enemyManager_->SpawnEnemy(spawn.enemyType, target, forward, spawn.hitPoints, true);
+    if (!enemy) return false;
+    enemy->StartCarrierLaunch(hatch, target);
+    RegisterWaveEnemy(enemy, spawn, activeWave->waveIndex, railDistance, target, .70f);
+    ++activeWave->spawnedCount;
+    ++spawnedEnemyCount_;
+    return true;
+}
+
 void EnemyWaveManager::RegisterWaveEnemy(Enemy* enemy, const EnemyWaveSpawnEntry& spawn, size_t waveIndex,
-    float railDistance, const Vector3& spawnPosition) {
+    float railDistance, const Vector3& spawnPosition, float formationLaneScaleFloor) {
     if (!enemy) {
         return;
     }
@@ -689,16 +728,22 @@ void EnemyWaveManager::RegisterWaveEnemy(Enemy* enemy, const EnemyWaveSpawnEntry
     runtime.dropDuration = spawn.dropDuration;
     runtime.enemyScale = spawn.enemyScale;
     runtime.rotationDuringDrop = spawn.rotationDuringDrop;
-    runtime.railFormation = spawn.movePattern == "RailFormation";
+    runtime.railOvertake = spawn.movePattern == kRailOvertakePattern;
+    runtime.railFormation = spawn.movePattern == "RailFormation" || runtime.railOvertake;
     runtime.formationForwardSpeed = spawn.formationForwardSpeed;
     runtime.formationApproachDepth = spawn.formationApproachDepth;
+    runtime.formationLaneScaleFloor = formationLaneScaleFloor;
     runtime.formationEntryDuration = spawn.formationEntryDuration;
     runtime.railDistance = railDistance;
     runtime.railPosition = spawnPosition;
     runtime.anchorHold = spawn.anchorHold;
     runtime.anchorExitDuration = spawn.anchorExitDuration;
     runtime.movement = &SelectMovement(runtime);
-    enemy->SetShotTiming(spawn.shotStartDelay, spawn.shotInterval);
+    if (runtime.railOvertake) {
+        enemy->SetRearTurretShot(spawn.shotStartDelay);
+    } else {
+        enemy->SetShotTiming(spawn.shotStartDelay, spawn.shotInterval);
+    }
     waveEnemies_.push_back(std::move(runtime));
 }
 
@@ -750,8 +795,82 @@ void EnemyWaveManager::UpdateWaveEnemyMovement(float deltaTime) {
         waveEnemies_.end());
 }
 
+EnemyWaveManager::OvertakeCue EnemyWaveManager::GetOvertakeCue() const {
+    // まだ見えない敵の側だけを知らせ、画面内に入る頃に矢印を消す。
+    for (const auto& active : activeWaves_) {
+        if (active.stopped || active.waveIndex >= waves_.size()) continue;
+        for (const auto& spawn : waves_[active.waveIndex].enemies) {
+            if (spawn.movePattern != kRailOvertakePattern) continue;
+            const float age = active.elapsedTime - spawn.spawnTime;
+            if (age < -kOvertakeWarningLead || age >= kOvertakeWarningEnd) continue;
+
+            constexpr float kFade = 0.16f;
+            const float alpha = std::clamp((std::min)(age + kOvertakeWarningLead, kOvertakeWarningEnd - age) / kFade, 0.0f, 1.0f);
+            const auto kind = spawn.screenX < 0.0f ? OvertakeCue::Kind::LeftEntry : OvertakeCue::Kind::RightEntry;
+            return {kind, {spawn.screenX < 0.0f ? 0.055f : 0.945f, 0.64f}, alpha};
+        }
+    }
+
+    if (!camera_ || !enemyManager_) return {};
+    const auto& viewProjection = camera_->GetViewProjectionMatrix();
+    for (const auto& runtime : waveEnemies_) {
+        if (!runtime.railOvertake || runtime.ended || !runtime.enemy || !enemyManager_->OwnsEnemy(runtime.enemy)) continue;
+        const float charge = runtime.enemy->GetRearTurretCharge();
+        if (charge <= 0.0f) continue;
+
+        const Vector3 point = runtime.enemy->GetShotOrigin();
+        const auto clip = [&](int axis) {
+            return point.x * viewProjection.m[0][axis] + point.y * viewProjection.m[1][axis]
+                + point.z * viewProjection.m[2][axis] + viewProjection.m[3][axis];
+        };
+        const float w = clip(3);
+        if (w <= kMinVectorLength) continue;
+        const Vector2 ndc{clip(0) / w, clip(1) / w};
+        if (std::fabs(ndc.x) >= 1.0f || std::fabs(ndc.y) >= 1.0f) continue;
+
+        return {OvertakeCue::Kind::RearTurret, {0.5f + ndc.x * 0.5f, 0.5f - ndc.y * 0.5f}, charge};
+    }
+    return {};
+}
+
+Vector3 EnemyWaveManager::ComputeOvertakePosition(float railDistance, float screenX, float screenY, float depth,
+    float travelDuration, float age, Vector3* forward) const {
+    // 後方から前方へ抜けたあとも前進を続け、遠ざかってから退出する。
+    constexpr float kRearDepth = -1.5f;
+    const float t = std::clamp(age / (std::max)(0.1f, travelDuration), 0.0f, 1.0f);
+    const float travel = t * (1.45f - 0.45f * t);
+    const float side = screenX < 0.0f ? -1.0f : 1.0f;
+    const float x = std::lerp(side * 0.32f, screenX, travel);
+    const float y = std::lerp(-0.085f, screenY, travel) + 0.008f * std::sin(age * 1.9f);
+    const float z = std::lerp(kRearDepth, depth, travel);
+
+    Vector3 position{};
+    Vector3 railForward{};
+    Vector3 right{};
+    if (railRig_ && railRig_->HasGameplayRail()) {
+        // レールに沿って曲がるときも機首と進行方向をそろえる。
+        const auto frame = railRig_->SampleSceneryFrame(railDistance + z);
+        position = TransformAnchorPosition(frame, x, y, 0.0f);
+        railForward = {frame.m[2][0], frame.m[2][1], frame.m[2][2]};
+        right = {frame.m[0][0], frame.m[0][1], frame.m[0][2]};
+    } else {
+        position = ComputeAnchorPosition(x, y, z);
+        railForward = camera_ ? GetCameraForward(*camera_) : Vector3{0.0f, 0.0f, 1.0f};
+        right = camera_ ? GetCameraRight(*camera_) : Vector3{1.0f, 0.0f, 0.0f};
+    }
+    if (forward) {
+        const float lateralHeading = (screenX - side * 0.32f) * spawnWidth_ / (std::max)(1.0f, depth - kRearDepth);
+        *forward = Normalize(AddVector3(railForward, ScaleVector3(right, lateralHeading)), railForward);
+    }
+    return position;
+}
+
 Vector3 EnemyWaveManager::ComputeFormationPosition(const WaveEnemyRuntime& runtime, float railDistance,
     float age, Vector3* forward) const {
+    if (runtime.railOvertake) {
+        return ComputeOvertakePosition(railDistance, runtime.screenX, runtime.screenY, runtime.depth,
+            runtime.anchorHold + runtime.anchorExitDuration, age, forward);
+    }
     const float exitTime = std::clamp((age - runtime.anchorHold) / runtime.anchorExitDuration, 0.0f, 1.0f);
     const float exitBlend = exitTime * exitTime;
     const float exitSide = runtime.screenX < 0.0f ? -1.0f : 1.0f;
@@ -766,7 +885,8 @@ Vector3 EnemyWaveManager::ComputeFormationPosition(const WaveEnemyRuntime& runti
             0.0f, runtime.depth - runtime.formationApproachDepth);
         depth = std::lerp(runtime.depth, runtime.formationApproachDepth, smooth) - initialTravel * t * (1.0f - t) * (1.0f - t);
         // Tighten the lanes in proportion to depth so the drones stay in view as they close.
-        laneScale = depth / runtime.depth;
+        // 発艦した編隊は接近しても左右の空域を分け、照準付近への集中を防ぐ。
+        laneScale = (std::max)(depth / runtime.depth, runtime.formationLaneScaleFloor);
     }
     float laneX = runtime.screenX * laneScale;
     if (age < runtime.formationEntryDuration) {
@@ -793,7 +913,13 @@ void EnemyWaveManager::UpdateRailFormation(WaveEnemyRuntime& runtime, float delt
     runtime.railDistance = railRig_ && railRig_->HasGameplayRail() ? railRig_->GetSceneryDistance() : 0.0f;
     Vector3 forward{};
     const Vector3 position = ComputeFormationPosition(runtime, runtime.railDistance, runtime.anchorAge, &forward);
-    if (flying) {
+    if (flying && runtime.railOvertake) {
+        // 追い越し後は小さなバンクと高度補正で飛行感を残す。発砲時も機首はそのまま。
+        const float age = runtime.anchorAge;
+        const float side = runtime.screenX < 0.0f ? -1.0f : 1.0f;
+        const float bank = side * (0.10f * std::exp(-0.75f * age) + 0.024f * std::sin(1.9f * age));
+        enemy.SetFlightPose(position, forward, 0.019f * std::sin(age * 1.9f), bank);
+    } else if (flying) {
         enemy.SetPosition(position);
         enemy.SetForward(forward);
     } else {

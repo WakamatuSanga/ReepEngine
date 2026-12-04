@@ -69,7 +69,9 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
     }
 
     if (opticalDepth <= 0.001) return 0.0;
-    // Overlapping puffs share one optical-depth limit so a salvo stays readable.
-    float opacity = min(0.62, 1.0 - exp(-opticalDepth));
+    // Allow dense cores for the carrier, while normal-burst and exhaust opacity stays the same.
+    float opacityLimit = gSmoke.appearance == kFlameAppearance ? 0.98 :
+        gSmoke.appearance == kHeavySmokeAppearance ? 0.91 : 0.62;
+    float opacity = min(opacityLimit, 1.0 - exp(-opticalDepth));
     return float4(weightedLight / opticalDepth, opacity, nearZ, farZ);
 }

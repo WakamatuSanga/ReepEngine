@@ -1,4 +1,4 @@
-﻿#include "AimCorridorTargetingController.h"
+#include "AimCorridorTargetingController.h"
 
 #include "AimCorridorTargetMarkerRenderer.h"
 #include "Engine/Game/Targeting/PlayerLockOnTargetProvider.h"
@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <cmath>
 
-AimCorridorTargetingController::AimCorridorTargetingController() = default;
 AimCorridorTargetingController::~AimCorridorTargetingController() = default;
 
 bool AimCorridorTargetingController::Initialize(
@@ -57,7 +56,7 @@ void AimCorridorTargetingController::Reset() {
     currentTargetValid_ = false;
     lockedTargetWorldPosition_ = {};
     lockedTargetAimPosition_ = {};
-    lockState_ = AimLockState::None;
+    SetLockState(AimLockState::None);
     currentCandidateScore_ = 0.0f;
     bestCandidateScore_ = 0.0f;
     lockElapsed_ = 0.0f;

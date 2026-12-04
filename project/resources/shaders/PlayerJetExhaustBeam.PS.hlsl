@@ -43,6 +43,31 @@ float4 main(PixelShaderInput input) : SV_TARGET0
         return MakeOutput(float4(gBeam.projectileColorCore.rgb * brightness, alpha));
     }
 
+    // BeamBatchRenderer::kCarrierSweepBeamMode
+    if (mode == 19u)
+    {
+        float edge = abs(input.uv.y * 2.0f - 1.0f);
+        float aa = max(fwidth(edge), 0.001f);
+        float coreHalfWidth = gBeam.projectileColorCore.w;
+        float core = 1.0f - smoothstep(coreHalfWidth - aa, coreHalfWidth + aa, edge);
+        float glow = pow(saturate(1.0f - edge), 2.3f) * 0.62f;
+        float u = saturate(input.uv.x);
+        float glowCap = smoothstep(0.0f, 0.09f, u) * (1.0f - smoothstep(0.90f, 1.0f, u));
+        float alpha = max(core, glow * glowCap) * alphaScale;
+        if (alpha <= 0.001f) discard;
+        float3 color = lerp(gBeam.projectileColorCore.rgb, float3(0.94f, 0.77f, 1.0f), core);
+        return MakeOutput(float4(color * brightness, alpha));
+    }
+
+    // BeamBatchRenderer::kCarrierHeavyBeamMode. Faces match the fixed collision prism.
+    if (mode == 20u)
+    {
+        float edge = abs(input.uv.y * 2.0f - 1.0f);
+        float streak = sin(input.uv.x * 65.0f - time * 39.0f) * 0.08f + 0.92f;
+        float3 tint = lerp(float3(0.98f, 0.76f, 1.0f), gBeam.projectileColorCore.rgb, edge * 0.50f);
+        return MakeOutput(float4(tint * brightness * streak, alphaScale * (0.74f + 0.26f * edge)));
+    }
+
     if(mode==14u || mode==15u){
         bool trail=input.uv.y>1.5;
         float u=saturate(input.uv.x),v=input.uv.y-(trail?2:0),edge=abs(v*2-1);

@@ -26,7 +26,7 @@ public:
     void DrawOverlay() override;
     void Finalize() override;
     bool UsesFullscreenScenePresentation() const override { return true; }
-    bool CanStartLaunch() const { return sequence_.phase == TitleLaunchSequence::Phase::Idle; }
+    bool CanStartLaunch() const { return sequence_.GetPhase() == TitleLaunchSequence::Phase::Idle; }
     void StartLaunch(bool particleContest = false);
 private:
     void UpdateDisplay(float deltaTime);

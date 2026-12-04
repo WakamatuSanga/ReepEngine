@@ -45,13 +45,17 @@ namespace {
         return {};
     }
 
-    Model* LoadSharedFileModel(const std::string& resolvedPath, std::string& texturePath) {
+    Model* LoadSharedFileModel(const std::string& resolvedPath, bool isDefaultFighter, std::string& texturePath) {
         if (resolvedPath.empty()) return nullptr;
         auto* models = ModelManager::GetInstance();
         models->LoadModel(resolvedPath);
         Model* model = models->FindModel(resolvedPath);
         if (model) {
-            texturePath = ToGenericString(std::filesystem::path(resolvedPath).parent_path() / "textures" / "Material.003_baseColor.png");
+            const std::filesystem::path modelFile(resolvedPath);
+            // B案は機体の配色をまとめた専用テクスチャを同じフォルダに置く。
+            texturePath = ToGenericString(isDefaultFighter
+                ? modelFile.parent_path() / (modelFile.stem().string() + "_baseColor.png")
+                : modelFile.parent_path() / "textures" / "Material.003_baseColor.png");
             if (!std::filesystem::exists(texturePath)) texturePath = ResolveResourcePath("resources/obj/axis/uvChecker.png");
             if (!texturePath.empty()) {
                 auto* textures = TextureManager::GetInstance();
@@ -152,13 +156,93 @@ namespace {
     }
 }
 
-Enemy::Enemy() = default;
+// 出現から撃破までの更新と遷移は、現在の状態が決める。
+class Enemy::LifecycleState {
+public:
+    virtual ~LifecycleState() = default;
+    virtual State GetState() const = 0;
+    virtual const LifecycleState& Update(Enemy& enemy, float deltaTime) const = 0;
+
+    static const LifecycleState& For(State state);
+
+private:
+    class Spawning;
+    class Aligning;
+    class Active;
+    class Dead;
+};
+
+class Enemy::LifecycleState::Spawning final : public LifecycleState {
+public:
+    State GetState() const override { return State::Spawning; }
+
+    const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
+        enemy.UpdateSpawnAnimation(deltaTime);
+        if (enemy.currentSpawnT_ < 1.0f) return *this;
+
+        enemy.PrepareAlignment();
+        if (!enemy.alignAfterSpawn_ || enemy.alignDuration_ <= 0.0001f) {
+            enemy.ApplySpawnCompleteFacing();
+            return For(State::Active);
+        }
+        return For(State::AligningToPlayer);
+    }
+};
+
+class Enemy::LifecycleState::Aligning final : public LifecycleState {
+public:
+    State GetState() const override { return State::AligningToPlayer; }
+
+    const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
+        enemy.UpdateAlignToPlayer(deltaTime);
+        if (enemy.alignElapsed_ >= enemy.alignDuration_ + enemy.spawnAttackDelay_) {
+            enemy.ApplySpawnCompleteFacing();
+            return For(State::Active);
+        }
+        return *this;
+    }
+};
+
+class Enemy::LifecycleState::Active final : public LifecycleState {
+public:
+    State GetState() const override { return State::Active; }
+
+    const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
+        enemy.position_ = AddVector3(enemy.position_, ScaleVector3(enemy.velocity_, deltaTime));
+        return *this;
+    }
+};
+
+class Enemy::LifecycleState::Dead final : public LifecycleState {
+public:
+    State GetState() const override { return State::Dead; }
+    const LifecycleState& Update(Enemy&, float) const override { return *this; }
+};
+
+const Enemy::LifecycleState& Enemy::LifecycleState::For(State state) {
+    static const Spawning spawning;
+    static const Aligning aligning;
+    static const Active active;
+    static const Dead dead;
+
+    switch (state) {
+    case State::Spawning: return spawning;
+    case State::AligningToPlayer: return aligning;
+    case State::Dead: return dead;
+    case State::Active: return active;
+    }
+    return active;
+}
+
+Enemy::Enemy() : lifecycle_(&LifecycleState::For(State::Active)) {}
+
+Enemy::State Enemy::GetState() const { return lifecycle_->GetState(); }
 
 Enemy::~Enemy() = default;
 
 bool Enemy::PrepareSharedVisualResources(const std::string& modelPath) {
     std::string texturePath;
-    Model* model = LoadSharedFileModel(ResolveResourcePath(modelPath), texturePath);
+    Model* model = LoadSharedFileModel(ResolveResourcePath(modelPath), modelPath == kDefaultModelPath, texturePath);
     return model && model->GetVertexCount() > 0 && !texturePath.empty();
 }
 
@@ -169,7 +253,7 @@ void Enemy::Initialize(Object3dCommon* object3dCommon, Camera* camera, const std
     defeatRewardClaimed_ = false;
     isActive_ = true;
     isDead_ = false;
-    state_ = State::Active;
+    lifecycle_ = &LifecycleState::For(State::Active);
     hp_ = 10;
     previousMotionPosition_ = position_;
     worldMotionVelocity_ = {};
@@ -196,13 +280,7 @@ void Enemy::Update(float deltaTime) {
     }
 
     const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
-    if (state_ == State::Spawning) {
-        UpdateSpawnAnimation(safeDeltaTime);
-    } else if (state_ == State::AligningToPlayer) {
-        UpdateAlignToPlayer(safeDeltaTime);
-    } else {
-        position_ = AddVector3(position_, ScaleVector3(velocity_, safeDeltaTime));
-    }
+    lifecycle_ = &lifecycle_->Update(*this, safeDeltaTime);
     worldMotionVelocity_ = safeDeltaTime > 0.0f
         ? ScaleVector3(SubtractVector3(position_, previousMotionPosition_), 1.0f / safeDeltaTime)
         : Vector3{};
@@ -229,10 +307,10 @@ void Enemy::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::Text("Enemy ID: %s", enemyId_.c_str());
     ImGui::Text("Enemy Type: %s", enemyType_.c_str());
-    ImGui::Text("State: %s", ToStateLabel(state_));
+    ImGui::Text("State: %s", ToStateLabel(GetState()));
     ImGui::Text("Can Attack: %s", CanAttack() ? "true" : "false");
     ImGui::Text("Can Receive Player Bullet: %s", CanReceivePlayerBullet() ? "true" : "false");
-    ImGui::Text("Aligning To Player: %s", state_ == State::AligningToPlayer ? "true" : "false");
+    ImGui::Text("Aligning To Player: %s", GetState() == State::AligningToPlayer ? "true" : "false");
     ImGui::TextWrapped("Model Path: %s", modelPath_.c_str());
     ImGui::TextWrapped("Resolved Model Path: %s", resolvedModelPath_.empty() ? "(none)" : resolvedModelPath_.c_str());
     ImGui::TextWrapped("Texture Path: %s", texturePath_.empty() ? "(none)" : texturePath_.c_str());
@@ -353,6 +431,15 @@ void Enemy::SetRotation(const Vector3& rotation) {
     UpdateObjectTransform();
 }
 
+void Enemy::SetFlightPose(const Vector3& position, const Vector3& forward, float pitch, float bank) {
+    position_ = position;
+    desiredForward_ = Normalize(forward, desiredForward_);
+    rotation_ = MakeYawRotationFromForward(desiredForward_);
+    rotation_.x = pitch;
+    rotation_.z = bank;
+    UpdateObjectTransform();
+}
+
 void Enemy::SetScale(const Vector3& scale) {
     scale_ = scale;
     UpdateObjectTransform();
@@ -422,12 +509,22 @@ void Enemy::StartSpawnAnimation(
         spawnAttackDelay);
 }
 
+void Enemy::StartCarrierLaunch(const Vector3& hatch, const Vector3& formationPosition) {
+    // ハッチから上へ発進する機体には通常編隊の急降下演出を使わない。
+    spawnFaceDownDuringSpawn_ = false;
+    alignAfterSpawn_ = false;
+    enableCollisionDuringSpawn_ = false;
+    StartSpawnAnimationFrom(hatch, formationPosition, .82f, 0.0f, 0.0f);
+    carrierLaunch_ = true;
+}
+
 void Enemy::StartSpawnAnimationFrom(
     const Vector3& startPosition,
     const Vector3& targetPosition,
     float spawnDuration,
     float spawnSpinSpeedDegrees,
     float spawnAttackDelay) {
+    carrierLaunch_ = false;
     spawnTargetPosition_ = targetPosition;
     spawnStartPosition_ = startPosition;
     spawnDuration_ = (std::max)(0.01f, spawnDuration);
@@ -443,24 +540,44 @@ void Enemy::StartSpawnAnimationFrom(
     finalSpawnRotation_ = rotation_;
     activeFinalRotation_ = rotation_;
     alignStartRotation_ = rotation_;
-    alignTargetRotation_ = AddVector3(rotation_, modelRotationOffset_);
+    alignTargetRotation_ = ComputeFlightVisualRotation(rotation_);
     position_ = spawnStartPosition_;
     previousMotionPosition_ = position_;
     worldMotionVelocity_ = {};
-    state_ = State::Spawning;
+    lifecycle_ = &LifecycleState::For(State::Spawning);
     isActive_ = true;
     isDead_ = false;
     UpdateObjectTransform();
 }
 
+void Enemy::SetRearTurretShot(float delay) {
+    rearTurretShot_ = true;
+    nextShotTime_ = (std::max)(0.0f, delay);
+}
+
+float Enemy::GetRearTurretCharge() const {
+    constexpr float kChargeSeconds = 0.40f;
+    if (!rearTurretShot_ || !CanAttack() || nextShotTime_ < 0.0f) return 0.0f;
+    return std::clamp(1.0f - nextShotTime_ / kChargeSeconds, 0.0f, 1.0f);
+}
+
+Vector3 Enemy::GetShotOrigin() const {
+    if (!rearTurretShot_) return position_;
+
+    // B案の機体後方、胴体の下にある砲塔を弾と予告光の共通座標にする。
+    Vector3 muzzle = SubtractVector3(position_, ScaleVector3(desiredForward_, 0.72f * scale_.z));
+    muzzle.y -= 0.48f * scale_.y;
+    return muzzle;
+}
+
 bool Enemy::AdvanceShotTiming(float deltaTime, bool groupShotDue, float defaultInterval) {
     if (nextShotTime_ < 0.0f) {
-        return groupShotDue;
+        return !rearTurretShot_ && groupShotDue;
     }
     if (deltaTime <= 0.0f) return false;
     nextShotTime_ -= deltaTime;
     if (nextShotTime_ > 0.0f) return false;
-    nextShotTime_ = shotInterval_ > 0.0f ? shotInterval_ : defaultInterval;
+    nextShotTime_ = rearTurretShot_ ? -1.0f : (shotInterval_ > 0.0f ? shotInterval_ : defaultInterval);
     return true;
 }
 
@@ -481,14 +598,14 @@ void Enemy::Kill() {
 #endif
     isDead_ = true;
     isActive_ = false;
-    state_ = State::Dead;
+    lifecycle_ = &LifecycleState::For(State::Dead);
 }
 
 void Enemy::Revive(int hp) {
     hp_ = (std::max)(1, hp);
     isDead_ = false;
     isActive_ = true;
-    state_ = State::Active;
+    lifecycle_ = &LifecycleState::For(State::Active);
     previousMotionPosition_ = position_;
     worldMotionVelocity_ = {};
 }
@@ -505,10 +622,10 @@ void Enemy::LoadModel() {
         useFallbackModel_ = true;
         loadStatus_ = "Using lightweight enemy primitive.";
     } else if (!resolvedModelPath_.empty()) {
-        model_ = LoadSharedFileModel(resolvedModelPath_, texturePath_);
+        model_ = LoadSharedFileModel(resolvedModelPath_, modelPath_ == kDefaultModelPath, texturePath_);
         if (model_) {
             loadStatus_ =
-                !texturePath_.empty() && std::filesystem::path(texturePath_).filename().string() == "Material.003_baseColor.png"
+                !texturePath_.empty() && std::filesystem::path(texturePath_).filename() != "uvChecker.png"
                 ? "Enemy model loaded."
                 : "Enemy model loaded. Texture missing, using fallback texture.";
         }
@@ -531,10 +648,11 @@ void Enemy::UpdateObjectTransform() {
     }
 
     object_->SetTranslate(position_);
-    if ((state_ == State::Spawning || state_ == State::AligningToPlayer) && spawnFaceDownDuringSpawn_) {
+    const State state = GetState();
+    if ((state == State::Spawning || state == State::AligningToPlayer) && spawnFaceDownDuringSpawn_) {
         visualModelRotation_ = rotation_;
     } else {
-        visualModelRotation_ = AddVector3(rotation_, modelRotationOffset_);
+        visualModelRotation_ = ComputeFlightVisualRotation(rotation_);
     }
     object_->SetRotate(visualModelRotation_);
     object_->SetScale(scale_);
@@ -545,43 +663,31 @@ void Enemy::UpdateSpawnAnimation(float deltaTime) {
     spawnElapsed_ += deltaTime;
     currentSpawnT_ = std::clamp(spawnElapsed_ / spawnDuration_, 0.0f, 1.0f);
     const float moveT = EaseOutCubic(currentSpawnT_);
-    position_ = LerpVector3(spawnStartPosition_, spawnTargetPosition_, moveT);
-    const float arc = std::sin(SmoothStep(currentSpawnT_) * kPi) * spawnGlideArcHeight_;
+    const float horizontalT = carrierLaunch_ ? EaseOutCubic(Remap01(currentSpawnT_, .26f, 1.0f)) : moveT;
+    position_ = LerpVector3(spawnStartPosition_, spawnTargetPosition_, horizontalT);
+    position_.y = std::lerp(spawnStartPosition_.y, spawnTargetPosition_.y, moveT);
+    const float arc = std::sin(SmoothStep(currentSpawnT_) * kPi) * (carrierLaunch_ ? 2.6f : spawnGlideArcHeight_);
     position_.y += arc;
     currentSpawnFacingWeight_ = facePlayerDuringSpawn_ ? SmoothStep(Remap01(currentSpawnT_, spawnFacePlayerStartT_, spawnFacePlayerEndT_)) : 0.0f;
     currentSpinWeight_ = 1.0f - SmoothStep(Remap01(currentSpawnT_, spawnSpinFadeStartT_, spawnSpinFadeEndT_));
     spawnSpinAngle_ += spawnSpinSpeedRadians_ * currentSpinWeight_ * deltaTime;
 
-    if (currentSpawnT_ < 1.0f) {
-        if (spawnFaceDownDuringSpawn_) {
-            const Vector3 downRotation = MakeSpawnFacingDownVisualRotation(spawnSpinAngle_);
-            const Vector3 targetRotation = AddVector3(ComputePlayerFacingRotation(), modelRotationOffset_);
-            rotation_ = LerpEulerShortest(downRotation, targetRotation, currentSpawnFacingWeight_);
-            spawnVisualRotation_ = rotation_;
-        }
-        return;
+    if (currentSpawnT_ < 1.0f && spawnFaceDownDuringSpawn_) {
+        const Vector3 downRotation = MakeSpawnFacingDownVisualRotation(spawnSpinAngle_);
+        const Vector3 targetRotation = ComputeFlightVisualRotation(ComputePlayerFacingRotation());
+        rotation_ = LerpEulerShortest(downRotation, targetRotation, currentSpawnFacingWeight_);
+        spawnVisualRotation_ = rotation_;
     }
-
-    position_ = spawnTargetPosition_;
-    BeginAlignToPlayer();
 }
 
-void Enemy::BeginAlignToPlayer() {
+void Enemy::PrepareAlignment() {
     position_ = spawnTargetPosition_;
     activeFinalRotation_ = ComputePlayerFacingRotation();
     finalSpawnRotation_ = activeFinalRotation_;
     alignStartRotation_ = rotation_;
-    alignTargetRotation_ = spawnFaceDownDuringSpawn_ ? AddVector3(activeFinalRotation_, modelRotationOffset_) : activeFinalRotation_;
+    alignTargetRotation_ = spawnFaceDownDuringSpawn_ ? ComputeFlightVisualRotation(activeFinalRotation_) : activeFinalRotation_;
     alignElapsed_ = 0.0f;
     currentAlignT_ = 0.0f;
-
-    if (!alignAfterSpawn_ || alignDuration_ <= 0.0001f) {
-        ApplySpawnCompleteFacing();
-        state_ = State::Active;
-        return;
-    }
-
-    state_ = State::AligningToPlayer;
 }
 
 void Enemy::UpdateAlignToPlayer(float deltaTime) {
@@ -591,11 +697,6 @@ void Enemy::UpdateAlignToPlayer(float deltaTime) {
     const float easedT = ApplyAlignCurve(rawT);
     rotation_ = LerpEulerShortest(alignStartRotation_, alignTargetRotation_, easedT);
     position_ = spawnTargetPosition_;
-
-    if (alignElapsed_ >= alignDuration_ + spawnAttackDelay_) {
-        ApplySpawnCompleteFacing();
-        state_ = State::Active;
-    }
 }
 
 void Enemy::ApplySpawnCompleteFacing() {
@@ -610,7 +711,7 @@ void Enemy::ApplySpawnCompleteFacing() {
     }
     finalSpawnRotation_ = rotation_;
     activeFinalRotation_ = rotation_;
-    alignTargetRotation_ = spawnFaceDownDuringSpawn_ ? AddVector3(activeFinalRotation_, modelRotationOffset_) : activeFinalRotation_;
+    alignTargetRotation_ = spawnFaceDownDuringSpawn_ ? ComputeFlightVisualRotation(activeFinalRotation_) : activeFinalRotation_;
 }
 
 Vector3 Enemy::MakeSpawnFacingDownVisualRotation(float spinAngle) const {
@@ -618,7 +719,7 @@ Vector3 Enemy::MakeSpawnFacingDownVisualRotation(float spinAngle) const {
         return { kPi * 0.5f, spinAngle, 0.0f };
     }
 
-    // Enemy.obj is corrected for gameplay with a yaw offset. During entry we
+    // The fighter mesh is corrected for gameplay with a yaw offset. During entry we
     // use a direct visual rotation so the corrected model points downward and
     // spins around its nose instead of orbiting sideways.
     return { spinAngle, 0.0f, -kPi * 0.5f };
@@ -631,6 +732,15 @@ Vector3 Enemy::ComputePlayerFacingRotation() const {
     }
     forward.y = 0.0f;
     return MakeYawRotationFromForward(forward);
+}
+
+Vector3 Enemy::ComputeFlightVisualRotation(const Vector3& rotation) const {
+    Vector3 visualRotation = AddVector3(rotation, modelRotationOffset_);
+    // B案の機首が逆を向かないよう、飛行姿勢にだけ180度の補正を加える。
+    if (!useFallbackModel_ && modelPath_ == kDefaultModelPath) {
+        visualRotation.y -= kPi;
+    }
+    return visualRotation;
 }
 
 float Enemy::ApplyAlignCurve(float t) const {

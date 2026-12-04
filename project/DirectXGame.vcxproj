@@ -138,6 +138,8 @@
     <None Include="resources\shaders\ProjectileLaser.PS.hlsl" />
     <ClCompile Include="engine\Game\Effect\GpuParticleFollowingEffect.cpp" />
     <ClCompile Include="GameSceneDeathPresentation.cpp" />
+    <ClCompile Include="engine\Game\Boss\CarrierMidbossController.cpp" />
+    <ClCompile Include="engine\Game\Boss\CarrierCaptureSequence.cpp" />
     <ClCompile Include="engine\Audio\Audio.cpp" />
     <ClCompile Include="engine\Animation\AnimationClip.cpp" />
     <ClCompile Include="engine\Editor\Camera\EditorCameraController.cpp" />
@@ -162,6 +164,7 @@
     <ClCompile Include="engine\Game\DebugGui\GameSceneDebugGuiSceneTools.cpp" />
     <ClCompile Include="engine\Game\Collision\PlayerBulletEnemyCollision.cpp" />
     <ClCompile Include="engine\Game\Collision\PlayerEnemyBulletCollision.cpp" />
+    <ClCompile Include="engine\Game\Collision\ProjectileHitBox.cpp" />
     <ClCompile Include="engine\Game\Effect\GameplaySpeedLineController.cpp" />
     <ClCompile Include="engine\Game\Effect\ProjectileBeamVisual.cpp" />
     <ClCompile Include="engine\Game\Effect\CombatEffectController.cpp" />
@@ -453,6 +456,7 @@
     <ClCompile Include="TitleForegroundPose.cpp" />
     <ClCompile Include="GameScenePresentation.cpp" />
     <ClCompile Include="GameSceneClearPresentation.cpp" />
+    <ClCompile Include="TitleLaunchSequence.cpp" />
     <ClCompile Include="TitleScene.cpp" />
     <ClCompile Include="TitleMissilePresentation.cpp" />
     <ClCompile Include="engine\Graphics\Cloud\CloudSceneryLayout.cpp" />
@@ -485,6 +489,7 @@
     <ClInclude Include="engine\Game\DebugGui\GameSceneDebugGui.h" />
     <ClInclude Include="engine\Game\Collision\PlayerBulletEnemyCollision.h" />
     <ClInclude Include="engine\Game\Collision\PlayerEnemyBulletCollision.h" />
+    <ClInclude Include="engine\Game\Collision\ProjectileHitBox.h" />
     <ClInclude Include="engine\Game\Effect\GameplaySpeedLineController.h" />
     <ClInclude Include="engine\Game\Effect\ProjectileBeamVisual.h" />
     <ClInclude Include="engine\Game\Effect\CombatEffectController.h" />
@@ -626,6 +631,8 @@
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenTentaclePoseEvaluator.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenTentacleAttackWholeSlam.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenTentacleMidbossController.h" />
+    <ClInclude Include="engine\Game\Boss\CarrierMidbossController.h" />
+    <ClInclude Include="engine\Game\Boss\CarrierCaptureSequence.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenChasePreview.h" />
     <ClInclude Include="engine\Game\KrakenTentacleWeakPointAnchorSnapshot.h" />
     <ClInclude Include="engine\Game\KrakenTentacleFramingSnapshot.h" />
@@ -874,6 +881,20 @@
     <Copy SourceFiles="@(SavedWaveJson)"
           DestinationFiles="@(SavedWaveJson->'$(TargetDir)resources\waves\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
+  </Target>
+  <!-- OBJと対応するMTL・テクスチャを、実行ファイル側にもまとめて配置する。 -->
+  <Target Name="CopyStageAircraftModels" AfterTargets="Build">
+    <ItemGroup>
+      <StageFighterAssets Include="$(ProjectDir)resources\Enemy\VentralTurretFighter\*.*" />
+      <StageCarrierAssets Include="$(ProjectDir)resources\midboss\carrier\*.*" />
+      <StageHudAssets Include="$(ProjectDir)resources\ui\CautionArrow.png" />
+    </ItemGroup>
+    <Copy SourceFiles="@(StageFighterAssets)"
+          DestinationFolder="$(TargetDir)resources\Enemy\VentralTurretFighter\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(StageCarrierAssets)"
+          DestinationFolder="$(TargetDir)resources\midboss\carrier\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(StageHudAssets)"
+          DestinationFolder="$(TargetDir)resources\ui\" SkipUnchangedFiles="true" />
   </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

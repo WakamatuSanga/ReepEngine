@@ -11,7 +11,7 @@ class SrvManager;
 
 class LockedWingSmokePass {
 public:
-    enum class Style { Exhaust, Burst };
+    enum class Style { Exhaust, Burst, CloudWake, HeavyBurst, FlameBurst };
 
     LockedWingSmokePass(DirectXCommon& dx, SrvManager& srv, Style style = Style::Exhaust);
     ~LockedWingSmokePass();
@@ -19,6 +19,7 @@ public:
     bool IsEnabled() const { return enabled_ && !renderInitFailed_; }
     void Emit(const Vector3& nozzle, const Vector3& exhaustDirection);
     bool EmitBurst(const Vector3& center, float scale);
+    void EmitCloudWisp(const Vector3& origin, const Vector3& drift, float scale, float age);
     void Update(float deltaTime);
     void Draw(const Camera& camera);
     void Reset();
@@ -35,8 +36,9 @@ private:
         float scale = 1.0f;
     };
     struct RenderResources;
+    bool IsBurstStyle() const;
     float NextVariation();
-    void AppendPuff(const Vector3& origin, const Vector3& drift, float variation, float scale);
+    void AppendPuff(const Vector3& origin, const Vector3& drift, float variation, float scale, float age = 0.0f);
 
     DirectXCommon& dx_;
     SrvManager& srv_;

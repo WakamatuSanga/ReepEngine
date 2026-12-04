@@ -1,5 +1,6 @@
 ﻿#include "Engine/Game/GameState/StageCombatState.h"
 #include "GameScene.h"
+#include "Engine/Game/Boss/CarrierMidbossController.h"
 #include "MyGame.h"
 #include "Engine/Game/GameState/StageStartSequenceController.h"
 #include "Engine/Game/GameState/StageClearSequenceController.h"
@@ -88,6 +89,8 @@ void GameScene::FinalizeSceneResources() {
     krakenChasePreview_.reset();
     krakenChaseAfterMidboss_ = false;
     krakenChaseStartRequested_ = false;
+    if (carrierMidboss_) carrierMidboss_->Reset();
+    carrierMidboss_.reset();
     FinalizeKrakenTentacleWaveEncounter();
     FinalizeKrakenTentacleMidboss();
     FinalizeSkinningEditorPreview();

@@ -10,7 +10,8 @@ class Object3dCommon;
 struct EnemyBreakupPose;
 
 class Enemy {
-    static constexpr const char* kDefaultModelPath = "resources/Enemy/Enemy.obj";
+    // 通常敵は後方砲塔を備えたB案の機体を使用する。
+    static constexpr const char* kDefaultModelPath = "resources/Enemy/VentralTurretFighter/VentralTurretFighter.obj";
 
 public:
     enum class State {
@@ -51,6 +52,10 @@ public:
         shotInterval_ = interval;
     }
     bool AdvanceShotTiming(float deltaTime, bool groupShotDue, float defaultInterval);
+    void SetRearTurretShot(float delay);
+    float GetRearTurretCharge() const;
+    Vector3 GetShotOrigin() const;
+    void SetFlightPose(const Vector3& position, const Vector3& forward, float pitch, float bank);
     void SetRotation(const Vector3& rotation);
     void SetScale(const Vector3& scale);
     void SetVelocity(const Vector3& velocity);
@@ -90,13 +95,15 @@ public:
         float spawnSpinSpeedDegrees,
         float spawnAttackDelay);
 
+    void StartCarrierLaunch(const Vector3& hatch, const Vector3& formationPosition);
+
     void Damage(int amount);
     bool TryClaimDefeatReward() { if (!isDead_ || hp_ > 0 || defeatRewardClaimed_) return false; defeatRewardClaimed_ = true; return true; }
     void Kill();
     void Revive(int hp);
 #ifdef USE_IMGUI
     void SetDebugHpOne(bool enabled) {
-        if (!isActive_ || isDead_ || state_ == State::Dead || hp_ <= 0) {
+        if (!isActive_ || isDead_ || GetState() == State::Dead || hp_ <= 0) {
             debugOriginalHp_ = 0;
             return;
         }
@@ -112,11 +119,12 @@ public:
 
     bool IsActive() const { return isActive_; }
     bool IsDead() const { return isDead_; }
-    bool CanAttack() const { return state_ == State::Active && isActive_ && !isDead_; }
+    bool CanAttack() const { return GetState() == State::Active && isActive_ && !isDead_; }
     bool CanReceivePlayerBullet() const {
-        return isActive_ && !isDead_ && (state_ == State::Active || (state_ == State::Spawning && enableCollisionDuringSpawn_));
+        const State state = GetState();
+        return isActive_ && !isDead_ && (state == State::Active || (state == State::Spawning && enableCollisionDuringSpawn_));
     }
-    State GetState() const { return state_; }
+    State GetState() const;
     const std::string& GetEnemyId() const { return enemyId_; }
     const std::string& GetEnemyType() const { return enemyType_; }
     const Vector3& GetPosition() const { return position_; }
@@ -129,14 +137,17 @@ public:
     int GetHp() const { return hp_; }
 
 private:
+    class LifecycleState;
+
     void LoadModel();
     void UpdateObjectTransform();
     void UpdateSpawnAnimation(float deltaTime);
-    void BeginAlignToPlayer();
+    void PrepareAlignment();
     void UpdateAlignToPlayer(float deltaTime);
     void ApplySpawnCompleteFacing();
     Vector3 MakeSpawnFacingDownVisualRotation(float spinAngle) const;
     Vector3 ComputePlayerFacingRotation() const;
+    Vector3 ComputeFlightVisualRotation(const Vector3& rotation) const;
     float ApplyAlignCurve(float t) const;
 
     Object3dCommon* object3dCommon_ = nullptr;
@@ -152,6 +163,7 @@ private:
     std::string loadStatus_ = "Not initialized";
     float nextShotTime_ = -1.0f;
     float shotInterval_ = 0.0f;
+    bool rearTurretShot_ = false;
 
     Vector3 spawnStartPosition_{ 0.0f, 0.0f, 0.0f };
     Vector3 spawnTargetPosition_{ 0.0f, 0.0f, 0.0f };
@@ -189,6 +201,7 @@ private:
     float alignElapsed_ = 0.0f;
     float alignDuration_ = 0.2f;
     float currentAlignT_ = 0.0f;
+    bool carrierLaunch_ = false;
     float spawnGlideArcHeight_ = 1.0f;
     int hp_ = 10;
 #ifdef USE_IMGUI
@@ -208,5 +221,5 @@ private:
     bool alignAfterSpawn_ = true;
     SpawnSpinAxisMode spawnSpinAxisMode_ = SpawnSpinAxisMode::AroundForward;
     AlignSmoothType alignSmoothType_ = AlignSmoothType::SmoothStep;
-    State state_ = State::Active;
+    const LifecycleState* lifecycle_;
 };

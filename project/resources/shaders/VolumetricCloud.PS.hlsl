@@ -56,6 +56,8 @@ struct CloudPassConstants
     float4 accumulatedLayerFlowOffsets; // far x/z, sea x/z
     float4 comparisonShadow,comparisonHighlight,comparisonSun,comparisonSunColor,targetComposition,seaRefinement,seaContour,depthControl,depthStyle,depthSea;
     float4 bankCenters[16],bankRadii[16];
+    float4 openingCenterRadius;
+    float4 openingDirectionStrength;
 };
 
 ConstantBuffer<CloudPassConstants> gCloudPass : register(b0);
@@ -77,6 +79,46 @@ float3 ApplyCloudComparison(float3 color,float lighting,float visibility) {
 }
 
 #include "VolumeNoise.hlsli"
+
+struct CloudOpening
+{
+    float clear;
+    float rim;
+    float distance;
+};
+
+CloudOpening SampleCloudOpening(float3 rayDirection)
+{
+    CloudOpening opening = (CloudOpening)0;
+    const float radius = gCloudPass.openingCenterRadius.w;
+    const float strength = gCloudPass.openingDirectionStrength.w;
+    if (radius <= 0.0f || strength <= 0.0f) return opening;
+
+    const float3 fromCamera = gCloudPass.openingCenterRadius.xyz - gCloudPass.cameraPosition;
+    const float centerDistance = length(fromCamera);
+    if (centerDistance <= 0.001f) return opening;
+    const float3 view = fromCamera / centerDistance;
+    const float rayAlignment = dot(view, rayDirection);
+    if (rayAlignment <= 0.001f) return opening;
+
+    opening.distance = centerDistance / rayAlignment;
+    const float3 offset = rayDirection * opening.distance - fromCamera;
+    if (dot(offset, offset) > radius * radius * 1.8f) return opening;
+    const float3 travel = gCloudPass.openingDirectionStrength.xyz;
+    float3 axis = travel - view * dot(travel, view);
+    if (dot(axis, axis) < 0.001f) {
+        const float3 up = abs(view.y) < 0.9f ? float3(0, 1, 0) : float3(1, 0, 0);
+        axis = cross(up, view);
+    }
+    axis = normalize(axis);
+    const float3 across = cross(view, axis);
+    const float2 ellipse = float2(dot(axis, offset), dot(across, offset) / 0.66f) / radius;
+    const float contour = lerp(0.86f, 1.12f, ValueNoise3D(offset * 0.36f + gCloudPass.openingCenterRadius.xyz * 0.07f));
+    const float edge = length(ellipse) / contour;
+    opening.clear = strength * (1.0f - smoothstep(0.60f, 1.10f, edge));
+    opening.rim = strength * smoothstep(0.72f, 0.99f, edge) * (1.0f - smoothstep(1.00f, 1.30f, edge));
+    return opening;
+}
 
 float ComputeInfluenceClearFactor(float3 worldPosition)
 {
@@ -361,7 +403,7 @@ float ComputeCloudDensity(float3 worldPosition){
     }
     banks*=smoothstep(2,9,length(worldPosition-gCloudPass.cameraPosition));
     banks*=1-ComputeInfluenceClearFactor(worldPosition);
-    return max(sea,banks);
+    return max(sea, banks);
 }
 
 float2 SafeNormalize2(float2 value, float2 fallbackValue)
@@ -530,12 +572,18 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
 
     float marchStart = max(boxNear, 0.0f);
     float marchEnd = boxFar;
+    const CloudOpening opening = SampleCloudOpening(rayDirection);
+    float innerCloud = 0.0f;
 
     if (depth < 0.99999f)
     {
         float4 opaqueWorld = ReconstructWorldPosition(input.texcoord, depth);
         float opaqueDistance = dot(opaqueWorld.xyz - gCloudPass.cameraPosition, rayDirection);
         marchEnd = min(marchEnd, opaqueDistance);
+        // Keep a layer of cloud in front of objects that have passed into the bank.
+        const float behindOpening = opaqueDistance - opening.distance;
+        innerCloud = opening.clear * smoothstep(2.0f, 10.0f, behindOpening)
+            * (1.0f - smoothstep(21.0f, 36.0f, behindOpening));
     }
 
     if (marchEnd <= marchStart)
@@ -562,6 +610,7 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
     float weightedLight = 0.0f;
     float accumulatedDensity = 0.0f;
     float formLighting=.5f;bool formLightingValid=false;
+    distantCloud *= 1.0f - opening.clear;
 
     [loop]
     for (uint i = 0u; i < viewSteps; ++i)
@@ -583,6 +632,13 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
         float3 samplePosition = gCloudPass.cameraPosition + rayDirection * distanceAlongRay;
 
         float density = ComputeCloudDensity(samplePosition) * densityScale;
+        if (opening.clear > 0.0f || opening.rim > 0.0f)
+        {
+            const float fromMouth = distanceAlongRay - opening.distance;
+            const float rimDepth = 1.0f - smoothstep(2.0f, 16.0f, abs(fromMouth));
+            density *= 1.0f - opening.clear + innerCloud * smoothstep(0.0f, 8.0f, fromMouth)
+                + 0.23f * opening.rim * rimDepth;
+        }
         if (density <= 0.0001f)
         {
             continue;

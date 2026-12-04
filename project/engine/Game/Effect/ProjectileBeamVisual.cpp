@@ -1,6 +1,7 @@
 #include "Engine/Core/GpuTimestampProfiler.h"
 #include "ProjectileBeamVisual.h"
 #include "Engine/Game/Enemy/EnemyBullet.h"
+#include "Engine/Game/Collision/ProjectileHitBox.h"
 #include "Engine/Graphics/Primitive/BeamBatchRenderer.h"
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
 #include "Engine/Graphics/Camera/Camera.h"
@@ -16,6 +17,40 @@ Vector3 Sub(Vector3 a,Vector3 b){return Sum(a,Mul(b,-1));}
 float Length(Vector3 a){return std::sqrt(a.x*a.x+a.y*a.y+a.z*a.z);}
 Vector3 Cross(Vector3 a,Vector3 b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 Vector3 Unit(Vector3 a,Vector3 fallback){const float n=Length(a);return n>.00001f?Mul(a,1/n):fallback;}
+
+struct BeamBody {
+    float speed;
+    float requestedLength;
+    float length;
+    float width;
+    float coreSize;
+    float traveled;
+    Vector3 head;
+    Vector3 forward;
+};
+
+constexpr float kNewShotLength = 0.035f;
+
+BeamBody DescribeBody(const EnemyBullet& bullet, bool player, float fraction) {
+    const auto& laser = RenderStyleComparison::GetNormalBeamSettings();
+    const auto& settings = RenderStyleComparison::GetSettings().presentation;
+    const auto velocity = bullet.GetVelocity();
+    const float speed = Length(velocity);
+    const float requested = std::clamp((player ? settings.playerBeamLength : settings.enemyBeamLength)
+        * (laser.solidPrism ? laser.lengthScale : 1.0f), 0.05f, 3.0f);
+    const float width = std::clamp((player ? settings.playerBeamWidth : settings.enemyBeamWidth)
+        * (laser.solidPrism ? laser.widthScale : 1.0f), 0.005f, 0.3f);
+    const float coreScale = laser.energyProfile
+        ? std::clamp(player ? laser.coreWidth : laser.enemyCoreWidth, 0.08f, 0.38f) : 0.34f;
+    const float traveled = bullet.GetStepElapsedTime(fraction) * speed + kNewShotLength;
+    return {speed, requested, (std::min)(requested, (std::max)(kNewShotLength, traveled)),
+        width, width * coreScale, traveled, bullet.GetStepPosition(fraction), Unit(velocity, {0, 0, 1})};
+}
+
+Vector3 BeamRight(const Vector3& forward) {
+    const Vector3 axis = std::abs(forward.y) < 0.9f ? Vector3{0, 1, 0} : Vector3{1, 0, 0};
+    return Unit(Cross(axis, forward), {1, 0, 0});
+}
 
 float CoreBloomOpacity(RenderStyleComparison::CoreBloomStrength strength) {
     switch (strength) {
@@ -43,24 +78,41 @@ bool ProjectileBeamVisual::Initialize(Object3dCommon* common,const Camera* camer
 }
 bool ProjectileBeamVisual::IsReady()const{return state_->ready;}
 void ProjectileBeamVisual::Begin(){auto& s=*state_;s.vertices.clear();s.cores.clear();s.bodies.clear();s.shotCount=0;}
+ProjectileHitBox ProjectileBeamVisual::GetEnemyBodyHitBox(const EnemyBullet& bullet, float stepFraction) {
+    const auto body = DescribeBody(bullet, false, stepFraction);
+    const auto& laser = RenderStyleComparison::GetNormalBeamSettings();
+    // 角柱描画では中央の芯だけを使う。板ポリゴン表示の設定では中央の細い帯が芯。
+    const float halfWidth = (laser.solidPrism ? body.coreSize : body.width) * 0.5f;
+    const float halfLength = body.length * (laser.solidPrism ? 0.475f : 0.5f);
+    const auto right = BeamRight(body.forward);
+    const auto up = Cross(body.forward, right);
+    // 芯プリズムと同じ太さ・端の切り詰めを使う。中心はどちらの表示方式でも同じ。
+    return {Sub(body.head, Mul(body.forward, body.length * 0.5f)),
+        {halfWidth, halfWidth, halfLength}, {right, up, body.forward}};
+}
+
+float ProjectileBeamVisual::GetEnemyBodyLengthCapFraction(const EnemyBullet& bullet) {
+    const auto body = DescribeBody(bullet, false, 1.0f);
+    const float startTravel = bullet.GetStepElapsedTime(0.0f) * body.speed + kNewShotLength;
+    if (startTravel >= body.requestedLength || body.traveled <= body.requestedLength) return 1.0f;
+    return (body.requestedLength - startTravel) / (body.traveled - startTravel);
+}
+
 void ProjectileBeamVisual::Add(const EnemyBullet& bullet,bool player){
     auto& s=*state_;if(!s.ready||!bullet.IsActive()||bullet.IsDead()||s.shotCount>=4096)return;
-    const Vector3 velocity = bullet.GetVelocity();
-    const float speed = Length(velocity);
-    if (!std::isfinite(speed) || speed <= .00001f) return;
-    ++s.shotCount;const auto& laser=RenderStyleComparison::GetNormalBeamSettings();
-    const auto& settings=RenderStyleComparison::GetSettings().presentation;
-    const auto head=bullet.GetPosition();
-    const Vector3 forward = Mul(velocity, 1.0f / speed);
+    const auto body = DescribeBody(bullet, player, 1.0f);
+    if (!std::isfinite(body.speed) || body.speed <= .00001f) return;
+    ++s.shotCount;
+    const auto& laser = RenderStyleComparison::GetNormalBeamSettings();
+    const auto& settings = RenderStyleComparison::GetSettings().presentation;
+    const auto head = body.head;
+    const auto forward = body.forward;
+    const auto x = BeamRight(forward);
     // The camera can turn the ribbon about the flight axis, with a perpendicular fallback when seen end-on.
-    const Vector3 axis = std::fabs(forward.y) < .9f ? Vector3{0,1,0} : Vector3{1,0,0};
-    const auto x = Unit(Cross(axis, forward), {1,0,0});
     const auto side = Unit(Cross(forward, Sub(s.camera->GetViewTranslate(), head)), x);
-    const float requested=std::clamp((player?settings.playerBeamLength:settings.enemyBeamLength)*(laser.solidPrism?laser.lengthScale:1),.05f,3.f);
-    // The moving head is the existing collider center. No tail extends behind the muzzle at birth.
-    const float length=(std::min)(requested,(std::max)(.035f,bullet.GetElapsedTime()*speed+.035f));
-    const auto tail=Sub(head,Mul(forward,length));
-    const float width=std::clamp((player?settings.playerBeamWidth:settings.enemyBeamWidth)*(laser.solidPrism?laser.widthScale:1),.005f,.3f);
+    const float length = body.length;
+    const auto tail = Sub(head, Mul(forward, length));
+    const float width = body.width;
     if(laser.solidPrism){
         // A least-aligned world axis gives a finite square section at every angle.
         // Only the auxiliary halo/trail faces the camera.
@@ -83,8 +135,7 @@ void ProjectileBeamVisual::Add(const EnemyBullet& bullet,bool player){
                 vertices.insert(vertices.end(),{vertex(f[0],{0,0}),vertex(f[1],{1,0}),vertex(f[2],{1,1}),vertex(f[0],{0,0}),vertex(f[2],{1,1}),vertex(f[3],{0,1})});
             }
         };
-        const float coreWidth=laser.energyProfile?std::clamp(player?laser.coreWidth:laser.enemyCoreWidth,.08f,.38f):.34f;
-        const float coreSize = width * coreWidth;
+        const float coreSize = body.coreSize;
         const float coreInset = length * .025f;
         prism(s.cores, coreSize, coreInset, 1);
         auto glow=[&](Vector3 a,Vector3 b,float w,float v=0){auto h=Mul(side,w*.5f);s.vertices.insert(s.vertices.end(),{{Sub(a,h),{0,v}},{Sum(a,h),{0,v+1}},{Sum(b,h),{1,v+1}},{Sub(a,h),{0,v}},{Sum(b,h),{1,v+1}},{Sub(b,h),{1,v}}});};
@@ -98,8 +149,8 @@ void ProjectileBeamVisual::Add(const EnemyBullet& bullet,bool player){
         }
         prism(s.bodies,width,0,0);
         glow(tail,head,width*(laser.energyProfile?2.6f:1.8f));
-        const float traveled=bullet.GetElapsedTime()*speed+.035f;
-        const float trail=(std::min)(requested*std::clamp(laser.trailRatio,0.f,.45f),(std::max)(0.f,traveled-length));
+        const float trail=(std::min)(body.requestedLength*std::clamp(laser.trailRatio,0.f,.45f),
+            (std::max)(0.f,body.traveled-length));
         if(trail>.001f)glow(Sub(tail,Mul(forward,trail)),tail,width*(laser.energyProfile?1.f:.75f),laser.energyProfile?2.f:0.f);
         return;
     }
