@@ -5,7 +5,6 @@
 #include <string>
 
 class Camera;
-class BoostController;
 class CombatEffectController;
 class CombatSlowMotionController;
 class EnemyBulletManager;
@@ -39,7 +38,7 @@ public:
 
     void Initialize(Object3dCommon* object3dCommon, Camera* camera);
     void Finalize();
-    void Update(float deltaTime, BoostController* boost = nullptr, float normalMovementDeltaTime = -1.0f);
+    void Update(float deltaTime);
     void RefreshCameraPresentation(float deltaTime);
     Transform GetVisualTransform() const;
     PlayerProjectileHitBoxes GetProjectileHitBoxes() const;
@@ -64,10 +63,6 @@ public:
     void SetCameraShakeController(CameraShakeController* controller);
     void DrawAfterimages();
     void ClearFlightTransient();
-    void SetBoostTrajectory(float envelope, const Vector2& orbit, float depth, const Vector3& attitude, float rollRadians = 0) {
-        boostRollRadians_ = rollRadians;
-        boostEnvelope_ = envelope; boostOrbit_ = orbit; boostDepth_ = depth; boostAttitude_ = attitude;
-    }
     uint32_t GetAfterimageDrawCount() const;
     void SetDamageFeedbackAlpha(float alpha);
     void SetBaseMode(BaseMode baseMode);
@@ -79,7 +74,6 @@ public:
     const Vector3& GetBasePosition() const { return basePosition_; }
     const Vector3& GetWorldPosition() const { return worldPosition_; }
     Vector3 PredictSteadyMovementPosition(float seconds) const;
-    const Vector3& GetBoostStepEndPosition() const { return boostStepEndPosition_; }
     Vector2 GetMoveInput() const {
         return lastInputApplied_ ? Vector2{ lastRawMoveInput_.x, lastRawMoveInput_.y } : Vector2{};
     }
@@ -144,12 +138,6 @@ private:
     Model* model_ = nullptr;
     std::unique_ptr<PlayerActionController> actionController_;
     std::unique_ptr<PlayerAfterimageController> afterimages_;
-    float boostEnvelope_ = 0.0f;
-    Vector3 boostStepEndPosition_{};
-    Vector2 boostOrbit_{};
-    float boostDepth_ = 0.0f;
-    Vector3 boostAttitude_{};
-    float boostRollRadians_ = 0;
     std::string modelPath_ = "resources/Player/player.obj";
     std::string resolvedModelPath_;
     std::string texturePath_;

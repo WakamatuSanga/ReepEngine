@@ -623,9 +623,23 @@ Vector3 EnemyWaveManager::ComputeSpawnPosition(const EnemyWaveSpawnEntry& spawn)
     return ComputeScreenPosition(spawn.screenX, spawn.screenY, spawn.depth);
 }
 
-Vector3 EnemyWaveManager::ComputeAnchorPosition(float screenX, float screenY, float depth) const {
+Vector3 EnemyWaveManager::ComputeAnchorPosition(float screenX, float screenY, float depth, float railLag) const {
     if (!railRig_ || !railRig_->UsesGameplayComposition()) return ComputeScreenPosition(screenX, screenY, depth);
-    return TransformAnchorPosition(railRig_->GetGameplayReferenceFrame(), screenX, screenY, depth);
+    return TransformAnchorPosition(GetWaveAnchorFrame(railLag), screenX, screenY, depth);
+}
+
+float EnemyWaveManager::GetBoostRailLag(const WaveEnemyRuntime& runtime) const {
+    return railRig_ && railRig_->HasGameplayRail()
+        ? static_cast<float>(railRig_->GetTotalBoostRailAdvance() - runtime.boostRailAdvanceAtSpawn) : 0.0f;
+}
+
+Matrix4x4 EnemyWaveManager::GetWaveAnchorFrame(float railLag) const {
+    const auto& reference = railRig_->GetGameplayReferenceFrame();
+    if (railLag <= 0.0f) return reference;
+    // 既出機は出現後の加速分を受け取らず、配置基準の姿勢は同じレールから取得する。
+    const float currentDistance = railRig_->GetSceneryDistance();
+    const auto fromRail = MatrixMath::Multipty(reference, MatrixMath::Inverse(railRig_->SampleSceneryFrame(currentDistance)));
+    return MatrixMath::Multipty(fromRail, railRig_->SampleSceneryFrame(currentDistance - railLag));
 }
 
 Vector3 EnemyWaveManager::TransformAnchorPosition(const Matrix4x4& frame, float screenX, float screenY, float depth) const {
@@ -735,6 +749,7 @@ void EnemyWaveManager::RegisterWaveEnemy(Enemy* enemy, const EnemyWaveSpawnEntry
     runtime.formationLaneScaleFloor = formationLaneScaleFloor;
     runtime.formationEntryDuration = spawn.formationEntryDuration;
     runtime.railDistance = railDistance;
+    runtime.boostRailAdvanceAtSpawn = railRig_ ? railRig_->GetTotalBoostRailAdvance() : 0.0;
     runtime.railPosition = spawnPosition;
     runtime.anchorHold = spawn.anchorHold;
     runtime.anchorExitDuration = spawn.anchorExitDuration;
@@ -910,7 +925,8 @@ void EnemyWaveManager::UpdateRailFormation(WaveEnemyRuntime& runtime, float delt
         EscapeWaveEnemy(runtime);
         return;
     }
-    runtime.railDistance = railRig_ && railRig_->HasGameplayRail() ? railRig_->GetSceneryDistance() : 0.0f;
+    runtime.railDistance = railRig_ && railRig_->HasGameplayRail()
+        ? railRig_->GetSceneryDistance() - GetBoostRailLag(runtime) : 0.0f;
     Vector3 forward{};
     const Vector3 position = ComputeFormationPosition(runtime, runtime.railDistance, runtime.anchorAge, &forward);
     if (flying && runtime.railOvertake) {
@@ -935,7 +951,7 @@ bool EnemyWaveManager::TryGetFormationAimPoint(const AimReticleScreenRect& retic
         || !std::isfinite(bulletSpeed) || bulletSpeed <= 0.0f
         || !std::isfinite(bulletLifetime) || bulletLifetime <= 0.0f) return false;
     const auto& projection = camera_->GetViewProjectionMatrix();
-    const float railSpeed = railRig_->GetProjectileRailFrame().running ? railRig_->GetEffectiveRailSpeed() : 0.0f;
+    const float railSpeed = railRig_->GetProjectileRailFrame().running ? railRig_->GetUnboostedRailSpeed() : 0.0f;
     float bestScore = 1.0f;
     bool found = false;
     for (const auto& runtime : waveEnemies_) {
@@ -1070,7 +1086,7 @@ bool EnemyWaveManager::TryGetCursorAimPoint(const Vector3& rayDirection, const V
 
     const auto tracked = std::find_if(waveEnemies_.begin(), waveEnemies_.end(),
         [target](const WaveEnemyRuntime& runtime) { return !runtime.ended && runtime.enemy == target; });
-    const float railSpeed = railRig_ && railRig_->GetProjectileRailFrame().running ? railRig_->GetEffectiveRailSpeed() : 0.0f;
+    const float railSpeed = railRig_ && railRig_->GetProjectileRailFrame().running ? railRig_->GetUnboostedRailSpeed() : 0.0f;
     if (tracked != waveEnemies_.end()) {
         const auto& runtime = *tracked;
         if (runtime.railFormation) {
@@ -1084,15 +1100,16 @@ bool EnemyWaveManager::TryGetCursorAimPoint(const Vector3& rayDirection, const V
             const bool canExit = runtime.anchorExiting || runtime.anchorHold > 0.0f;
             const float timeToExit = runtime.anchorExiting ? -runtime.anchorExitAge : GetScreenAnchorTimeUntilExit(runtime);
             const bool movingFrame = railSpeed > 0.0f && railRig_->UsesGameplayComposition();
-            const float currentDistance = movingFrame ? railRig_->GetSceneryDistance() : 0.0f;
+            const float lag = GetBoostRailLag(runtime);
+            const float currentDistance = movingFrame ? railRig_->GetSceneryDistance() - lag : 0.0f;
             Matrix4x4 anchorFromRail{};
             if (movingFrame) {
-                anchorFromRail = MatrixMath::Multipty(railRig_->GetGameplayReferenceFrame(),
+                anchorFromRail = MatrixMath::Multipty(GetWaveAnchorFrame(lag),
                     MatrixMath::Inverse(railRig_->SampleSceneryFrame(currentDistance)));
             }
             const auto predict = [&](float time) {
                 const Vector2 lane = ComputeScreenAnchorLane(runtime, canExit ? time - timeToExit : 0.0f);
-                if (!movingFrame) return ComputeAnchorPosition(lane.x, lane.y, runtime.depth);
+                if (!movingFrame) return ComputeAnchorPosition(lane.x, lane.y, runtime.depth, lag);
 
                 // Carry the stable anchor frame along the future rail, including its offset.
                 const auto frame = MatrixMath::Multipty(anchorFromRail,

@@ -2,7 +2,6 @@
 #include <cstdint>
 #include <memory>
 
-class BoostController;
 class Camera;
 class DirectXCommon;
 class GpuParticleSystem;
@@ -14,7 +13,7 @@ public:
     GameplaySpeedLineController();
     ~GameplaySpeedLineController();
     bool Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, Camera* camera,
-        RailShooterCameraRig* rig, BoostController* boost);
+        RailShooterCameraRig* rig);
     void Finalize();
     void Reset();
     void Update(float deltaTime, bool ordinaryGameplayActive);
@@ -25,7 +24,6 @@ private:
     DirectXCommon* dxCommon_ = nullptr;
     Camera* camera_ = nullptr;
     RailShooterCameraRig* rig_ = nullptr;
-    BoostController* boost_ = nullptr;
     bool active_ = false;
     uint32_t seed_ = 1;
 };

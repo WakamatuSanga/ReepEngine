@@ -51,6 +51,7 @@
 #include "Engine/Game/RailShooter/StartupEnemySpawnController.h"
 #include "Engine/Game/Targeting/AimCorridorTargetingController.h"
 #include "Engine/Game/UI/AimCorridorVisualController.h"
+#include "Engine/Game/Boss/Kraken/KrakenChasePreview.h"
 #include "Engine/Game/UI/PlayerHudController.h"
 #include "Engine/Game/UI/WarningUIController.h"
 #include "Engine/Graphics/Camera/Camera.h"
@@ -258,18 +259,12 @@ void GameScene::UpdateSceneRuntime() {
         if (presentationBeforeUpdate || chasePreviewActive) combatSlowMotionController_->Reset();
         combatSlowMotionController_->Update(unscaledDeltaTime);
     }
-    // Resolve one common clock. Overlapping slows take the stronger request;
-    // they are never multiplied twice. Gameplay consumers receive this dt once.
+    // 戦闘の時間効果は従来どおり使用し、回避加速はレール進行にだけ適用する。
     const float combatScale = combatSlowMotionController_ ? combatSlowMotionController_->GetTimeScale() : 1.0f;
-    const float boostScale = boostController_ ? boostController_->GetTimeScale() : 1.0f;
-    gameplayDeltaTime = boostController_ ? boostController_->ResolveGameplayDeltaTime(unscaledDeltaTime, combatScale)
-        : unscaledDeltaTime * combatScale;
+    gameplayDeltaTime = unscaledDeltaTime * combatScale;
     if (volumetricCloudPass) volumetricCloudPass->SetGameplayFlowActive(isGameMode);
-
-    const float effectDeltaTime = (boostScale >= 0.9999f && (!boostController_ || !boostController_->HasMovementStep())
-        && combatSlowMotionController_ && !combatSlowMotionController_->ShouldUseScaledDeltaForEffects())
-        ? unscaledDeltaTime
-        : gameplayDeltaTime;
+    const float effectDeltaTime = combatSlowMotionController_ && !combatSlowMotionController_->ShouldUseScaledDeltaForEffects()
+        ? unscaledDeltaTime : gameplayDeltaTime;
 
     if (input->PushKey(DIK_0)) audio->PlayAudio("resources/sounds/Alarm01.mp3");
 
@@ -325,9 +320,7 @@ void GameScene::UpdateSceneRuntime() {
         impactDistortionController_->BeginFrame();
     }
     if (player_) {
-        const float normalMovementDeltaTime = boostController_
-            ? boostController_->GetNormalMovementDeltaTime(unscaledDeltaTime, combatScale) : gameplayDeltaTime;
-        player_->Update(gameplayDeltaTime, boostController_.get(), normalMovementDeltaTime);
+        player_->Update(gameplayDeltaTime);
     }
     if (playerDeathSequenceController_ && playerDeathSequenceController_->IsActiveOrFinished()) { UpdateDeathPresentation(); return; }
     // Finalize the render camera after movement, before exhaust, reticle, locks
@@ -346,7 +339,7 @@ void GameScene::UpdateSceneRuntime() {
         playerDamageFeedbackController_->Update(gameplayDeltaTime);
     }
     if (boostController_) {
-        boostController_->RefreshPresentation();
+        boostController_->RefreshPresentation(railShooterCameraRig_ ? railShooterCameraRig_->GetAppliedBoostPower() : 0.0f);
     }
     if (playerSonicBoostRingController_) {
         playerSonicBoostRingController_->SetDebugVisualsEnabled(shouldDrawLevelDebug);
@@ -365,13 +358,25 @@ void GameScene::UpdateSceneRuntime() {
     }
     bool chasePreviewStarted = false;
 #ifdef USE_IMGUI
-    if (!contestDemo && isGameMode && (krakenChaseStartRequested_ || input->TriggerKey(DIK_F7))) {
+    if (!contestDemo && isGameMode && !krakenChaseFromCarrier_ && !IsKrakenBodyBattleActive() &&
+        (krakenChaseStartRequested_ || input->TriggerKey(DIK_F7))) {
         krakenChaseStartRequested_ = false;
-        chasePreviewStarted = StartKrakenChasePreview();
+        chasePreviewStarted = StartKrakenChasePreview(nullptr, true);
     }
 #endif
     if (chasePreviewActive || chasePreviewStarted) {
         if (!chasePreviewStarted) UpdateKrakenChasePreview(isGameMode ? unscaledDeltaTime : 0.0f);
+        if (isGameMode && krakenChasePreview_->IsDamageTrialActive() && playerBulletManager_) {
+            if (aimCorridorVisualController_) {
+                aimCorridorVisualController_->SetGameModeActive(true);
+                aimCorridorVisualController_->SetPlayerAlive(true);
+                aimCorridorVisualController_->Update(unscaledDeltaTime);
+            }
+            // F7 uses the normal aiming and shot input without running the stage encounter.
+            playerBulletManager_->SetAimRuntimeContext(aimCorridorVisualController_.get(), nullptr, nullptr, true, true);
+            playerBulletManager_->UpdateNormalShotsOnly(unscaledDeltaTime);
+            krakenChasePreview_->UpdateDamageTrial(unscaledDeltaTime, *playerBulletManager_, *camera_);
+        }
         if (playerHudController_) {
             playerHudController_->SetGameModeActive(isGameMode);
             playerHudController_->Update(unscaledDeltaTime);
@@ -385,6 +390,7 @@ void GameScene::UpdateSceneRuntime() {
 #ifdef USE_IMGUI
         if (debugGui_) debugGui_->DrawImGui(dxCommon,
             !runtimeModeController_ || runtimeModeController_->ShouldDrawDebugUi(), volumetricCloudPass);
+        if (gameViewport_) krakenChasePreview_->DrawTrialFocusLines(*camera_, *gameViewport_);
 #endif
         return;
     }
@@ -427,6 +433,7 @@ void GameScene::UpdateSceneRuntime() {
         enemyManager_->Update(gameplayDeltaTime);
     }
     UpdateKrakenTentacleMidboss(gameplayDeltaTime);
+    if (ordinaryCombat) UpdateKrakenBodyBattle(gameplayDeltaTime);
     if (playerDeathSequenceController_ && playerDeathSequenceController_->IsActiveOrFinished()) { UpdateDeathPresentation(); return; }
     if (TryBeginKrakenChaseAfterMidboss() || TryBeginStageClear()) return;
     PostKrakenUpdateKrakenTentacleWaveEncounter();
@@ -497,7 +504,7 @@ void GameScene::UpdateSceneRuntime() {
         gameOverFlowController_->Update();
     }
     if (playerEventTriggerBridge_ && !contestDemo) {
-        playerEventTriggerBridge_->Update();
+        playerEventTriggerBridge_->Update(railShooterCameraRig_ && railShooterCameraRig_->GetLastBoostRailAdvance() > 0.0f);
     }
     if (levelSceneRuntime_) {
         levelSceneRuntime_->Update(gameplayDeltaTime);
@@ -506,7 +513,9 @@ void GameScene::UpdateSceneRuntime() {
         eventActionDispatcher_->Update();
     }
     if (enemyWaveManager_) {
-        const auto heldWave = carrierMidboss_ ? carrierMidboss_->GetHeldWaveId() : std::string_view{};
+        // 母艦戦のウェーブを本体戦が終わるまで完了扱いにしない。
+        const auto heldWave = IsKrakenBodyBattleActive() ? std::string_view{CarrierMidbossController::kBattleWaveId}
+            : (carrierMidboss_ ? carrierMidboss_->GetHeldWaveId() : std::string_view{});
         enemyWaveManager_->Update(gameplayDeltaTime, heldWave);
     }
     PostWaveUpdateKrakenTentacleWaveEncounter(gameplayDeltaTime);
@@ -593,10 +602,6 @@ void GameScene::UpdateSceneRuntime() {
         primitiveEffectSystem_->Update(effectDeltaTime);
     }
     debugSprite_->Update();
-
-    if (input->PushKey(DIK_SPACE)) {
-        particleManager->Emit("Hit", object3dSphere_->GetTransform().translate, 0);
-    }
 
     if (input->PushKey(DIK_H)) {
         particleManager->Emit("Hit", object3dSphere_->GetTransform().translate, 0);

@@ -1,6 +1,7 @@
 #include "Engine/Core/DebugUiWorkspace.h"
 #include "PlayerLockOnTargetProvider.h"
 
+#include "Engine/Game/Boss/Kraken/KrakenBodyBattle.h"
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossController.h"
 #include "Engine/Game/Enemy/EnemyManager.h"
 #include "Engine/Game/KrakenTentacleWeakPointAnchorSnapshot.h"
@@ -86,7 +87,7 @@ public:
     virtual void Resolve(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
         PlayerLockOnTargetSnapshot& match) const = 0;
 
-    static const std::array<const TargetSource*, 2>& All();
+    static const std::array<const TargetSource*, 3>& All();
 
 protected:
     static bool RejectDuplicateCandidate(const PlayerLockOnTargetProvider& provider,
@@ -101,6 +102,7 @@ protected:
 private:
     class NormalEnemies;
     class KrakenWeakPoints;
+    class KrakenBody;
 };
 
 class PlayerLockOnTargetProvider::TargetSource::NormalEnemies final : public TargetSource {
@@ -242,11 +244,52 @@ public:
     }
 };
 
-const std::array<const PlayerLockOnTargetProvider::TargetSource*, 2>&
+class PlayerLockOnTargetProvider::TargetSource::KrakenBody final : public TargetSource {
+public:
+    std::size_t PrepareCollection(const PlayerLockOnTargetProvider& provider) const override {
+        return provider.krakenBodyBattle_ ? 1U : 0U;
+    }
+
+    void AppendCandidates(const PlayerLockOnTargetProvider& provider,
+        std::vector<PlayerLockOnTargetSnapshot>& targets) const override {
+        if (!provider.krakenBodyBattle_) return;
+        PlayerLockOnTargetSnapshot match;
+        BuildSnapshot(provider, match);
+        if (match.targetable && !RejectDuplicateCandidate(provider, targets, match.id)) {
+            targets.push_back(std::move(match));
+        }
+    }
+
+    Match Find(const PlayerLockOnTargetProvider& provider, std::string_view id,
+        PlayerLockOnTargetSnapshot&) const override {
+        return provider.krakenBodyBattle_ && id == kTargetId ? Match::Found : Match::Missing;
+    }
+
+    void Resolve(const PlayerLockOnTargetProvider& provider, std::string_view,
+        PlayerLockOnTargetSnapshot& match) const override {
+        BuildSnapshot(provider, match);
+        ++provider.krakenResolveCount_;
+    }
+
+private:
+    static constexpr std::string_view kTargetId = "KrakenBody";
+    static void BuildSnapshot(const PlayerLockOnTargetProvider& provider, PlayerLockOnTargetSnapshot& match) {
+        match = {};
+        match.id = kTargetId;
+        match.kind = PlayerLockOnTargetKind::KrakenBody;
+        // 命中判定と同じ中心を使い、浮上中・撃破後はロック対象にしない。
+        match.targetable = provider.krakenBodyBattle_->TryGetTargetSphere(match.worldPosition, match.worldRadius);
+        match.alive = provider.krakenBodyBattle_->GetHealthRate() > 0.0f;
+        match.valid = match.targetable;
+    }
+};
+
+const std::array<const PlayerLockOnTargetProvider::TargetSource*, 3>&
 PlayerLockOnTargetProvider::TargetSource::All() {
     static const NormalEnemies normalEnemies;
     static const KrakenWeakPoints krakenWeakPoints;
-    static const std::array<const TargetSource*, 2> sources{&normalEnemies, &krakenWeakPoints};
+    static const KrakenBody krakenBody;
+    static const std::array<const TargetSource*, 3> sources{&normalEnemies, &krakenWeakPoints, &krakenBody};
     return sources;
 }
 
@@ -276,6 +319,7 @@ void PlayerLockOnTargetProvider::Reset() {
 void PlayerLockOnTargetProvider::Finalize() {
     enemyManager_ = nullptr;
     krakenRuntime_ = nullptr;
+    krakenBodyBattle_ = nullptr;
     normalEnemyViews_.clear();
     debugTargets_.clear();
     krakenTargetIds_.clear();

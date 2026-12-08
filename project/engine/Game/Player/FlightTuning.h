@@ -22,10 +22,7 @@ struct FlightTuning {
     float ghostLifetime = 0.135f;
     float ghostAlpha = 0.27f;
     float boostDuration = 3.80f;
-    float boostTimeScale = 0.35f;
-    float orbitExtra = 0.35f;
-    float orbitVertical = 0.45f;
-    float depthShrink = 0.32f;
+    float boostRampSeconds = 0.18f;
     float vignette = 0.48f;
     // 前進速度の引き上げに合わせ、通常飛行で横を流れる雲の速さを上げる。
     float cloudSpeed = 68.0f;

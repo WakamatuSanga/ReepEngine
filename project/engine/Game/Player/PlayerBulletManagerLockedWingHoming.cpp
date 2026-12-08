@@ -80,6 +80,8 @@ const char* ToJapaneseLockState(
 
 const char* ToJapaneseTargetKind(PlayerLockOnTargetKind kind) {
     switch (kind) {
+    case PlayerLockOnTargetKind::KrakenBody:
+        return "クラーケン本体";
     case PlayerLockOnTargetKind::KrakenWeakPoint:
         return "クラーケン触手の弱点";
     case PlayerLockOnTargetKind::NormalEnemy:
@@ -89,9 +91,7 @@ const char* ToJapaneseTargetKind(PlayerLockOnTargetKind kind) {
 }
 
 const char* ToJapaneseTargetSource(PlayerLockOnTargetKind kind) {
-    return kind == PlayerLockOnTargetKind::KrakenWeakPoint
-        ? "クラーケン実行"
-        : "通常敵管理";
+    return kind == PlayerLockOnTargetKind::NormalEnemy ? "通常敵管理" : "クラーケン実行";
 }
 } // namespace
 

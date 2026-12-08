@@ -47,9 +47,13 @@ public:
     float GetTitleAlpha() const;
     float GetHudTopReveal() const;
     float GetHudBottomReveal() const;
+    struct HudReveal { float top; float bottom; };
+    HudReveal GetHudEntranceReveal(float elapsedSinceCrossing) const;
 private:
     class State;
     static Settings& GetTuning(); // Session-only; captured at the next Restart, never writes JSON.
+    static float GetHudTopRevealAt(float elapsed);
+    float GetHudBottomRevealAt(float elapsed) const;
     void ApplyTitlePose();
     void ApplyCrossingPose(float progress);
     void ApplyEntryPose(float progress);

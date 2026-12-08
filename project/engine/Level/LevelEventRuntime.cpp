@@ -210,6 +210,7 @@ void LevelEventRuntime::Initialize(Object3dCommon* object3dCommon, Camera* camer
 }
 
 void LevelEventRuntime::Clear() {
+    previousPlayerTriggerValid_ = false;
     flags_.clear();
     flagIndexById_.clear();
     eventLog_.clear();
@@ -217,6 +218,7 @@ void LevelEventRuntime::Clear() {
 }
 
 void LevelEventRuntime::Rebuild(const LevelSceneData& sceneData, bool axisConversionEnabled) {
+    previousPlayerTriggerValid_ = false;
     std::unordered_map<std::string, LevelEventRuntimeFlagState> previousStates;
     for (const auto& flag : flags_) {
         if (flag && !flag->id.empty()) {
@@ -250,6 +252,7 @@ void LevelEventRuntime::Update(uint64_t frameCounter) {
     lastUpdateFrame_ = frameCounter;
     isPlayerInsideEventFlag_ = false;
     if (!runtimeEnabled_) {
+        previousPlayerTriggerValid_ = false;
         UpdateDebugActorVisual(frameCounter);
         return;
     }
@@ -286,7 +289,9 @@ void LevelEventRuntime::Update(uint64_t frameCounter) {
         if (usePlayer && flag.active && !(flag.oneShot && flag.fired)) {
             const bool insidePlayer = TestFlagIntersection(flag, playerTriggerPosition_, playerTriggerRadius_);
             isPlayerInsideEventFlag_ = isPlayerInsideEventFlag_ || insidePlayer;
-            if (insidePlayer && !flag.wasInsidePlayer) {
+            // 加速中に細い判定を一度に通過しても、従来のフラグ順で一度だけ発火する。
+            if (!flag.wasInsidePlayer && (insidePlayer ||
+                (sweepPlayerTravel_ && previousPlayerTriggerValid_ && TestFlagSweep(flag)))) {
                 FireFlag(flag, "Player");
             }
             flag.wasInsidePlayer = insidePlayer;
@@ -295,6 +300,8 @@ void LevelEventRuntime::Update(uint64_t frameCounter) {
         }
     }
 
+    previousPlayerTriggerValid_ = usePlayer;
+    previousPlayerTriggerPosition_ = playerTriggerPosition_;
     UpdateDebugActorVisual(frameCounter);
 }
 
@@ -402,16 +409,19 @@ std::vector<FiredEventAction> LevelEventRuntime::ConsumePendingActions() {
     return actions;
 }
 
-void LevelEventRuntime::SetPlayerTriggerState(bool available, const Vector3& position, float radius) {
+void LevelEventRuntime::SetPlayerTriggerState(bool available, const Vector3& position, float radius, bool sweepPlayerTravel) {
+    sweepPlayerTravel_ = sweepPlayerTravel;
     playerTriggerAvailable_ = available;
     playerTriggerPosition_ = position;
     playerTriggerRadius_ = (std::max)(0.0f, radius);
     if (!available) {
+        previousPlayerTriggerValid_ = false;
         isPlayerInsideEventFlag_ = false;
     }
 }
 
 void LevelEventRuntime::ResetRuntimeState() {
+    previousPlayerTriggerValid_ = false;
     for (const auto& flag : flags_) {
         if (!flag) {
             continue;
@@ -475,6 +485,38 @@ bool LevelEventRuntime::TestFlagIntersection(
         return IntersectsAabbSphere(position, radius, flag.center, flag.halfExtents);
     }
     return ContainsAabb(position, flag.center, flag.halfExtents);
+}
+
+bool LevelEventRuntime::TestFlagSweep(const LevelEventRuntimeFlagState& flag) const {
+    const Vector3 start = SubtractVector3(previousPlayerTriggerPosition_, flag.center);
+    const Vector3 step = SubtractVector3(playerTriggerPosition_, previousPlayerTriggerPosition_);
+    if (IsSphereShape(flag.shapeType)) {
+        const float lengthSquared = LengthSquared(step);
+        if (lengthSquared <= 0.0f) return false;
+        const float along = std::clamp(-(start.x * step.x + start.y * step.y + start.z * step.z) / lengthSquared, 0.0f, 1.0f);
+        const Vector3 closest{start.x + step.x * along, start.y + step.y * along, start.z + step.z * along};
+        const float radius = flag.radius + playerTriggerRadius_;
+        return LengthSquared(closest) <= radius * radius;
+    }
+
+    const auto squaredDistance = [&](float t) {
+        const Vector3 point{start.x + step.x * t, start.y + step.y * t, start.z + step.z * t};
+        const Vector3 outside{
+            (std::max)(0.0f, std::fabs(point.x) - flag.halfExtents.x),
+            (std::max)(0.0f, std::fabs(point.y) - flag.halfExtents.y),
+            (std::max)(0.0f, std::fabs(point.z) - flag.halfExtents.z)};
+        return LengthSquared(outside);
+    };
+    // 線分上の箱への距離は凸。角でも広げた箱の近似を使わず、球の半径で判定する。
+    float left = 0.0f;
+    float right = 1.0f;
+    for (int i = 0; i < 28; ++i) {
+        const float first = std::lerp(left, right, 1.0f / 3.0f);
+        const float second = std::lerp(left, right, 2.0f / 3.0f);
+        if (squaredDistance(first) < squaredDistance(second)) right = second;
+        else left = first;
+    }
+    return squaredDistance((left + right) * 0.5f) <= playerTriggerRadius_ * playerTriggerRadius_;
 }
 
 void LevelEventRuntime::EnableFlag(const std::string& flagId, const std::string& sourceFlagId) {

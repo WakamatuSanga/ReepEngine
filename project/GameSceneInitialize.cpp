@@ -304,7 +304,7 @@ void GameScene::InitializeSceneResources() {
     combatEffectController_->SetRailCameraRig(railShooterCameraRig_.get());
     gameplaySpeedLineController_ = std::make_unique<GameplaySpeedLineController>();
     gameplaySpeedLineController_->Initialize(MyGame::GetInstance()->GetDxCommon(),
-        SrvManager::GetInstance(), camera_.get(), railShooterCameraRig_.get(), boostController_.get());
+        SrvManager::GetInstance(), camera_.get(), railShooterCameraRig_.get());
     MyGame::GetInstance()->GetVolumetricCloudPass()->SetFlowReferenceRig(railShooterCameraRig_.get());
     skybox_->SetSceneryReferenceRig(railShooterCameraRig_.get(),MyGame::GetInstance()->GetVolumetricCloudPass());
     railShooterEventActionBridge_ = std::make_unique<RailShooterEventActionBridge>();

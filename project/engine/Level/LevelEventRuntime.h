@@ -52,7 +52,7 @@ public:
     size_t GetActiveFlagCount() const;
     size_t GetPendingActionCount() const { return pendingActions_.size(); }
     std::vector<FiredEventAction> ConsumePendingActions();
-    void SetPlayerTriggerState(bool available, const Vector3& position, float radius);
+    void SetPlayerTriggerState(bool available, const Vector3& position, float radius, bool sweepPlayerTravel = false);
     bool IsPlayerInsideEventFlag() const { return isPlayerInsideEventFlag_; }
     const Vector3& GetPlayerTriggerPosition() const { return playerTriggerPosition_; }
     float GetPlayerTriggerRadius() const { return playerTriggerRadius_; }
@@ -64,6 +64,7 @@ private:
     void EnableFlag(const std::string& flagId, const std::string& sourceFlagId);
     void AddLog(const std::string& message);
     bool TestFlagIntersection(const LevelEventRuntimeFlagState& flag, const Vector3& position, float radius) const;
+    bool TestFlagSweep(const LevelEventRuntimeFlagState& flag) const;
     void UpdateDebugActorVisual(uint64_t frameCounter);
     void EnsureDebugActorVisual();
 
@@ -80,7 +81,10 @@ private:
     bool runtimeEnabled_ = false;
     bool showDebugActor_ = true;
     bool showFiredFlags_ = true;
+    Vector3 previousPlayerTriggerPosition_{};
     bool playerTriggerAvailable_ = false;
+    bool previousPlayerTriggerValid_ = false;
+    bool sweepPlayerTravel_ = false;
     bool isPlayerInsideEventFlag_ = false;
     float debugActorRadius_ = 0.18f;
     float playerTriggerRadius_ = 0.25f;

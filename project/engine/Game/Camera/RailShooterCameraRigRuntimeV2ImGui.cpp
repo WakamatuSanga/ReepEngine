@@ -91,18 +91,18 @@ void RailShooterCameraRig::DrawRuntimeV2TrialImGui() {
     ImGui::Text("BoostController有効: %s", boostControllerActive_ ? "はい" : "いいえ");
     ImGui::Text("通常Rail Speed: %.3f", railSpeed_);
     ImGui::Text("既存Speed Scale: %.3f", existingRailSpeedScale_);
-    ImGui::DragFloat("Boost時Rail倍率##BoostRailMultiplier", &boostRailSpeedMultiplier_, 0.01f, 1.0f, 1.3f, "%.2f");
+    ImGui::DragFloat("Boost時Rail倍率##BoostRailMultiplier", &boostRailSpeedMultiplier_, 0.01f, 1.0f, 2.0f, "%.2f");
     HelpMarker("Boost中のRail Speedへ1回だけ掛ける倍率です。Cloud Flowより控えめな値を推奨します。");
     ImGui::Text("現在Rail倍率: %.4f", currentRailSpeedMultiplier_);
     ImGui::Text("目標Rail倍率: %.4f", targetRailSpeedMultiplier_);
     ImGui::Text("最終Rail Speed: %.3f", effectiveRailSpeed_);
-    ImGui::DragFloat("Boost加速時間##BoostRailAcceleration", &boostRailAccelerationTime_, 0.01f, 0.01f, 0.5f, "%.2f秒");
+    ImGui::Text("今フレームの加速分: %.6f", lastBoostRailAdvance_);
     ImGui::Text("現在Rail Distance: %.3f", railDistance_);
     ImGui::Text("1フレームのRail進行量: %.6f", lastRailAdvance_);
     ImGui::Text("Boost倍率の適用回数: %llu", static_cast<unsigned long long>(boostMultiplierApplyCount_));
     ImGui::Text("二重適用を検出: %s", boostDoubleApplicationDetected_ ? "はい" : "いいえ");
     ImGui::Text("敵側Boost接近速度補正: %s", enemyBoostCompensationExists_ ? "有効" : "無効");
-    ImGui::TextWrapped("Boost中も敵自身のApproach Speedは変えず、Camera Rail Speedだけを控えめに増加させます。");
+    ImGui::TextWrapped("回避中は自機とカメラのレール前進だけに加速分を足します。");
 
     if (ImGui::Button("Boost Rail Speedを強制##ForceBoostRail")) {
         forceBoostRailSpeed_ = true;
@@ -114,8 +114,7 @@ void RailShooterCameraRig::DrawRuntimeV2TrialImGui() {
         forceBoostRailSpeedOff_ = true;
     }
     if (ImGui::Button("Rail Speed設定をリセット##ResetRailSpeed")) {
-        boostRailSpeedMultiplier_ = 1.15f;
-        boostRailAccelerationTime_ = 0.10f;
+        boostRailSpeedMultiplier_ = 1.50f;
         boostMultiplierApplyCount_ = 0;
         ResetBoostRailSpeedState();
     }

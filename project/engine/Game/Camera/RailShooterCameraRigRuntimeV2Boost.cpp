@@ -4,7 +4,6 @@
 #include "Engine/Game/Player/Player.h"
 
 #include <algorithm>
-#include <cmath>
 
 void RailShooterCameraRig::SetRuntimeContext(
     Player* player, BoostController* boostController, bool gameModeActive,
@@ -54,24 +53,28 @@ void RailShooterCameraRig::SetRuntimeContext(
 }
 
 void RailShooterCameraRig::UpdateBoostRailSpeed(float deltaTime, bool advancing) {
-    boostRailSpeedMultiplier_ = std::clamp(boostRailSpeedMultiplier_, 1.0f, 1.3f);
-    boostRailAccelerationTime_ = std::clamp(boostRailAccelerationTime_, 0.01f, 0.5f);
+    boostRailSpeedMultiplier_ = std::clamp(boostRailSpeedMultiplier_, 1.0f, 2.0f);
     boostControllerActive_ = boostController_ != nullptr;
-    boostStateActive_ = boostController_ && boostController_->IsBoosting();
-    if (forceBoostRailSpeed_) boostStateActive_ = true;
-    if (forceBoostRailSpeedOff_) boostStateActive_ = false;
-
+    const float normalSpeed = GetUnboostedRailSpeed();
+    const bool canAccelerate = advancing && normalSpeed > 0.0f && deltaTime > 0.0f;
+    float endPower = 0.0f;
+    float framePower = 0.0f;
+    if (canAccelerate && !forceBoostRailSpeedOff_) {
+        endPower = forceBoostRailSpeed_ ? 1.0f : boostController_ ? boostController_->GetAccelerationPower() : 0.0f;
+        framePower = forceBoostRailSpeed_ ? 1.0f : boostController_ ? boostController_->GetFrameAccelerationPower() : 0.0f;
+    }
+    boostStateActive_ = endPower > 0.0f || framePower > 0.0f;
     targetRailSpeedMultiplier_ = boostStateActive_ ? boostRailSpeedMultiplier_ : 1.0f;
-    const float safeDeltaTime = (std::max)(0.0f, deltaTime);
-    const float alpha = 1.0f - std::exp(-safeDeltaTime / boostRailAccelerationTime_);
-    currentRailSpeedMultiplier_ = boostStateActive_
-        ? std::lerp(currentRailSpeedMultiplier_, targetRailSpeedMultiplier_, std::clamp(alpha, 0.0f, 1.0f))
-        : 1.0f;
-    currentRailSpeedMultiplier_ = std::clamp(currentRailSpeedMultiplier_, 1.0f, boostRailSpeedMultiplier_);
-    effectiveRailSpeed_ = railSpeed_ * existingRailSpeedScale_ *
-        currentRailSpeedMultiplier_ * externalEncounterRailSpeedMultiplier_;
-    lastRailAdvance_ = advancing ? effectiveRailSpeed_ * safeDeltaTime : 0.0f;
-    if (advancing) ++boostMultiplierApplyCount_;
+    const float extraScale = boostRailSpeedMultiplier_ - 1.0f;
+    currentRailSpeedMultiplier_ = 1.0f + extraScale * endPower;
+    effectiveRailSpeed_ = normalSpeed * currentRailSpeedMultiplier_;
+
+    // 自機とカメラが使う距離に、無敵区間内の加速分だけを加える。
+    const float normalAdvance = advancing ? normalSpeed * deltaTime : 0.0f;
+    lastBoostRailAdvance_ = normalAdvance * extraScale * framePower;
+    lastRailAdvance_ = normalAdvance + lastBoostRailAdvance_;
+    appliedBoostPower_ = std::clamp(extraScale * endPower / 0.50f, 0.0f, 1.0f);
+    if (lastBoostRailAdvance_ > 0.0f) ++boostMultiplierApplyCount_;
     boostDoubleApplicationDetected_ = false;
 }
 
@@ -80,7 +83,7 @@ void RailShooterCameraRig::ResetBoostRailSpeedState() {
     targetRailSpeedMultiplier_ = 1.0f;
     effectiveRailSpeed_ = railSpeed_ * existingRailSpeedScale_ *
         externalEncounterRailSpeedMultiplier_;
-    lastRailAdvance_ = 0.0f;
+    lastRailAdvance_ = lastBoostRailAdvance_ = appliedBoostPower_ = 0.0f;
     boostStateActive_ = false;
     boostDoubleApplicationDetected_ = false;
 }

@@ -42,8 +42,9 @@ void GameScene::Update() {
         GpuParticleSystem::SetSimulationPaused(stageCombatState_->IsPaused());
         if (stageCombatState_->IsPaused()) {
 #ifdef USE_IMGUI
-            if (input->TriggerKey(DIK_F8) && IsKrakenChasePreviewActive()) {
-                krakenChasePreview_->ToggleTentacleLength();
+            if (IsKrakenChasePreviewActive()) {
+                if (input->TriggerKey(DIK_F8)) krakenChasePreview_->ToggleTentacleLength();
+                if (gameViewport_) krakenChasePreview_->DrawTrialFocusLines(*camera_, *gameViewport_);
             }
 #endif
             if (input->TriggerKey(DIK_T)) SceneManager::GetInstance()->ChangeScene(std::make_unique<TitleScene>());

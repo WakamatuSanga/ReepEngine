@@ -23,6 +23,7 @@ class Player;
 class PlayerBulletManager;
 class PlayerEnemyBulletCollision;
 class RailShooterCameraRig;
+class SpriteCommon;
 class SrvManager;
 
 class CarrierMidbossController {
@@ -33,7 +34,7 @@ public:
     CarrierMidbossController();
     ~CarrierMidbossController();
 
-    bool Initialize(Object3dCommon& objects, DirectXCommon& dx, SrvManager& srv, Camera& camera,
+    bool Initialize(Object3dCommon& objects, DirectXCommon& dx, SrvManager& srv, Camera& camera, SpriteCommon& sprites,
         RailShooterCameraRig& rail, EnemyWaveManager& waves, EnemyBulletManager& enemyBullets,
         PlayerBulletManager& playerBullets, CombatEffectController& effects, const Player& player,
         PlayerEnemyBulletCollision& playerCollision);
@@ -41,6 +42,8 @@ public:
     void Update(float deltaTime, bool gameplayActive);
     void Draw() const;
     void DrawEffects() const;
+    void DrawCaptureLetterbox() const;
+    bool IsCaptureLetterboxActive() const;
     bool IsCaptureActive() const;
     bool ShowsCaptureAircraft() const;
     bool IsCaptureEmergenceDue() const;

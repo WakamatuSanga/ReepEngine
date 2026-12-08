@@ -344,6 +344,7 @@
     <ClCompile Include="engine\Game\Boss\Kraken\KrakenTentacleAttackWholeSlam.cpp" />
     <ClCompile Include="engine\Game\Boss\Kraken\KrakenTentaclePoseTransition.cpp" />
     <ClCompile Include="engine\Game\Boss\Kraken\KrakenTentacleMidbossController.cpp" />
+    <ClCompile Include="engine\Game\Boss\Kraken\KrakenBodyBattle.cpp" />
     <ClCompile Include="engine\Game\Boss\Kraken\KrakenChasePreview.cpp" />
     <ClCompile Include="engine\Game\Boss\Kraken\KrakenTentacleMidbossLockOnTarget.cpp" />
     <ClCompile Include="engine\Game\Boss\Kraken\KrakenTentacleMidbossEncounterApi.cpp" />
@@ -633,7 +634,9 @@
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenTentacleMidbossController.h" />
     <ClInclude Include="engine\Game\Boss\CarrierMidbossController.h" />
     <ClInclude Include="engine\Game\Boss\CarrierCaptureSequence.h" />
+    <ClInclude Include="engine\Game\Boss\Kraken\KrakenBodyBattle.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenChasePreview.h" />
+    <ClInclude Include="engine\Game\Boss\Kraken\KrakenChaseTrialReaction.h" />
     <ClInclude Include="engine\Game\KrakenTentacleWeakPointAnchorSnapshot.h" />
     <ClInclude Include="engine\Game\KrakenTentacleFramingSnapshot.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenTentacleWaveEncounterConfig.h" />

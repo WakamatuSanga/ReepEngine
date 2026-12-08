@@ -153,7 +153,7 @@ public:
     }
 
     float GetHudTopReveal(const StageStartSequenceController& sequence) const override {
-        return std::clamp(sequence.elapsed_ / 0.45f, 0.0f, 1.0f);
+        return GetHudTopRevealAt(sequence.elapsed_);
     }
 
 private:
@@ -202,7 +202,7 @@ public:
     }
 
     float GetHudBottomReveal(const StageStartSequenceController& sequence) const override {
-        return std::clamp(sequence.elapsed_ / (std::max)(0.1f, sequence.settings_.entrySeconds - 0.20f), 0.0f, 1.0f);
+        return sequence.GetHudBottomRevealAt(sequence.elapsed_);
     }
 
 private:
@@ -483,6 +483,23 @@ void StageStartSequenceController::DrawImGui() {
     ImGui::TextUnformatted("演出中はPauseキーで一時停止・復帰、Tでタイトルへ戻れます。");
     if (ImGui::Button("登場演出の採用値へ戻す")) s = Settings{};
 #endif
+}
+
+float StageStartSequenceController::GetHudTopRevealAt(float elapsed) {
+    return std::clamp(elapsed / 0.45f, 0.0f, 1.0f);
+}
+
+float StageStartSequenceController::GetHudBottomRevealAt(float elapsed) const {
+    return std::clamp(elapsed / (std::max)(0.1f, settings_.entrySeconds - 0.20f), 0.0f, 1.0f);
+}
+
+StageStartSequenceController::HudReveal StageStartSequenceController::GetHudEntranceReveal(float elapsedSinceCrossing) const {
+    // 出撃時と同じ上段、機体が通過する間隔、下段の順に表示する。
+    const float bottomStart = settings_.crossingSeconds + settings_.gapSeconds;
+    return {
+        elapsedSinceCrossing < settings_.crossingSeconds ? GetHudTopRevealAt(elapsedSinceCrossing) : 1.0f,
+        GetHudBottomRevealAt(elapsedSinceCrossing - bottomStart)
+    };
 }
 
 float StageStartSequenceController::GetHudTopReveal() const {
