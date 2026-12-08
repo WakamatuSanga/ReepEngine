@@ -39,7 +39,7 @@ private:
     void DrawPart(const std::string&, int group, float alpha, float fill = 1.0f);
     void DrawItem(uint32_t texture, Vector2 position, Vector2 size, int group, float alpha,
         Vector2 uvOrigin = {}, Vector2 uvSize = {}, bool frame = false, float rotation = 0.0f,
-        Vector3 tint = {1.0f, 1.0f, 1.0f});
+        const Vector3& tint = {1.0f, 1.0f, 1.0f});
     void DrawOvertakeCue();
     void DrawNumber(const std::string&, Vector2 baseline, bool smallDigits, int group, bool right = false);
     void DrawGroup(int group);

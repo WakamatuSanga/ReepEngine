@@ -33,7 +33,7 @@ public:
     bool PrepareForPresentation(const LevelSceneData& sceneData);
     bool StartParticleContestWave(std::string& result);
     void Finalize();
-    void Update(float deltaTime, std::string_view heldWaveId = {});
+    void Update(float deltaTime, const std::string_view& heldWaveId = {});
     bool LaunchFormationEnemy(const Vector3& hatch, const Vector2& lane, float depth, float approachDepth);
     void DrawImGui();
 
@@ -62,18 +62,18 @@ public:
         (std::numeric_limits<size_t>::max)();
     const std::string& GetCurrentWaveId() const;
     uint64_t GetCurrentWaveRevision() const { return currentWaveRevision_; }
-    bool IsCurrentWave(std::string_view waveId) const;
+    bool IsCurrentWave(const std::string_view& waveId) const;
     bool TryGetFormationAimPoint(const AimReticleScreenRect& reticle, const Vector3& muzzle,
         float bulletSpeed, float bulletLifetime, Vector3& aimPoint) const;
     bool TryGetCursorAimPoint(const Vector3& rayDirection, const Vector3& muzzle,
         float bulletSpeed, float bulletLifetime, Vector3& aimPoint) const;
-    bool IsWaitingForStartWarning(std::string_view waveId) const {
+    bool IsWaitingForStartWarning(const std::string_view& waveId) const {
         return pendingStartWarningActive_ && pendingStartWaveId_ == waveId;
     }
     size_t GetCurrentWaveIndex() const { return currentWaveIndex_; }
 
     enum class ExternalObjectiveScope { StageRoute, AllowManualWave };
-    bool ConfigureExternalWaveObjective(std::string_view targetWaveId,
+    bool ConfigureExternalWaveObjective(const std::string_view& targetWaveId,
         ExternalObjectiveScope scope = ExternalObjectiveScope::StageRoute);
     bool SetExternalWaveObjectiveCompleted(bool completed);
     void ClearExternalWaveObjective();
@@ -89,7 +89,7 @@ public:
     float GetStageProgress() const;
     bool IsStageComplete() const { return GetStageProgress() >= 1.0f; }
     bool ValidateWaveResources();
-    bool HasLoadedWave(std::string_view waveId) const;
+    bool HasLoadedWave(const std::string_view& waveId) const;
     size_t GetWaveDuplicateIdCount() const { return waveDuplicateIdCount_; }
     size_t GetUnresolvedNextWaveCount() const { return unresolvedNextWaveCount_; }
     size_t GetWaveChainCycleCount() const { return waveChainCycleCount_; }
@@ -233,9 +233,9 @@ private:
     void LoadStep9AWaves();
     void PublishCurrentWaveStart(size_t waveIndex);
     void RefreshCurrentWaveDiagnostics();
-    bool DoesExternalObjectiveAllowCompletion(std::string_view waveId) const;
-    bool PassExternalObjectiveCompletionGate(std::string_view waveId);
-    bool IsWaveReachableFromAutoStart(std::string_view waveId) const;
+    bool DoesExternalObjectiveAllowCompletion(const std::string_view& waveId) const;
+    bool PassExternalObjectiveCompletionGate(const std::string_view& waveId);
+    bool IsWaveReachableFromAutoStart(const std::string_view& waveId) const;
     void DrawProgressionObjectiveImGui();
     void ResetFoundationDiagnostics();
     static const char* ToWaveEndReasonText(WaveEnemyEndReason reason);

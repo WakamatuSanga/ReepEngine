@@ -33,13 +33,13 @@ namespace {
 PlayerDeathSequenceController::Settings tuning;
 constexpr float kPi = 3.14159265f;
 float Smooth(float t) { t=std::clamp(t,0.0f,1.0f); return t*t*(3-2*t); }
-Vector3 Add(Vector3 a,Vector3 b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
-Vector3 Sub(Vector3 a,Vector3 b){return {a.x-b.x,a.y-b.y,a.z-b.z};}
-Vector3 Mul(Vector3 a,float s){return {a.x*s,a.y*s,a.z*s};}
-float Dot(Vector3 a,Vector3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
-float Length(Vector3 v){return std::sqrt(Dot(v,v));}
-Vector3 Unit(Vector3 v,Vector3 fallback={0,0,1}){const float n=Length(v);return n>.0001f?Mul(v,1/n):fallback;}
-Vector3 Lerp(Vector3 a,Vector3 b,float t){return Add(a,Mul(Sub(b,a),t));}
+Vector3 Add(const Vector3& a,const Vector3& b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
+Vector3 Sub(const Vector3& a,const Vector3& b){return {a.x-b.x,a.y-b.y,a.z-b.z};}
+Vector3 Mul(const Vector3& a,float s){return {a.x*s,a.y*s,a.z*s};}
+float Dot(const Vector3& a,const Vector3& b){return a.x*b.x+a.y*b.y+a.z*b.z;}
+float Length(const Vector3& v){return std::sqrt(Dot(v,v));}
+Vector3 Unit(const Vector3& v,const Vector3& fallback={0,0,1}){const float n=Length(v);return n>.0001f?Mul(v,1/n):fallback;}
+Vector3 Lerp(const Vector3& a,const Vector3& b,float t){return Add(a,Mul(Sub(b,a),t));}
 Vector3 Position(const Matrix4x4& m){return {m.m[3][0],m.m[3][1],m.m[3][2]};}
 Matrix4x4 FromTo(Vector3 a,Vector3 b){
     a=Unit(a);b=Unit(b);const float c=std::clamp(Dot(a,b),-1.0f,1.0f);

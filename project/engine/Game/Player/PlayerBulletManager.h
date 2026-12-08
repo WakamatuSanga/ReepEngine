@@ -254,7 +254,7 @@ private:
 
     void FireFromPlayer();
     uint64_t AllocateBulletRuntimeId();
-    LockedWingShotResult TrySpawnLockedWingShot(std::string_view onlyTarget = {});
+    LockedWingShotResult TrySpawnLockedWingShot(const std::string_view& onlyTarget = {});
     LockedWingShotResult SpawnLockedWingShot(
         WingSide wing, const std::string& targetId, bool forcedTest);
     LockedTargetValidation ValidateLockedTarget() const;

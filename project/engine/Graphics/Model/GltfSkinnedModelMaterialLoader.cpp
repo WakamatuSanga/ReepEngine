@@ -200,7 +200,7 @@ namespace {
             if (errno == ERANGE || end != source_.c_str() + position_ || !std::isfinite(outNumber)) return Fail("JSON数値が有限値として解釈できません。");
             return true;
         }
-        bool Match(std::string_view text) {
+        bool Match(const std::string_view& text) {
             if (source_.compare(position_, text.size(), text.data(), text.size()) != 0) return false;
             position_ += text.size();
             return true;

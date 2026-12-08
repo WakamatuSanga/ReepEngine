@@ -198,7 +198,7 @@ void PlayerBulletManager::UpdateLockedWingShotDiagnostics() {
 }
 
 PlayerBulletManager::LockedWingShotResult
-PlayerBulletManager::TrySpawnLockedWingShot(std::string_view onlyTarget) {
+PlayerBulletManager::TrySpawnLockedWingShot(const std::string_view& onlyTarget) {
     if (!lockedWingShotEnabled_) {
         return LockedWingShotResult::NotRequested;
     }

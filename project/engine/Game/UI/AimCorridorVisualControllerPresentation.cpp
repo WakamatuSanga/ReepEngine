@@ -142,7 +142,7 @@ AimReticleScreenRect AimCorridorVisualController::GetMouseReticleScreenRect(cons
     return {center, half, {center.x - half.x, center.y - half.y}, {center.x + half.x, center.y + half.y}, true};
 }
 
-void AimCorridorVisualController::UpdateMouseLockRings(std::string_view targetId, bool locked, float lockElapsed, float deltaTime) {
+void AimCorridorVisualController::UpdateMouseLockRings(const std::string_view& targetId, bool locked, float lockElapsed, float deltaTime) {
     if (targetId != mouseRingTargetId_) {
         mouseRingTargetId_ = targetId;
         mouseRingAngles_.fill(0.0f);

@@ -34,14 +34,14 @@ Vector3 Axis(const Matrix4x4& frame, int row) {
     return {frame.m[row][0], frame.m[row][1], frame.m[row][2]};
 }
 
-float Dot(Vector3 a, Vector3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-Vector3 Scale(Vector3 a, float amount) { return {a.x * amount, a.y * amount, a.z * amount}; }
-Vector3 Add(Vector3 a, Vector3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-Vector3 Subtract(Vector3 a, Vector3 b) { return Add(a, Scale(b, -1.0f)); }
-Vector3 Cross(Vector3 a, Vector3 b) {
+float Dot(const Vector3& a, const Vector3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+Vector3 Scale(const Vector3& a, float amount) { return {a.x * amount, a.y * amount, a.z * amount}; }
+Vector3 Add(const Vector3& a, const Vector3& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+Vector3 Subtract(const Vector3& a, const Vector3& b) { return Add(a, Scale(b, -1.0f)); }
+Vector3 Cross(const Vector3& a, const Vector3& b) {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
-Vector3 UnitOr(Vector3 value, Vector3 fallback) {
+Vector3 UnitOr(const Vector3& value, const Vector3& fallback) {
     const float lengthSq = Dot(value, value);
     return lengthSq > 0.000001f ? Scale(value, 1.0f / std::sqrt(lengthSq)) : fallback;
 }
@@ -49,14 +49,14 @@ float Smooth(float value) {
     const float t = std::clamp(value, 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
 }
-Vector4 Project(Vector3 point, const Camera& camera) {
+Vector4 Project(const Vector3& point, const Camera& camera) {
     const auto& vp = camera.GetViewProjectionMatrix();
     const auto coord = [&](int i) {
         return point.x * vp.m[0][i] + point.y * vp.m[1][i] + point.z * vp.m[2][i] + vp.m[3][i];
     };
     return {coord(0), coord(1), coord(2), coord(3)};
 }
-Vector2 ProjectedUv(Vector4 clip, const D3D12_VIEWPORT& viewport, float width, float height) {
+Vector2 ProjectedUv(const Vector4& clip, const D3D12_VIEWPORT& viewport, float width, float height) {
     return {(viewport.TopLeftX + (0.5f + clip.x / (2.0f * clip.w)) * viewport.Width) / width,
         (viewport.TopLeftY + (0.5f - clip.y / (2.0f * clip.w)) * viewport.Height) / height};
 }

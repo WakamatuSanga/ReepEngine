@@ -26,7 +26,7 @@ public:
     FireCommand UpdateGameplay(float seconds, const EnemyManager& enemies,
         const AimCorridorTargetingController& targeting, GameViewport& viewport);
     void RecordMissileLaunch(std::uint64_t projectileId);
-    void RecordHit(std::string_view target, std::uint64_t projectileId, bool missile, bool lethal);
+    void RecordHit(const std::string_view& target, std::uint64_t projectileId, bool missile, bool lethal);
 
 private:
     enum class Mode { Idle, Departing, Playing, Returning, TitleWait };
@@ -36,7 +36,7 @@ private:
     FireCommand UpdateCombat(float seconds, bool onTarget, bool lockedOn);
     void ChangeMode(Mode mode);
     void ChangeStep(Step step);
-    void Fail(std::string_view reason);
+    void Fail(const std::string_view& reason);
 
     Mode mode_ = Mode::Idle;
     Step step_ = Step::Aim;

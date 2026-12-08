@@ -61,7 +61,7 @@ struct GameOverFlowController::View {
         }
         titleVariant=titleElapsed<faultUntil?faultVariant:0;
     }
-    void Draw(uint32_t texture,Vector2 position,Vector2 size,Vector4 color,bool screenNoise=false,float textureNoise=0){
+    void Draw(uint32_t texture,Vector2 position,Vector2 size,const Vector4& color,bool screenNoise=false,float textureNoise=0){
         if(used>=pool.size())return;auto& sprite=*pool[used++];sprite.SetTextureIndex(texture);sprite.SetTextureLeftTop({});
         const auto& metadata=TextureManager::GetInstance()->GetMetaData(texture);
         sprite.SetTextureSize({static_cast<float>(metadata.width),static_cast<float>(metadata.height)});

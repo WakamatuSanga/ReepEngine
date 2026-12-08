@@ -45,7 +45,7 @@ std::unique_ptr<Sprite> MakeSprite(SpriteCommon* common, const char* texture) {
     return sprite;
 }
 
-void DrawSprite(Sprite& sprite, const Layout& layout, Rect rect, Vector4 color) {
+void DrawSprite(Sprite& sprite, const Layout& layout, const Rect& rect, const Vector4& color) {
     sprite.SetCanvasSize(layout.canvas);
     sprite.SetPosition({layout.offset.x + rect.x * layout.scale, layout.offset.y + rect.y * layout.scale});
     sprite.SetSize({rect.width * layout.scale, rect.height * layout.scale});

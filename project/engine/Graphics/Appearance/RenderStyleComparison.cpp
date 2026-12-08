@@ -19,8 +19,8 @@ Settings settings = [] {
 }();
 bool gameDraw=false,sunCaptured=false;
 Vector3 referenceSun{-.52f,-.78f,.35f};
-Vector4 Color(Vector3 c,float w=0) { return {c.x,c.y,c.z,w}; }
-Vector3 Unit(Vector3 v) {const float n=std::sqrt(v.x*v.x+v.y*v.y+v.z*v.z);return n>.0001f?Vector3{v.x/n,v.y/n,v.z/n}:Vector3{0,-1,0};}
+Vector4 Color(const Vector3& c,float w=0) { return {c.x,c.y,c.z,w}; }
+Vector3 Unit(const Vector3& v) {const float n=std::sqrt(v.x*v.x+v.y*v.y+v.z*v.z);return n>.0001f?Vector3{v.x/n,v.y/n,v.z/n}:Vector3{0,-1,0};}
 }
 const Settings& GetSettings(){return settings;}
 CandidateSettings MakeEmphasizedCandidate(){

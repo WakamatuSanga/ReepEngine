@@ -237,11 +237,11 @@ void EnemyManager::DrawImGui() {
 #endif
 }
 
-Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, Vector3 position) {
+Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, const Vector3& position) {
     return SpawnEnemy(enemyType, position, GetDefaultSpawnForward());
 }
 
-Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, Vector3 position, const Vector3& forward,
+Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, const Vector3& position, const Vector3& forward,
     int hitPoints, bool faceTravelDirection, bool animateSpawn) {
     if (!object3dCommon_ || !camera_) {
         return nullptr;
@@ -381,7 +381,7 @@ void EnemyManager::CollectTargetableEnemies(std::vector<EnemyTargetView>& outTar
 }
 
 bool EnemyManager::TryGetEnemyTargetSnapshot(
-    std::string_view enemyId,
+    const std::string_view& enemyId,
     EnemyTargetSnapshot& outSnapshot) const {
     outSnapshot = {};
     if (enemyId.empty()) {

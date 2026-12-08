@@ -19,11 +19,11 @@ float Smooth(float t) {
     t = std::clamp(t, 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
 }
-float Dot(Vector3 a, Vector3 b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
-Vector3 Add(Vector3 a, Vector3 b) { return {a.x+b.x, a.y+b.y, a.z+b.z}; }
-Vector3 Scale(Vector3 a, float t) { return {a.x*t, a.y*t, a.z*t}; }
+float Dot(const Vector3& a, const Vector3& b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
+Vector3 Add(const Vector3& a, const Vector3& b) { return {a.x+b.x, a.y+b.y, a.z+b.z}; }
+Vector3 Scale(const Vector3& a, float t) { return {a.x*t, a.y*t, a.z*t}; }
 Vector3 Axis(const Matrix4x4& m, int row) { return {m.m[row][0], m.m[row][1], m.m[row][2]}; }
-Vector3 Rotate(Vector3 p, const Matrix4x4& m) {
+Vector3 Rotate(const Vector3& p, const Matrix4x4& m) {
     return Add(Add(Scale(Axis(m, 0), p.x), Scale(Axis(m, 1), p.y)), Scale(Axis(m, 2), p.z));
 }
 Vector3 EulerXYZ(const Matrix4x4& m) {

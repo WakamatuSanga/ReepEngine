@@ -4,6 +4,7 @@
 #include "Engine/Core/SrvManager.h"
 #include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Graphics/Effect/LockedWingSmokePass.h"
+#include "Engine/Graphics/Particle/GpuParticleEffectData.h"
 #include "Engine/Graphics/Particle/GpuParticleEffectSerializer.h"
 #include "Engine/Graphics/Particle/GpuParticleSystem.h"
 
@@ -230,7 +231,7 @@ bool LockedWingMissileExhaustController::UpdateMissile(
     uint64_t handle,
     const Vector3& projectilePosition,
     const Vector3& flightDirection,
-    std::span<const Vector3> flightPath) {
+    const std::span<const Vector3>& flightPath) {
     uint32_t slotIndex = 0;
     if (!DecodeHandle(handle, slotIndex)
         || slots_[slotIndex].state != SlotState::Emitting) {
@@ -272,7 +273,7 @@ bool LockedWingMissileExhaustController::UpdateMissile(
 
 void LockedWingMissileExhaustController::EmitSmokeTrail(
     Slot& slot, const Vector3& nozzle, const Vector3& exhaustDirection,
-    std::span<const Vector3> flightPath) {
+    const std::span<const Vector3>& flightPath) {
     if (!smoke_ || !smoke_->IsEnabled()) {
         slot.smokeStarted = false;
         return;

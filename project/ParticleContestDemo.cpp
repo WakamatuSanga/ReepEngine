@@ -142,7 +142,7 @@ void ParticleContestDemo::RecordMissileLaunch(std::uint64_t projectileId) {
     ChangeStep(Step::MissileFlight);
 }
 
-void ParticleContestDemo::RecordHit(std::string_view target, std::uint64_t projectileId, bool missile, bool lethal) {
+void ParticleContestDemo::RecordHit(const std::string_view& target, std::uint64_t projectileId, bool missile, bool lethal) {
     if (mode_ != Mode::Playing || target != target_) return;
     if (step_ == Step::Fire && !missile && lethal) {
         Logger::Log("[Particle Contest] Normal defeat " + std::to_string(++normalDefeats_) + " (" + target_ + ")");
@@ -164,7 +164,7 @@ void ParticleContestDemo::ChangeStep(Step step) {
     lockVisibleSeconds_ = 0.0f;
 }
 
-void ParticleContestDemo::Fail(std::string_view reason) {
+void ParticleContestDemo::Fail(const std::string_view& reason) {
     ++failures_;
     Logger::Log("[Particle Contest] Pass " + std::to_string(pass_) + " failed (" +
         std::to_string(failures_) + "/" + std::to_string(kFailureLimit) + "): " + std::string(reason));

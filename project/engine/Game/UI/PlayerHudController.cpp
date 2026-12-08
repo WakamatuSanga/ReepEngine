@@ -125,7 +125,7 @@ Vector2 PlayerHudController::Map(Vector2 p,int group) const {
     const float y=group>=2?top_+height_+(p.y-1080)*scale_:top_+p.y*scale_;
     return {x+jitter_*scale_,y};
 }
-void PlayerHudController::DrawItem(uint32_t texture,Vector2 position,Vector2 size,int group,float alpha,Vector2 origin,Vector2 uvSize,bool frame,float rotation,Vector3 tint){
+void PlayerHudController::DrawItem(uint32_t texture,Vector2 position,Vector2 size,int group,float alpha,Vector2 origin,Vector2 uvSize,bool frame,float rotation,const Vector3& tint){
     if(used_>=pool_.size() || alpha<=0 || size.x<=0 || size.y<=0)return;
     auto& sprite=*pool_[used_++];sprite.SetTextureIndex(texture);
     sprite.SetTextureLeftTop(origin);sprite.SetTextureSize(uvSize.x>0?uvSize:size);

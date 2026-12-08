@@ -45,7 +45,7 @@ public:
     void Draw(bool usesMouseAim);
     bool DrawMouseReticle(const GameViewport& gameViewport);
     AimReticleScreenRect GetMouseReticleScreenRect(const GameViewport& gameViewport) const;
-    void UpdateMouseLockRings(std::string_view targetId, bool locked, float lockElapsed, float deltaTime);
+    void UpdateMouseLockRings(const std::string_view& targetId, bool locked, float lockElapsed, float deltaTime);
     void DrawImGui();
     void SetTargetingVisualState(AimReticleVisualState state, float lockProgress);
 

@@ -57,28 +57,28 @@ float LetterboxHeight(float viewportHeight, float time) {
     return (std::max)(1.0f, std::round(viewportHeight * kLetterbox.heightRatio * enter * (1.0f - exit)));
 }
 
-Vector3 Add(Vector3 a, Vector3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-Vector3 Sub(Vector3 a, Vector3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-Vector3 Scale(Vector3 v, float f) { return {v.x * f, v.y * f, v.z * f}; }
-float Dot(Vector3 a, Vector3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-Vector3 Mix(Vector3 a, Vector3 b, float u) { return Add(a, Scale(Sub(b, a), u)); }
+Vector3 Add(const Vector3& a, const Vector3& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+Vector3 Sub(const Vector3& a, const Vector3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+Vector3 Scale(const Vector3& v, float f) { return {v.x * f, v.y * f, v.z * f}; }
+float Dot(const Vector3& a, const Vector3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+Vector3 Mix(const Vector3& a, const Vector3& b, float u) { return Add(a, Scale(Sub(b, a), u)); }
 
-Vector3 Unit(Vector3 v, Vector3 fallback = {0, 1, 0}) {
+Vector3 Unit(const Vector3& v, const Vector3& fallback = {0, 1, 0}) {
     const float size = std::sqrt(Dot(v, v));
     return size > .0001f ? Scale(v, 1.0f / size) : fallback;
 }
 
 Vector3 Axis(const Matrix4x4& m, int row) { return {m.m[row][0], m.m[row][1], m.m[row][2]}; }
-Vector3 Rotate(Vector3 v, const Matrix4x4& m) {
+Vector3 Rotate(const Vector3& v, const Matrix4x4& m) {
     return Add(Scale(Axis(m, 0), v.x), Add(Scale(Axis(m, 1), v.y), Scale(Axis(m, 2), v.z)));
 }
 
-Vector3 LookAt(Vector3 origin, Vector3 target) {
+Vector3 LookAt(const Vector3& origin, const Vector3& target) {
     const auto toward = Sub(target, origin);
     return {-std::atan2(toward.y, std::hypot(toward.x, toward.z)), std::atan2(toward.x, toward.z), 0.0f};
 }
 
-Vector3 MixAngles(Vector3 a, Vector3 b, float u) {
+Vector3 MixAngles(const Vector3& a, const Vector3& b, float u) {
     return {a.x + std::remainder(b.x - a.x, kTau) * u, a.y + std::remainder(b.y - a.y, kTau) * u,
         a.z + std::remainder(b.z - a.z, kTau) * u};
 }
@@ -107,7 +107,7 @@ void ConnectRings(Model::ModelData& data, std::size_t base, std::size_t rings, s
     }
 }
 
-void WriteVertex(Model::VertexData& vertex, Vector3 p, Vector3 normal, float u, float v) {
+void WriteVertex(Model::VertexData& vertex, const Vector3& p, const Vector3& normal, float u, float v) {
     vertex = {{p.x, p.y, p.z, 1.0f}, {u, v}, normal};
 }
 
@@ -127,7 +127,7 @@ struct Actor {
         return true;
     }
 
-    void Pose(float scale, Vector3 position, const Matrix4x4& rotation) const {
+    void Pose(float scale, const Vector3& position, const Matrix4x4& rotation) const {
         object->SetTransform({{scale, scale, scale}, MatrixMath::ExtractEulerXYZ(rotation), position});
         object->Update();
     }
@@ -153,7 +153,7 @@ struct RingBasis {
     float radius;
 };
 
-std::size_t HullChunkIndex(Vector3 centroid) {
+std::size_t HullChunkIndex(const Vector3& centroid) {
     const float seam = centroid.z + .22f * centroid.x;
     if (seam > 6.4f) return 0;
     if (seam >= -5.7f) return 1;
@@ -214,8 +214,8 @@ struct CarrierCaptureSequence::Impl {
     std::size_t wispCount = 0;
     bool visibleArms = false;
 
-    Vector3 FromOrigin(Vector3 p) const { return Add(origin, Rotate(p, basis)); }
-    Vector3 FromHull(Vector3 p) const { return Add(hullPosition, Rotate(Scale(p, scale), hullRotation)); }
+    Vector3 FromOrigin(const Vector3& p) const { return Add(origin, Rotate(p, basis)); }
+    Vector3 FromHull(const Vector3& p) const { return Add(hullPosition, Rotate(Scale(p, scale), hullRotation)); }
 
     bool PrepareArms(ModelCommon& models) {
         Model::ModelData skin;

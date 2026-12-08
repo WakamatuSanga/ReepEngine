@@ -82,16 +82,16 @@ public:
     virtual std::size_t PrepareCollection(const PlayerLockOnTargetProvider& provider) const = 0;
     virtual void AppendCandidates(const PlayerLockOnTargetProvider& provider,
         std::vector<PlayerLockOnTargetSnapshot>& targets) const = 0;
-    virtual Match Find(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    virtual Match Find(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const = 0;
-    virtual void Resolve(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    virtual void Resolve(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const = 0;
 
     static const std::array<const TargetSource*, 3>& All();
 
 protected:
     static bool RejectDuplicateCandidate(const PlayerLockOnTargetProvider& provider,
-        const std::vector<PlayerLockOnTargetSnapshot>& targets, std::string_view id) {
+        const std::vector<PlayerLockOnTargetSnapshot>& targets, const std::string_view& id) {
         if (!provider.ContainsId(targets, id)) return false;
         ++provider.duplicateIdCount_;
         ++provider.duplicateIdRejectionCount_;
@@ -157,7 +157,7 @@ public:
         }
     }
 
-    Match Find(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    Match Find(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const override {
         EnemyTargetSnapshot enemySnapshot{};
         if (!provider.enemyManager_ ||
@@ -186,7 +186,7 @@ public:
         return Match::Found;
     }
 
-    void Resolve(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    void Resolve(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const override {
         match.id = targetId;
         ++provider.normalEnemyResolveCount_;
@@ -225,7 +225,7 @@ public:
         }
     }
 
-    Match Find(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    Match Find(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const override {
         const auto target = std::find_if(provider.krakenTargetIds_.begin(), provider.krakenTargetIds_.end(),
             [targetId](const KrakenTargetId& source) { return source.id == targetId; });
@@ -234,7 +234,7 @@ public:
         return Match::Found;
     }
 
-    void Resolve(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    void Resolve(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const override {
         provider.BuildKrakenSnapshot(targetId, match.subTargetIndex, match);
         ++provider.krakenResolveCount_;
@@ -260,12 +260,12 @@ public:
         }
     }
 
-    Match Find(const PlayerLockOnTargetProvider& provider, std::string_view id,
+    Match Find(const PlayerLockOnTargetProvider& provider, const std::string_view& id,
         PlayerLockOnTargetSnapshot&) const override {
         return provider.krakenBodyBattle_ && id == kTargetId ? Match::Found : Match::Missing;
     }
 
-    void Resolve(const PlayerLockOnTargetProvider& provider, std::string_view,
+    void Resolve(const PlayerLockOnTargetProvider& provider, const std::string_view&,
         PlayerLockOnTargetSnapshot& match) const override {
         BuildSnapshot(provider, match);
         ++provider.krakenResolveCount_;
@@ -376,7 +376,7 @@ void PlayerLockOnTargetProvider::SyncKrakenTargetIds() const {
 }
 
 bool PlayerLockOnTargetProvider::BuildKrakenSnapshot(
-    std::string_view targetId, std::uint32_t chainIndex,
+    const std::string_view& targetId, std::uint32_t chainIndex,
     PlayerLockOnTargetSnapshot& outSnapshot) const {
     outSnapshot = {};
     outSnapshot.id = targetId;
@@ -416,7 +416,7 @@ bool PlayerLockOnTargetProvider::BuildKrakenSnapshot(
 
 bool PlayerLockOnTargetProvider::ContainsId(
     const std::vector<PlayerLockOnTargetSnapshot>& targets,
-    std::string_view id) const {
+    const std::string_view& id) const {
     return std::any_of(
         targets.begin(), targets.end(),
         [id](const PlayerLockOnTargetSnapshot& target) {
@@ -455,7 +455,7 @@ void PlayerLockOnTargetProvider::CollectTargetableTargets(
 }
 
 bool PlayerLockOnTargetProvider::TryGetTargetSnapshot(
-    std::string_view targetId,
+    const std::string_view& targetId,
     PlayerLockOnTargetSnapshot& outSnapshot) const {
     outSnapshot = {};
     ++idQueryCount_;

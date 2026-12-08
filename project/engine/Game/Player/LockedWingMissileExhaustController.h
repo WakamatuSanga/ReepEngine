@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Engine/Graphics/Particle/GpuParticleEffectData.h"
 #include "Engine/math/Matrix4x4.h"
 
 #include <array>
@@ -15,6 +14,11 @@ class DirectXCommon;
 class GpuParticleSystem;
 class LockedWingSmokePass;
 class SrvManager;
+
+namespace GpuParticle {
+struct Emitter;
+struct ParticleType;
+}
 
 class LockedWingMissileExhaustController {
 public:
@@ -45,7 +49,7 @@ public:
         uint64_t handle,
         const Vector3& projectilePosition,
         const Vector3& flightDirection,
-        std::span<const Vector3> flightPath = {});
+        const std::span<const Vector3>& flightPath = {});
     void Stop(uint64_t handle);
     void Reset(bool resetStatistics);
 
@@ -73,7 +77,7 @@ private:
     void ApplyRuntimeScale();
     void ReleaseDrainedSlots(float scaledDeltaTime);
     void EmitSmokeTrail(Slot& slot, const Vector3& nozzle, const Vector3& exhaustDirection,
-        std::span<const Vector3> flightPath);
+        const std::span<const Vector3>& flightPath);
 
     DirectXCommon* dxCommon_ = nullptr;
     SrvManager* srvManager_ = nullptr;

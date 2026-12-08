@@ -163,7 +163,7 @@ RouteSample SamplePatrol(float age) {
     return {point, lateralAmplitude * lateralRate * std::sin(age * lateralRate)};
 }
 
-RouteSample Sample(std::span<const Point> route, float age) {
+RouteSample Sample(const std::span<const Point>& route, float age) {
     for (std::size_t i = 1; i < route.size(); ++i) {
         const Point& from = route[i - 1];
         const Point& to = route[i];

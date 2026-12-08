@@ -385,7 +385,7 @@ void EnemyWaveManager::SetGameModeActive(bool isGameMode) {
     gameModeWasActive_ = isGameMode;
 }
 
-void EnemyWaveManager::Update(float deltaTime, std::string_view heldWaveId) {
+void EnemyWaveManager::Update(float deltaTime, const std::string_view& heldWaveId) {
     if (heldWaveId_ != heldWaveId) heldWaveId_ = heldWaveId;
     if (!enabled_ || !enemyManager_) {
         return;

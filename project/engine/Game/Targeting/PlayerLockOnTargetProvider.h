@@ -50,7 +50,7 @@ public:
     void CollectTargetableTargets(
         std::vector<PlayerLockOnTargetSnapshot>& outTargets) const;
     bool TryGetTargetSnapshot(
-        std::string_view targetId,
+        const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& outSnapshot) const;
     void DrawImGui(
         const AimCorridorTargetingController* targetingController,
@@ -85,11 +85,11 @@ private:
     void ResetDiagnostics() const;
     void SyncKrakenTargetIds() const;
     bool BuildKrakenSnapshot(
-        std::string_view targetId, std::uint32_t chainIndex,
+        const std::string_view& targetId, std::uint32_t chainIndex,
         PlayerLockOnTargetSnapshot& outSnapshot) const;
     bool ContainsId(
         const std::vector<PlayerLockOnTargetSnapshot>& targets,
-        std::string_view id) const;
+        const std::string_view& id) const;
 
     const EnemyManager* enemyManager_ = nullptr;
     const KrakenTentacleMidbossController* krakenRuntime_ = nullptr;

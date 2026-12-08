@@ -25,7 +25,7 @@ protected:
         return true;
     }
 
-    bool ConsumeKeyword(std::string_view keyword) {
+    bool ConsumeKeyword(const std::string_view& keyword) {
         SkipWhitespace();
         if (source_.substr(position_, keyword.size()) != keyword) {
             return false;

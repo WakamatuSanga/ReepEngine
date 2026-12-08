@@ -12,7 +12,7 @@ uint64_t AdvanceNonZeroRevision(uint64_t revision) {
 }
 
 bool EnemyWaveManager::ConfigureExternalWaveObjective(
-    std::string_view targetWaveId, ExternalObjectiveScope scope) {
+    const std::string_view& targetWaveId, ExternalObjectiveScope scope) {
     if (!initialized_ || finalizing_) {
         externalWaveObjective_ = {};
         lastExternalObjectiveError_ =
@@ -127,7 +127,7 @@ uint64_t EnemyWaveManager::GetExternalWaveObjectiveDuplicatePublishSuppressionCo
 }
 
 bool EnemyWaveManager::DoesExternalObjectiveAllowCompletion(
-    std::string_view waveId) const {
+    const std::string_view& waveId) const {
     if (!externalWaveObjective_.configured ||
         externalWaveObjective_.targetWaveId != waveId) {
         return true;
@@ -136,7 +136,7 @@ bool EnemyWaveManager::DoesExternalObjectiveAllowCompletion(
 }
 
 bool EnemyWaveManager::PassExternalObjectiveCompletionGate(
-    std::string_view waveId) {
+    const std::string_view& waveId) {
     if (DoesExternalObjectiveAllowCompletion(waveId)) {
         return true;
     }

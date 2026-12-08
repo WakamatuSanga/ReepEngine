@@ -40,8 +40,8 @@ public:
     static bool IsDebugHpOneEnabled() { return debugHpOneEnabled_; }
 #endif
 
-    Enemy* SpawnEnemy(const std::string& enemyType = "Default", Vector3 position = { 0.0f, 0.0f, 10.0f });
-    Enemy* SpawnEnemy(const std::string& enemyType, Vector3 position, const Vector3& forward,
+    Enemy* SpawnEnemy(const std::string& enemyType = "Default", const Vector3& position = { 0.0f, 0.0f, 10.0f });
+    Enemy* SpawnEnemy(const std::string& enemyType, const Vector3& position, const Vector3& forward,
         int hitPoints = 0, bool faceTravelDirection = false, bool animateSpawn = true);
     Enemy* SpawnEnemyAt(const Vector3& position);
     Enemy* SpawnEnemyAt(const Vector3& position, const std::string& enemyType);
@@ -55,7 +55,7 @@ public:
     bool OwnsEnemy(const Enemy* enemy) const;
     void CollectTargetableEnemies(std::vector<EnemyTargetView>& outTargets) const;
     bool TryGetEnemyTargetSnapshot(
-        std::string_view enemyId,
+        const std::string_view& enemyId,
         EnemyTargetSnapshot& outSnapshot) const;
     void SetDefaultHitRadius(float hitRadius);
     void SetDefaultHitScale(const Vector3& hitScale);

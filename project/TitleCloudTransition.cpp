@@ -23,7 +23,7 @@ float testLoadDelay = 0.0f;
 const char* status = "調整は次の遷移から適用します。保存すると次回起動にも適用します。";
 float Smooth(float t) { t = std::clamp(t, 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); }
 float Linear(float srgb) { return srgb <= 0.04045f ? srgb / 12.92f : std::pow((srgb + 0.055f) / 1.055f, 2.4f); }
-template<class F> void Fields(TitleCloudTransition::Settings& s, F visit) {
+template<class F> void Fields(TitleCloudTransition::Settings& s, const F& visit) {
     visit("enterSeconds", s.enterSeconds, 0.2f, 8.0f);
     visit("holdSeconds", s.holdSeconds, 0.05f, 8.0f);
     visit("exitSeconds", s.exitSeconds, 0.2f, 8.0f);

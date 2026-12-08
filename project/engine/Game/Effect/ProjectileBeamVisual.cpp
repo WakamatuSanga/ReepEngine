@@ -11,12 +11,12 @@
 #include <vector>
 
 namespace {
-Vector3 Sum(Vector3 a,Vector3 b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
-Vector3 Mul(Vector3 a,float b){return {a.x*b,a.y*b,a.z*b};}
-Vector3 Sub(Vector3 a,Vector3 b){return Sum(a,Mul(b,-1));}
-float Length(Vector3 a){return std::sqrt(a.x*a.x+a.y*a.y+a.z*a.z);}
-Vector3 Cross(Vector3 a,Vector3 b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
-Vector3 Unit(Vector3 a,Vector3 fallback){const float n=Length(a);return n>.00001f?Mul(a,1/n):fallback;}
+Vector3 Sum(const Vector3& a,const Vector3& b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
+Vector3 Mul(const Vector3& a,float b){return {a.x*b,a.y*b,a.z*b};}
+Vector3 Sub(const Vector3& a,const Vector3& b){return Sum(a,Mul(b,-1));}
+float Length(const Vector3& a){return std::sqrt(a.x*a.x+a.y*a.y+a.z*a.z);}
+Vector3 Cross(const Vector3& a,const Vector3& b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
+Vector3 Unit(const Vector3& a,const Vector3& fallback){const float n=Length(a);return n>.00001f?Mul(a,1/n):fallback;}
 
 struct BeamBody {
     float speed;
@@ -138,7 +138,7 @@ void ProjectileBeamVisual::Add(const EnemyBullet& bullet,bool player){
         const float coreSize = body.coreSize;
         const float coreInset = length * .025f;
         prism(s.cores, coreSize, coreInset, 1);
-        auto glow=[&](Vector3 a,Vector3 b,float w,float v=0){auto h=Mul(side,w*.5f);s.vertices.insert(s.vertices.end(),{{Sub(a,h),{0,v}},{Sum(a,h),{0,v+1}},{Sum(b,h),{1,v+1}},{Sub(a,h),{0,v}},{Sum(b,h),{1,v+1}},{Sub(b,h),{1,v}}});};
+        auto glow=[&](const Vector3& a,const Vector3& b,float w,float v=0){auto h=Mul(side,w*.5f);s.vertices.insert(s.vertices.end(),{{Sub(a,h),{0,v}},{Sum(a,h),{0,v+1}},{Sum(b,h),{1,v+1}},{Sub(a,h),{0,v}},{Sum(b,h),{1,v+1}},{Sub(b,h),{1,v}}});};
         if (settings.beamVariant == RenderStyleComparison::BeamVariant::CoreBloom) {
             if (settings.coreBloomStrength != RenderStyleComparison::CoreBloomStrength::None) {
                 const auto inset = Mul(forward, coreInset);

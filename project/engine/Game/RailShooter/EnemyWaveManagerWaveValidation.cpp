@@ -20,7 +20,7 @@ void EnemyWaveManager::LoadStep9AWaves() {
     }
 }
 
-bool EnemyWaveManager::HasLoadedWave(std::string_view waveId) const {
+bool EnemyWaveManager::HasLoadedWave(const std::string_view& waveId) const {
     if (waveId.empty()) {
         return false;
     }
@@ -78,7 +78,7 @@ bool EnemyWaveManager::ValidateWaveResources() {
 }
 
 bool EnemyWaveManager::IsWaveReachableFromAutoStart(
-    std::string_view targetWaveId) const {
+    const std::string_view& targetWaveId) const {
     if (targetWaveId.empty()) {
         return false;
     }

@@ -13,7 +13,7 @@
 #include <string>
 
 namespace {
-template<class Settings, class F> void LayoutFields(Settings& settings, F visit) {
+template<class Settings, class F> void LayoutFields(Settings& settings, const F& visit) {
     for (size_t i = 0; i < settings.sides.size(); ++i) {
         auto& s = settings.sides[i];
         const std::string prefix = i == 0 ? "left" : "right";
