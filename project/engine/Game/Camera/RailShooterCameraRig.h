@@ -120,6 +120,10 @@ public:
     float GetStageRailProgress() const { return railT_; }
     bool HasStageRailProgress() const { return IsCameraRigActive() && GetActiveRailTotalLength() > 0.001f; }
     float GetLastRailAdvance() const;
+    float GetUnboostedRailSpeed() const;
+    float GetLastBoostRailAdvance() const { return lastBoostRailAdvance_; }
+    double GetTotalBoostRailAdvance() const { return totalBoostRailAdvance_; }
+    float GetAppliedBoostPower() const { return appliedBoostPower_; }
 
 private:
     class ModeState;
@@ -246,11 +250,10 @@ private:
     float straightSpeed_ = 5.0f;
     float effectiveRailSpeed_ = 5.0f;
     float existingRailSpeedScale_ = 1.0f;
-    float boostRailSpeedMultiplier_ = 1.15f;
+    float boostRailSpeedMultiplier_ = 1.50f;
     float currentRailSpeedMultiplier_ = 1.0f;
     float externalEncounterRailSpeedMultiplier_ = 1.0f;
     float targetRailSpeedMultiplier_ = 1.0f;
-    float boostRailAccelerationTime_ = 0.10f;
     float selectedRailTotalLength_ = 0.0f;
     float railBlendTime_ = 0.5f;
     float railBlendElapsed_ = 0.0f;
@@ -268,6 +271,9 @@ private:
     float runtimeV2LookAheadDistance_ = 5.0f;
     float cameraLookDistance_ = 10.0f;
     float lastRailAdvance_ = 0.0f;
+    float lastBoostRailAdvance_ = 0.0f;
+    double totalBoostRailAdvance_ = 0.0;
+    float appliedBoostPower_ = 0.0f;
     float railCameraForwardDot_ = 1.0f;
     float railPlayerForwardDot_ = 1.0f;
     float cameraPitchDegrees_ = 0.0f;

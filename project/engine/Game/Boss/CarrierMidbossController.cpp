@@ -218,7 +218,7 @@ const CarrierMidbossController::ChasePass* CarrierMidbossController::GetChasePas
 CarrierMidbossController::CarrierMidbossController() = default;
 CarrierMidbossController::~CarrierMidbossController() = default;
 
-bool CarrierMidbossController::Initialize(Object3dCommon& objects, DirectXCommon& dx, SrvManager& srv, Camera& camera,
+bool CarrierMidbossController::Initialize(Object3dCommon& objects, DirectXCommon& dx, SrvManager& srv, Camera& camera, SpriteCommon& sprites,
     RailShooterCameraRig& rail, EnemyWaveManager& waves, EnemyBulletManager& enemyBullets,
     PlayerBulletManager& playerBullets, CombatEffectController& effects, const Player& player,
     PlayerEnemyBulletCollision& playerCollision) {
@@ -242,7 +242,7 @@ bool CarrierMidbossController::Initialize(Object3dCommon& objects, DirectXCommon
     launchSmoke_ = std::make_unique<LockedWingSmokePass>(dx, srv, LockedWingSmokePass::Style::Burst);
     muzzleFlame_ = std::make_unique<LockedWingSmokePass>(dx, srv, LockedWingSmokePass::Style::FlameBurst);
     capture_ = std::make_unique<CarrierCaptureSequence>();
-    if (!capture_->Initialize(objects, dx, srv, camera, *hullModel_, kScale)) return false;
+    if (!capture_->Initialize(objects, dx, srv, camera, sprites, *hullModel_, kScale)) return false;
     prepared_ = true;
     Reset();
     return true;
@@ -313,6 +313,13 @@ float CarrierMidbossController::GetHealthDisplayRate() const {
 }
 
 bool CarrierMidbossController::IsCaptureActive() const { return phase_ == Phase::Capture; }
+bool CarrierMidbossController::IsCaptureLetterboxActive() const {
+    return IsCaptureActive() && capture_->IsLetterboxActive();
+}
+
+void CarrierMidbossController::DrawCaptureLetterbox() const {
+    if (IsCaptureLetterboxActive()) capture_->DrawLetterbox();
+}
 bool CarrierMidbossController::ShowsCaptureAircraft() const { return !IsCaptureActive() || capture_->ShowsAircraft(); }
 bool CarrierMidbossController::IsCaptureEmergenceDue() const { return IsCaptureActive() && capture_->IsEmergenceDue(); }
 

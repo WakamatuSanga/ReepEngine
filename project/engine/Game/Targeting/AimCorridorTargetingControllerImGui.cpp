@@ -24,6 +24,8 @@ namespace {
 
     const char* GetTargetKindName(PlayerLockOnTargetKind kind) {
         switch (kind) {
+        case PlayerLockOnTargetKind::KrakenBody:
+            return "クラーケン本体";
         case PlayerLockOnTargetKind::KrakenWeakPoint:
             return "クラーケン触手の弱点";
         case PlayerLockOnTargetKind::NormalEnemy:

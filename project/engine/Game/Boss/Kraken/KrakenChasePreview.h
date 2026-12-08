@@ -6,6 +6,7 @@ class Camera;
 class ModelCommon;
 class Object3dCommon;
 class RailShooterCameraRig;
+struct Matrix4x4;
 struct Vector3;
 struct Vector4;
 
@@ -21,6 +22,8 @@ public:
     bool IsFinished() const;
     void Stop();
     void Update(float deltaTime);
+    void SetBattlePose(const Matrix4x4& railFrame, const Vector3& center,
+        float swimTime, float windup, float opacity);
     void Draw() const;
     bool GetCloudOpening(Vector4& centerRadius, Vector4& directionStrength) const;
     void DrawCloudWake(const Camera& camera) const;

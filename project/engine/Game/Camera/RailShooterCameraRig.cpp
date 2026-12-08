@@ -295,6 +295,7 @@ void RailShooterCameraRig::PrepareForPresentation() {
 }
 
 void RailShooterCameraRig::Update(float deltaTime) {
+    lastBoostRailAdvance_ = appliedBoostPower_ = 0.0f;
     PrepareForPresentation();
     if (gameplayStartRailActive_ && runtimeContextInitialized_ && !gameModeActive_) return;
     if (UsesGameplayComposition() && !gameplayBaseInitialized_) {
@@ -404,6 +405,15 @@ bool RailShooterCameraRig::AdvanceRailPose(float deltaTime) {
     const bool shouldLoop = debugLoop_ || selectedRailLoop_;
     UpdateBoostRailSpeed(deltaTime, autoPlay_ && activeTotalLength > kMinRailLength);
     if (autoPlay_ && activeTotalLength > kMinRailLength) {
+        if (!shouldLoop && lastBoostRailAdvance_ > 0.0f) {
+            const float room = (std::max)(0.0f, activeTotalLength - railDistance_);
+            const float normalAdvance = lastRailAdvance_ - lastBoostRailAdvance_;
+            lastRailAdvance_ = (std::min)(lastRailAdvance_, room);
+            lastBoostRailAdvance_ = (std::max)(0.0f, lastRailAdvance_ - normalAdvance);
+            if (lastBoostRailAdvance_ == 0.0f) appliedBoostPower_ = 0.0f;
+        }
+        // 加速分の累積は速度が戻っても保持し、既出の編隊が前に跳ばないようにする。
+        totalBoostRailAdvance_ += lastBoostRailAdvance_;
         railDistance_ += lastRailAdvance_;
         if (shouldLoop) {
             railDistance_ = WrapDistance(railDistance_, activeTotalLength);

@@ -1,12 +1,13 @@
 #include "GameplaySpeedLineController.h"
 #include "Engine/Game/Camera/RailShooterCameraRig.h"
-#include "Engine/Game/Player/BoostController.h"
 #include "Engine/Game/Player/FlightTuning.h"
 #include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Core/DirectXCommon.h"
 #include "Engine/Graphics/Particle/GpuParticleEffectData.h"
 #include "Engine/Graphics/Particle/GpuParticleSystem.h"
 #include <algorithm>
+#include <array>
+#include <cmath>
 
 namespace {
 constexpr float kSpawnAhead = 8.0f;
@@ -19,11 +20,10 @@ GameplaySpeedLineController::GameplaySpeedLineController() = default;
 GameplaySpeedLineController::~GameplaySpeedLineController() = default;
 
 bool GameplaySpeedLineController::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager,
-    Camera* camera, RailShooterCameraRig* rig, BoostController* boost) {
+    Camera* camera, RailShooterCameraRig* rig) {
     Finalize();
     camera_ = camera;
     rig_ = rig;
-    boost_ = boost;
     particles_ = std::make_unique<GpuParticleSystem>();
     if (!particles_->Initialize(dxCommon, srvManager)) {
         Finalize();
@@ -58,6 +58,8 @@ bool GameplaySpeedLineController::Initialize(DirectXCommon* dxCommon, SrvManager
     emitter.emitInterval = 0;
     emitter.emissionRate = FlightTuning::Get().windRate;
     effect.emitters.push_back(emitter);
+    emitter.emissionRate = 0.0f;
+    for (int i = 0; i < 4; ++i) effect.emitters.push_back(emitter);
     effect.runtime.useFreeListEmit = effect.runtime.generateUnusedList = true;
     effect.runtime.useDeadList = effect.runtime.autoRecycleDeadList = effect.runtime.autoReuseDeadParticles = true;
     effect.runtime.maxActiveParticles = kMaxParticles;
@@ -73,7 +75,6 @@ void GameplaySpeedLineController::Finalize() {
     dxCommon_ = nullptr;
     camera_ = nullptr;
     rig_ = nullptr;
-    boost_ = nullptr;
     active_ = false;
     seed_ = 1;
 }
@@ -92,15 +93,27 @@ void GameplaySpeedLineController::Update(float deltaTime, bool ordinaryGameplayA
         return;
     }
     active_ = true;
-    const float power = boost_ ? std::clamp(boost_->GetCurrentBoostPower(), 0.0f, 1.0f) : 0.0f;
+    const float power = rig_->GetAppliedBoostPower();
     GpuParticle::Emitter emitter = particles_->GetState().emitters.front();
     emitter.randomSeed = seed_++;
     const auto& tuning = FlightTuning::Get();
     const float strength = 1.0f + (tuning.windBoost - 1.0f) * power;
-    emitter.emissionRate = tuning.windRate * strength;
-    const float halfY = kSpawnAhead * std::tan(camera_->GetFovY() * .5f) * .85f;
-    emitter.boxSize = { halfY * camera_->GetAspectRatio(), halfY, .2f };
+    const float halfY = kSpawnAhead * std::tan(camera_->GetFovY() * 0.5f);
+    const float halfX = halfY * camera_->GetAspectRatio();
+    emitter.emissionRate = tuning.windRate;
+    emitter.boxSize = { halfX * 0.85f, halfY * 0.85f, 0.2f };
     particles_->SetEmitterRuntime(0, emitter);
+
+    // 加速で増える粒子は四辺に置き、照準と敵弾が集まる中央を覆わない。
+    const std::array<Vector2, 4> edges{{{-0.88f, 0.0f}, {0.88f, 0.0f}, {0.0f, -0.88f}, {0.0f, 0.88f}}};
+    emitter.emissionRate = tuning.windRate * (strength - 1.0f) / static_cast<float>(edges.size());
+    for (size_t i = 0; i < edges.size(); ++i) {
+        const bool side = i < 2;
+        emitter.position = {edges[i].x * halfX, edges[i].y * halfY, kSpawnAhead};
+        emitter.boxSize = {halfX * (side ? 0.24f : 1.52f), halfY * (side ? 2.0f : 0.24f), 0.2f};
+        emitter.randomSeed = seed_++;
+        particles_->SetEmitterRuntime(i + 1, emitter);
+    }
     auto type = particles_->GetState().particleTypes.front();
     type.streakLength = tuning.windLength * strength;
     type.streakWidth = tuning.windWidth;

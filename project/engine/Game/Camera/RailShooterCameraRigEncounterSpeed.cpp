@@ -28,6 +28,11 @@ float RailShooterCameraRig::GetBoostRailSpeedMultiplier() const {
     return currentRailSpeedMultiplier_;
 }
 
+float RailShooterCameraRig::GetUnboostedRailSpeed() const {
+    const float speed = GetMode() == Mode::RailFinishedStraight ? straightSpeed_ : railSpeed_ * existingRailSpeedScale_;
+    return speed * externalEncounterRailSpeedMultiplier_;
+}
+
 float RailShooterCameraRig::GetEffectiveRailSpeed() const {
     return effectiveRailSpeed_;
 }

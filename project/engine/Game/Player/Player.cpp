@@ -1,7 +1,6 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
 #include "Engine/Core/DebugUiWorkspace.h"
 #include "Player.h"
-#include "BoostController.h"
 #include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Game/Effect/CombatSlowMotionController.h"
 #include "Engine/Graphics/Model/Model.h"
@@ -113,7 +112,7 @@ void Player::Finalize() {
     model_ = nullptr;
 }
 
-void Player::Update(float deltaTime, BoostController* boost, float normalMovementDeltaTime) {
+void Player::Update(float deltaTime) {
     ++updateCount_;
     lastWPressed_ = false;
     lastAPressed_ = false;
@@ -180,19 +179,10 @@ void Player::Update(float deltaTime, BoostController* boost, float normalMovemen
         }
     }
 
-    if (boost && boost->HasMovementStep()) {
-        const auto position = boost->MovePlayer(
-            {localOffsetX_, localOffsetY_}, moveDirection, {moveLimitX_, moveLimitY_});
-        localOffsetX_ = position.x;
-        localOffsetY_ = position.y;
-        UpdateWorldPosition();
-        boostStepEndPosition_ = worldPosition_;
-    }
-    const float moveDt = normalMovementDeltaTime < 0.0f ? safeDeltaTime
-        : std::clamp(normalMovementDeltaTime, 0.0f, 1.0f / 15.0f);
+    // 回避加速中も、画面内の操縦は通常と同じ入力と移動時間を使う。
     if (lastInputApplied_) {
-        localOffsetX_ = std::clamp(localOffsetX_ + moveDirection.x * moveSpeed_ * moveDt, -moveLimitX_, moveLimitX_);
-        localOffsetY_ = std::clamp(localOffsetY_ + moveDirection.y * moveSpeed_ * moveDt, -moveLimitY_, moveLimitY_);
+        localOffsetX_ = std::clamp(localOffsetX_ + moveDirection.x * moveSpeed_ * safeDeltaTime, -moveLimitX_, moveLimitX_);
+        localOffsetY_ = std::clamp(localOffsetY_ + moveDirection.y * moveSpeed_ * safeDeltaTime, -moveLimitY_, moveLimitY_);
     }
     UpdateWorldPosition();
     if (!normalFlightPresentation_) UpdateCenterVisibilityAssist(safeDeltaTime);
@@ -240,7 +230,6 @@ void Player::Draw() {
 
 void Player::DrawAfterimages() { if (afterimages_) afterimages_->Draw(); }
 void Player::ClearFlightTransient() {
-    SetBoostTrajectory(0, {}, 0, {});
     if (afterimages_) afterimages_->Update(0, false, false, model_, GetVisualTransform());
 }
 uint32_t Player::GetAfterimageDrawCount() const { return afterimages_ ? afterimages_->GetDrawCount() : 0; }

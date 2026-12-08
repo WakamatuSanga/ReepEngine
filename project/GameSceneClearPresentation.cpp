@@ -3,6 +3,7 @@
 #include "MyGame.h"
 #include "Engine/Core/FrameTimer.h"
 #include "Engine/Core/GameViewport.h"
+#include "Engine/Game/Boss/Kraken/KrakenBodyBattle.h"
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossController.h"
 #include "Engine/Game/Boss/Kraken/KrakenTentacleWaveEncounterController.h"
 #include "Engine/Game/Camera/CameraShakeController.h"
@@ -29,17 +30,19 @@
 #include "Engine/Graphics/Skybox/Skybox.h"
 
 bool GameScene::TryBeginStageClear() {
-    if (!stageClear_ || stageClear_->IsActive() || !StageClearSequenceController::IsMidbossClearEnabled() ||
-        !stageCombatState_ || !stageCombatState_->IsGameplayActive() || !krakenTentacleWaveEncounter_ ||
-        krakenTentacleWaveEncounter_->GetState() != KrakenTentacleWaveEncounterState::Active ||
-        !krakenTentacleMidboss_ || !krakenTentacleMidboss_->IsDefeatStarted()) {
+    if (!stageClear_ || stageClear_->IsActive() || !stageCombatState_ || !stageCombatState_->IsGameplayActive()) {
         return false;
     }
+    const bool bodyDefeated = krakenBodyBattle_ && krakenBodyBattle_->IsComplete();
+    const bool tentaclesDefeated = StageClearSequenceController::IsMidbossClearEnabled() &&
+        krakenTentacleWaveEncounter_ && krakenTentacleWaveEncounter_->GetState() == KrakenTentacleWaveEncounterState::Active &&
+        krakenTentacleMidboss_ && krakenTentacleMidboss_->IsDefeatStarted();
+    if (!bodyDefeated && !tentaclesDefeated) return false;
 
     // The projectile damage code has already awarded the final hit at this point.
     stageClear_->Begin(stageCombatState_->GetScore(), stageCombatState_->GetDefeatCount());
     stageCombatState_->SetGameplayActive(false);
-    krakenTentacleMidboss_->BeginStageClearRetreat();
+    if (tentaclesDefeated) krakenTentacleMidboss_->BeginStageClearRetreat();
     if (player_) player_->SetGameViewInputActive(false);
     if (boostController_) boostController_->Cancel();
     if (postEffectController_) postEffectController_->ClearBoostEffects();
@@ -61,10 +64,9 @@ bool GameScene::TryBeginStageClear() {
 void GameScene::UpdateStageClearPresentation() {
     const float dt = FrameTimer::GetInstance().GetGameplayDeltaTime();
     if (gameViewport_) gameViewport_->BeginFrame(true);
-    if (stageClear_->NeedsTentacleUpdate()) {
-        UpdateKrakenTentacleMidboss(dt);
-    }
-    stageClear_->Update(dt, !krakenTentacleMidboss_ || !krakenTentacleMidboss_->IsVisible());
+    const bool bodyDefeated = krakenBodyBattle_ && krakenBodyBattle_->IsComplete();
+    if (stageClear_->NeedsTentacleUpdate() && !bodyDefeated) UpdateKrakenTentacleMidboss(dt);
+    stageClear_->Update(dt, bodyDefeated || !krakenTentacleMidboss_ || !krakenTentacleMidboss_->IsVisible());
     if (stageClear_->NeedsTentacleUpdate() && playerJetExhaustController_) playerJetExhaustController_->Update(dt);
     if (stageClear_->IsAircraftVisible()) {
         if (combatEffectController_) combatEffectController_->Update(dt, camera_.get());

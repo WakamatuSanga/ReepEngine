@@ -10,7 +10,7 @@ public:
 
     void Initialize(Player* player, LevelEventRuntime* eventRuntime);
     void Finalize();
-    void Update();
+    void Update(bool sweepPlayerTravel = false);
     void DrawImGui();
 
 private:

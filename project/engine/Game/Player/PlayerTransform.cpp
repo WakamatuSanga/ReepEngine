@@ -229,8 +229,7 @@ void Player::SetGameplayMovementViewport(float distance, float height, float fov
     gameplayViewportAspect_ = (std::max)(.1f, aspect);
     gameplayViewportHeight_ = height;
     gameplayReferenceDistance_ = (std::max)(.1f, distance);
-    const float depth = gameplayReferenceDistance_ + (std::max)(0.0f, boostDepth_);
-    const float roomY = depth * gameplayViewportTanY_;
+    const float roomY = gameplayReferenceDistance_ * gameplayViewportTanY_;
     const float roomX = roomY * gameplayViewportAspect_;
     gameplayMovementMin_ = { -roomX, height - roomY };
     gameplayMovementMax_ = { roomX, height + roomY };
@@ -250,28 +249,8 @@ Vector2 Player::GetPresentationOffset(Vector2 localOffset) const {
         const float value = std::clamp(input / (std::max)(limit, 0.001f), -1.0f, 1.0f);
         return value < 0.0f ? neutral + value * (neutral - minimum) : neutral + value * (maximum - neutral);
     };
-    // Recompute depth support before movement (Boost updates before the Rig).
-    const float roomY = (gameplayReferenceDistance_ + (std::max)(0.0f, boostDepth_)) * gameplayViewportTanY_;
-    const float roomX = roomY * gameplayViewportAspect_;
-    const Vector2 minimum{ -roomX, gameplayViewportHeight_ - roomY };
-    const Vector2 maximum{ roomX, gameplayViewportHeight_ + roomY };
-    Vector2 result{ map(localOffset.x, moveLimitX_, minimum.x, maximum.x),
-        map(localOffset.y, moveLimitY_, minimum.y, maximum.y) };
-    if (boostEnvelope_ > 0.0f) {
-        const auto orbit = [this](float value, float minimum, float maximum, float offset) {
-            const float half = (maximum - minimum) * 0.5f;
-            if (half <= 0.0001f) return value;
-            const float center = (maximum + minimum) * 0.5f;
-            const float control = std::clamp((value - center) / half, -1.0f, 1.0f);
-            // Blend into a bounded smooth orbit; only the temporary component
-            // disappears. Raw control remains free and becomes the chosen exit.
-            const float turned = std::tanh(control + offset);
-            return center + half * (control + (turned - control) * boostEnvelope_ * (1.0f - control * control));
-        };
-        result.x = orbit(result.x, minimum.x, maximum.x, boostOrbit_.x);
-        result.y = orbit(result.y, minimum.y, maximum.y, boostOrbit_.y);
-    }
-    return result;
+    return { map(localOffset.x, moveLimitX_, gameplayMovementMin_.x, gameplayMovementMax_.x),
+        map(localOffset.y, moveLimitY_, gameplayMovementMin_.y, gameplayMovementMax_.y) };
 }
 
 Vector2 Player::GetGameplayViewportNdc() const {
@@ -279,7 +258,7 @@ Vector2 Player::GetGameplayViewportNdc() const {
 }
 
 Vector2 Player::GetGameplayViewportNdc(Vector2 offset) const {
-    const float halfY = (gameplayReferenceDistance_ + (std::max)(0.0f, boostDepth_)) * gameplayViewportTanY_;
+    const float halfY = gameplayReferenceDistance_ * gameplayViewportTanY_;
     return { offset.x / (std::max)(.001f, halfY * gameplayViewportAspect_),
         (offset.y - gameplayViewportHeight_) / (std::max)(.001f, halfY) };
 }
@@ -287,7 +266,7 @@ Vector2 Player::GetGameplayViewportNdc(Vector2 offset) const {
 Vector3 Player::PredictSteadyMovementPosition(float seconds) const {
     const auto input = GetMoveInput();
     const float length = std::sqrt(input.x * input.x + input.y * input.y);
-    if (!UsesGameplayViewport() || boostEnvelope_ > 0.0f || length == 0.0f) return worldPosition_;
+    if (!UsesGameplayViewport() || length == 0.0f) return worldPosition_;
     const float travel = moveSpeed_ * seconds / length;
     const Vector2 localOffset{
         std::clamp(localOffsetX_ + input.x * travel, -moveLimitX_, moveLimitX_),
@@ -343,9 +322,8 @@ void Player::UpdateWorldPosition() {
 
     const Vector2 offset = GetPresentationOffset();
     worldPosition_ = Add(Add(basePosition_, Scale(cameraRight, offset.x)), Scale(cameraUp, offset.y));
-    if (normalFlightPresentation_) worldPosition_ = Add(worldPosition_, Scale(baseForward_, boostDepth_));
     if (UsesGameplayViewport()) worldPosition_ = GetGameplayViewportPoint(
-        GetGameplayViewportNdc(), gameplayReferenceDistance_ + boostDepth_);
+        GetGameplayViewportNdc(), gameplayReferenceDistance_);
 }
 
 void Player::UpdateCenterVisibilityAssist(float deltaTime) {
@@ -409,9 +387,8 @@ void Player::UpdateObjectTransform() {
         // Roll about the local nose before applying movement attitude. Adding
         // the roll to Euler Z after yaw/pitch makes the nose orbit during a roll.
         const Matrix4x4 localRoll = MakeAxisAngleRotation(
-            GetModelForwardDirection(modelForwardAxis_), GetActionVisualRotationOffset().z + boostRollRadians_);
-        const Matrix4x4 attitude = MatrixMath::Multipty(
-            MakeEulerRotation(currentVisualTilt_), MakeEulerRotation(boostAttitude_));
+            GetModelForwardDirection(modelForwardAxis_), GetActionVisualRotationOffset().z);
+        const Matrix4x4 attitude = MakeEulerRotation(currentVisualTilt_);
         visualFinalRotation_ = MatrixMath::ExtractEulerXYZ(MatrixMath::Multipty(
             MatrixMath::Multipty(MatrixMath::Multipty(localRoll, modelRotation), attitude),
             MakeEulerRotation(visualBaseRotation_)));

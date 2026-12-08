@@ -24,6 +24,7 @@ class ImpactDistortionController;
 class KrakenTentacleMidbossController;
 class KrakenTentacleWaveEncounterController;
 class KrakenChasePreview;
+class KrakenBodyBattle;
 class CombatSlowMotionController;
 class EnemyAttackController;
 class EnemyDefeatEffectController;
@@ -126,6 +127,9 @@ private:
     bool StartKrakenChasePreview(const Vector3* carrierEmergence = nullptr);
     void UpdateCarrierCapturePresentation(float deltaTime);
     bool IsKrakenChasePreviewActive() const;
+    void BeginKrakenBodyBattle();
+    void UpdateKrakenBodyBattle(float deltaTime);
+    bool IsKrakenBodyBattleActive() const;
     void UpdateKrakenChasePreview(float deltaTime);
     void DrawKrakenChasePreview() const;
     void UpdateSceneScenery(float deltaTime);
@@ -170,6 +174,7 @@ private:
     std::unique_ptr<PlayerLockOnTargetProvider> playerLockOnTargetProvider_;
     std::unique_ptr<KrakenTentacleWaveEncounterController> krakenTentacleWaveEncounter_;
     std::unique_ptr<KrakenChasePreview> krakenChasePreview_;
+    std::unique_ptr<KrakenBodyBattle> krakenBodyBattle_;
     bool krakenChaseAfterMidboss_ = false;
     bool krakenChaseStartRequested_ = false;
     bool carrierCaptureEntered_ = false;

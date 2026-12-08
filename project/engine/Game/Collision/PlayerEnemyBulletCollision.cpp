@@ -209,21 +209,16 @@ void PlayerEnemyBulletCollision::Update() {
     lastPlayerPosition_ = player_->GetWorldPosition();
     const bool evading = evadeController_ && evadeController_->IsEvadeActive();
     const float evadeFraction = evading ? 1.0f : (evadeController_ ? evadeController_->GetEvadeSweepFraction() : 0.0f);
-    const Vector3& evadeEnd = !evading && evadeFraction > 0.0f ? player_->GetBoostStepEndPosition() : lastPlayerPosition_;
     const Vector3 playerStart = hasPreviousPlayerPosition_ ? previousPlayerPosition_ : lastPlayerPosition_;
+    const Vector3 evadeEnd{std::lerp(playerStart.x, lastPlayerPosition_.x, evadeFraction),
+        std::lerp(playerStart.y, lastPlayerPosition_.y, evadeFraction),
+        std::lerp(playerStart.z, lastPlayerPosition_.z, evadeFraction)};
     const auto currentBoxes = player_->GetProjectileHitBoxes();
     PlayerProjectileBoxSweep boxSweep{hasPreviousPlayerPosition_ ? previousPlayerBoxes_ : currentBoxes, currentBoxes};
     if (!evading && evadeFraction > 0.0f) {
-        // 回避が解けた位置から箱の判定も再開する。姿勢は回避区間の終点へ補間する。
-        const Vector3 interpolatedCenter{std::lerp(playerStart.x, lastPlayerPosition_.x, evadeFraction),
-            std::lerp(playerStart.y, lastPlayerPosition_.y, evadeFraction),
-            std::lerp(playerStart.z, lastPlayerPosition_.z, evadeFraction)};
+        // 終了フレームは、実時間の無敵区間が終わった位置から判定を再開する。
         for (size_t i = 0; i < boxSweep.start.parts.size(); ++i) {
-            auto& box = boxSweep.start.parts[i];
-            box = InterpolateProjectileHitBox(box, boxSweep.end.parts[i], evadeFraction);
-            box.center.x += evadeEnd.x - interpolatedCenter.x;
-            box.center.y += evadeEnd.y - interpolatedCenter.y;
-            box.center.z += evadeEnd.z - interpolatedCenter.z;
+            boxSweep.start.parts[i] = InterpolateProjectileHitBox(boxSweep.start.parts[i], boxSweep.end.parts[i], evadeFraction);
         }
     }
     previousPlayerBoxes_ = currentBoxes;
@@ -231,7 +226,7 @@ void PlayerEnemyBulletCollision::Update() {
         evadeEnd, player_->GetHitRadius(), evading || evadeFraction > 0.0f, evadeFraction);
     previousPlayerPosition_ = lastPlayerPosition_;
     hasPreviousPlayerPosition_ = true;
-    if (evading) { lastBlockedReason_ = "スロー回避中：敵弾ダメージなし"; return; }
+    if (evading || evadeFraction >= 1.0f) { lastBlockedReason_ = "加速回避中：敵弾ダメージなし"; return; }
     lastPlayerHitRadius_ = player_->GetHitRadius();
     lastPlayerDamageReduction_ = player_->GetDamageReduction();
     PlayerProjectileHit hit;

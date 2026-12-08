@@ -2,6 +2,7 @@
 #include "Engine/math/Matrix4x4.h"
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 class BoostController;
@@ -28,6 +29,7 @@ public:
     void Reset();
     void SetMidbossHealthRate(float rate) { midbossHealthRate_ = rate; }
     void SetGameModeActive(bool active) { gameMode_ = active; }
+    void ReplayEntrance();
     void Update(float unscaledDeltaTime);
     void Draw();
     void DrawInRect(float left, float top, float width, float height);
@@ -76,6 +78,7 @@ private:
     float frameAlpha_ = 1.0f;
     float textAlpha_ = 1.0f;
     float midbossHealthRate_ = -1.0f;
+    std::optional<float> entranceReplayElapsed_;
     float topReveal_ = 0;
     float bottomReveal_ = 0;
     float ammoPulse_ = 0;

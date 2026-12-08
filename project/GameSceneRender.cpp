@@ -133,7 +133,7 @@ void GameScene::DrawSceneRender() {
         influenceFieldManager_->DrawDebug();
     }
     if (!chasePreviewActive && !deathActive && (!clearActive || stageClear_->NeedsTentacleUpdate())) DrawKrakenTentacleMidboss();
-    DrawKrakenChasePreview();
+    if (!clearActive && !deathActive) DrawKrakenChasePreview();
     if (deathActive) playerDeathSequenceController_->Draw();
     if (!stageStartActive && combatVisible && screenSpaceFakeShadowPass_ && !shadowDebugSettings.disableFakeShadow) {
         screenSpaceFakeShadowPass_->Draw(camera_.get());

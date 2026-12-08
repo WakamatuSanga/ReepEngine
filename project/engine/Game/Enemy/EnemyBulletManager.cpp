@@ -458,7 +458,7 @@ void EnemyBulletManager::EvaluateEvade(const Vector3& previousPlayer, const Vect
         if (minimum2 <= inner*inner) {
             bullet->SetNearMissArmed(false);
             if (combatState_) combatState_->RecordEvade(*bullet);
-            if (bullet->IsCancelable()) bullet->Kill("スロー回避接触");
+            if (bullet->IsCancelable()) bullet->Kill("加速回避接触");
             continue;
         }
         if (minimum2 <= outer*outer) bullet->SetNearMissArmed(true);

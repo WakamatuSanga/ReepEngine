@@ -24,7 +24,7 @@ void PlayerEventTriggerBridge::Finalize() {
     eventRuntime_ = nullptr;
 }
 
-void PlayerEventTriggerBridge::Update() {
+void PlayerEventTriggerBridge::Update(bool sweepPlayerTravel) {
     if (!eventRuntime_) {
         return;
     }
@@ -36,7 +36,7 @@ void PlayerEventTriggerBridge::Update() {
     eventRuntime_->SetPlayerTriggerState(
         true,
         player_->GetWorldPosition(),
-        player_->GetEventTriggerRadius());
+        player_->GetEventTriggerRadius(), sweepPlayerTravel);
 }
 
 void PlayerEventTriggerBridge::DrawImGui() {

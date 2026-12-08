@@ -11,6 +11,7 @@
 
 class EnemyManager;
 class AimCorridorTargetingController;
+class KrakenBodyBattle;
 class KrakenTentacleMidbossController;
 class PlayerBulletManager;
 struct EnemyTargetView;
@@ -18,6 +19,7 @@ struct EnemyTargetView;
 enum class PlayerLockOnTargetKind : std::uint8_t {
     NormalEnemy,
     KrakenWeakPoint,
+    KrakenBody,
 };
 
 struct PlayerLockOnTargetSnapshot {
@@ -41,6 +43,7 @@ public:
     void Initialize(
         const EnemyManager* enemyManager,
         const KrakenTentacleMidbossController* krakenRuntime);
+    void SetKrakenBodyBattle(const KrakenBodyBattle* battle) { krakenBodyBattle_ = battle; }
     void Reset();
     void Finalize();
 
@@ -90,6 +93,7 @@ private:
 
     const EnemyManager* enemyManager_ = nullptr;
     const KrakenTentacleMidbossController* krakenRuntime_ = nullptr;
+    const KrakenBodyBattle* krakenBodyBattle_ = nullptr;
     bool initialized_ = false;
 
     mutable std::vector<EnemyTargetView> normalEnemyViews_;

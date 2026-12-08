@@ -1,11 +1,14 @@
 #include "CarrierCaptureSequence.h"
 
+#include "Engine/Core/DirectXCommon.h"
 #include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Graphics/Effect/LockedWingSmokePass.h"
 #include "Engine/Graphics/Model/Model.h"
 #include "Engine/Graphics/Model/ModelManager.h"
 #include "Engine/Graphics/Object3d/Object3d.h"
 #include "Engine/Graphics/Object3d/Object3dCommon.h"
+#include "Engine/Graphics/Sprite/Sprite.h"
+#include "Engine/Graphics/Sprite/SpriteCommon.h"
 
 #include <algorithm>
 #include <array>
@@ -22,6 +25,12 @@ constexpr float kLowerCut = 9.65f;
 constexpr float kEmergenceTime = 10.15f;
 constexpr float kReturnStart = 12.45f;
 constexpr float kEnd = 14.05f;
+constexpr struct LetterboxSettings {
+    float heightRatio;
+    float enterSeconds;
+    float exitSeconds;
+} kLetterbox{1.0f / 6.0f, 0.36f, 0.42f};
+constexpr float kLetterboxEnd = kReturnStart + kLetterbox.exitSeconds;
 constexpr float kTau = 2.0f * std::numbers::pi_v<float>;
 constexpr std::size_t kArmCount = 4;
 constexpr std::size_t kRings = 34;
@@ -37,6 +46,15 @@ constexpr Vector3 kFlashPoints[]{{-5.0f,5.5f,-6.0f}, {-1.5f,5.0f,1.0f}, {-2.0f,4
 float Ease(float first, float last, float t) {
     const float x = std::clamp((t - first) / (last - first), 0.0f, 1.0f);
     return x * x * (3.0f - 2.0f * x);
+}
+
+// 黒帯は捕縛ムービーの時計だけで進め、カメラが戻り始めると同時に引く。
+float LetterboxHeight(float viewportHeight, float time) {
+    if (time <= 0.0f || time >= kLetterboxEnd || viewportHeight <= 0.0f) return 0.0f;
+    const float enter = Ease(0.0f, kLetterbox.enterSeconds, time);
+    const float exit = Ease(kReturnStart, kLetterboxEnd, time);
+    // 補間の途中で0pxに丸まっても、終了フレームまでは黒帯を1px残す。
+    return (std::max)(1.0f, std::round(viewportHeight * kLetterbox.heightRatio * enter * (1.0f - exit)));
 }
 
 Vector3 Add(Vector3 a, Vector3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
@@ -169,6 +187,8 @@ struct CarrierCaptureSequence::Impl {
     struct Shard { std::unique_ptr<Object3d> object; Vector3 start, velocity, spin; float size, delay; bool visible = false; };
     Object3dCommon* objects = nullptr;
     Camera* camera = nullptr;
+    SpriteCommon* overlaySprites = nullptr;
+    std::array<Sprite, 2> letterbox;
     Actor arms;
     Actor cups;
     std::vector<Model::VertexData> armVertices;
@@ -440,7 +460,7 @@ CarrierCaptureSequence::CarrierCaptureSequence() : impl_(std::make_unique<Impl>(
 CarrierCaptureSequence::~CarrierCaptureSequence() = default;
 
 bool CarrierCaptureSequence::Initialize(Object3dCommon& objects, DirectXCommon& dx, SrvManager& srv,
-    Camera& camera, const Model& hull, float hullScale) {
+    Camera& camera, SpriteCommon& sprites, const Model& hull, float hullScale) {
     auto& s = *impl_;
     auto* models = ModelManager::GetInstance()->GetModelCommon();
     if (!models) return false;
@@ -450,7 +470,14 @@ bool CarrierCaptureSequence::Initialize(Object3dCommon& objects, DirectXCommon& 
     s.smoke = std::make_unique<LockedWingSmokePass>(dx, srv, LockedWingSmokePass::Style::HeavyBurst);
     s.flames = std::make_unique<LockedWingSmokePass>(dx, srv, LockedWingSmokePass::Style::FlameBurst);
     s.wake = std::make_unique<LockedWingSmokePass>(dx, srv, LockedWingSmokePass::Style::CloudWake);
-    return s.PrepareArms(*models) && s.PrepareChunks(*models, hull) && s.PrepareShards(*models);
+    if (!s.PrepareArms(*models) || !s.PrepareChunks(*models, hull) || !s.PrepareShards(*models)) return false;
+    s.overlaySprites = &sprites;
+    for (auto& bar : s.letterbox) {
+        bar.Initialize(&sprites);
+        bar.SetTexture("resources/human/white.png");
+        bar.SetColor({0.0f, 0.0f, 0.0f, 1.0f});
+    }
+    return true;
 }
 
 void CarrierCaptureSequence::Start(const Vector3& position, const Matrix4x4& rotation) {
@@ -508,6 +535,36 @@ void CarrierCaptureSequence::DrawEffects() const {
     s.flames->Draw(*s.camera);
     s.smoke->Draw(*s.camera);
     s.wake->Draw(*s.camera);
+}
+
+bool CarrierCaptureSequence::IsLetterboxActive() const {
+    return impl_->time < kLetterboxEnd;
+}
+
+void CarrierCaptureSequence::DrawLetterbox() const {
+    auto& s = *impl_;
+    if (!s.overlaySprites || !IsLetterboxActive()) return;
+    auto* dx = s.overlaySprites->GetDxCommon();
+    // 捕縛中はフルスクリーン表示なので、ポスト処理後のバックバッファを基準にする。
+    const auto viewport = dx->GetBackBufferViewport();
+    const float height = LetterboxHeight(viewport.Height, s.time);
+    if (height <= 0.0f || viewport.Width <= 0.0f) return;
+
+    const auto scissor = dx->GetBackBufferScissorRect();
+    auto* commandList = dx->GetCommandList();
+    commandList->RSSetViewports(1, &viewport);
+    commandList->RSSetScissorRects(1, &scissor);
+    s.overlaySprites->CommonDrawSetting(true);
+
+    const std::array<float, 2> tops{0.0f, viewport.Height - height};
+    for (std::size_t i = 0; i < s.letterbox.size(); ++i) {
+        auto& bar = s.letterbox[i];
+        bar.SetCanvasSize({viewport.Width, viewport.Height});
+        bar.SetPosition({0.0f, tops[i]});
+        bar.SetSize({viewport.Width, height});
+        bar.Update();
+        bar.Draw();
+    }
 }
 
 Vector3 CarrierCaptureSequence::GetHullPosition() const { return impl_->hullPosition; }

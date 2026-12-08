@@ -350,6 +350,7 @@ struct KrakenChasePreview::Impl {
     const char* loadError = nullptr;
     bool loadAttempted = false;
     bool active = false;
+    bool hasBattlePose = false;
     float time = 0.0f;
     float opacity = 0.0f;
     float speed = 0.0f;
@@ -686,6 +687,7 @@ bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectC
     if (state.cloudWake) state.cloudWake->Reset();
     state.time = 0.0f;
     state.active = true;
+    state.hasBattlePose = false;
     state.ApplyPose();
     return true;
 }
@@ -699,8 +701,34 @@ void KrakenChasePreview::Update(float deltaTime) {
     if (state.time < state.EndTime()) state.ApplyPose();
 }
 
+void KrakenChasePreview::SetBattlePose(const Matrix4x4& railFrame, const Vector3& center,
+    float swimTime, float windup, float opacity) {
+    auto& state = *impl_;
+    if (!state.objectCommon) return;
+    state.hasBattlePose = true;
+    state.opacity = std::clamp(opacity, 0.0f, 1.0f);
+    // 追撃と同じひれ・触手を使い、溜めの間は機首を起こして発射を予告する。
+    const auto modelCenter = MatrixMath::MakeTranslate({0.0f, -5.1f, 0.0f});
+    const float size = kModelScale;
+    const auto modelAxis = MatrixMath::MakeAffine({size, size, size}, {90.0f * kRadians, 0.0f, 0.0f}, {});
+    const Vector3 angles{-0.24f * windup, 0.72f + 0.27f * std::sin(swimTime * 0.73f),
+        0.09f * std::sin(swimTime * 0.73f)};
+    auto flightWorld = MatrixMath::Multipty(MatrixMath::MakeAffine({1.0f, 1.0f, 1.0f}, angles, {}), railFrame);
+    flightWorld.m[3][0] = center.x;
+    flightWorld.m[3][1] = center.y;
+    flightWorld.m[3][2] = center.z;
+    state.swimRig.Apply(*state.body.skeleton, swimTime, state.tentacleLength);
+    state.body.model->UpdateSkinning();
+    state.body.model->SetOpacity(state.opacity);
+    ApplyWorldTransform(*state.body.object, MatrixMath::Multipty(MatrixMath::Multipty(modelCenter, modelAxis), flightWorld), size);
+}
+
 void KrakenChasePreview::Draw() const {
     const auto& state = *impl_;
+    if (state.hasBattlePose) {
+        if (state.opacity > 0.0f) state.body.Draw(*state.objectCommon, true);
+        return;
+    }
     if (!state.active || state.time >= state.EndTime() || state.opacity <= 0.0f) return;
     const bool cloudOccludable = state.fromCarrierCapture || state.cloudRoute.IsValid();
     state.body.Draw(*state.objectCommon, cloudOccludable);

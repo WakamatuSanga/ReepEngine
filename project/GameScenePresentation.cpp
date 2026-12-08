@@ -1,6 +1,7 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
 #include "GameScene.h"
 #include "Engine/Game/Boss/CarrierMidbossController.h"
+#include "Engine/Game/Boss/Kraken/KrakenBodyBattle.h"
 #include "Engine/Game/Boss/Kraken/KrakenChasePreview.h"
 #include "MyGame.h"
 #include "SceneManager.h"
@@ -56,7 +57,7 @@ void GameScene::PrepareForPresentation() {
         auto* game = MyGame::GetInstance();
         carrierMidboss_ = std::make_unique<CarrierMidbossController>();
         if (!carrierMidboss_->Initialize(*game->GetObject3dCommon(), *game->GetDxCommon(),
-            *SrvManager::GetInstance(), *camera_, *railShooterCameraRig_, *enemyWaveManager_,
+            *SrvManager::GetInstance(), *camera_, *game->GetSpriteCommon(), *railShooterCameraRig_, *enemyWaveManager_,
             *enemyBulletManager_, *playerBulletManager_, *combatEffectController_, *player_, *playerEnemyBulletCollision_)) {
             throw std::runtime_error("Stage carrier assets could not be prepared");
         }
@@ -155,12 +156,15 @@ void GameScene::DrawOverlay() {
         stageClear_->DrawOverlay();
         return;
     }
-    if (carrierMidboss_ && carrierMidboss_->IsCaptureActive() && carrierMidboss_->GetHealthDisplayRate() < 0.0f) {
+    if (carrierMidboss_ && carrierMidboss_->IsCaptureLetterboxActive()) {
+        carrierMidboss_->DrawCaptureLetterbox();
         if (gameViewport_) gameViewport_->SetGameplayCursorHidden(false);
         return;
     }
     if (playerHudController_) {
-        playerHudController_->SetMidbossHealthRate(carrierMidboss_ ? carrierMidboss_->GetHealthDisplayRate() : -1.0f);
+        const float bossHealth = IsKrakenBodyBattleActive() ? krakenBodyBattle_->GetHealthRate()
+            : (carrierMidboss_ ? carrierMidboss_->GetHealthDisplayRate() : -1.0f);
+        playerHudController_->SetMidbossHealthRate(bossHealth);
         if ((!stageStart_ || !stageStart_->IsActive()) && runtimeModeController_->IsDebugMode() && gameViewport_) {
             const auto& rect = gameViewport_->GetGameViewportRect();
             playerHudController_->DrawInRect(rect.left, rect.top, rect.width, rect.height);

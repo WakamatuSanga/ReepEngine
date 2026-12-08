@@ -218,7 +218,8 @@ void EnemyWaveManager::ConfigureScreenAnchorSpawn(Enemy* enemy, const EnemyWaveS
 
 void EnemyWaveManager::UpdateScreenAnchorEnemy(WaveEnemyRuntime& runtime, float deltaTime) {
     Enemy& enemy = *runtime.enemy;
-    const Vector3 anchor = ComputeAnchorPosition(runtime.screenX, runtime.screenY, runtime.depth);
+    const float railLag = GetBoostRailLag(runtime);
+    const Vector3 anchor = ComputeAnchorPosition(runtime.screenX, runtime.screenY, runtime.depth, railLag);
     if (!enemy.CanAttack()) {
         enemy.TranslateSpawnPath(SubtractVector3(anchor, runtime.railPosition));
         runtime.railPosition = anchor;
@@ -240,7 +241,7 @@ void EnemyWaveManager::UpdateScreenAnchorEnemy(WaveEnemyRuntime& runtime, float 
 
     runtime.anchorExitAge += deltaTime;
     const Vector2 lane = ComputeScreenAnchorLane(runtime, runtime.anchorExitAge);
-    const Vector3 exit = ComputeAnchorPosition(lane.x, lane.y, runtime.depth);
+    const Vector3 exit = ComputeAnchorPosition(lane.x, lane.y, runtime.depth, railLag);
     enemy.SetPosition(exit);
     enemy.SetForward(SubtractVector3(exit, anchor));
     if (runtime.anchorExitAge >= runtime.anchorExitDuration) EscapeWaveEnemy(runtime);

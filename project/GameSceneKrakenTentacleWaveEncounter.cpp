@@ -2,10 +2,12 @@
 #include "Engine/Game/Boss/CarrierMidbossController.h"
 
 #include "MyGame.h"
+#include "Engine/Game/Boss/Kraken/KrakenBodyBattle.h"
 #include "Engine/Game/Boss/Kraken/KrakenChasePreview.h"
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossController.h"
 #include "Engine/Game/Boss/Kraken/KrakenTentacleWaveEncounterController.h"
 #include "Engine/Game/Camera/RailShooterCameraRig.h"
+#include "Engine/Game/Effect/CombatEffectController.h"
 #include "Engine/Game/Collision/PlayerEnemyBulletCollision.h"
 #include "Engine/Game/Effect/CombatSlowMotionController.h"
 #include "Engine/Game/Effect/GameplaySpeedLineController.h"
@@ -17,6 +19,7 @@
 #include "Engine/Game/Player/Player.h"
 #include "Engine/Game/Player/PlayerBulletManager.h"
 #include "Engine/Game/Player/PlayerJetExhaustController.h"
+#include "Engine/Game/Targeting/PlayerLockOnTargetProvider.h"
 #include "Engine/Game/UI/PlayerHudController.h"
 #include "Engine/Graphics/Camera/Camera.h"
 
@@ -117,7 +120,25 @@ void GameScene::UpdateKrakenChasePreview(float deltaTime) {
     if (krakenChaseFromCarrier_ && krakenChasePreview_->IsFinished()) {
         krakenChasePreview_->Stop();
         krakenChaseFromCarrier_ = false;
+        BeginKrakenBodyBattle();
     }
+}
+
+void GameScene::BeginKrakenBodyBattle() {
+    if (IsKrakenBodyBattleActive() || !krakenChasePreview_) return;
+    krakenBodyBattle_ = std::make_unique<KrakenBodyBattle>();
+    krakenBodyBattle_->Start();
+    if (playerLockOnTargetProvider_) playerLockOnTargetProvider_->SetKrakenBodyBattle(krakenBodyBattle_.get());
+}
+
+bool GameScene::IsKrakenBodyBattleActive() const {
+    return krakenBodyBattle_ && krakenBodyBattle_->IsActive();
+}
+
+void GameScene::UpdateKrakenBodyBattle(float deltaTime) {
+    if (!IsKrakenBodyBattleActive()) return;
+    krakenBodyBattle_->Update(deltaTime, *krakenChasePreview_, *railShooterCameraRig_, *player_,
+        *playerBulletManager_, *enemyBulletManager_, *combatEffectController_, *stageCombatState_);
 }
 
 void GameScene::UpdateCarrierCapturePresentation(float deltaTime) {
@@ -137,7 +158,9 @@ void GameScene::UpdateCarrierCapturePresentation(float deltaTime) {
         if (player_) player_->SetGameViewInputActive(false);
     }
 
+    const bool letterboxWasActive = carrierMidboss_->IsCaptureLetterboxActive();
     carrierMidboss_->AdvanceCapture(dt);
+    const bool revealHud = letterboxWasActive && !carrierMidboss_->IsCaptureLetterboxActive();
     float chaseDelta = dt;
     if (!carrierEmergenceRequested_ && carrierMidboss_->IsCaptureEmergenceDue()) {
         carrierEmergenceRequested_ = true;
@@ -160,10 +183,18 @@ void GameScene::UpdateCarrierCapturePresentation(float deltaTime) {
     carrierMidboss_->UpdateCaptureVisuals(followCamera ? &*followCamera : nullptr);
     if (krakenChaseFromCarrier_) UpdateKrakenChasePreview(chaseDelta);
     if (player_) player_->RefreshCameraPresentation(0.0f);
-    if (playerHudController_) playerHudController_->Update(dt);
+    if (playerHudController_) {
+        // 黒帯が引き終わる瞬間に一度だけ、ステージ開始時のHUD演出を再生する。
+        if (revealHud) playerHudController_->ReplayEntrance();
+        playerHudController_->Update(revealHud ? 0.0f : dt);
+    }
     if (postEffectController_) postEffectController_->Update(dt, dt);
     UpdateSceneScenery(dt);
-    if (!carrierMidboss_->IsCaptureActive()) carrierCaptureEntered_ = false;
+    if (!carrierMidboss_->IsCaptureActive()) {
+        carrierCaptureEntered_ = false;
+        // 追撃を開始できなかった場合も、母艦戦の後は本体戦へ進める。
+        if (!krakenChaseFromCarrier_) BeginKrakenBodyBattle();
+    }
 }
 
 void GameScene::DrawKrakenChasePreview() const {

@@ -91,12 +91,30 @@ void PlayerHudController::Initialize(SpriteCommon* s, PlayerDamageFeedbackContro
     Reset();
 }
 void PlayerHudController::BindState(StageCombatState* c,EnemyWaveManager* w,RailShooterCameraRig* r){combat_=c;waves_=w;rig_=r;}
-void PlayerHudController::Finalize(){for(auto& sprite:pool_)sprite.reset();parts_.clear();sequence_=nullptr;death_=nullptr;combat_=nullptr;waves_=nullptr;rig_=nullptr;}
-void PlayerHudController::Reset(){topReveal_=bottomReveal_=0;ammoPulse_=0;previousAmmo_=bullets_?bullets_->GetLockAmmo():5;}
+void PlayerHudController::Finalize(){for(auto& sprite:pool_)sprite.reset();parts_.clear();entranceReplayElapsed_.reset();sequence_=nullptr;death_=nullptr;combat_=nullptr;waves_=nullptr;rig_=nullptr;}
+void PlayerHudController::Reset() {
+    entranceReplayElapsed_.reset();
+    topReveal_ = bottomReveal_ = 0.0f;
+    ammoPulse_ = 0.0f;
+    previousAmmo_ = bullets_ ? bullets_->GetLockAmmo() : 5;
+}
+
+void PlayerHudController::ReplayEntrance() {
+    if (sequence_) entranceReplayElapsed_ = 0.0f;
+}
 void PlayerHudController::Update(float dt){
-    topReveal_=sequence_?sequence_->GetHudTopReveal():1;
-    bottomReveal_=sequence_?sequence_->GetHudBottomReveal():1;
-    ammoPulse_=(std::max)(0.0f,ammoPulse_-std::clamp(dt,0.0f,.1f));
+    const float step = std::clamp(dt, 0.0f, 0.1f);
+    if (sequence_ && entranceReplayElapsed_) {
+        *entranceReplayElapsed_ += step;
+        const auto reveal = sequence_->GetHudEntranceReveal(*entranceReplayElapsed_);
+        topReveal_ = reveal.top;
+        bottomReveal_ = reveal.bottom;
+        if (topReveal_ == 1.0f && bottomReveal_ == 1.0f) entranceReplayElapsed_.reset();
+    } else {
+        topReveal_ = sequence_ ? sequence_->GetHudTopReveal() : 1.0f;
+        bottomReveal_ = sequence_ ? sequence_->GetHudBottomReveal() : 1.0f;
+    }
+    ammoPulse_ = (std::max)(0.0f, ammoPulse_ - step);
     const int ammo=bullets_?bullets_->GetLockAmmo():0;
     if(ammo!=previousAmmo_){previousAmmo_=ammo;ammoPulse_=.20f;}
 }

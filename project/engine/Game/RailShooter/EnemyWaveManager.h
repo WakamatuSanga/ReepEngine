@@ -144,6 +144,7 @@ private:
         float enemyScale = 1.4f;
         float rotationDuringDrop = 720.0f;
         float railDistance = 0.0f;
+        double boostRailAdvanceAtSpawn = 0.0;
         bool railFormation = false;
         bool railOvertake = false;
         float formationForwardSpeed = 0.0f;
@@ -183,7 +184,9 @@ private:
     std::string ResolveWaveIdFromAction(const FiredEventAction& action) const;
     Vector3 ComputeSpawnPosition(const EnemyWaveSpawnEntry& spawn) const;
     Vector3 ComputeScreenPosition(float screenX, float screenY, float depth) const;
-    Vector3 ComputeAnchorPosition(float screenX, float screenY, float depth) const;
+    Vector3 ComputeAnchorPosition(float screenX, float screenY, float depth, float railLag = 0.0f) const;
+    float GetBoostRailLag(const WaveEnemyRuntime& runtime) const;
+    Matrix4x4 GetWaveAnchorFrame(float railLag) const;
     Vector3 TransformAnchorPosition(const Matrix4x4& frame, float screenX, float screenY, float depth) const;
     static Vector2 ComputeScreenAnchorLane(const WaveEnemyRuntime& runtime, float exitAge);
     float GetScreenAnchorTimeUntilExit(const WaveEnemyRuntime& runtime) const;
