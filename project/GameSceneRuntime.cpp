@@ -51,6 +51,7 @@
 #include "Engine/Game/RailShooter/StartupEnemySpawnController.h"
 #include "Engine/Game/Targeting/AimCorridorTargetingController.h"
 #include "Engine/Game/UI/AimCorridorVisualController.h"
+#include "Engine/Game/Boss/Kraken/KrakenChasePreview.h"
 #include "Engine/Game/UI/PlayerHudController.h"
 #include "Engine/Game/UI/WarningUIController.h"
 #include "Engine/Graphics/Camera/Camera.h"
@@ -360,11 +361,22 @@ void GameScene::UpdateSceneRuntime() {
     if (!contestDemo && isGameMode && !krakenChaseFromCarrier_ && !IsKrakenBodyBattleActive() &&
         (krakenChaseStartRequested_ || input->TriggerKey(DIK_F7))) {
         krakenChaseStartRequested_ = false;
-        chasePreviewStarted = StartKrakenChasePreview();
+        chasePreviewStarted = StartKrakenChasePreview(nullptr, true);
     }
 #endif
     if (chasePreviewActive || chasePreviewStarted) {
         if (!chasePreviewStarted) UpdateKrakenChasePreview(isGameMode ? unscaledDeltaTime : 0.0f);
+        if (isGameMode && krakenChasePreview_->IsDamageTrialActive() && playerBulletManager_) {
+            if (aimCorridorVisualController_) {
+                aimCorridorVisualController_->SetGameModeActive(true);
+                aimCorridorVisualController_->SetPlayerAlive(true);
+                aimCorridorVisualController_->Update(unscaledDeltaTime);
+            }
+            // F7 uses the normal aiming and shot input without running the stage encounter.
+            playerBulletManager_->SetAimRuntimeContext(aimCorridorVisualController_.get(), nullptr, nullptr, true, true);
+            playerBulletManager_->UpdateNormalShotsOnly(unscaledDeltaTime);
+            krakenChasePreview_->UpdateDamageTrial(unscaledDeltaTime, *playerBulletManager_, *camera_);
+        }
         if (playerHudController_) {
             playerHudController_->SetGameModeActive(isGameMode);
             playerHudController_->Update(unscaledDeltaTime);
@@ -378,6 +390,7 @@ void GameScene::UpdateSceneRuntime() {
 #ifdef USE_IMGUI
         if (debugGui_) debugGui_->DrawImGui(dxCommon,
             !runtimeModeController_ || runtimeModeController_->ShouldDrawDebugUi(), volumetricCloudPass);
+        if (gameViewport_) krakenChasePreview_->DrawTrialFocusLines(*camera_, *gameViewport_);
 #endif
         return;
     }

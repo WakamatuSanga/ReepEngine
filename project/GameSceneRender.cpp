@@ -61,6 +61,7 @@ void GameScene::DrawSceneRender() {
         (!deathActive || playerDeathSequenceController_->IsAircraftVisible()) &&
         (!clearActive || stageClear_->IsAircraftVisible());
     const bool chasePreviewActive = IsKrakenChasePreviewActive();
+    const bool trialVisible = chasePreviewActive && krakenChasePreview_->IsDamageTrialActive() && !clearActive && !deathActive;
     const bool combatVisible = !clearActive && !deathActive && !chasePreviewActive && !carrierCaptureActive;
     const bool effectsVisible = !carrierCaptureActive && !chasePreviewActive && (!clearActive || (aircraftVisible && !stageClear_->IsResultBackground()));
     const bool shouldDrawDebugVisuals =
@@ -114,7 +115,7 @@ void GameScene::DrawSceneRender() {
         player_->Draw();
     }
     profiler.End(commandList,aircraftToken);
-    if (playerBulletManager_ && combatVisible) {
+    if (playerBulletManager_ && (combatVisible || trialVisible)) {
         playerBulletManager_->Draw();
     }
     const auto enemyAircraftToken=profiler.Begin(commandList,GpuTimestampProfiler::Stage::Aircraft,{});
@@ -203,9 +204,12 @@ void GameScene::DrawSceneRender() {
         carrierMidboss_->DrawEffects();
     }
     if (combatVisible && krakenTentacleMidboss_) krakenTentacleMidboss_->DrawAfterCloud();
-    if(combatVisible){
-        if(playerBulletManager_)playerBulletManager_->DrawAfterCloud(!shadowDebugSettings.disableEffects);
-        if(enemyBulletManager_)enemyBulletManager_->DrawAfterCloud();
+    if ((combatVisible || trialVisible) && playerBulletManager_) {
+        playerBulletManager_->DrawAfterCloud(!shadowDebugSettings.disableEffects);
+    }
+    if (combatVisible && enemyBulletManager_) enemyBulletManager_->DrawAfterCloud();
+    if (trialVisible && !shadowDebugSettings.disableEffects && !shadowDebugSettings.disableGpuParticle) {
+        krakenChasePreview_->DrawTrialRoarWind();
     }
     if (!clearActive && gameplaySpeedLineController_ && !shadowDebugSettings.disableEffects && !shadowDebugSettings.disableGpuParticle) {
         gameplaySpeedLineController_->Draw();
@@ -249,7 +253,7 @@ void GameScene::DrawSceneRender() {
     if (effectsVisible && impactDistortionController_ && !shadowDebugSettings.disableEffects && !shadowDebugSettings.disablePostEffects) {
         impactDistortionController_->Draw();
     }
-    if (!stageStartActive && combatVisible && aimCorridorVisualController_) {
+    if (!stageStartActive && (combatVisible || trialVisible) && aimCorridorVisualController_) {
         aimCorridorVisualController_->Draw(playerBulletManager_ && playerBulletManager_->UsesMouseAim());
     }
     if (!stageStartActive && combatVisible && aimCorridorTargetingController_) {

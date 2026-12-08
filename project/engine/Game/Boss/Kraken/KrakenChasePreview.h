@@ -3,8 +3,10 @@
 #include <memory>
 
 class Camera;
+class GameViewport;
 class ModelCommon;
 class Object3dCommon;
+class PlayerBulletManager;
 class RailShooterCameraRig;
 struct Matrix4x4;
 struct Vector3;
@@ -18,10 +20,14 @@ public:
     bool Prepare(ModelCommon& modelCommon, Object3dCommon& objectCommon, Camera& camera);
     bool Start(ModelCommon& modelCommon, Object3dCommon& objectCommon,
         Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition,
-        float sideBankTravel, const Vector3* carrierEmergence = nullptr);
+        float sideBankTravel, const Vector3* carrierEmergence = nullptr, bool damageTrial = false);
     bool IsFinished() const;
     void Stop();
     void Update(float deltaTime);
+    bool IsDamageTrialActive() const;
+    void UpdateDamageTrial(float deltaTime, PlayerBulletManager& shots, Camera& camera);
+    void DrawTrialFocusLines(const Camera& camera, const GameViewport& viewport) const;
+    void DrawTrialRoarWind() const;
     void SetBattlePose(const Matrix4x4& railFrame, const Vector3& center,
         float swimTime, float windup, float opacity);
     void Draw() const;

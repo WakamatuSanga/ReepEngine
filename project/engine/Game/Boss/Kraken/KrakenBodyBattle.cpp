@@ -15,7 +15,6 @@
 
 namespace {
 constexpr int kMaxHp = 80;
-constexpr float kBodyRadius = 3.2f;
 constexpr float kRiseSeconds = 1.30f;
 constexpr float kRetreatSeconds = 0.95f;
 constexpr float kVolleyInterval = 2.65f;

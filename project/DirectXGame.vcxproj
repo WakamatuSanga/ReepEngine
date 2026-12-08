@@ -636,6 +636,7 @@
     <ClInclude Include="engine\Game\Boss\CarrierCaptureSequence.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenBodyBattle.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenChasePreview.h" />
+    <ClInclude Include="engine\Game\Boss\Kraken\KrakenChaseTrialReaction.h" />
     <ClInclude Include="engine\Game\KrakenTentacleWeakPointAnchorSnapshot.h" />
     <ClInclude Include="engine\Game\KrakenTentacleFramingSnapshot.h" />
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenTentacleWaveEncounterConfig.h" />

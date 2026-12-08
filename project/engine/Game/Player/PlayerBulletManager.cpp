@@ -125,6 +125,15 @@ void PlayerBulletManager::Finalize() {
 }
 
 std::uint64_t PlayerBulletManager::Update(float deltaTime, const AutomatedFire* automated) {
+    return UpdateProjectiles(deltaTime, automated, true);
+}
+
+void PlayerBulletManager::UpdateNormalShotsOnly(float deltaTime) {
+    UpdateProjectiles(deltaTime, nullptr, false);
+}
+
+std::uint64_t PlayerBulletManager::UpdateProjectiles(float deltaTime, const AutomatedFire* automated,
+    bool allowMissiles) {
     FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::PlayerUpdateMs);
     const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
     UpdateCameraVelocity(safeDeltaTime);
@@ -189,7 +198,7 @@ std::uint64_t PlayerBulletManager::Update(float deltaTime, const AutomatedFire* 
         }
     }
     std::uint64_t launchedMissile = 0;
-    if (!inputBlocked && (automated || missileInputArmed_) && lastRightClickPressed_) {
+    if (allowMissiles && !inputBlocked && (automated || missileInputArmed_) && lastRightClickPressed_) {
         const auto result = TrySpawnLockedWingShot(automated ? automated->lockedTarget : std::string_view{});
         if (result == LockedWingShotResult::Spawned) launchedMissile = bullets_.back().runtimeId;
     }

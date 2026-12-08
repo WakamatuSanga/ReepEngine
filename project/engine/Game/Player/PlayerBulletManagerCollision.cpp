@@ -185,7 +185,8 @@ bool PlayerBulletManager::CheckHitAndKillFirstSphere(
     int* damage,
     float* lastDistance,
     float* lastRadiusSum,
-    float* lastBulletRadius, PlayerProjectileType* projectileType, std::uint64_t* projectileId) {
+    float* lastBulletRadius, PlayerProjectileType* projectileType, std::uint64_t* projectileId,
+    std::optional<PlayerProjectileType> requiredType) {
     const float safeRadius = (std::max)(0.0f, radius);
     float closestDistance = -1.0f;
     float closestRadiusSum = safeRadius;
@@ -193,6 +194,7 @@ bool PlayerBulletManager::CheckHitAndKillFirstSphere(
     const float closestInitial = -1.0f;
 
     for (PlayerBulletInstance& instance : bullets_) {
+        if (requiredType && instance.projectileType != *requiredType) continue;
         EnemyBullet* bullet = instance.bullet.get();
         if (!bullet || !bullet->IsActive() || bullet->IsDead()) {
             continue;

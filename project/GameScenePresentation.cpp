@@ -171,7 +171,8 @@ void GameScene::DrawOverlay() {
         } else playerHudController_->Draw();
     }
     if (gameViewport_) {
-        bool showMouseReticle = stageCombatState_ && stageCombatState_->IsGameplayActive() &&
+        const bool trial = krakenChasePreview_ && krakenChasePreview_->IsDamageTrialActive();
+        bool showMouseReticle = (trial || (stageCombatState_ && stageCombatState_->IsGameplayActive())) &&
             player_ && player_->IsEnabled() && playerBulletManager_ && playerBulletManager_->CanShowMouseAim() &&
             aimCorridorVisualController_ && !SceneManager::GetInstance()->UsesFullscreenScenePresentationForNextUpdate();
 #ifdef USE_IMGUI

@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include "Engine/math/Matrix4x4.h"
 #include <array>
 #include <cstddef>
@@ -91,6 +92,7 @@ public:
     bool PrepareForPresentation();
     void Finalize();
     std::uint64_t Update(float deltaTime, const AutomatedFire* automated = nullptr);
+    void UpdateNormalShotsOnly(float deltaTime);
     void Draw();
     void DrawAfterCloud(bool drawSmoke);
     void DrawImGui();
@@ -134,7 +136,8 @@ public:
         float* lastDistance,
         float* lastRadiusSum,
         float* lastBulletRadius, PlayerProjectileType* projectileType = nullptr,
-        std::uint64_t* projectileId = nullptr);
+        std::uint64_t* projectileId = nullptr,
+        std::optional<PlayerProjectileType> requiredType = std::nullopt);
     std::vector<PlayerBulletCollisionSnapshot> GetActiveCollisionSnapshots() const;
     bool TryKillProjectileByRuntimeId(
         std::uint64_t runtimeId,
@@ -148,6 +151,8 @@ public:
     void DrawKrakenNaturalLockHomingDiagnosticsImGui() const;
 
 private:
+    std::uint64_t UpdateProjectiles(float deltaTime, const AutomatedFire* automated, bool allowMissiles);
+
     enum class LockedWingShotResult : uint8_t {
         NotRequested,
         Spawned,

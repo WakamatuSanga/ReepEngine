@@ -1536,6 +1536,9 @@
     <ClInclude Include="engine\Game\Boss\Kraken\KrakenChasePreview.h">
       <Filter>ヘッダー ファイル\engine\Game\Boss\Kraken</Filter>
     </ClInclude>
+    <ClInclude Include="engine\Game\Boss\Kraken\KrakenChaseTrialReaction.h">
+      <Filter>ヘッダー ファイル\engine\Game\Boss\Kraken</Filter>
+    </ClInclude>
     <ClInclude Include="engine\Game\KrakenTentacleWeakPointAnchorSnapshot.h">
       <Filter>ヘッダー ファイル\engine\Game\Boss\Kraken</Filter>
     </ClInclude>

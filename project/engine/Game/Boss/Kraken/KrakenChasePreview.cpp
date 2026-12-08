@@ -1,16 +1,23 @@
 #include "KrakenChasePreview.h"
+#include "KrakenBodyBattle.h"
+#include "KrakenChaseTrialReaction.h"
 
 #include "Engine/Animation/Skeleton.h"
 #include "Engine/Core/DirectXCommon.h"
+#include "Engine/Core/GameViewport.h"
 #include "Engine/Core/SrvManager.h"
 #include "Engine/Game/Camera/RailShooterCameraRig.h"
+#include "Engine/Game/Player/PlayerBulletManager.h"
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
+#include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Graphics/Cloud/CloudSceneryLayout.h"
 #include "Engine/Graphics/Effect/LockedWingSmokePass.h"
 #include "Engine/Graphics/Model/GltfSkeletonLoader.h"
 #include "Engine/Graphics/Model/GltfSkinnedModel.h"
 #include "Engine/Graphics/Object3d/Object3d.h"
 #include "Engine/Graphics/Object3d/Object3dCommon.h"
+#include "Engine/Graphics/Particle/GpuParticleEffectData.h"
+#include "Engine/Graphics/Particle/GpuParticleSystem.h"
 
 #include <algorithm>
 #include <array>
@@ -23,11 +30,20 @@
 #endif
 
 namespace {
+constexpr float kInitialRiseDuration = 1.95f;
+constexpr float kSingleCloudRiseDuration = 2.85f;
+constexpr float kFinalDepartureDuration = 0.65f;
 constexpr float kRouteEnd = 8.4f;
+constexpr float kTrialRouteEnd = 10.8f;
+constexpr float kTrialRetreatStart = 5.35f;
+constexpr float kTrialRetreatDuration = 3.90f;
+constexpr int kTrialRoarBurstCount = 7;
+constexpr float kTrialRoarBurstInterval = 0.183f;
 constexpr int kExitEnd = 13;
 constexpr int kRailSamplesPerSecond = 8;
 constexpr float kGlide = 6.25f;
 constexpr float kModelScale = 0.82f;
+constexpr Vector3 kHeadCenter{0.0f, 5.1f, 0.0f};
 constexpr float kRefinedModelScale = 0.68f;
 constexpr float kRadians = std::numbers::pi_v<float> / 180.0f;
 constexpr float kTau = 2.0f * std::numbers::pi_v<float>;
@@ -282,7 +298,20 @@ struct SquidSwimRig {
         return true;
     }
 
-    void Apply(Skeleton& skeleton, float time, float tentacleLength) const {
+    Vector3 GetMouthCenter(const Skeleton& skeleton) const {
+        // The mouth has no joint. Use the center of the eight animated sockets.
+        Vector3 center{};
+        for (const auto& arm : arms) {
+            const auto root = FrameAxis(skeleton.GetJoints()[arm.joints.front().index].skeletonSpaceMatrix, 3);
+            center.x += root.x;
+            center.y += root.y;
+            center.z += root.z;
+        }
+        const float count = static_cast<float>(arms.size());
+        return {center.x / count, center.y / count, center.z / count};
+    }
+
+    void Apply(Skeleton& skeleton, float time, float tentacleLength, float stagger = 0.0f, float spread = 0.0f) const {
         const float phase = FinPhase(time);
         for (size_t side = 0; side < fins.size(); ++side) {
             const float sign = side == 0 ? -1.0f : 1.0f;
@@ -299,7 +328,7 @@ struct SquidSwimRig {
             }
         }
         for (size_t arm = 0; arm < arms.size(); ++arm) {
-            ApplyArm(skeleton, arms[arm], kTau * 0.61f * time + 2.40f * static_cast<float>(arm), tentacleLength);
+            ApplyArm(skeleton, arms[arm], kTau * 0.61f * time + 2.40f * static_cast<float>(arm), tentacleLength, stagger, spread);
         }
     }
 
@@ -309,8 +338,26 @@ private:
         return { v.x * inverseLength, v.y * inverseLength, v.z * inverseLength };
     }
 
-    static void ApplyArm(Skeleton& skeleton, const Arm& arm, float phase, float lengthScale) {
+    static void ApplyArm(Skeleton& skeleton, const Arm& arm, float phase, float lengthScale,
+        float stagger, float spread) {
         const float step = arm.sectionLength * lengthScale;
+        float spreadX = 0.0f;
+        float spreadY = 0.0f;
+        float fanDelay = 0.0f;
+        float fanWidth = 1.0f;
+        if (spread > 0.0f) {
+            const auto& root = arm.joints.front().bind;
+            const auto socket = FrameAxis(root, 3);
+            const float radius = std::hypot(socket.x, socket.z);
+            if (radius > 0.001f) {
+                const Vector3 radial{socket.x / radius, 0.0f, socket.z / radius};
+                spreadX = Dot(radial, FrameAxis(root, 0));
+                spreadY = Dot(radial, FrameAxis(root, 1));
+                // 左右の触手が時間差で開き、咆哮の向きに沿って流れる。
+                fanDelay = 0.14f * (1.0f + radial.x);
+                fanWidth = 0.78f - 0.32f * radial.x;
+            }
+        }
         Vector3 previousTangent{ 0.0f, 0.0f, 1.0f };
         Vector3 arc{};
         for (size_t segment = 0; segment < arm.joints.size(); ++segment) {
@@ -318,9 +365,13 @@ private:
             const float along = static_cast<float>(segment) / static_cast<float>(kArmSegments);
             const float distance = static_cast<float>(segment) * arm.sectionLength;
             const float influence = Ease(0.0f, 0.42f, distance) * (0.84f + 0.16f * along);
-            const float wave = phase - 5.8f * along;
-            const auto tangent = Unit({ 0.40f * influence * std::sin(wave),
-                0.35f * influence * std::cos(wave - 0.50f), 1.0f });
+            // The bend travels out from the socket, while the swim phase and arc length stay continuous.
+            const float wave = phase - 5.8f * along - 1.0f * stagger * along * along;
+            const float incoming = 0.43f * along + fanDelay;
+            const float open = 1.50f * fanWidth * (1.0f - 0.38f * along * along)
+                * Ease(incoming, incoming + 0.36f, spread);
+            const auto tangent = Unit({0.40f * influence * std::sin(wave) + open * spreadX,
+                0.35f * influence * std::cos(wave - 0.50f) + open * spreadY, 1.0f});
             if (segment != 0) {
                 // Walk from the socket along the curve so the bend stays continuous.
                 arc.x += 0.5f * step * (previousTangent.x + tangent.x);
@@ -351,6 +402,14 @@ struct KrakenChasePreview::Impl {
     bool loadAttempted = false;
     bool active = false;
     bool hasBattlePose = false;
+    bool damageTrial = false;
+    KrakenChaseTrialReaction reaction;
+    std::unique_ptr<GpuParticleSystem> roarWind;
+    bool roarWindActive = false;
+    int roarBurstCount = 0;
+    Vector3 trialMouth{};
+    Matrix4x4 trialPoseWorld{};
+    float trialRetreatStartedAt = 0.0f;
     float time = 0.0f;
     float opacity = 0.0f;
     float speed = 0.0f;
@@ -378,10 +437,123 @@ struct KrakenChasePreview::Impl {
     std::array<Matrix4x4, kRailSampleEnd * kRailSamplesPerSecond + 1> nominalRailFrames{};
 
     bool HasTwoCycles() const { return secondCloudRoute.IsValid(); }
+    bool UsesTrialChaseRoute() const { return damageTrial && !cloudRoute.IsValid(); }
+    float RouteDepartureTime() const { return UsesTrialChaseRoute() ? kTrialRouteEnd : kRouteEnd; }
 
     float EndTime() const {
         if (HasTwoCycles()) return secondCloudRoute.entryTime + kNextParallel + kFinalParallelDuration;
         return cloudRoute.IsValid() ? cloudRoute.entryTime + kCloudExitDuration : static_cast<float>(kExitEnd);
+    }
+
+    bool TrialTargetExposed() const {
+        if (time < kInitialRiseDuration || time >= EndTime()) return false;
+        if (!cloudRoute.IsValid()) return time < RouteDepartureTime();
+        if (time < kCloudTurnStart) return true;
+        if (!HasTwoCycles()) return time >= cloudRoute.entryTime + kSingleCloudRiseDuration;
+        if (time < secondDeparture) return time >= cloudRoute.entryTime + kDiveRejoin;
+        return time >= secondCloudRoute.entryTime + kDiveRejoin
+            && time < EndTime() - kFinalDepartureDuration;
+    }
+
+    void PrepareTrialWind() {
+        if (roarWind) return;
+        auto wind = std::make_unique<GpuParticleSystem>();
+        if (!wind->Initialize(objectCommon->GetDxCommon(), SrvManager::GetInstance())
+            || !wind->SetAfterCloudRendering()) return;
+
+        GpuParticle::ParticleEffectData effect;
+        auto type = GpuParticle::MakeDefaultParticleEffectType(0);
+        type.name = "Kraken trial roar";
+        type.texturePath = "resources/particle/gradationLine.png";
+        type.baseColor = type.startColor = {0.78f, 0.91f, 1.0f, 0.83f};
+        type.endColor = {0.72f, 0.89f, 1.0f, 0.0f};
+        type.lifeTimeMin = 0.28f;
+        type.lifeTimeMax = 0.53f;
+        type.speedMin = 24.0f;
+        type.speedMax = 43.0f;
+        type.startScale = type.endScale = 1.0f;
+        type.gravity = 0.0f;
+        type.drag = 0.6f;
+        type.streakLength = 1.45f;
+        type.streakWidth = 0.060f;
+        type.affectedByInfluenceField = false;
+        type.affectedByRailFlow = false;
+        effect.particleTypes.push_back(type);
+
+        auto outerWind = type;
+        outerWind.name = "Kraken roar wake";
+        outerWind.baseColor = outerWind.startColor = {0.63f, 0.82f, 0.97f, 0.38f};
+        outerWind.lifeTimeMin = 0.47f;
+        outerWind.lifeTimeMax = 0.78f;
+        outerWind.speedMin = 13.0f;
+        outerWind.speedMax = 26.0f;
+        outerWind.streakWidth = 0.092f;
+        outerWind.streakLength = 1.08f;
+        effect.particleTypes.push_back(outerWind);
+
+        GpuParticle::Emitter idle;
+        idle.enabled = false;
+        idle.emitCount = 0;
+        effect.emitters.push_back(idle);
+        effect.runtime.useFreeListEmit = true;
+        effect.runtime.maxActiveParticles = 224;
+        effect.runtime.maxEmitPerFrame = 72;
+        wind->ApplyEffectData(effect);
+        wind->SetCounterReadbackEnabled(false);
+        roarWind = std::move(wind);
+    }
+
+    void StopTrialWind() {
+        if (roarWindActive) roarWind->ResetParticlePool();
+        roarWindActive = false;
+        roarBurstCount = 0;
+    }
+
+    void QueueTrialRoarWind() {
+        if (!roarWind) return;
+        const bool opening = roarBurstCount == 0;
+        GpuParticle::ParticleEffectData burst;
+        // 実際の口の向きから、芯の風と扇状に広がる薄い風を出す。
+        const auto axis = FrameAxis(trialPoseWorld, 1);
+        const auto right = FrameAxis(trialPoseWorld, 0);
+        const auto up = FrameAxis(trialPoseWorld, 2);
+        const auto direction = [&](float aside, float rise) {
+            return Vector3{-axis.x + aside * right.x + rise * up.x,
+                -axis.y + aside * right.y + rise * up.y, -axis.z + aside * right.z + rise * up.z};
+        };
+        GpuParticle::Emitter core;
+        core.shape = GpuParticle::EmitterShape::Cone;
+        core.direction = direction(0.14f, -0.03f);
+        core.radius = 0.11f;
+        core.coneHeight = 0.72f;
+        core.emitCount = opening ? 19 : 6;
+        burst.emitters.push_back(core);
+
+        auto outerWind = core;
+        outerWind.particleTypeIndex = 1;
+        outerWind.radius = 0.24f;
+        outerWind.emitCount = opening ? 9 : 3;
+        const float spread = 0.66f + 0.08f * reaction.GetPeakProgress();
+        constexpr int kFanSections = 5;
+        for (int i = 0; i < kFanSections; ++i) {
+            const float angle = -1.8f + 3.6f * static_cast<float>(i) / (kFanSections - 1);
+            outerWind.direction = direction(0.23f + spread * std::cos(angle), spread * 0.75f * std::sin(angle));
+            burst.emitters.push_back(outerWind);
+        }
+        if (roarWind->QueueBurst(burst, trialMouth)) {
+            roarWindActive = true;
+            ++roarBurstCount;
+        }
+    }
+
+    void UpdateTrialWind(float dt, const Camera& camera) {
+        if (!roarWindActive) return;
+        const float peakTime = reaction.GetPeakProgress() * KrakenChaseTrialReaction::kPeakDuration;
+        if (roarBurstCount < kTrialRoarBurstCount && peakTime >= kTrialRoarBurstInterval * roarBurstCount) {
+            QueueTrialRoarWind();
+        }
+        roarWind->SetDeltaTime(dt);
+        roarWind->Update(&camera);
     }
 
     void SetTentacleLength(float ratio) {
@@ -446,19 +618,31 @@ struct KrakenChasePreview::Impl {
     }
 
     Vector3 FlightPosition(float at, const Matrix4x4& nominal, float finAdvance) const {
-        const float exitTime = cloudRoute.IsValid() ? 0.0f : (std::max)(0.0f, at - kRouteEnd);
+        const float departureTime = RouteDepartureTime();
+        const float exitTime = cloudRoute.IsValid() ? 0.0f : (std::max)(0.0f, at - departureTime);
         const float gapScale = (std::min)(1.35f, speed / kGlide * 0.85f);
         const float lateral = -0.6f + 8.2f * Ease(0.75f, 3.45f, at) - 2.8f * Ease(3.7f, 5.8f, at)
-            + 4.1f * Ease(6.55f, kRouteEnd, at) + 1.5f * exitTime * exitTime;
-        const float height = -15.0f + 19.0f * Ease(0.0f, 1.95f, at) - 0.9f * Ease(4.4f, 5.85f, at)
-            + 1.1f * Ease(6.45f, kRouteEnd, at)
+            + 4.1f * Ease(6.55f, departureTime, at) + 1.5f * exitTime * exitTime;
+        const float height = -15.0f + 19.0f * Ease(0.0f, kInitialRiseDuration, at) - 0.9f * Ease(4.4f, 5.85f, at)
+            + 1.1f * Ease(6.45f, departureTime, at)
             - 1.25f * ClosePass(at);
         const float separation = HasTwoCycles() ? 9.0f * Ease(3.90f, 5.20f, at)
             : cloudRoute.IsValid() ? 9.0f * Ease(5.36f, 5.93f, at) : 0.0f;
         const float forward = playerForwardAtStart + 24.0f + separation
             + (ApproachGap(at) - 31.5f) * gapScale + SwimLead(at) + finAdvance + 1.8f * exitTime * exitTime;
         const float captureLead = fromCarrierCapture ? emergenceLead * (1.0f - Ease(6.1f, 9.8f, at)) : 0.0f;
-        auto approach = TransformPoint({ 1.35f * lateral, height, forward + captureLead }, nominal);
+        Vector3 railPosition{1.35f * lateral, height, forward + captureLead};
+        if (UsesTrialChaseRoute()) {
+            // 遠方を左から回り込み、咆哮後は自機との間隔を広げる。
+            railPosition.x += -10.0f * Ease(0.5f, 2.6f, at) + 12.5f * Ease(2.75f, 5.6f, at);
+            railPosition.y += 2.0f * Ease(2.2f, 4.5f, at) - 2.8f * Ease(5.7f, 9.0f, at);
+            railPosition.z += 19.0f - 16.0f * Ease(1.15f, 4.8f, at);
+            if (trialRetreatStartedAt > 0.0f) {
+                railPosition.x -= 11.5f * Ease(trialRetreatStartedAt + 0.50f, trialRetreatStartedAt + 4.05f, at);
+                railPosition.z += 24.0f * Ease(trialRetreatStartedAt, trialRetreatStartedAt + kTrialRetreatDuration, at);
+            }
+        }
+        auto approach = TransformPoint(railPosition, nominal);
         if (fromCarrierCapture) {
             const float weight = 1.0f - Ease(1.75f, 5.1f, at);
             approach = LerpPosition(approach, TransformPoint(emergenceOffset, nominal), weight);
@@ -581,13 +765,14 @@ struct KrakenChasePreview::Impl {
         float scale;
     };
 
-    BodyPose SampleBodyPose(float at) const {
+    BodyPose SampleBodyPose(float at, float stagger = 0.0f) const {
         const auto nominal = SampleNominalRailFrame(at);
         const auto position = FlightPosition(at, nominal);
         auto orientation = RouteRotation(at);
         if (fromCarrierCapture) orientation.x -= .82f * (1.0f - Ease(.55f, 2.95f, at));
         const float flank = Ease(4.15f, 5.15f, at) * (1.0f - Ease(6.55f, 7.5f, at));
-        orientation.y += kRadians * (14.0f * flank + 10.0f * Ease(kRouteEnd, 10.4f, at));
+        const float headingBias = UsesTrialChaseRoute() ? 1.0f : Ease(kRouteEnd, 10.4f, at);
+        orientation.y += kRadians * (14.0f * flank + 10.0f * headingBias);
         if (cloudRoute.IsValid() && at > kCloudTurnStart) {
             const float weight = Ease(kCloudTurnStart, kCloudTurnStart + 1.25f, at);
             const auto heading = CloudHeading(at, nominal);
@@ -597,9 +782,28 @@ struct KrakenChasePreview::Impl {
             orientation.y = std::lerp(orientation.y, heading.y, weight);
             orientation.z = std::lerp(orientation.z, std::clamp(0.8f * yawLag, -0.42f, 0.42f), weight);
         }
+        if (damageTrial) {
+            const float aim = reaction.GetRoarSpread();
+            const float peak = reaction.GetPeakProgress();
+            const float exhale = std::sin(std::numbers::pi_v<float> * peak);
+            const float returning = UsesTrialChaseRoute() && trialRetreatStartedAt > 0.0f
+                ? Ease(trialRetreatStartedAt + 0.55f, trialRetreatStartedAt + 1.75f, at)
+                    * (1.0f - Ease(trialRetreatStartedAt + 2.75f, trialRetreatStartedAt + 4.20f, at))
+                : 0.0f;
+            orientation.y -= 0.37f * aim + 0.18f * returning;
+            orientation.x += -0.24f * aim + 0.21f * exhale;
+            orientation.z -= 0.19f * aim + 0.13f * returning;
+            if (UsesTrialChaseRoute()) {
+                const float crossing = Ease(2.25f, 3.2f, at) * (1.0f - Ease(4.2f, 5.1f, at));
+                orientation.y += 0.15f * crossing;
+                orientation.z -= 0.22f * crossing;
+            }
+        }
+        orientation.x -= 0.16f * stagger;
+        orientation.z += 0.07f * stagger;
         // The exported model's mantle points along +Y. Rotate it into the
         // engine's +Z flight axis around the center of the head.
-        const auto centerModel = MatrixMath::MakeTranslate({ 0.0f, -5.1f, 0.0f });
+        const auto centerModel = MatrixMath::MakeTranslate({0.0f, -kHeadCenter.y, 0.0f});
         const auto bankTowardPlayer = MatrixMath::MakeRotateY(36.0f * flank * kRadians);
         const float departure = cloudRoute.IsValid() ? Ease(kCloudTurnStart, 7.15f, at) : 0.0f;
         const float scale = HasTwoCycles() ? kRefinedModelScale :
@@ -616,11 +820,17 @@ struct KrakenChasePreview::Impl {
     }
 
     void ApplyPose() {
-        const auto pose = SampleBodyPose(time);
-        const float exitFade = HasTwoCycles() ? 1.0f - Ease(EndTime() - 0.65f, EndTime(), time)
+        const float stagger = damageTrial ? reaction.GetStaggerWeight() : 0.0f;
+        const float spread = damageTrial ? reaction.GetRoarSpread() : 0.0f;
+        const auto pose = SampleBodyPose(time, stagger);
+        const float exitFade = HasTwoCycles() ? 1.0f - Ease(EndTime() - kFinalDepartureDuration, EndTime(), time)
             : cloudRoute.IsValid() ? 1.0f : 1.0f - Ease(11.0f, kExitEnd, time);
         opacity = Ease(0.25f, 1.05f, time) * exitFade;
-        swimRig.Apply(*body.skeleton, time, tentacleLength);
+        swimRig.Apply(*body.skeleton, time, tentacleLength, stagger, spread);
+        if (damageTrial) {
+            trialMouth = TransformPoint(swimRig.GetMouthCenter(*body.skeleton), pose.world);
+            trialPoseWorld = pose.world;
+        }
         body.model->UpdateSkinning();
         body.model->SetOpacity(opacity);
         ApplyWorldTransform(*body.object, pose.world, pose.scale);
@@ -638,7 +848,7 @@ bool KrakenChasePreview::Prepare(ModelCommon& modelCommon, Object3dCommon& objec
 
 bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectCommon,
     Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition,
-    float sideBankTravel, const Vector3* carrierEmergence) {
+    float sideBankTravel, const Vector3* carrierEmergence, bool damageTrial) {
     auto& state = *impl_;
     const auto frame = rail.GetProjectileRailFrame();
     const float railSpeed = rail.GetBaseRailSpeed() * rail.GetExistingRailSpeedScale();
@@ -679,6 +889,9 @@ bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectC
         state.secondDeparture = kParallelSwimStart
             + kSecondDepartureInterval * std::ceil(nextDeparture / kSecondDepartureInterval);
     }
+    state.damageTrial = damageTrial;
+    state.reaction = {};
+    state.trialRetreatStartedAt = 0.0f;
     state.PrepareCloudCrossings();
     if ((state.fromCarrierCapture || state.cloudRoute.IsValid()) && !state.cloudWake) {
         state.cloudWake = std::make_unique<LockedWingSmokePass>(
@@ -688,6 +901,8 @@ bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectC
     state.time = 0.0f;
     state.active = true;
     state.hasBattlePose = false;
+    state.StopTrialWind();
+    if (damageTrial) state.PrepareTrialWind();
     state.ApplyPose();
     return true;
 }
@@ -698,7 +913,94 @@ void KrakenChasePreview::Update(float deltaTime) {
     const float previous = state.time;
     state.time = (std::min)(state.time + deltaTime, state.EndTime());
     state.UpdateCloudWake(state.time - previous);
+    if (!state.damageTrial && state.time < state.EndTime()) state.ApplyPose();
+}
+
+bool KrakenChasePreview::IsDamageTrialActive() const {
+    return impl_->active && impl_->damageTrial;
+}
+
+void KrakenChasePreview::UpdateDamageTrial(float deltaTime, PlayerBulletManager& shots, Camera& camera) {
+    if (!IsDamageTrialActive()) return;
+    auto& state = *impl_;
+    const bool exposed = state.TrialTargetExposed();
+    const float dt = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    const bool enteredPeak = state.reaction.Advance(dt, exposed);
+    if (state.reaction.CanAcceptDamage(exposed)) {
+        const auto pose = state.SampleBodyPose(state.time);
+        const auto center = TransformPoint(kHeadCenter, pose.world);
+        const float radius = KrakenBodyBattle::kBodyRadius * pose.scale / kModelScale;
+        int damage = 0;
+        // The existing swept hit test consumes each normal shot once.
+        while (state.reaction.CanAcceptDamage(exposed) &&
+            shots.CheckHitAndKillFirstSphere(center, radius, nullptr, &damage, nullptr, nullptr, nullptr,
+                nullptr, nullptr, PlayerBulletManager::PlayerProjectileType::NormalShot)) {
+            state.reaction.Hit(damage, exposed);
+        }
+    }
+    using Phase = KrakenChaseTrialReaction::RoarPhase;
+    const auto phase = state.reaction.GetPhase();
+    // 攻撃が間に合えば咆哮の放出後に離れる。撃たない試走でも奥へ進む。
+    if (state.UsesTrialChaseRoute() && state.trialRetreatStartedAt == 0.0f &&
+        state.time >= kTrialRetreatStart && phase != Phase::Windup && phase != Phase::Peak) {
+        state.trialRetreatStartedAt = state.time;
+    }
     if (state.time < state.EndTime()) state.ApplyPose();
+    if (enteredPeak && state.reaction.ConfirmRoar()) state.QueueTrialRoarWind();
+    if (!state.reaction.CanAcceptDamage(exposed) || phase == Phase::Idle) {
+        state.StopTrialWind();
+    } else {
+        state.UpdateTrialWind(dt, camera);
+    }
+}
+
+void KrakenChasePreview::DrawTrialRoarWind() const {
+    const auto& state = *impl_;
+    if (!IsDamageTrialActive() || !state.roarWindActive) return;
+    auto* dx = state.objectCommon->GetDxCommon();
+    const auto rtv = dx->GetRenderTextureRTV();
+    const auto dsv = dx->GetDepthStencilView();
+    dx->GetCommandList()->OMSetRenderTargets(1, &rtv, FALSE, &dsv);
+    state.roarWind->Draw();
+}
+
+void KrakenChasePreview::DrawTrialFocusLines(const Camera& camera, const GameViewport& viewport) const {
+#ifdef USE_IMGUI
+    if (!IsDamageTrialActive() || !ImGui::GetCurrentContext()) return;
+    const float progress = impl_->reaction.GetWindupProgress();
+    const auto& rect = viewport.GetGameViewportRect();
+    if (progress <= 0.0f || rect.width <= 1.0f || rect.height <= 1.0f) return;
+    const auto& m = camera.GetViewProjectionMatrix().m;
+    const auto& p = impl_->trialMouth;
+    const float clipW = p.x * m[0][3] + p.y * m[1][3] + p.z * m[2][3] + m[3][3];
+    if (clipW <= 0.001f) return;
+    const float clipX = p.x * m[0][0] + p.y * m[1][0] + p.z * m[2][0] + m[3][0];
+    const float clipY = p.x * m[0][1] + p.y * m[1][1] + p.z * m[2][1] + m[3][1];
+    const float mouthX = rect.left + rect.width * std::clamp(0.5f + 0.5f * clipX / clipW, 0.0f, 1.0f);
+    const float mouthY = rect.top + rect.height * std::clamp(0.5f - 0.5f * clipY / clipW, 0.0f, 1.0f);
+    const float alpha = 0.23f * Ease(0.15f, 0.65f, progress) * (1.0f - Ease(0.87f, 1.0f, progress));
+    auto* lines = ImGui::GetForegroundDrawList();
+    lines->PushClipRect({rect.left, rect.top}, {rect.left + rect.width, rect.top + rect.height}, true);
+    constexpr int kFocusLineCount = 5;
+    for (int i = 0; i < kFocusLineCount; ++i) {
+        const float angle = (static_cast<float>(i) + 0.47f) * kTau / kFocusLineCount;
+        const float x = std::cos(angle);
+        const float y = std::sin(angle);
+        const float edge = 0.495f / (std::max)(std::abs(x), std::abs(y));
+        const float startX = rect.left + rect.width * (0.5f + x * edge);
+        const float startY = rect.top + rect.height * (0.5f + y * edge);
+        const float start = 0.015f + 0.095f * progress;
+        const float end = start + 0.085f + 0.034f * static_cast<float>(i % 4);
+        // Leave the center clear for the sight and projectiles.
+        lines->AddLine({std::lerp(startX, mouthX, start), std::lerp(startY, mouthY, start)},
+            {std::lerp(startX, mouthX, end), std::lerp(startY, mouthY, end)},
+            ImGui::GetColorU32(ImVec4(0.75f, 0.92f, 1.0f, alpha)), i % 3 == 0 ? 1.55f : 0.9f);
+    }
+    lines->PopClipRect();
+#else
+    (void)camera;
+    (void)viewport;
+#endif
 }
 
 void KrakenChasePreview::SetBattlePose(const Matrix4x4& railFrame, const Vector3& center,
@@ -763,8 +1065,31 @@ void KrakenChasePreview::DrawImGui() {
     }
     ImGui::TextUnformatted("同じ姿勢で比較するには Pause で停止して F8");
     if (!state.active) return;
+    if (state.damageTrial) {
+        using Phase = KrakenChaseTrialReaction::RoarPhase;
+        const auto& reaction = state.reaction;
+        const bool exposed = state.TrialTargetExposed();
+        const char* status = reaction.GetHp() == 0 ? "HP 0"
+            : state.time >= state.EndTime() ? "試走終了" : exposed ? "受付中" : "受付外";
+        const char* roarPhase = reaction.GetPhase() == Phase::Windup ? "溜め"
+            : reaction.GetPhase() == Phase::Peak ? "放出"
+            : reaction.GetPhase() == Phase::Recovery ? "復帰" : "待機";
+        ImGui::Separator();
+        ImGui::Text("F7 通常弾試走  HP %d / %d  確定ダメージ %d  %s",
+            reaction.GetHp(), KrakenChaseTrialReaction::kMaxHp, reaction.GetTotalDamage(), status);
+        ImGui::Text("ひるみ %d / %d  %s  %d 回", reaction.GetStaggerDamage(),
+            KrakenChaseTrialReaction::kStaggerDamage, reaction.GetStaggerTime() > 0.0f ? "反応中"
+            : reaction.GetCooldown() > 0.0f ? "再発待ち" : "待機", reaction.GetStaggerCount());
+        ImGui::Text("咆哮 %d / %d  %s  %d / 1 回", reaction.GetRoarDamage(),
+            KrakenChaseTrialReaction::kRoarDamage, roarPhase, reaction.GetRoarCount());
+        ImGui::Separator();
+    }
 
-    if (state.cloudRouteUnavailable) ImGui::TextUnformatted("利用できる立体雲が見つからないため、①を再生中");
+    if (state.cloudRouteUnavailable) {
+        ImGui::TextUnformatted(state.UsesTrialChaseRoute()
+            ? "利用できる立体雲が見つからないため、B案を再生中"
+            : "利用できる立体雲が見つからないため、①を再生中");
+    }
     const float time = state.time;
     if (state.twoCyclesRequested && state.cloudRoute.IsValid() && !state.HasTwoCycles()) {
         ImGui::TextUnformatted("改良候補に必要な奥の雲が見つからない場合は、案Cを再生します");
@@ -785,11 +1110,18 @@ void KrakenChasePreview::DrawImGui() {
         const float sinceEntry = time - state.cloudRoute.entryTime;
         const char* phase = time >= state.EndTime() ? "検証終了・レール飛行中"
             : sinceEntry < 0.0f ? "奥の雲へ離脱" : sinceEntry < 1.0f ? "雲を通過"
-            : sinceEntry < 2.85f ? "再浮上" : "遠方を飛行";
+            : sinceEntry < kSingleCloudRiseDuration ? "再浮上" : "遠方を飛行";
         ImGui::Text("案C　%s  %.2f 秒", phase, time);
         return;
     }
-    const char* phase = time < 1.95f ? "浮上" : time < 4.4f ? "旋回・追撃"
+    if (state.UsesTrialChaseRoute()) {
+        const char* phase = time >= state.EndTime() ? "検証終了・レール飛行中"
+            : time < kInitialRiseDuration ? "遠方で浮上"
+            : state.trialRetreatStartedAt > 0.0f ? "奥へ離脱" : "回り込み・並走";
+        ImGui::Text("B案　%s  %.2f 秒", phase, time);
+        return;
+    }
+    const char* phase = time < kInitialRiseDuration ? "浮上" : time < 4.4f ? "旋回・追撃"
         : time < kParallelSwimStart ? "並走" : time < kRouteEnd ? "ひれで前進"
         : time < kExitEnd ? "離脱" : "検証終了・レール飛行中";
     ImGui::Text("%s  %.2f 秒", phase, time);
@@ -798,4 +1130,9 @@ void KrakenChasePreview::DrawImGui() {
 
 bool KrakenChasePreview::IsActive() const { return impl_->active; }
 bool KrakenChasePreview::IsFinished() const { return impl_->active && impl_->time >= impl_->EndTime(); }
-void KrakenChasePreview::Stop() { impl_->active = false; }
+void KrakenChasePreview::Stop() {
+    impl_->active = false;
+    impl_->damageTrial = false;
+    impl_->reaction = {};
+    impl_->StopTrialWind();
+}

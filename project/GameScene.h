@@ -124,7 +124,7 @@ private:
     void DrawKrakenTentacleWaveEncounterImGui();
     void ResetKrakenTentacleWaveEncounter();
     bool TryBeginKrakenChaseAfterMidboss();
-    bool StartKrakenChasePreview(const Vector3* carrierEmergence = nullptr);
+    bool StartKrakenChasePreview(const Vector3* carrierEmergence = nullptr, bool damageTrial = false);
     void UpdateCarrierCapturePresentation(float deltaTime);
     bool IsKrakenChasePreviewActive() const;
     void BeginKrakenBodyBattle();

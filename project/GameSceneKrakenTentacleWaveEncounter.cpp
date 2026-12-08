@@ -86,7 +86,7 @@ bool GameScene::TryBeginKrakenChaseAfterMidboss() {
         && StartKrakenChasePreview();
 }
 
-bool GameScene::StartKrakenChasePreview(const Vector3* carrierEmergence) {
+bool GameScene::StartKrakenChasePreview(const Vector3* carrierEmergence, bool damageTrial) {
     if (!camera_ || !player_ || !railShooterCameraRig_) return false;
     auto* modelCommon = ModelManager::GetInstance()->GetModelCommon();
     auto* objectCommon = MyGame::GetInstance()->GetObject3dCommon();
@@ -95,7 +95,7 @@ bool GameScene::StartKrakenChasePreview(const Vector3* carrierEmergence) {
     const auto* clouds = MyGame::GetInstance()->GetVolumetricCloudPass();
     const float sideBankTravel = clouds ? clouds->GetSideBankTravel() : 0.0f;
     if (!krakenChasePreview_->Start(*modelCommon, *objectCommon, *camera_, *railShooterCameraRig_,
-        player_->GetWorldPosition(), sideBankTravel, carrierEmergence)) return false;
+        player_->GetWorldPosition(), sideBankTravel, carrierEmergence, damageTrial)) return false;
 
     krakenChaseAfterMidboss_ = false;
     krakenChaseFromCarrier_ = carrierEmergence != nullptr;

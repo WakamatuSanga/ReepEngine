@@ -12,6 +12,8 @@ class StageCombatState;
 
 class KrakenBodyBattle {
 public:
+    static constexpr float kBodyRadius = 3.2f;
+
     void Start();
     void Update(float deltaTime, KrakenChasePreview& body, const RailShooterCameraRig& rail,
         const Player& player, PlayerBulletManager& shots, EnemyBulletManager& enemyShots,
