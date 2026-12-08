@@ -1,4 +1,5 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
+#include "Engine/math/Matrix4x4.h"
 #include "VolumetricCloudPass.h"
 #include "Engine/Core/GpuTimestampProfiler.h"
 #include "Engine/Core/RuntimeModeController.h"
@@ -145,7 +146,7 @@ VolumetricCloudPass::ProjectedBounds VolumetricCloudPass::BuildProjectedBounds(c
 
     std::array<Vector4, 8> clipCorners{};
     for (size_t i = 0; i < corners.size(); ++i) {
-        clipCorners[i] = TransformPoint(corners[i], viewProjection);
+        clipCorners[i] = MatrixMath::TransformPoint(corners[i], viewProjection);
 
         // TODO: If we later add edge clipping against the frustum, this fallback can become tighter.
         // For now, any vertex behind the near plane uses full-screen scissor to avoid underestimating the rect.
@@ -502,16 +503,6 @@ Vector3 VolumetricCloudPass::Normalize(const Vector3& value)
         value.x * inverseLength,
         value.y * inverseLength,
         value.z * inverseLength
-    };
-}
-
-Vector4 VolumetricCloudPass::TransformPoint(const Vector3& value, const Matrix4x4& matrix)
-{
-    return {
-        value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
-        value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
-        value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2],
-        value.x * matrix.m[0][3] + value.y * matrix.m[1][3] + value.z * matrix.m[2][3] + matrix.m[3][3]
     };
 }
 

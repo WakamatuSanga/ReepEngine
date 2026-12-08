@@ -8,6 +8,10 @@
 enum class KrakenTentacleCollisionProjectileType : std::uint8_t;
 struct KrakenTentacleMidbossDiagnostics;
 
+void ResetKrakenQueryCounts(KrakenTentacleMidbossDiagnostics& diagnostics);
+void ResetKrakenQueryFrameSamples(KrakenTentacleMidbossDiagnostics& diagnostics);
+void ResetKrakenCollisionRoles(KrakenTentacleMidbossDiagnostics& diagnostics);
+
 KrakenTentacleCollisionProjectileType ToKrakenProjectileType(
     PlayerBulletManager::PlayerProjectileType type);
 

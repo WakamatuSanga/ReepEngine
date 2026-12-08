@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
+#include "Engine/math/Matrix4x4.h"
 #include "Engine/Animation/Skeleton.h"
 #include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Game/Player/Player.h"
@@ -45,17 +46,6 @@ namespace {
     bool IsFinite(const Vector3& value) {
         return std::isfinite(value.x) && std::isfinite(value.y) &&
             std::isfinite(value.z);
-    }
-
-    Vector3 TransformPosition(const Vector3& value, const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] + value.y * matrix.m[1][0] +
-                value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] + value.y * matrix.m[1][1] +
-                value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] + value.y * matrix.m[1][2] +
-                value.z * matrix.m[2][2] + matrix.m[3][2],
-        };
     }
 
     bool MatricesMatch(const Matrix4x4& a, const Matrix4x4& b) {
@@ -369,7 +359,7 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
                         attack->recommendedLocalRadius, colliderRadiusScale,
                         colliderGlobalRadiusScale);
                 const int tipIndex = chain.joints.back();
-                sample.tipWorldPosition = TransformPosition(
+                sample.tipWorldPosition = MatrixMath::TransformPosition(
                     predicted.GetJoints()[static_cast<std::size_t>(tipIndex)].worldTranslate,
                     worldMatrix);
                 sample.finalMovableBoneWorldPosition = sample.tipWorldPosition;
@@ -392,7 +382,7 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
         KrakenTentacleReachChainDiagnostics& chainDiagnostic =
             attackReachDiagnostics.chains[chainIndex];
         const int rootIndex = chains[chainIndex].joints.front();
-        chainDiagnostic.rootWorldPosition = TransformPosition(
+        chainDiagnostic.rootWorldPosition = MatrixMath::TransformPosition(
             skeleton->GetJoints()[static_cast<std::size_t>(rootIndex)].worldTranslate,
             worldMatrix);
         const auto tip = std::find_if(

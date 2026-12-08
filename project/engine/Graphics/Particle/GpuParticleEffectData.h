@@ -39,10 +39,7 @@ inline ParticleType MakeDefaultParticleEffectType(size_t index) {
 	return type;
 }
 
-inline void NormalizeParticleEffectType(ParticleType& type) {
-	if (type.textureIndex < 0) {
-		type.textureIndex = 0;
-	}
+inline void ClampParticleMotion(ParticleType& type) {
 	type.startScale = (std::max)(type.startScale, 0.001f);
 	type.endScale = (std::max)(type.endScale, 0.001f);
 	type.lifeTimeMin = (std::max)(type.lifeTimeMin, 0.01f);
@@ -57,17 +54,32 @@ inline void NormalizeParticleEffectType(ParticleType& type) {
 	type.collisionDamping = std::clamp(type.collisionDamping, 0.0f, 2.0f);
 	type.influenceResponseScale = std::clamp(type.influenceResponseScale, 0.0f, 10.0f);
 	type.railFlowScale = std::clamp(type.railFlowScale, 0.0f, 10.0f);
-	type.streakLength = std::clamp(type.streakLength, 0.0f, 10.0f);
-	type.streakWidth = std::clamp(type.streakWidth, 0.001f, 1.0f);
+}
+
+inline void ClampParticleChargeGather(ParticleType& type) {
 	type.chargeGatherStrength = (std::max)(type.chargeGatherStrength, 0.0f);
 	type.chargeGatherKillRadius = (std::max)(type.chargeGatherKillRadius, 0.001f);
 	type.chargeGatherSwirlStrength = (std::max)(type.chargeGatherSwirlStrength, 0.0f);
 	type.chargeGatherResponseScale = std::clamp(type.chargeGatherResponseScale, 0.0f, 10.0f);
 	type.chargeGatherTargetMode = std::clamp(type.chargeGatherTargetMode, 0u, 3u);
-	type.atlasRows = std::clamp(type.atlasRows, 1u, 64u);
-	type.atlasColumns = std::clamp(type.atlasColumns, 1u, 64u);
+}
+
+inline void ClampParticleAtlasFrames(ParticleType& type) {
 	type.frameCount = std::clamp(type.frameCount, 1u, type.atlasRows * type.atlasColumns);
 	type.frameSpeed = (std::max)(type.frameSpeed, 0.0f);
+}
+
+inline void NormalizeParticleEffectType(ParticleType& type) {
+	if (type.textureIndex < 0) {
+		type.textureIndex = 0;
+	}
+	ClampParticleMotion(type);
+	type.streakLength = std::clamp(type.streakLength, 0.0f, 10.0f);
+	type.streakWidth = std::clamp(type.streakWidth, 0.001f, 1.0f);
+	ClampParticleChargeGather(type);
+	type.atlasRows = std::clamp(type.atlasRows, 1u, 64u);
+	type.atlasColumns = std::clamp(type.atlasColumns, 1u, 64u);
+	ClampParticleAtlasFrames(type);
 }
 
 inline void NormalizeParticleEffectEmitter(Emitter& emitter) {

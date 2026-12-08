@@ -1,4 +1,5 @@
 ﻿#include "EnemyBullet.h"
+#include "Engine/Utility/ResourcePath.h"
 #include "Engine/Game/Collision/ProjectileHitBox.h"
 #include "Engine/Graphics/Model/Model.h"
 #include "Engine/Graphics/Model/ModelManager.h"
@@ -7,7 +8,6 @@
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Utility/Logger.h"
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <filesystem>
 
@@ -23,27 +23,6 @@ namespace {
         return path.lexically_normal().generic_string();
     }
 
-    std::string ResolveResourcePath(const std::string& path) {
-        const std::array<std::filesystem::path, 6> basePaths = {
-            std::filesystem::path{},
-            std::filesystem::path{ "project" },
-            std::filesystem::path{ ".." } / "project",
-            std::filesystem::path{ ".." } / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / ".." / "project",
-        };
-
-        for (const std::filesystem::path& basePath : basePaths) {
-            const std::filesystem::path candidate = basePath.empty()
-                ? std::filesystem::path(path)
-                : basePath / path;
-            if (std::filesystem::exists(candidate)) {
-                return ToGenericString(candidate);
-            }
-        }
-        return {};
-    }
-
     Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
@@ -56,7 +35,7 @@ namespace {
         if (model) {
             texturePath = ToGenericString(std::filesystem::path(resolvedPath).parent_path() / "EnemyBullet.png");
             if (!std::filesystem::exists(std::filesystem::path(texturePath))) {
-                texturePath = ResolveResourcePath("resources/obj/axis/uvChecker.png");
+                texturePath = ResourcePath::ResolveModelPath("resources/obj/axis/uvChecker.png");
             }
             if (!texturePath.empty()) {
                 auto* textures = TextureManager::GetInstance();
@@ -98,7 +77,7 @@ EnemyBullet::~EnemyBullet() = default;
 
 bool EnemyBullet::PrepareSharedVisualResources(const std::string& modelPath) {
     std::string texturePath;
-    Model* model = LoadSharedFileModel(ResolveResourcePath(modelPath), texturePath);
+    Model* model = LoadSharedFileModel(ResourcePath::ResolveModelPath(modelPath), texturePath);
     return model && model->GetVertexCount() > 0 && !texturePath.empty();
 }
 
@@ -396,7 +375,7 @@ void EnemyBullet::Kill(const std::string& reason) {
 
 void EnemyBullet::LoadModel() {
     useFallbackModel_ = false;
-    resolvedModelPath_ = ResolveResourcePath(modelPath_);
+    resolvedModelPath_ = ResourcePath::ResolveModelPath(modelPath_);
     texturePath_.clear();
     model_ = nullptr;
 

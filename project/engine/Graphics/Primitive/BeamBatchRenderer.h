@@ -26,6 +26,8 @@ public:
 
     bool Initialize(DirectXCommon* dxCommon, bool preserveDestinationAlpha = false, bool normalProjectileBlend = false, size_t initialVertexCapacity = 0);
     bool IsInitialized() const { return initialized_; }
+    static void AppendRingVertices(std::vector<Vertex>& vertices, const Vector3& center,
+        const Vector3& normal, const Vector3& preferredUp, float radius, float thickness, int segments);
     static bool TryProjectWarningEdge(const Matrix4x4& viewProjection, const Vector3& world,
         float& ndcY, float& ndcDepth);
     void DrawSweepWarningBand(const Camera& camera, const Vector2& topYAndDepth,

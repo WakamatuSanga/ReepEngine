@@ -1,4 +1,5 @@
 #include "GltfNodeTransformParser.h"
+#include "Engine/math/Matrix4x4.h"
 
 #include "GltfNodeMatrixDiagnostics.h"
 #include "Engine/Animation/AnimationClip.h"
@@ -70,27 +71,7 @@ namespace {
             quaternion = {};
         }
 
-        Matrix4x4 result = MatrixMath::MakeIdentity4x4();
-        const float xx = quaternion.x * quaternion.x;
-        const float yy = quaternion.y * quaternion.y;
-        const float zz = quaternion.z * quaternion.z;
-        const float xy = quaternion.x * quaternion.y;
-        const float xz = quaternion.x * quaternion.z;
-        const float yz = quaternion.y * quaternion.z;
-        const float wx = quaternion.w * quaternion.x;
-        const float wy = quaternion.w * quaternion.y;
-        const float wz = quaternion.w * quaternion.z;
-
-        result.m[0][0] = 1.0f - (2.0f * (yy + zz));
-        result.m[0][1] = 2.0f * (xy + wz);
-        result.m[0][2] = 2.0f * (xz - wy);
-        result.m[1][0] = 2.0f * (xy - wz);
-        result.m[1][1] = 1.0f - (2.0f * (xx + zz));
-        result.m[1][2] = 2.0f * (yz + wx);
-        result.m[2][0] = 2.0f * (xz + wy);
-        result.m[2][1] = 2.0f * (yz - wx);
-        result.m[2][2] = 1.0f - (2.0f * (xx + yy));
-        return result;
+        return MatrixMath::MakeRotationFromUnitQuaternion(quaternion);
     }
 
     Matrix4x4 MakeLocalMatrix(

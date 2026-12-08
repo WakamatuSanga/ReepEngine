@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleColliderEvaluator.h"
+#include "Engine/math/Matrix4x4.h"
 
 #include "Engine/Animation/Skeleton.h"
 
@@ -34,22 +35,6 @@ namespace {
         return jointIndex >= 0 &&
             static_cast<std::size_t>(jointIndex) < skeleton.GetJoints().size() &&
             jointIndex != skeletonRootJointIndex;
-    }
-
-    Vector3 TransformPosition(
-        const Vector3& value,
-        const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] +
-                value.y * matrix.m[1][0] +
-                value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] +
-                value.y * matrix.m[1][1] +
-                value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] +
-                value.y * matrix.m[1][2] +
-                value.z * matrix.m[2][2] + matrix.m[3][2],
-        };
     }
 
     Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
@@ -240,11 +225,11 @@ EvaluateKrakenTentacleCapsuleCollider(
     result.endJointValid = IsJointIndexValid(
         endJointIndex, skeleton, skeletonRootJointIndex);
     if (result.startJointValid && result.endJointValid) {
-        result.worldStart = TransformPosition(
+        result.worldStart = MatrixMath::TransformPosition(
             skeleton.GetJoints()[static_cast<std::size_t>(
                 startJointIndex)].worldTranslate,
             worldMatrix);
-        result.worldEnd = TransformPosition(
+        result.worldEnd = MatrixMath::TransformPosition(
             skeleton.GetJoints()[static_cast<std::size_t>(
                 endJointIndex)].worldTranslate,
             worldMatrix);
@@ -307,10 +292,10 @@ EvaluateKrakenTentacleTipSphereCollider(
         TryGetKrakenTentacleWeakPointSkeletonPosition(
             skeleton, chainJoints, skeletonPosition);
     if (result.jointValid && hasBindTipPosition) {
-        result.worldPosition = TransformPosition(
+        result.worldPosition = MatrixMath::TransformPosition(
             skeletonPosition,
             worldMatrix);
-        result.bindWorldPosition = TransformPosition(
+        result.bindWorldPosition = MatrixMath::TransformPosition(
             bindTipSkeletonPosition,
             worldMatrix);
         result.distanceFromBind = Distance(

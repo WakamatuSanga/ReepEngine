@@ -154,21 +154,7 @@ bool GpuParticleCompute::CreateConstantBuffers(const GpuParticle::State& state) 
 
 	updateInfoResource_ = dxCommon_->CreateBufferResource(GpuParticle::AlignConstantBufferSize(sizeof(GpuParticle::UpdateInfo)));
 	updateInfoResource_->Map(0, nullptr, reinterpret_cast<void**>(&updateInfoData_));
-	updateInfoData_->particleCount = GpuParticle::kParticleCount;
-	updateInfoData_->deltaTime = state.deltaTime;
-	updateInfoData_->freeListEnabled = state.useFreeListEmit ? 1u : 0u;
-	updateInfoData_->deadListEnabled = (state.useFreeListEmit && state.useDeadList) ? 1u : 0u;
-	updateInfoData_->influenceCentersAndRadius = state.influenceCentersAndRadius;
-	updateInfoData_->influenceParams = state.influenceParams;
-	updateInfoData_->influenceFieldCount = std::clamp(state.influenceFieldCount, 0u, GpuParticle::kMaxInfluenceFields);
-	updateInfoData_->enableParticleInfluence = state.enableParticleInfluence ? 1u : 0u;
-	updateInfoData_->particleInfluenceResponseScale = std::clamp(state.particleInfluenceResponseScale, 0.0f, 10.0f);
-	updateInfoData_->railFlowAsAcceleration = state.railFlowAsAcceleration ? 1u : 0u;
-	updateInfoData_->railFlowDirectionSpeed = { state.railFlowDirection.x, state.railFlowDirection.y, state.railFlowDirection.z, (std::max)(state.railFlowSpeed, 0.0f) };
-	updateInfoData_->railFlowSettings = { state.enableRailParticleFlow ? 1.0f : 0.0f, std::clamp(state.railFlowScale, 0.0f, 10.0f), (std::max)(state.railSpawnAheadDistance, 0.0f), (std::max)(state.railDespawnBehindDistance, 0.0f) };
-	updateInfoData_->railFlowCameraPosition = { state.railFlowCameraPosition.x, state.railFlowCameraPosition.y, state.railFlowCameraPosition.z, 1.0f };
-	updateInfoData_->chargeGatherTargetAndRate = { state.chargeGatherTargetPosition.x, state.chargeGatherTargetPosition.y, state.chargeGatherTargetPosition.z, std::clamp(state.chargeGatherRate, 0.0f, 1.0f) };
-	updateInfoData_->chargeGatherSettings = { state.enableChargeGather ? 1.0f : 0.0f, std::clamp(state.chargeGatherStrengthScale, 0.0f, 10.0f), std::clamp(state.chargeGatherSwirlScale, 0.0f, 10.0f), std::clamp(state.chargeGatherBrightnessScale, 0.0f, 10.0f) };
+	WriteUpdateConstants(state);
 
 
 	recycleInfoResource_ = dxCommon_->CreateBufferResource(GpuParticle::AlignConstantBufferSize(sizeof(GpuParticle::RecycleInfo)));
@@ -410,11 +396,7 @@ void GpuParticleCompute::DispatchEmitIfNeeded(
 	state.needsEmitDispatch = hasPendingEmit;
 }
 
-void GpuParticleCompute::DispatchUpdate(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, GpuParticle::State& state) {
-	if (!state.isUpdateEnabled || state.needsInitializeDispatch) {
-		return;
-	}
-
+void GpuParticleCompute::WriteUpdateConstants(const GpuParticle::State& state) {
 	updateInfoData_->particleCount = GpuParticle::kParticleCount;
 	updateInfoData_->deltaTime = state.deltaTime;
 	updateInfoData_->freeListEnabled = state.useFreeListEmit ? 1u : 0u;
@@ -430,6 +412,14 @@ void GpuParticleCompute::DispatchUpdate(ID3D12GraphicsCommandList* commandList, 
 	updateInfoData_->railFlowCameraPosition = { state.railFlowCameraPosition.x, state.railFlowCameraPosition.y, state.railFlowCameraPosition.z, 1.0f };
 	updateInfoData_->chargeGatherTargetAndRate = { state.chargeGatherTargetPosition.x, state.chargeGatherTargetPosition.y, state.chargeGatherTargetPosition.z, std::clamp(state.chargeGatherRate, 0.0f, 1.0f) };
 	updateInfoData_->chargeGatherSettings = { state.enableChargeGather ? 1.0f : 0.0f, std::clamp(state.chargeGatherStrengthScale, 0.0f, 10.0f), std::clamp(state.chargeGatherSwirlScale, 0.0f, 10.0f), std::clamp(state.chargeGatherBrightnessScale, 0.0f, 10.0f) };
+}
+
+void GpuParticleCompute::DispatchUpdate(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, GpuParticle::State& state) {
+	if (!state.isUpdateEnabled || state.needsInitializeDispatch) {
+		return;
+	}
+
+	WriteUpdateConstants(state);
 	resources.TransitionParticleResource(commandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 	commandList->SetComputeRootSignature(updateRootSignature_.Get());
 	commandList->SetPipelineState(updatePipelineState_.Get());

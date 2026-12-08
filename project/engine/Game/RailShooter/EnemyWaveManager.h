@@ -1,5 +1,4 @@
 ﻿#pragma once
-#include "Engine/Game/RailShooter/EnemyWaveData.h"
 #include "Engine/math/Matrix4x4.h"
 #include <array>
 #include <cstddef>
@@ -19,6 +18,8 @@ class EnemyManager;
 class Player;
 class RailShooterCameraRig;
 class WarningUIController;
+struct EnemyWaveDefinition;
+struct EnemyWaveSpawnEntry;
 struct FiredEventAction;
 struct LevelSceneData;
 
@@ -54,7 +55,7 @@ public:
     bool PlayWave(const std::string& waveId, std::string& resultMessage);
     void StopAllWaves();
 
-    size_t GetLoadedWaveCount() const { return waves_.size(); }
+    size_t GetLoadedWaveCount() const;
     size_t GetActiveWaveCount() const { return activeWaves_.size(); }
 
     static constexpr size_t kInvalidWaveIndex =
@@ -209,6 +210,8 @@ private:
     void UpdateLaserTelegraph(WaveEnemyRuntime& runtime, float deltaTime);
     Vector3 ComputeLaserDirection(const Enemy& enemy) const;
     Vector3 ComputeLaserTargetPosition(const Enemy& enemy) const;
+    static std::string TrimWaveText(const std::string& value);
+    static std::string NormalizePattern(const std::string& pattern);
     bool IsHomingApproachMovePattern(const std::string& movePattern) const;
     bool IsStraightApproachMovePattern(const std::string& movePattern) const;
     bool IsScreenAnchorMovePattern(const std::string& movePattern) const;

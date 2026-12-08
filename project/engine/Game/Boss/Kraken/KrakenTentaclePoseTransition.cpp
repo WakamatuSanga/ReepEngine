@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
+#include "Engine/math/Matrix4x4.h"
 #include "Engine/Animation/AnimationClip.h"
 #include "Engine/Animation/Skeleton.h"
 
@@ -25,12 +26,6 @@ Vector3 BlendRotation(const Vector3& from, const Vector3& to, float t) {
     return ConvertQuaternionToEulerXYZ(CalculateValue(
         std::vector<KeyframeQuaternion>{ {0.0f, EulerRotation(from)},
             {1.0f, EulerRotation(to)} }, t));
-}
-
-Vector3 TransformPosition(const Vector3& p, const Matrix4x4& m) {
-    return { p.x * m.m[0][0] + p.y * m.m[1][0] + p.z * m.m[2][0] + m.m[3][0],
-        p.x * m.m[0][1] + p.y * m.m[1][1] + p.z * m.m[2][1] + m.m[3][1],
-        p.x * m.m[0][2] + p.y * m.m[1][2] + p.z * m.m[2][2] + m.m[3][2] };
 }
 
 Vector3 TransformDirection(const Vector3& v, const Matrix4x4& m) {
@@ -161,7 +156,7 @@ bool KrakenTentacleMidbossController::Impl::ApplySweepPose() {
         parentWorld = MatrixMath::Multipty(
             MatrixMath::MakeAffine(joint.localScale, joint.localRotate, joint.localTranslate), parentWorld);
     }
-    const Vector3 tip = TransformPosition(skeleton->GetJoints()[chain.back()].localTranslate, parentWorld);
+    const Vector3 tip = MatrixMath::TransformPosition(skeleton->GetJoints()[chain.back()].localTranslate, parentWorld);
     moveRoot(Subtract(target, tip));
     return true;
 }
@@ -240,8 +235,8 @@ bool KrakenTentacleMidbossController::Impl::ApplyWholeSlamPoseToSkeleton(
     const int hinge = chains[chainIndex].joints[(std::min)(
         static_cast<std::size_t>(attackSettings.fixedLeadingBoneCount),
         chains[chainIndex].joints.size() - 1)];
-    evaluated.pivotWorldPosition = TransformPosition(targetSkeleton.GetJoints()[hinge].worldTranslate, worldMatrix);
-    evaluated.tipWorldPosition = TransformPosition(
+    evaluated.pivotWorldPosition = MatrixMath::TransformPosition(targetSkeleton.GetJoints()[hinge].worldTranslate, worldMatrix);
+    evaluated.tipWorldPosition = MatrixMath::TransformPosition(
         targetSkeleton.GetJoints()[chains[chainIndex].joints.back()].worldTranslate, worldMatrix);
     Vector3 direction = { evaluated.tipWorldPosition.x - evaluated.pivotWorldPosition.x,
         evaluated.tipWorldPosition.y - evaluated.pivotWorldPosition.y,

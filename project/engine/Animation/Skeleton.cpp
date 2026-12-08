@@ -1,4 +1,5 @@
 #include "Skeleton.h"
+#include "Engine/math/Matrix4x4.h"
 #include "AnimationClip.h"
 #include <cmath>
 #include <utility>
@@ -44,28 +45,7 @@ namespace {
 
     Matrix4x4 MakeQuaternionRotationMatrix(const Quaternion& quaternion) {
         Quaternion q = NormalizeQuaternion(quaternion);
-        Matrix4x4 result = MatrixMath::MakeIdentity4x4();
-
-        float xx = q.x * q.x;
-        float yy = q.y * q.y;
-        float zz = q.z * q.z;
-        float xy = q.x * q.y;
-        float xz = q.x * q.z;
-        float yz = q.y * q.z;
-        float wx = q.w * q.x;
-        float wy = q.w * q.y;
-        float wz = q.w * q.z;
-
-        result.m[0][0] = 1.0f - (2.0f * (yy + zz));
-        result.m[0][1] = 2.0f * (xy + wz);
-        result.m[0][2] = 2.0f * (xz - wy);
-        result.m[1][0] = 2.0f * (xy - wz);
-        result.m[1][1] = 1.0f - (2.0f * (xx + zz));
-        result.m[1][2] = 2.0f * (yz + wx);
-        result.m[2][0] = 2.0f * (xz + wy);
-        result.m[2][1] = 2.0f * (yz - wx);
-        result.m[2][2] = 1.0f - (2.0f * (xx + yy));
-        return result;
+        return MatrixMath::MakeRotationFromUnitQuaternion(q);
     }
 
     Matrix4x4 MakeAffineMatrix(const QuaternionTransform& transform) {

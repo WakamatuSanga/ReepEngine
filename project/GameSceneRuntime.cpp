@@ -192,17 +192,8 @@ void GameScene::UpdateSceneRuntime() {
                 editorCameraController_ && editorCameraController_->IsRightMouseFlyActive(),
                 isGizmoInteracting || isDeathSequenceActive)
             : ((isGameMode || gameViewHovered || gameViewFocused) && !isGizmoInteracting && !isDeathSequenceActive);
-    if (player_) {
-        player_->SetGameViewInputActive(canUseGameInput);
-        player_->SetActionDebugVisualsEnabled(shouldShowPlayerActionDebugVisuals);
-    }
-    if (playerBulletManager_) {
-        playerBulletManager_->SetGameViewInputActive(canUseGameInput);
-    }
-    if (boostController_) {
-        boostController_->SetGameViewInputActive(canUseGameInput);
-    }
 #else
+    constexpr bool shouldShowPlayerActionDebugVisuals = false;
     if (gameViewport_) {
         gameViewport_->BeginFrame(true);
         const GameViewport::Rect& viewportRect = gameViewport_->GetGameViewportRect();
@@ -229,9 +220,10 @@ void GameScene::UpdateSceneRuntime() {
                 editorCameraController_ && editorCameraController_->IsRightMouseFlyActive(),
                 isDeathSequenceActive)
             : (!(editorCameraController_ && editorCameraController_->IsRightMouseFlyActive()) && !isDeathSequenceActive);
+#endif
     if (player_) {
         player_->SetGameViewInputActive(canUseGameInput);
-        player_->SetActionDebugVisualsEnabled(false);
+        player_->SetActionDebugVisualsEnabled(shouldShowPlayerActionDebugVisuals);
     }
     if (playerBulletManager_) {
         playerBulletManager_->SetGameViewInputActive(canUseGameInput);
@@ -239,7 +231,6 @@ void GameScene::UpdateSceneRuntime() {
     if (boostController_) {
         boostController_->SetGameViewInputActive(canUseGameInput);
     }
-#endif
     if (runtimeModeController_) {
         runtimeModeController_->EndCameraModeSwitchDiagnostics(camera_.get(), cameraProjectionUpdated);
     }

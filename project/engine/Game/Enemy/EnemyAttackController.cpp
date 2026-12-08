@@ -1,4 +1,5 @@
 ﻿#include "Engine/Core/DebugUiWorkspace.h"
+#include "Engine/math/Matrix4x4.h"
 #include "EnemyAttackController.h"
 #include "Enemy.h"
 #include "EnemyBulletManager.h"
@@ -37,15 +38,6 @@ namespace {
             return fallback;
         }
         return { value.x / length, value.y / length, value.z / length };
-    }
-
-    Vector4 TransformPoint(const Vector3& value, const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2],
-            value.x * matrix.m[0][3] + value.y * matrix.m[1][3] + value.z * matrix.m[2][3] + matrix.m[3][3],
-        };
     }
 
     std::string ToLowerCopy(std::string value) {
@@ -250,7 +242,7 @@ bool EnemyAttackController::IsEnemyAllowedToAttack(const Enemy& enemy, std::stri
         return true;
     }
 
-    const Vector4 clip = TransformPoint(enemy.GetPosition(), camera_->GetViewProjectionMatrix());
+    const Vector4 clip = MatrixMath::TransformPoint(enemy.GetPosition(), camera_->GetViewProjectionMatrix());
     if (clip.w <= 0.0001f || !std::isfinite(clip.w)) {
         reason = "behind camera";
         return false;

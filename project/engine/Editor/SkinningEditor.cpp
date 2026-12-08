@@ -1,4 +1,5 @@
 ﻿#include "Engine/Core/DebugUiWorkspace.h"
+#include "Engine/math/Matrix4x4.h"
 #include "SkinningEditor.h"
 #include "Engine/Animation/AnimationClip.h"
 #include "Engine/Animation/Skeleton.h"
@@ -74,20 +75,6 @@ namespace {
         return -1;
     }
 
-    Vector4 TransformPoint(const Vector3& value, const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2],
-            value.x * matrix.m[0][3] + value.y * matrix.m[1][3] + value.z * matrix.m[2][3] + matrix.m[3][3]
-        };
-    }
-
-    Vector3 TransformPosition(const Vector3& value, const Matrix4x4& matrix) {
-        Vector4 transformed = TransformPoint(value, matrix);
-        return { transformed.x, transformed.y, transformed.z };
-    }
-
     Vector3 ExtractMatrixScale(const Matrix4x4& matrix) {
         return {
             std::sqrt(
@@ -125,7 +112,7 @@ namespace {
             return false;
         }
 
-        Vector4 clipPosition = TransformPoint(worldPosition, camera->GetViewProjectionMatrix());
+        Vector4 clipPosition = MatrixMath::TransformPoint(worldPosition, camera->GetViewProjectionMatrix());
         if (clipPosition.w <= 0.0001f) {
             return false;
         }
@@ -396,7 +383,7 @@ void SkinningEditor::DrawImGui() {
                     currentRoot.worldMatrix,
                     GetActivePreviewWorldMatrix());
                 const Vector3 displayedRootScale = ExtractMatrixScale(displayedRootMatrix);
-                const Vector3 displayedRootPosition = TransformPosition(
+                const Vector3 displayedRootPosition = MatrixMath::TransformPosition(
                     currentRoot.worldTranslate,
                     GetActivePreviewWorldMatrix());
                 ImGui::Text(
@@ -534,7 +521,7 @@ void SkinningEditor::DrawImGui() {
             : "ローカル固定 (Rotate / Scale fixed)");
         ImGui::Text("親Index (Parent Index): %d", joint.parentIndex);
         ImGui::Text("子ボーン数 (Children): %d", static_cast<int>(joint.children.size()));
-        const Vector3 displayWorldPosition = TransformPosition(joint.worldTranslate, GetActivePreviewWorldMatrix());
+        const Vector3 displayWorldPosition = MatrixMath::TransformPosition(joint.worldTranslate, GetActivePreviewWorldMatrix());
         ImGui::Text("ワールド位置 (World Pos): %.2f, %.2f, %.2f", joint.worldTranslate.x, joint.worldTranslate.y, joint.worldTranslate.z);
         ImGui::Text("表示位置 (Display Pos): %.2f, %.2f, %.2f", displayWorldPosition.x, displayWorldPosition.y, displayWorldPosition.z);
         ImGui::Separator();
@@ -1679,7 +1666,7 @@ void SkinningEditor::DrawDebugOverlay(const Camera* camera) const {
 
     for (int jointIndex = 0; jointIndex < static_cast<int>(targetSkeleton_->GetJoints().size()); ++jointIndex) {
         const Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(jointIndex)];
-        const Vector3 jointDisplayPosition = TransformPosition(joint.worldTranslate, previewWorldMatrix);
+        const Vector3 jointDisplayPosition = MatrixMath::TransformPosition(joint.worldTranslate, previewWorldMatrix);
         ImVec2 jointScreen{};
         if (!ProjectToScreen(jointDisplayPosition, camera, viewTopLeft, viewSize, jointScreen)) {
             continue;
@@ -1694,7 +1681,7 @@ void SkinningEditor::DrawDebugOverlay(const Camera* camera) const {
 
         if (showSkeletonDebugLines_ && joint.parentIndex >= 0 && joint.parentIndex < static_cast<int>(targetSkeleton_->GetJoints().size())) {
             const Joint& parentJoint = targetSkeleton_->GetJoints()[static_cast<size_t>(joint.parentIndex)];
-            const Vector3 parentDisplayPosition = TransformPosition(parentJoint.worldTranslate, previewWorldMatrix);
+            const Vector3 parentDisplayPosition = MatrixMath::TransformPosition(parentJoint.worldTranslate, previewWorldMatrix);
             ImVec2 parentScreen{};
             if (ProjectToScreen(parentDisplayPosition, camera, viewTopLeft, viewSize, parentScreen)) {
                 const bool isSelectedLink = isSelected || (joint.parentIndex == selectedJointIndex_);

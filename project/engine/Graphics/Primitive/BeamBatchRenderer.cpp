@@ -26,6 +26,49 @@ namespace {
     }
 }
 
+void BeamBatchRenderer::AppendRingVertices(std::vector<Vertex>& vertices, const Vector3& center,
+    const Vector3& normal, const Vector3& preferredUp, float radius, float thickness, int segments) {
+    constexpr float kMinVectorLength = 0.00001f;
+    const auto add = [](const Vector3& a, const Vector3& b) -> Vector3 { return {a.x + b.x, a.y + b.y, a.z + b.z}; };
+    const auto scale = [](const Vector3& v, float factor) -> Vector3 { return {v.x * factor, v.y * factor, v.z * factor}; };
+    const auto length = [](const Vector3& v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); };
+    const auto normalize = [&](const Vector3& v, const Vector3& fallback) -> Vector3 {
+        const float magnitude = length(v);
+        if (magnitude <= kMinVectorLength || !std::isfinite(magnitude)) return fallback;
+        return {v.x / magnitude, v.y / magnitude, v.z / magnitude};
+    };
+
+    const Vector3 safeNormal = normalize(normal, { 0.0f, 0.0f, 1.0f });
+    Vector3 right = normalize(MatrixMath::Cross(preferredUp, safeNormal), { 1.0f, 0.0f, 0.0f });
+    Vector3 up = normalize(MatrixMath::Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
+    if (length(right) <= kMinVectorLength || length(up) <= kMinVectorLength) {
+        right = normalize(MatrixMath::Cross({ 0.0f, 1.0f, 0.0f }, safeNormal), { 1.0f, 0.0f, 0.0f });
+        up = normalize(MatrixMath::Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
+    }
+
+    const float halfThickness = (std::max)(thickness * 0.5f, 0.001f);
+    const float innerRadius = (std::max)(radius - halfThickness, 0.001f);
+    const float outerRadius = (std::max)(radius + halfThickness, innerRadius + 0.001f);
+    for (int segment = 0; segment < segments; ++segment) {
+        const float u0 = static_cast<float>(segment) / static_cast<float>(segments);
+        const float u1 = static_cast<float>(segment + 1) / static_cast<float>(segments);
+        const float angle0 = u0 * std::numbers::pi_v<float> * 2.0f;
+        const float angle1 = u1 * std::numbers::pi_v<float> * 2.0f;
+        const Vector3 dir0 = add(scale(right, std::cos(angle0)), scale(up, std::sin(angle0)));
+        const Vector3 dir1 = add(scale(right, std::cos(angle1)), scale(up, std::sin(angle1)));
+        const Vector3 inner0 = add(center, scale(dir0, innerRadius));
+        const Vector3 outer0 = add(center, scale(dir0, outerRadius));
+        const Vector3 inner1 = add(center, scale(dir1, innerRadius));
+        const Vector3 outer1 = add(center, scale(dir1, outerRadius));
+        vertices.push_back({ inner0, { u0, 0.0f } });
+        vertices.push_back({ outer0, { u0, 1.0f } });
+        vertices.push_back({ outer1, { u1, 1.0f } });
+        vertices.push_back({ inner0, { u0, 0.0f } });
+        vertices.push_back({ outer1, { u1, 1.0f } });
+        vertices.push_back({ inner1, { u1, 0.0f } });
+    }
+}
+
 bool BeamBatchRenderer::Initialize(DirectXCommon* dxCommon, bool preserveDestinationAlpha, bool normalProjectileBlend, size_t initialVertexCapacity) {
     initialized_ = false;
     dxCommon_ = dxCommon;

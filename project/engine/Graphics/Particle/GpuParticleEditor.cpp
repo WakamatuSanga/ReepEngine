@@ -1,4 +1,5 @@
 #include "Engine/Core/DebugUiWorkspace.h"
+#include "GpuParticleEffectData.h"
 #include "GpuParticleEditor.h"
 
 #include "GpuParticleEffectSerializer.h"
@@ -309,29 +310,11 @@ ParticleTypeEditResult DrawParticleTypeInspector(GpuParticle::State& state, int 
 	}
 	result.changed |= ImGui::DragFloat("コマ速度 (Frame Speed)", &type.frameSpeed, 0.05f, 0.0f, 120.0f, "%.2f fps");
 	result.changed |= ImGui::Checkbox("ループ再生 (Loop Atlas)", &type.loopAtlas);
-	type.startScale = (std::max)(type.startScale, 0.001f);
-	type.endScale = (std::max)(type.endScale, 0.001f);
-	type.lifeTimeMin = (std::max)(type.lifeTimeMin, 0.01f);
-	type.lifeTimeMax = (std::max)(type.lifeTimeMax, type.lifeTimeMin);
-	type.speedMin = (std::max)(type.speedMin, 0.0f);
-	type.speedMax = (std::max)(type.speedMax, type.speedMin);
-	type.drag = (std::max)(type.drag, 0.0f);
-	type.restitution = std::clamp(type.restitution, 0.0f, 1.0f);
-	type.friction = std::clamp(type.friction, 0.0f, 1.0f);
-	type.bounceVelocityThreshold = (std::max)(type.bounceVelocityThreshold, 0.0f);
-	type.maxBounceCount = std::clamp(type.maxBounceCount, 0u, 255u);
-	type.collisionDamping = std::clamp(type.collisionDamping, 0.0f, 2.0f);
-	type.influenceResponseScale = std::clamp(type.influenceResponseScale, 0.0f, 10.0f);
-	type.railFlowScale = std::clamp(type.railFlowScale, 0.0f, 10.0f);
-	type.chargeGatherStrength = (std::max)(type.chargeGatherStrength, 0.0f);
-	type.chargeGatherKillRadius = (std::max)(type.chargeGatherKillRadius, 0.001f);
-	type.chargeGatherSwirlStrength = (std::max)(type.chargeGatherSwirlStrength, 0.0f);
-	type.chargeGatherResponseScale = std::clamp(type.chargeGatherResponseScale, 0.0f, 10.0f);
-	type.chargeGatherTargetMode = std::clamp(type.chargeGatherTargetMode, 0u, 3u);
+	GpuParticle::ClampParticleMotion(type);
+	GpuParticle::ClampParticleChargeGather(type);
 	type.atlasRows = (std::max)(type.atlasRows, 1u);
 	type.atlasColumns = (std::max)(type.atlasColumns, 1u);
-	type.frameCount = std::clamp(type.frameCount, 1u, type.atlasRows * type.atlasColumns);
-	type.frameSpeed = (std::max)(type.frameSpeed, 0.0f);
+	GpuParticle::ClampParticleAtlasFrames(type);
 	ImGui::Text("アトラス最大コマ数 (Atlas Capacity): %u", type.atlasRows * type.atlasColumns);
 	return result;
 #else

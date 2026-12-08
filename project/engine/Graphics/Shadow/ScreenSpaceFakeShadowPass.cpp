@@ -1,4 +1,5 @@
 #include "Engine/Core/DebugUiWorkspace.h"
+#include "Engine/math/Matrix4x4.h"
 #include "ScreenSpaceFakeShadowPass.h"
 
 #include "Engine/Game/Enemy/Enemy.h"
@@ -18,15 +19,6 @@
 namespace {
     constexpr float kMinViewportSize = 1.0f;
     constexpr float kClipMargin = 0.35f;
-
-    Vector4 TransformPoint(const Vector3& value, const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2],
-            value.x * matrix.m[0][3] + value.y * matrix.m[1][3] + value.z * matrix.m[2][3] + matrix.m[3][3],
-        };
-    }
 
     float SmoothStep(float t) {
         t = std::clamp(t, 0.0f, 1.0f);
@@ -120,7 +112,7 @@ ScreenSpaceFakeShadowPass::ProjectedShadow ScreenSpaceFakeShadowPass::ProjectWor
         return result;
     }
 
-    const Vector4 clip = TransformPoint(worldPosition, camera->GetViewProjectionMatrix());
+    const Vector4 clip = MatrixMath::TransformPoint(worldPosition, camera->GetViewProjectionMatrix());
     if (clip.w <= 0.0001f || !std::isfinite(clip.w)) {
         return result;
     }

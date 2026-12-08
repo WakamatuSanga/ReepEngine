@@ -75,44 +75,6 @@ namespace {
         return static_cast<float>(seed & 0x00ffffffu) / static_cast<float>(0x01000000u);
     }
 
-    void AppendRingVertices(
-        std::vector<PlayerJetExhaustBeamRenderer::Vertex>& vertices,
-        const Vector3& center,
-        const Vector3& normal,
-        const Vector3& preferredUp,
-        float radius,
-        float thickness) {
-        const Vector3 safeNormal = Normalize(normal, { 0.0f, 0.0f, 1.0f });
-        Vector3 right = Normalize(Cross(preferredUp, safeNormal), { 1.0f, 0.0f, 0.0f });
-        Vector3 up = Normalize(Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
-        if (Length(right) <= kMinVectorLength || Length(up) <= kMinVectorLength) {
-            right = Normalize(Cross({ 0.0f, 1.0f, 0.0f }, safeNormal), { 1.0f, 0.0f, 0.0f });
-            up = Normalize(Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
-        }
-
-        const float halfThickness = (std::max)(thickness * 0.5f, 0.001f);
-        const float innerRadius = (std::max)(radius - halfThickness, 0.001f);
-        const float outerRadius = (std::max)(radius + halfThickness, innerRadius + 0.001f);
-        for (int segment = 0; segment < kRingSegments; ++segment) {
-            const float u0 = static_cast<float>(segment) / static_cast<float>(kRingSegments);
-            const float u1 = static_cast<float>(segment + 1) / static_cast<float>(kRingSegments);
-            const float angle0 = u0 * std::numbers::pi_v<float> * 2.0f;
-            const float angle1 = u1 * std::numbers::pi_v<float> * 2.0f;
-            const Vector3 dir0 = AddVector3(ScaleVector3(right, std::cos(angle0)), ScaleVector3(up, std::sin(angle0)));
-            const Vector3 dir1 = AddVector3(ScaleVector3(right, std::cos(angle1)), ScaleVector3(up, std::sin(angle1)));
-            const Vector3 inner0 = AddVector3(center, ScaleVector3(dir0, innerRadius));
-            const Vector3 outer0 = AddVector3(center, ScaleVector3(dir0, outerRadius));
-            const Vector3 inner1 = AddVector3(center, ScaleVector3(dir1, innerRadius));
-            const Vector3 outer1 = AddVector3(center, ScaleVector3(dir1, outerRadius));
-            vertices.push_back({ inner0, { u0, 0.0f } });
-            vertices.push_back({ outer0, { u0, 1.0f } });
-            vertices.push_back({ outer1, { u1, 1.0f } });
-            vertices.push_back({ inner0, { u0, 0.0f } });
-            vertices.push_back({ outer1, { u1, 1.0f } });
-            vertices.push_back({ inner1, { u1, 0.0f } });
-        }
-    }
-
     void AppendSparkLine(
         std::vector<PlayerJetExhaustBeamRenderer::Vertex>& vertices,
         const Vector3& start,
@@ -315,11 +277,11 @@ void EnemyDefeatEffectController::DrawLayer(bool afterCloudLayer) {
         if (effect.age <= flashLifetime_) {
             const float flashT = Saturate(effect.age / (std::max)(flashLifetime_, 0.001f));
             const float flashRadius = Lerp(0.10f, 0.36f, EaseOutCubic(flashT)) * scale;
-            AppendRingVertices(vertices, effect.center, forward, up, flashRadius, ringThickness_ * scale * 2.2f);
+            BeamBatchRenderer::AppendRingVertices(vertices, effect.center, forward, up, flashRadius, ringThickness_ * scale * 2.2f, kRingSegments);
         }
 
         const float ringRadius = Lerp(ringStartRadius_, ringEndRadius_, EaseOutCubic(t)) * scale;
-        AppendRingVertices(vertices, effect.center, forward, up, ringRadius, ringThickness_ * scale);
+        BeamBatchRenderer::AppendRingVertices(vertices, effect.center, forward, up, ringRadius, ringThickness_ * scale, kRingSegments);
 
         const float sparkT = Saturate(effect.age / (std::max)(sparkLifetime_, 0.001f));
         if (sparkT < 1.0f) {

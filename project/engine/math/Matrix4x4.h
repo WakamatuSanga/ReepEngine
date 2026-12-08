@@ -73,6 +73,10 @@ namespace MatrixMath {
     Matrix4x4 Viewport(float left, float top, float width, float height,
         float minDepth, float maxDepth);
 
+    Matrix4x4 MakeRotationFromUnitQuaternion(const Quaternion& q);
+    Vector3 TransformPosition(const Vector3& value, const Matrix4x4& matrix);
+    Vector4 TransformPoint(const Vector3& value, const Matrix4x4& matrix);
+
     // クロス積
     Vector3 Cross(const Vector3& v1, const Vector3& v2);
 }

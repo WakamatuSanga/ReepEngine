@@ -1,4 +1,5 @@
 #include "EnemyWaveManager.h"
+#include "EnemyWaveData.h"
 
 namespace {
 uint64_t AdvanceNonZeroRevision(uint64_t revision) {

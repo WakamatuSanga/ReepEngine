@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
+#include "Engine/math/Matrix4x4.h"
 
 #include "Engine/Animation/Skeleton.h"
 
@@ -13,22 +14,6 @@ namespace {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
-    }
-
-    Vector3 TransformPosition(
-        const Vector3& value,
-        const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] +
-                value.y * matrix.m[1][0] +
-                value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] +
-                value.y * matrix.m[1][1] +
-                value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] +
-                value.y * matrix.m[1][2] +
-                value.z * matrix.m[2][2] + matrix.m[3][2],
-        };
     }
 
     std::size_t FindChainIndex(
@@ -100,7 +85,7 @@ void KrakenTentacleMidbossController::Impl::RefreshBoneSnapshots() {
         snapshot.jointIndex = joint.index;
         snapshot.parentIndex = joint.parentIndex;
         snapshot.chainIndex = FindChainIndex(joint.index, chains);
-        snapshot.worldPosition = TransformPosition(
+        snapshot.worldPosition = MatrixMath::TransformPosition(
             joint.worldTranslate, worldMatrix);
         snapshot.isRoot = joint.index == skeleton->GetRootIndex();
         snapshot.valid = IsFinite(snapshot.worldPosition) &&
@@ -257,7 +242,7 @@ void KrakenTentacleMidbossController::Impl::RefreshColliderSnapshots() {
         snapshot.role = definition.role;
         snapshot.jointIndex = definition.tipJointIndex;
         snapshot.worldPosition = evaluation.worldPosition;
-        snapshot.chainTipWorldPosition = TransformPosition(
+        snapshot.chainTipWorldPosition = MatrixMath::TransformPosition(
             skeleton->GetJoints()[chains[definition.chainIndex].joints.back()].worldTranslate,
             worldMatrix);
         snapshot.bindWorldPosition = evaluation.bindWorldPosition;

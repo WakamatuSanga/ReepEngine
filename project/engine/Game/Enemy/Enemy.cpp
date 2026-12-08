@@ -1,4 +1,5 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
+#include "Engine/Utility/ResourcePath.h"
 #include "Enemy.h"
 #include "EnemyBreakupEffect.h"
 #include "Engine/Graphics/Camera/Camera.h"
@@ -8,7 +9,6 @@
 #include "Engine/Graphics/Object3d/Object3dCommon.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <filesystem>
 
@@ -23,28 +23,6 @@ namespace {
         return path.lexically_normal().generic_string();
     }
 
-    std::string ResolveResourcePath(const std::string& path) {
-        const std::array<std::filesystem::path, 6> basePaths = {
-            std::filesystem::path{},
-            std::filesystem::path{ "project" },
-            std::filesystem::path{ ".." } / "project",
-            std::filesystem::path{ ".." } / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / ".." / "project",
-        };
-
-        for (const std::filesystem::path& basePath : basePaths) {
-            const std::filesystem::path candidate = basePath.empty()
-                ? std::filesystem::path(path)
-                : basePath / path;
-            if (std::filesystem::exists(candidate)) {
-                return ToGenericString(candidate);
-            }
-        }
-
-        return {};
-    }
-
     Model* LoadSharedFileModel(const std::string& resolvedPath, bool isDefaultFighter, std::string& texturePath) {
         if (resolvedPath.empty()) return nullptr;
         auto* models = ModelManager::GetInstance();
@@ -56,7 +34,7 @@ namespace {
             texturePath = ToGenericString(isDefaultFighter
                 ? modelFile.parent_path() / (modelFile.stem().string() + "_baseColor.png")
                 : modelFile.parent_path() / "textures" / "Material.003_baseColor.png");
-            if (!std::filesystem::exists(texturePath)) texturePath = ResolveResourcePath("resources/obj/axis/uvChecker.png");
+            if (!std::filesystem::exists(texturePath)) texturePath = ResourcePath::ResolveModelPath("resources/obj/axis/uvChecker.png");
             if (!texturePath.empty()) {
                 auto* textures = TextureManager::GetInstance();
                 textures->LoadTexture(texturePath);
@@ -242,7 +220,7 @@ Enemy::~Enemy() = default;
 
 bool Enemy::PrepareSharedVisualResources(const std::string& modelPath) {
     std::string texturePath;
-    Model* model = LoadSharedFileModel(ResolveResourcePath(modelPath), modelPath == kDefaultModelPath, texturePath);
+    Model* model = LoadSharedFileModel(ResourcePath::ResolveModelPath(modelPath), modelPath == kDefaultModelPath, texturePath);
     return model && model->GetVertexCount() > 0 && !texturePath.empty();
 }
 
@@ -612,7 +590,7 @@ void Enemy::Revive(int hp) {
 
 void Enemy::LoadModel() {
     useFallbackModel_ = false;
-    resolvedModelPath_ = ResolveResourcePath(modelPath_);
+    resolvedModelPath_ = ResourcePath::ResolveModelPath(modelPath_);
     texturePath_.clear();
     model_ = nullptr;
 

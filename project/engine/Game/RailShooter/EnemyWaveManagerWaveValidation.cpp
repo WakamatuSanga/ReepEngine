@@ -1,4 +1,5 @@
 #include "EnemyWaveManager.h"
+#include "EnemyWaveData.h"
 
 #include <array>
 #include <unordered_set>

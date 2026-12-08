@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
@@ -23,14 +22,6 @@ namespace {
 
     Vector3 ScaleVector3(const Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
-    }
-
-    Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
-        return {
-            lhs.y * rhs.z - lhs.z * rhs.y,
-            lhs.z * rhs.x - lhs.x * rhs.z,
-            lhs.x * rhs.y - lhs.y * rhs.x,
-        };
     }
 
     float Length(const Vector3& value) {
@@ -74,43 +65,6 @@ namespace {
         }
     }
 
-    void AppendRingVertices(
-        std::vector<PlayerJetExhaustBeamRenderer::Vertex>& vertices,
-        const Vector3& center,
-        const Vector3& normal,
-        const Vector3& preferredUp,
-        float radius,
-        float thickness) {
-        const Vector3 safeNormal = Normalize(normal, { 0.0f, 0.0f, 1.0f });
-        Vector3 right = Normalize(Cross(preferredUp, safeNormal), { 1.0f, 0.0f, 0.0f });
-        Vector3 up = Normalize(Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
-        if (Length(right) <= kMinVectorLength || Length(up) <= kMinVectorLength) {
-            right = Normalize(Cross({ 0.0f, 1.0f, 0.0f }, safeNormal), { 1.0f, 0.0f, 0.0f });
-            up = Normalize(Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
-        }
-
-        const float halfThickness = (std::max)(thickness * 0.5f, 0.001f);
-        const float innerRadius = (std::max)(radius - halfThickness, 0.001f);
-        const float outerRadius = (std::max)(radius + halfThickness, innerRadius + 0.001f);
-        for (int segment = 0; segment < kRingSegments; ++segment) {
-            const float u0 = static_cast<float>(segment) / static_cast<float>(kRingSegments);
-            const float u1 = static_cast<float>(segment + 1) / static_cast<float>(kRingSegments);
-            const float angle0 = u0 * std::numbers::pi_v<float> * 2.0f;
-            const float angle1 = u1 * std::numbers::pi_v<float> * 2.0f;
-            const Vector3 dir0 = AddVector3(ScaleVector3(right, std::cos(angle0)), ScaleVector3(up, std::sin(angle0)));
-            const Vector3 dir1 = AddVector3(ScaleVector3(right, std::cos(angle1)), ScaleVector3(up, std::sin(angle1)));
-            const Vector3 inner0 = AddVector3(center, ScaleVector3(dir0, innerRadius));
-            const Vector3 outer0 = AddVector3(center, ScaleVector3(dir0, outerRadius));
-            const Vector3 inner1 = AddVector3(center, ScaleVector3(dir1, innerRadius));
-            const Vector3 outer1 = AddVector3(center, ScaleVector3(dir1, outerRadius));
-            vertices.push_back({ inner0, { u0, 0.0f } });
-            vertices.push_back({ outer0, { u0, 1.0f } });
-            vertices.push_back({ outer1, { u1, 1.0f } });
-            vertices.push_back({ inner0, { u0, 0.0f } });
-            vertices.push_back({ outer1, { u1, 1.0f } });
-            vertices.push_back({ inner1, { u1, 0.0f } });
-        }
-    }
 }
 
 PlayerBulletCancelEffectController::PlayerBulletCancelEffectController() = default;
@@ -238,18 +192,18 @@ void PlayerBulletCancelEffectController::DrawLayer(bool afterCloudLayer) {
             diagonalA = AddNormal(forward, AddNormal(right, up, right), forward);
             diagonalB = AddNormal(forward, AddNormal(right, ScaleVector3(up, -1.0f), right), forward);
         }
-        AppendRingVertices(vertices, effect.center, forward, up, radius, ringThickness_);
+        BeamBatchRenderer::AppendRingVertices(vertices, effect.center, forward, up, radius, ringThickness_, kRingSegments);
         if (count >= 2) {
-            AppendRingVertices(vertices, effect.center, up, forward, radius * 0.90f, ringThickness_ * 0.78f);
+            BeamBatchRenderer::AppendRingVertices(vertices, effect.center, up, forward, radius * 0.90f, ringThickness_ * 0.78f, kRingSegments);
         }
         if (count >= 3) {
-            AppendRingVertices(vertices, effect.center, right, up, radius * 0.86f, ringThickness_ * 0.74f);
+            BeamBatchRenderer::AppendRingVertices(vertices, effect.center, right, up, radius * 0.86f, ringThickness_ * 0.74f, kRingSegments);
         }
         if (count >= 4) {
-            AppendRingVertices(vertices, effect.center, diagonalA, forward, radius * 0.78f, ringThickness_ * 0.66f);
+            BeamBatchRenderer::AppendRingVertices(vertices, effect.center, diagonalA, forward, radius * 0.78f, ringThickness_ * 0.66f, kRingSegments);
         }
         if (count >= 5) {
-            AppendRingVertices(vertices, effect.center, diagonalB, up, radius * 0.72f, ringThickness_ * 0.60f);
+            BeamBatchRenderer::AppendRingVertices(vertices, effect.center, diagonalB, up, radius * 0.72f, ringThickness_ * 0.60f, kRingSegments);
         }
         renderer_->Draw(vertices, camera_, ringBrightness_, alpha, 0.01f, 1.35f, 1.0f, time_, 2u);
     }

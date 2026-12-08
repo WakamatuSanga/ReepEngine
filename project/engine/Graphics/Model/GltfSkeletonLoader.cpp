@@ -1,4 +1,6 @@
 #include "GltfSkeletonLoader.h"
+#include "Engine/math/Matrix4x4.h"
+#include "Engine/Graphics/Model/GltfFileIO.h"
 #include "GltfNodeMatrixDiagnostics.h"
 #include "GltfNodeTransformParser.h"
 #include "Engine/Utility/Logger.h"
@@ -742,10 +744,6 @@ namespace {
         size_t cursor_ = 0;
     };
 
-    std::string ResolveRelativePath(const std::string& baseFilePath, const std::string& relativePath) {
-        return (std::filesystem::path(baseFilePath).parent_path() / std::filesystem::path(relativePath)).generic_string();
-    }
-
     Matrix4x4 MakeQuaternionRotationMatrix(const std::array<float, 4>& quaternion) {
         float x = quaternion[0];
         float y = quaternion[1];
@@ -766,29 +764,7 @@ namespace {
             w = 1.0f;
         }
 
-        Matrix4x4 result = MatrixMath::MakeIdentity4x4();
-        float xx = x * x;
-        float yy = y * y;
-        float zz = z * z;
-        float xy = x * y;
-        float xz = x * z;
-        float yz = y * z;
-        float wx = w * x;
-        float wy = w * y;
-        float wz = w * z;
-
-        result.m[0][0] = 1.0f - (2.0f * (yy + zz));
-        result.m[0][1] = 2.0f * (xy + wz);
-        result.m[0][2] = 2.0f * (xz - wy);
-
-        result.m[1][0] = 2.0f * (xy - wz);
-        result.m[1][1] = 1.0f - (2.0f * (xx + zz));
-        result.m[1][2] = 2.0f * (yz + wx);
-
-        result.m[2][0] = 2.0f * (xz + wy);
-        result.m[2][1] = 2.0f * (yz - wx);
-        result.m[2][2] = 1.0f - (2.0f * (xx + yy));
-        return result;
+        return MatrixMath::MakeRotationFromUnitQuaternion({ x, y, z, w });
     }
 
     Matrix4x4 MakeNodeLocalMatrix(const GltfNodeData& node) {
@@ -936,7 +912,7 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
         }
 
         for (size_t bufferIndex = 0; bufferIndex < buffers.size(); ++bufferIndex) {
-            const std::string binaryPath = ResolveRelativePath(filePath, buffers[bufferIndex].uri);
+            const std::string binaryPath = GltfFileIO::ResolveRelativePath(filePath, buffers[bufferIndex].uri);
             Logger::Log(
                 "[GltfSkeletonLoader] buffer[" + std::to_string(bufferIndex) +
                 "] uri=" + buffers[bufferIndex].uri +

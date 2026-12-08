@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
+#include "Engine/Utility/ResourcePath.h"
 
 #include "Engine/Animation/Skeleton.h"
 #include "Engine/Core/FrameTimer.h"
@@ -8,7 +9,6 @@
 #include "Engine/Graphics/Object3d/Object3d.h"
 #include "Engine/Graphics/Primitive/BeamBatchRenderer.h"
 
-#include <array>
 #include <filesystem>
 #include <utility>
 
@@ -16,27 +16,6 @@ namespace {
     constexpr const char* kOriginalAssetPath =
         "resources/midboss/kraken_midboss_tentacles.gltf";
 
-    std::string ResolveResourcePath(const std::string& path) {
-        const std::array<std::filesystem::path, 6> basePaths = {
-            std::filesystem::path{},
-            std::filesystem::path{ "project" },
-            std::filesystem::path{ ".." } / "project",
-            std::filesystem::path{ ".." } / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / ".." /
-                "project",
-        };
-        for (const std::filesystem::path& basePath : basePaths) {
-            const std::filesystem::path candidate = basePath.empty()
-                ? std::filesystem::path(path)
-                : basePath / path;
-            std::error_code error;
-            if (std::filesystem::exists(candidate, error) && !error) {
-                return candidate.lexically_normal().generic_string();
-            }
-        }
-        return {};
-    }
 }
 
 KrakenTentacleMidbossController::Impl::Impl() {
@@ -93,7 +72,10 @@ bool KrakenTentacleMidbossController::Impl::Initialize(
             "Runtime初期化に必要な描画共通データがありません。");
     }
 
-    resolvedAssetPath = ResolveResourcePath(requestedAssetPath);
+    resolvedAssetPath = ResourcePath::FindInProject(requestedAssetPath, [](const auto& candidate) {
+        std::error_code error;
+        return std::filesystem::exists(candidate, error) && !error;
+    }).lexically_normal().generic_string();
     if (resolvedAssetPath.empty()) {
         return FailInitialization(
             "元midbossのglTFアセットが見つかりません。");

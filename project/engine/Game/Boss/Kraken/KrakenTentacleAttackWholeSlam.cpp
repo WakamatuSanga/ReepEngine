@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleAttackWholeSlam.h"
+#include "Engine/math/Matrix4x4.h"
 
 #include "Engine/Animation/AnimationClip.h"
 #include "Engine/Animation/Skeleton.h"
@@ -61,17 +62,6 @@ Vector3 Normalize(const Vector3& value, const Vector3& fallback = {}) {
     const float length = Length(value);
     return std::isfinite(length) && length > kEpsilon
         ? Scale(value, 1.0f / length) : fallback;
-}
-
-Vector3 TransformPosition(const Vector3& value, const Matrix4x4& matrix) {
-    return {
-        value.x * matrix.m[0][0] + value.y * matrix.m[1][0] +
-            value.z * matrix.m[2][0] + matrix.m[3][0],
-        value.x * matrix.m[0][1] + value.y * matrix.m[1][1] +
-            value.z * matrix.m[2][1] + matrix.m[3][1],
-        value.x * matrix.m[0][2] + value.y * matrix.m[1][2] +
-            value.z * matrix.m[2][2] + matrix.m[3][2],
-    };
 }
 
 Vector3 TransformDirection(const Vector3& value, const Matrix4x4& matrix) {
@@ -287,9 +277,9 @@ bool BuildKrakenTentacleWholeSlamPose(
 
     outDiagnostics.pivotJointIndex = hingeJointIndex;
     outDiagnostics.pivotParentJointIndex = hingeJoint.parentIndex;
-    outDiagnostics.pivotWorldPosition = TransformPosition(
+    outDiagnostics.pivotWorldPosition = MatrixMath::TransformPosition(
         hingeJoint.worldTranslate, modelWorldMatrix);
-    outDiagnostics.bindTipWorldPosition = TransformPosition(
+    outDiagnostics.bindTipWorldPosition = MatrixMath::TransformPosition(
         bindSkeleton.GetJoints()[static_cast<std::size_t>(tipJointIndex)].worldTranslate,
         modelWorldMatrix);
     outDiagnostics.tipWorldPosition = outDiagnostics.bindTipWorldPosition;

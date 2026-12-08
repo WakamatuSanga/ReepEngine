@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
+#include "Engine/math/Matrix4x4.h"
 
 #include "Engine/Animation/Skeleton.h"
 #include "Engine/Game/Player/Player.h"
@@ -45,19 +46,6 @@ namespace {
             return {};
         }
         return { value.x / length, value.y / length, value.z / length };
-    }
-
-    Vector3 TransformPosition(
-        const Vector3& value,
-        const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] + value.y * matrix.m[1][0] +
-                value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] + value.y * matrix.m[1][1] +
-                value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] + value.y * matrix.m[1][2] +
-                value.z * matrix.m[2][2] + matrix.m[3][2],
-        };
     }
 
     Vector3 ClosestPointOnSegment(
@@ -357,14 +345,14 @@ void KrakenTentacleMidbossController::Impl::RefreshPlacementDiagnostics() {
             { localMin.x, localMax.y, localMax.z },
             { localMax.x, localMax.y, localMax.z },
         }};
-        Vector3 worldMin = TransformPosition(corners[0], worldMatrix);
+        Vector3 worldMin = MatrixMath::TransformPosition(corners[0], worldMatrix);
         Vector3 worldMax = worldMin;
         Vector3 screenMin{ 1280.0f, 720.0f, 1.0f };
         Vector3 screenMax{};
         float minimumViewDepth = 1000000.0f;
         bool projectedAll = camera != nullptr;
         for (const Vector3& corner : corners) {
-            const Vector3 world = TransformPosition(corner, worldMatrix);
+            const Vector3 world = MatrixMath::TransformPosition(corner, worldMatrix);
             worldMin.x = (std::min)(worldMin.x, world.x);
             worldMin.y = (std::min)(worldMin.y, world.y);
             worldMin.z = (std::min)(worldMin.z, world.z);
@@ -375,7 +363,7 @@ void KrakenTentacleMidbossController::Impl::RefreshPlacementDiagnostics() {
                 continue;
             }
             const Vector3 view =
-                TransformPosition(world, camera->GetViewMatrix());
+                MatrixMath::TransformPosition(world, camera->GetViewMatrix());
             minimumViewDepth = (std::min)(minimumViewDepth, view.z);
             const Matrix4x4& viewProjection =
                 camera->GetViewProjectionMatrix();

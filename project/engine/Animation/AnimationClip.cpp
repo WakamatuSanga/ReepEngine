@@ -1,4 +1,5 @@
 #include "AnimationClip.h"
+#include "Engine/math/Matrix4x4.h"
 #include "Skeleton.h"
 #include <algorithm>
 #include <cctype>
@@ -89,53 +90,7 @@ namespace {
 
     Matrix4x4 MakeQuaternionRotationMatrix(const Quaternion& q) {
         Quaternion quaternion = NormalizeQuaternion(q);
-        float x = quaternion.x;
-        float y = quaternion.y;
-        float z = quaternion.z;
-        float w = quaternion.w;
-
-        Matrix4x4 result = MatrixMath::MakeIdentity4x4();
-        float xx = x * x;
-        float yy = y * y;
-        float zz = z * z;
-        float xy = x * y;
-        float xz = x * z;
-        float yz = y * z;
-        float wx = w * x;
-        float wy = w * y;
-        float wz = w * z;
-
-        result.m[0][0] = 1.0f - (2.0f * (yy + zz));
-        result.m[0][1] = 2.0f * (xy + wz);
-        result.m[0][2] = 2.0f * (xz - wy);
-
-        result.m[1][0] = 2.0f * (xy - wz);
-        result.m[1][1] = 1.0f - (2.0f * (xx + zz));
-        result.m[1][2] = 2.0f * (yz + wx);
-
-        result.m[2][0] = 2.0f * (xz + wy);
-        result.m[2][1] = 2.0f * (yz - wx);
-        result.m[2][2] = 1.0f - (2.0f * (xx + yy));
-        return result;
-    }
-
-    Vector3 QuaternionToEulerXYZ(const Quaternion& quaternion) {
-        Matrix4x4 matrix = MakeQuaternionRotationMatrix(quaternion);
-        float sinY = std::clamp(-matrix.m[0][2], -1.0f, 1.0f);
-        float rotateY = std::asin(sinY);
-        float cosY = std::cos(rotateY);
-
-        float rotateX = 0.0f;
-        float rotateZ = 0.0f;
-        if (std::fabs(cosY) > 0.0001f) {
-            rotateX = std::atan2(matrix.m[1][2], matrix.m[2][2]);
-            rotateZ = std::atan2(matrix.m[0][1], matrix.m[0][0]);
-        } else {
-            rotateX = std::atan2(-matrix.m[2][1], matrix.m[1][1]);
-            rotateZ = 0.0f;
-        }
-
-        return { rotateX, rotateY, rotateZ };
+        return MatrixMath::MakeRotationFromUnitQuaternion(quaternion);
     }
 
     void AddUniqueKeyTime(std::vector<float>& times, float time) {
@@ -159,7 +114,7 @@ namespace {
                 sampled.translate = CalculateValue(track.translate.keyframes, time);
             }
             if (!track.rotate.keyframes.empty()) {
-                sampled.rotate = QuaternionToEulerXYZ(CalculateValue(track.rotate.keyframes, time));
+                sampled.rotate = ConvertQuaternionToEulerXYZ(CalculateValue(track.rotate.keyframes, time));
             }
             if (!track.scale.keyframes.empty()) {
                 sampled.scale = CalculateValue(track.scale.keyframes, time);
@@ -635,32 +590,7 @@ Quaternion CalculateValue(const std::vector<KeyframeQuaternion>& keyframes, floa
 }
 
 Vector3 ConvertQuaternionToEulerXYZ(const Quaternion& quaternion) {
-    Quaternion q = NormalizeQuaternion(quaternion);
-    float x = q.x;
-    float y = q.y;
-    float z = q.z;
-    float w = q.w;
-
-    Matrix4x4 matrix = MatrixMath::MakeIdentity4x4();
-    float xx = x * x;
-    float yy = y * y;
-    float zz = z * z;
-    float xy = x * y;
-    float xz = x * z;
-    float yz = y * z;
-    float wx = w * x;
-    float wy = w * y;
-    float wz = w * z;
-
-    matrix.m[0][0] = 1.0f - (2.0f * (yy + zz));
-    matrix.m[0][1] = 2.0f * (xy + wz);
-    matrix.m[0][2] = 2.0f * (xz - wy);
-    matrix.m[1][0] = 2.0f * (xy - wz);
-    matrix.m[1][1] = 1.0f - (2.0f * (xx + zz));
-    matrix.m[1][2] = 2.0f * (yz + wx);
-    matrix.m[2][0] = 2.0f * (xz + wy);
-    matrix.m[2][1] = 2.0f * (yz - wx);
-    matrix.m[2][2] = 1.0f - (2.0f * (xx + yy));
+    const Matrix4x4 matrix = MakeQuaternionRotationMatrix(quaternion);
 
     float sinY = std::clamp(-matrix.m[0][2], -1.0f, 1.0f);
     float rotateY = std::asin(sinY);
@@ -745,7 +675,7 @@ AnimationClip LoadAnimationFile(const std::string& directoryPath, const std::str
             Keyframe keyframe{};
             keyframe.time = keyTime;
             keyframe.translate = track.translate.keyframes.empty() ? Vector3{ 0.0f, 0.0f, 0.0f } : CalculateValue(track.translate.keyframes, keyTime);
-            keyframe.rotate = track.rotate.keyframes.empty() ? Vector3{ 0.0f, 0.0f, 0.0f } : QuaternionToEulerXYZ(CalculateValue(track.rotate.keyframes, keyTime));
+            keyframe.rotate = track.rotate.keyframes.empty() ? Vector3{ 0.0f, 0.0f, 0.0f } : ConvertQuaternionToEulerXYZ(CalculateValue(track.rotate.keyframes, keyTime));
             keyframe.scale = track.scale.keyframes.empty() ? Vector3{ 1.0f, 1.0f, 1.0f } : CalculateValue(track.scale.keyframes, keyTime);
             track.keys.push_back(keyframe);
         }

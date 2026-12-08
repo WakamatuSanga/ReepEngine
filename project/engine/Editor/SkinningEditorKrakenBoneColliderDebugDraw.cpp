@@ -1,4 +1,5 @@
 #include "SkinningEditorKrakenMotionPreview.h"
+#include "Engine/math/Matrix4x4.h"
 
 #include "SkinningEditorKrakenBoneColliderPreviewCollection.h"
 #include "Engine/Graphics/Camera/Camera.h"
@@ -13,25 +14,6 @@
 
 namespace {
 #ifdef USE_IMGUI
-    Vector4 TransformPoint(
-        const Vector3& value,
-        const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] +
-                value.y * matrix.m[1][0] +
-                value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] +
-                value.y * matrix.m[1][1] +
-                value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] +
-                value.y * matrix.m[1][2] +
-                value.z * matrix.m[2][2] + matrix.m[3][2],
-            value.x * matrix.m[0][3] +
-                value.y * matrix.m[1][3] +
-                value.z * matrix.m[2][3] + matrix.m[3][3],
-        };
-    }
-
     bool ProjectToScreen(
         const Vector3& worldPosition,
         const Camera* camera,
@@ -41,7 +23,7 @@ namespace {
         if (!camera || viewSize.x <= 0.0f || viewSize.y <= 0.0f) {
             return false;
         }
-        const Vector4 clipPosition = TransformPoint(
+        const Vector4 clipPosition = MatrixMath::TransformPoint(
             worldPosition,
             camera->GetViewProjectionMatrix());
         if (!std::isfinite(clipPosition.x) ||

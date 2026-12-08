@@ -2,6 +2,11 @@ import bpy
 import json
 import re
 
+from .event_data import (
+    parse_event_object_actions,
+    to_string as _to_string,
+)
+
 
 ACTION_TYPE_PRESETS = (
     "PlayEffect",
@@ -71,12 +76,6 @@ def _update_property_ui(obj, key, description):
         pass
 
 
-def _to_string(value, default=""):
-    if value is None:
-        return default
-    return str(value)
-
-
 def _normalize_action(action):
     if not isinstance(action, dict):
         return None
@@ -91,48 +90,21 @@ def _normalize_action(action):
     }
 
 
+def _legacy_action(parts):
+    return {
+        "targetObjectId": "",
+        "targetObjectName": parts[0],
+        "actionType": parts[1] if len(parts) > 1 and parts[1] else "PlayEffect",
+        "actionDescription": parts[2] if len(parts) > 2 else "",
+        "postEffectType": parts[3] if len(parts) > 3 and parts[3] else "Flash",
+    }
+
+
 def _parse_event_object_actions(value):
-    if value is None:
-        return []
-
-    if isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return []
-        if text.startswith("[") or text.startswith("{"):
-            try:
-                loaded = json.loads(text)
-                if isinstance(loaded, dict):
-                    loaded = [loaded]
-                if isinstance(loaded, list):
-                    return [
-                        action for action in (_normalize_action(item) for item in loaded)
-                        if action is not None
-                    ]
-            except json.JSONDecodeError as error:
-                print(f"[LevelEditor] event_object_actions UI JSON parse failed: {error}")
-
-        actions = []
-        for item in text.split(";"):
-            parts = [part.strip() for part in item.split("|")]
-            if not parts or not parts[0]:
-                continue
-            actions.append({
-                "targetObjectId": "",
-                "targetObjectName": parts[0],
-                "actionType": parts[1] if len(parts) > 1 and parts[1] else "PlayEffect",
-                "actionDescription": parts[2] if len(parts) > 2 else "",
-                "postEffectType": parts[3] if len(parts) > 3 and parts[3] else "Flash",
-            })
-        return actions
-
-    if isinstance(value, list):
-        return [
-            action for action in (_normalize_action(item) for item in value)
-            if action is not None
-        ]
-
-    return []
+    return parse_event_object_actions(
+        value, _normalize_action, _legacy_action,
+        "event_object_actions UI JSON parse failed",
+    )
 
 
 def _action_collection_available(obj):

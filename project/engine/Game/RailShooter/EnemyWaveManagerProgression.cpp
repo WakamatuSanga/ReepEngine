@@ -1,4 +1,5 @@
 ﻿#include "EnemyWaveManager.h"
+#include "EnemyWaveData.h"
 #include "Engine/Game/UI/WarningUIController.h"
 
 #include <algorithm>

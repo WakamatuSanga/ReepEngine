@@ -1,4 +1,5 @@
 #include "GameScene.h"
+#include "Engine/Utility/ResourcePath.h"
 #include "MyGame.h"
 #include "Engine/Animation/Skeleton.h"
 #include "Engine/Editor/SkinningEditor.h"
@@ -12,7 +13,6 @@
 #include "Engine/Graphics/Model/ModelManager.h"
 #include "Engine/Graphics/Object3d/Object3d.h"
 #include "Engine/Utility/Logger.h"
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -29,29 +29,8 @@ namespace {
     constexpr std::size_t kExpectedJointCount = 41;
     constexpr float kInitialPreviewScale = 0.5f;
 
-    std::string FindResourcePathCandidate(const std::string& path) {
-        const std::array<std::filesystem::path, 6> basePaths = {
-            std::filesystem::path{},
-            std::filesystem::path{ "project" },
-            std::filesystem::path{ ".." } / "project",
-            std::filesystem::path{ ".." } / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / ".." / "project",
-        };
-
-        for (const std::filesystem::path& basePath : basePaths) {
-            const std::filesystem::path candidate = basePath.empty()
-                ? std::filesystem::path(path)
-                : basePath / path;
-            if (std::filesystem::exists(candidate)) {
-                return candidate.generic_string();
-            }
-        }
-        return {};
-    }
-
     std::string ResolveResourcePath(const std::string& path) {
-        if (std::string resolvedPath = FindResourcePathCandidate(path); !resolvedPath.empty()) {
+        if (std::string resolvedPath = ResourcePath::FindInProject(path).generic_string(); !resolvedPath.empty()) {
             Logger::Log("[GameScene] Resolved resource: " + path + " -> " + resolvedPath);
             return resolvedPath;
         }

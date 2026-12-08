@@ -29,6 +29,7 @@ private:
 	void ResetDeadListCounterIfNeeded(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, GpuParticle::State& state);
 	void DispatchInitializeIfNeeded(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, GpuParticle::State& state);
 	void DispatchEmitIfNeeded(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, GpuParticle::State& state);
+	void WriteUpdateConstants(const GpuParticle::State& state);
 	void DispatchUpdate(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, GpuParticle::State& state);
 	void DispatchRecycleIfNeeded(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, GpuParticle::State& state);
 	void UpdateFreeListEstimate(GpuParticle::State& state, float deltaTime);

@@ -1,4 +1,5 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
+#include "Engine/Utility/ResourcePath.h"
 #include "Engine/Core/DebugUiWorkspace.h"
 #include "Player.h"
 #include "Engine/Graphics/Camera/Camera.h"
@@ -13,7 +14,6 @@
 #include "PlayerAfterimageController.h"
 #include "MyGame.h"
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <filesystem>
 
@@ -42,28 +42,6 @@ namespace {
 
     std::string ToGenericString(const std::filesystem::path& path) {
         return path.lexically_normal().generic_string();
-    }
-
-    std::string ResolveResourcePath(const std::string& path) {
-        const std::array<std::filesystem::path, 6> basePaths = {
-            std::filesystem::path{},
-            std::filesystem::path{ "project" },
-            std::filesystem::path{ ".." } / "project",
-            std::filesystem::path{ ".." } / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / ".." / "project",
-        };
-
-        for (const std::filesystem::path& basePath : basePaths) {
-            const std::filesystem::path candidate = basePath.empty()
-                ? std::filesystem::path(path)
-                : basePath / path;
-            if (std::filesystem::exists(candidate)) {
-                return ToGenericString(candidate);
-            }
-        }
-
-        return {};
     }
 
     bool IsEditingImGuiText() {
@@ -536,7 +514,7 @@ float Player::GetBarrelRollClearBulletRadius() const {
 
 void Player::LoadModel() {
     useFallbackModel_ = false;
-    resolvedModelPath_ = ResolveResourcePath(modelPath_);
+    resolvedModelPath_ = ResourcePath::ResolveModelPath(modelPath_);
     texturePath_.clear();
 
     ModelManager* modelManager = ModelManager::GetInstance();
@@ -551,7 +529,7 @@ void Player::LoadModel() {
             const std::filesystem::path modelPath(resolvedModelPath_);
             texturePath_ = ToGenericString(modelPath.parent_path() / "textures" / "material_0_baseColor.png");
             if (!std::filesystem::exists(std::filesystem::path(texturePath_))) {
-                texturePath_ = ResolveResourcePath("resources/obj/axis/uvChecker.png");
+                texturePath_ = ResourcePath::ResolveModelPath("resources/obj/axis/uvChecker.png");
             }
             if (!texturePath_.empty()) {
                 TextureManager::GetInstance()->LoadTexture(texturePath_);

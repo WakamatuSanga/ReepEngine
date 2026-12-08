@@ -204,7 +204,6 @@ private:
     void UpdateCloudFlow(const Camera* camera, const CloudVolume* cloudVolume);
 
     static Vector3 Normalize(const Vector3& value);
-    static Vector4 TransformPoint(const Vector3& value, const Matrix4x4& matrix);
     static Vector3 GetCameraForward(const Camera* camera);
     static bool ContainsPoint(const ResolvedCloudVolume& volume, const Vector3& point);
     static std::array<Vector3, 8> GetCorners(const ResolvedCloudVolume& volume);

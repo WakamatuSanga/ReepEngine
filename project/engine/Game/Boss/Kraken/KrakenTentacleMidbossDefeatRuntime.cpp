@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
+#include "Engine/math/Matrix4x4.h"
 
 #include "Engine/Animation/Skeleton.h"
 #include "Engine/Game/Player/PlayerBulletManager.h"
@@ -26,17 +27,6 @@ bool IsFinite(const Vector3& value) {
 Vector3 InvalidPosition() {
     const float invalid = std::numeric_limits<float>::quiet_NaN();
     return { invalid, invalid, invalid };
-}
-
-Vector3 TransformPosition(const Vector3& value, const Matrix4x4& matrix) {
-    return {
-        value.x * matrix.m[0][0] + value.y * matrix.m[1][0] +
-            value.z * matrix.m[2][0] + matrix.m[3][0],
-        value.x * matrix.m[0][1] + value.y * matrix.m[1][1] +
-            value.z * matrix.m[2][1] + matrix.m[3][1],
-        value.x * matrix.m[0][2] + value.y * matrix.m[1][2] +
-            value.z * matrix.m[2][2] + matrix.m[3][2],
-    };
 }
 
 bool IsFinitePose(const KrakenTentacleMidbossBindLocalPose& pose) {
@@ -74,7 +64,7 @@ void KrakenTentacleMidbossController::Impl::PrepareStageClearRetreat() {
         float sink = 14.0f;
         for (const auto& bone : boneSnapshots) {
             if (!bone.valid || bone.chainIndex != index) continue;
-            const auto point = TransformPosition(bone.worldPosition, view);
+            const auto point = MatrixMath::TransformPosition(bone.worldPosition, view);
             sink = (std::max)(sink, (point.y + (std::max)(point.z, 0.0f) * tanY + 7.0f) / downPerUnit);
             if (point.z <= camera->GetNearClip()) continue;
             const float x = point.x / (point.z * tanX);
@@ -241,7 +231,7 @@ KrakenTentacleMidbossController::Impl::BuildHitEffectPositionCandidates(
         KrakenTentacleEffectPositionSource::ProjectileWorldCenter };
 
     const Vector3 boundsCenter = diagnostics.skinnedBounds.valid
-        ? TransformPosition(diagnostics.skinnedBounds.center, worldMatrix)
+        ? MatrixMath::TransformPosition(diagnostics.skinnedBounds.center, worldMatrix)
         : InvalidPosition();
     candidates.values[3] = { boundsCenter,
         KrakenTentacleEffectPositionSource::SkinnedBoundsWorldCenter };
@@ -256,7 +246,7 @@ BuildDefeatEffectPositionCandidates() const {
     KrakenTentacleEffectPositionCandidates candidates{};
     candidates.count = 4;
     const Vector3 boundsCenter = diagnostics.skinnedBounds.valid
-        ? TransformPosition(diagnostics.skinnedBounds.center, worldMatrix)
+        ? MatrixMath::TransformPosition(diagnostics.skinnedBounds.center, worldMatrix)
         : InvalidPosition();
     candidates.values[0] = { boundsCenter,
         KrakenTentacleEffectPositionSource::SkinnedBoundsWorldCenter };

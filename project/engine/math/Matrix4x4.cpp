@@ -286,3 +286,48 @@ Vector3 MatrixMath::Cross(const Vector3& v1, const Vector3& v2) {
         v1.x * v2.y - v1.y * v2.x
     };
 }
+
+Vector4 MatrixMath::TransformPoint(const Vector3& value, const Matrix4x4& matrix)
+{
+    return {
+        value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
+        value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
+        value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2],
+        value.x * matrix.m[0][3] + value.y * matrix.m[1][3] + value.z * matrix.m[2][3] + matrix.m[3][3]
+    };
+}
+
+Vector3 MatrixMath::TransformPosition(const Vector3& value, const Matrix4x4& matrix) {
+    return {
+        value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
+        value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
+        value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2]
+    };
+}
+
+Matrix4x4 MatrixMath::MakeRotationFromUnitQuaternion(const Quaternion& q) {
+    Matrix4x4 result = MakeIdentity4x4();
+
+    const float xx = q.x * q.x;
+    const float yy = q.y * q.y;
+    const float zz = q.z * q.z;
+    const float xy = q.x * q.y;
+    const float xz = q.x * q.z;
+    const float yz = q.y * q.z;
+    const float wx = q.w * q.x;
+    const float wy = q.w * q.y;
+    const float wz = q.w * q.z;
+
+    result.m[0][0] = 1.0f - (2.0f * (yy + zz));
+    result.m[0][1] = 2.0f * (xy + wz);
+    result.m[0][2] = 2.0f * (xz - wy);
+
+    result.m[1][0] = 2.0f * (xy - wz);
+    result.m[1][1] = 1.0f - (2.0f * (xx + zz));
+    result.m[1][2] = 2.0f * (yz + wx);
+
+    result.m[2][0] = 2.0f * (xz + wy);
+    result.m[2][1] = 2.0f * (yz - wx);
+    result.m[2][2] = 1.0f - (2.0f * (xx + yy));
+    return result;
+}

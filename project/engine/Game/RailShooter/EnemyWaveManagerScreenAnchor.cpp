@@ -1,10 +1,10 @@
 #include "EnemyWaveManager.h"
+#include "EnemyWaveData.h"
 #include "Engine/Game/Enemy/Enemy.h"
 #include "Engine/Game/Enemy/EnemyLaserTelegraphController.h"
 #include "Engine/Game/Player/Player.h"
 #include "Engine/Graphics/Camera/Camera.h"
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 
 namespace {
@@ -31,14 +31,6 @@ namespace {
         return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
     }
 
-    std::string TrimCopyForPattern(const std::string& value) {
-        const auto begin = std::find_if_not(value.begin(), value.end(), [](unsigned char ch) { return std::isspace(ch) != 0; });
-        const auto end = std::find_if_not(value.rbegin(), value.rend(), [](unsigned char ch) { return std::isspace(ch) != 0; }).base();
-        if (begin >= end) {
-            return {};
-        }
-        return std::string(begin, end);
-    }
 }
 struct EnemyWaveManager::LaserFrame {
     const EnemyWaveManager& waves;
@@ -295,19 +287,13 @@ Vector3 EnemyWaveManager::ComputeLaserTargetPosition(const Enemy& enemy) const {
     };
 }
 bool EnemyWaveManager::IsScreenAnchorMovePattern(const std::string& movePattern) const {
-    std::string normalized = TrimCopyForPattern(movePattern);
-    std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char ch) {
-        return static_cast<char>(std::tolower(ch));
-        });
+    const std::string normalized = NormalizePattern(movePattern);
     return normalized == "screenanchordropin" || normalized == "screen_anchor_drop_in" ||
         normalized == "screenanchordrop" || normalized == "screen_anchor_drop";
 }
 
 bool EnemyWaveManager::IsLaserTelegraphAttackPattern(const std::string& attackPattern) const {
-    std::string normalized = TrimCopyForPattern(attackPattern);
-    std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char ch) {
-        return static_cast<char>(std::tolower(ch));
-        });
+    const std::string normalized = NormalizePattern(attackPattern);
     return normalized == "telegraphlaser" || normalized == "warninglaser" ||
         normalized == "lasertelegraph" || normalized == "laser_warning";
 }

@@ -1,4 +1,5 @@
 #include "EnemyWaveManager.h"
+#include "EnemyWaveData.h"
 #include "Engine/Game/Camera/RailShooterCameraRig.h"
 #include "Engine/Game/Enemy/Enemy.h"
 #include "Engine/Game/Enemy/EnemyManager.h"
@@ -155,15 +156,6 @@ namespace {
         return Normalize({ matrix.m[1][0], matrix.m[1][1], matrix.m[1][2] }, { 0.0f, 1.0f, 0.0f });
     }
 
-    std::string TrimCopy(const std::string& value) {
-        const auto begin = std::find_if_not(value.begin(), value.end(), [](unsigned char ch) { return std::isspace(ch) != 0; });
-        const auto end = std::find_if_not(value.rbegin(), value.rend(), [](unsigned char ch) { return std::isspace(ch) != 0; }).base();
-        if (begin >= end) {
-            return {};
-        }
-        return std::string(begin, end);
-    }
-
     std::vector<std::filesystem::path> BuildWavePathCandidates(const std::string& waveId) {
         std::filesystem::path requested = waveId;
         if (!requested.has_extension()) {
@@ -316,7 +308,7 @@ bool EnemyWaveManager::PrepareForPresentation(const LevelSceneData& sceneData) {
     for (const auto& object : sceneData.objects) collect(collect, object);
     std::unordered_set<std::string> visited;
     while (!pending.empty()) {
-        std::string id = TrimCopy(pending.back());
+        std::string id = TrimWaveText(pending.back());
         pending.pop_back();
         if (id.empty() || !visited.insert(id).second) continue;
         std::string result;
@@ -507,7 +499,7 @@ bool EnemyWaveManager::HandleSpawnWaveAction(const FiredEventAction& action, std
 }
 
 bool EnemyWaveManager::PlayWave(const std::string& waveId, std::string& resultMessage) {
-    const std::string trimmedWaveId = TrimCopy(waveId);
+    const std::string trimmedWaveId = TrimWaveText(waveId);
     lastWaveId_ = trimmedWaveId.empty() ? "(none)" : trimmedWaveId;
 
     if (!enemyManager_) {
@@ -1159,19 +1151,30 @@ void EnemyWaveManager::ClearTrackedWaveEnemies() {
     waveEnemies_.clear();
 }
 
-bool EnemyWaveManager::IsHomingApproachMovePattern(const std::string& movePattern) const {
-    std::string normalized = TrimCopy(movePattern);
+std::string EnemyWaveManager::TrimWaveText(const std::string& value) {
+    const auto begin = std::find_if_not(value.begin(), value.end(), [](unsigned char ch) { return std::isspace(ch) != 0; });
+    const auto end = std::find_if_not(value.rbegin(), value.rend(), [](unsigned char ch) { return std::isspace(ch) != 0; }).base();
+    if (begin >= end) {
+        return {};
+    }
+    return std::string(begin, end);
+}
+
+std::string EnemyWaveManager::NormalizePattern(const std::string& pattern) {
+    std::string normalized = TrimWaveText(pattern);
     std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char ch) {
         return static_cast<char>(std::tolower(ch));
-        });
+    });
+    return normalized;
+}
+
+bool EnemyWaveManager::IsHomingApproachMovePattern(const std::string& movePattern) const {
+    const std::string normalized = NormalizePattern(movePattern);
     return normalized == "approachplayer" || normalized == "approach_player" || normalized == "approach-player";
 }
 
 bool EnemyWaveManager::IsStraightApproachMovePattern(const std::string& movePattern) const {
-    std::string normalized = TrimCopy(movePattern);
-    std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char ch) {
-        return static_cast<char>(std::tolower(ch));
-        });
+    const std::string normalized = NormalizePattern(movePattern);
     return normalized == "straightapproach" || normalized == "straight_approach" ||
         normalized == "forwardapproach" || normalized == "lockedforwardapproach";
 }
