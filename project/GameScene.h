@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Engine/Animation/AnimationClip.h"
 #include "Engine/Scene/IScene.h"
 #include "Engine/Graphics/Cloud/VolumetricCloudPass.h"
