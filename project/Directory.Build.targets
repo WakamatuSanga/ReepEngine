@@ -1,0 +1,18 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemDefinitionGroup Condition="'$(Platform)' == 'x64' And
+                                 ('$(Configuration)' == 'Debug' Or '$(Configuration)' == 'Development' Or '$(Configuration)' == 'Release') And
+                                 ('$(MSBuildProjectFile)' == 'DirectXGame.vcxproj' Or '$(MSBuildProjectFile)' == 'DirectXTex_Desktop_2022_Win10.vcxproj')">
+    <ClCompile>
+      <!-- DirectXTex and the game share Windows SDK enum types, including DXGI_FORMAT. -->
+      <AdditionalOptions>%(AdditionalOptions) /Zc:enumTypes</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Platform)' == 'x64' And
+                                 ('$(Configuration)' == 'Debug' Or '$(Configuration)' == 'Development' Or '$(Configuration)' == 'Release') And
+                                 '$(MSBuildProjectFile)' == 'DirectXTex_Desktop_2022_Win10.vcxproj'">
+    <ClCompile>
+      <TreatWarningAsError>true</TreatWarningAsError>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>
