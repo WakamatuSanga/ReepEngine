@@ -1,6 +1,12 @@
 import bpy
 
 
+DEFAULT_RAIL_SAMPLE_COUNT = 64
+MIN_RAIL_SAMPLE_COUNT = 2
+MAX_RAIL_SAMPLE_COUNT = 128
+DEFAULT_EDITOR_RAIL_SPEED = 5.0
+
+
 def _update_property_ui(obj, key, description):
     try:
         obj.id_properties_ui(key).update(description=description)
@@ -28,9 +34,9 @@ def ensure_rail_properties(obj):
     obj["rail_type"] = obj.get("rail_type", "Main")
     obj["rail_loop"] = bool(obj.get("rail_loop", False))
     obj["rail_reverse_direction"] = bool(obj.get("rail_reverse_direction", False))
-    obj["rail_speed"] = _to_float(obj.get("rail_speed", 5.0), 5.0)
+    obj["rail_speed"] = _to_float(obj.get("rail_speed", DEFAULT_EDITOR_RAIL_SPEED), DEFAULT_EDITOR_RAIL_SPEED)
     obj["rail_visible_in_editor"] = bool(obj.get("rail_visible_in_editor", True))
-    obj["rail_sample_count"] = _to_int(obj.get("rail_sample_count", 64), 64)
+    obj["rail_sample_count"] = _to_int(obj.get("rail_sample_count", DEFAULT_RAIL_SAMPLE_COUNT), DEFAULT_RAIL_SAMPLE_COUNT)
 
     _update_property_ui(obj, "rail_id", "Unique rail ID. Example: rail_MainPath")
     _update_property_ui(obj, "rail_name", "Rail display name")
@@ -118,4 +124,4 @@ class VIEW3D_PT_level_rail_editor(bpy.types.Panel):
 
         help_box = layout.box()
         help_box.label(text="Export / Live SyncではこのRail設定がrails JSONに出力されます")
-        help_box.label(text="rail_sample_countは2〜128に制限されます")
+        help_box.label(text=f"rail_sample_countは{MIN_RAIL_SAMPLE_COUNT}〜{MAX_RAIL_SAMPLE_COUNT}に制限されます")

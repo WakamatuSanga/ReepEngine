@@ -94,7 +94,8 @@ void PlayerActionController::SetDebugVisualsEnabled(bool isEnabled) {
 
 void PlayerActionController::Update(float deltaTime, bool canUseInput, const Vector3& playerPosition) {
     barrelRollDuration_ = FlightTuning::Get().rollDuration;
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxPlayerActionStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxPlayerActionStepSeconds);
     lastLeftTrigger_ = false;
     lastRightTrigger_ = false;
     lastInputAllowed_ = canUseInput;

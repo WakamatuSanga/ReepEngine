@@ -53,7 +53,7 @@ void RailShooterCameraRig::SetRuntimeContext(
 }
 
 void RailShooterCameraRig::UpdateBoostRailSpeed(float deltaTime, bool advancing) {
-    boostRailSpeedMultiplier_ = std::clamp(boostRailSpeedMultiplier_, 1.0f, 2.0f);
+    boostRailSpeedMultiplier_ = std::clamp(boostRailSpeedMultiplier_, kMinBoostRailMultiplier, kMaxBoostRailMultiplier);
     boostControllerActive_ = boostController_ != nullptr;
     const float normalSpeed = GetUnboostedRailSpeed();
     const bool canAccelerate = advancing && normalSpeed > 0.0f && deltaTime > 0.0f;

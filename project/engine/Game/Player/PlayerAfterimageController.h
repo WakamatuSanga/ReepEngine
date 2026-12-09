@@ -9,6 +9,8 @@ struct Transform;
 
 class PlayerAfterimageController {
 public:
+    static constexpr int kSlotCount = 6;
+
     PlayerAfterimageController();
     ~PlayerAfterimageController();
     void Initialize(Object3dCommon* common, Camera* camera);

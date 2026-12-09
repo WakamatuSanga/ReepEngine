@@ -241,9 +241,10 @@ void Model::Initialize(ModelCommon* modelCommon, const ModelData& modelData) {
     std::memcpy(indexData_, modelData_.indices.data(), sizeof(uint32_t) * modelData_.indices.size());
 
     // --- マテリアルリソース作成 ---
+    constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
     materialResource_ = modelCommon_->GetDxCommon()->CreateBufferResource(
-        (sizeof(Material) + 0xffu) &
-        ~static_cast<size_t>(0xffu));
+        (sizeof(Material) + kAlignmentMask) &
+        ~kAlignmentMask);
     materialData_ = nullptr;
     if (!materialResource_) {
         return;

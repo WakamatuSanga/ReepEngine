@@ -5,6 +5,7 @@ import os
 import mathutils
 from bpy_extras.io_utils import ExportHelper
 
+from .rail_editor import DEFAULT_RAIL_SAMPLE_COUNT, MIN_RAIL_SAMPLE_COUNT, MAX_RAIL_SAMPLE_COUNT
 from .event_data import (
     parse_event_object_actions,
     to_string as _to_string,
@@ -13,6 +14,7 @@ from .event_data import (
 )
 
 MIN_RAIL_SAMPLE_LENGTH = 0.00001
+DEFAULT_EXPORTED_RAIL_SPEED = 1.0
 DEFAULT_CAMERA_START_FOV_DEGREES = 45.0
 DEFAULT_CAMERA_START_NEAR = 0.1
 DEFAULT_CAMERA_START_FAR = 100.0
@@ -326,7 +328,8 @@ def _is_curve_cyclic(object):
 
 
 def _build_rail_json(object):
-    sample_count = max(2, min(_custom_int(object, "rail_sample_count", 64), 128))
+    sample_count = max(MIN_RAIL_SAMPLE_COUNT, min(
+        _custom_int(object, "rail_sample_count", DEFAULT_RAIL_SAMPLE_COUNT), MAX_RAIL_SAMPLE_COUNT))
     points = _sample_curve_points(object, sample_count)
     if len(points) < 2:
         return None
@@ -339,7 +342,7 @@ def _build_rail_json(object):
         "loop": _to_bool(object["rail_loop"], _is_curve_cyclic(object)) if "rail_loop" in object else _is_curve_cyclic(object),
         "rail_reverse_direction": _to_bool(object["rail_reverse_direction"], False)
         if "rail_reverse_direction" in object else False,
-        "speed": _custom_float(object, "rail_speed", 1.0),
+        "speed": _custom_float(object, "rail_speed", DEFAULT_EXPORTED_RAIL_SPEED),
         "visibleInEditor": _to_bool(object["rail_visible_in_editor"], True)
         if "rail_visible_in_editor" in object else True,
         "points": [_vector_to_json(point) for point in points],

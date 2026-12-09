@@ -53,6 +53,36 @@ constexpr float kSecondDepartureInterval = 1.84f;
 constexpr float kFinCruiseSpeed = 4.60f;
 constexpr float kChaseLeadGain = 33.6f;
 constexpr float kCloudTurnStart = 6.55f;
+constexpr float kMaximumApproachGapScale = 1.35f;
+constexpr float kApproachLateralScale = 1.35f;
+constexpr float kLateralDepartureStart = 6.55f;
+constexpr float kFlankPoseFadeStart = 6.55f;
+struct ChaseTimeWindow {
+    float startSeconds;
+    float endSeconds;
+};
+constexpr ChaseTimeWindow kClosePassApproach{4.15f, 5.35f};
+constexpr ChaseTimeWindow kClosePassRelease{6.15f, 6.85f};
+constexpr ChaseTimeWindow kSecondPassSurge{0.26f, 1.34f};
+constexpr float kSecondPassSurgeDistance = 14.0f;
+
+struct ChaseOffset {
+    ChaseTimeWindow window;
+    float distance;
+};
+constexpr ChaseOffset kTrialSweepLeft{{0.5f, 2.6f}, -10.0f};
+constexpr ChaseOffset kTrialSweepRight{{2.75f, 5.6f}, 12.5f};
+constexpr ChaseOffset kTrialClimb{{2.2f, 4.5f}, 2.0f};
+constexpr ChaseOffset kTrialDescent{{5.7f, 9.0f}, 2.8f};
+constexpr ChaseOffset kTrialApproach{{1.15f, 4.8f}, 16.0f};
+constexpr ChaseOffset kTrialRetreatLeft{{0.50f, 4.05f}, 11.5f};
+constexpr float kTrialInitialLead = 19.0f;
+constexpr float kTrialRetreatLead = 24.0f;
+constexpr ChaseTimeWindow kCarrierOpeningRise{.15f, .95f};
+constexpr ChaseTimeWindow kCarrierOpeningFade{1.8f, 2.8f};
+constexpr ChaseTimeWindow kCrossingOpeningRise{-1.18f, -0.47f};
+constexpr ChaseTimeWindow kCrossingOpeningFade{-0.04f, 1.27f};
+
 constexpr float kNominalCloudEntry = 9.60f;
 constexpr float kCloudExitDuration = 6.40f;
 constexpr int kRailSampleEnd = 37;
@@ -512,6 +542,14 @@ struct KrakenChasePreview::Impl {
 
     void QueueTrialRoarWind() {
         if (!roarWind) return;
+        constexpr struct RoarEmission {
+            int coreCount;
+            int fanCount;
+        } kOpeningRoar{19, 9}, kSustainedRoar{6, 3};
+        constexpr float kFanStartRadians = -1.8f;
+        constexpr float kFanSweepRadians = 3.6f;
+        constexpr float kBaseFanSpread = 0.66f;
+        constexpr float kPeakFanSpreadGain = 0.08f;
         const bool opening = roarBurstCount == 0;
         GpuParticle::ParticleEffectData burst;
         // 実際の口の向きから、芯の風と扇状に広がる薄い風を出す。
@@ -527,17 +565,17 @@ struct KrakenChasePreview::Impl {
         core.direction = direction(0.14f, -0.03f);
         core.radius = 0.11f;
         core.coneHeight = 0.72f;
-        core.emitCount = opening ? 19 : 6;
+        core.emitCount = (opening ? kOpeningRoar : kSustainedRoar).coreCount;
         burst.emitters.push_back(core);
 
         auto outerWind = core;
         outerWind.particleTypeIndex = 1;
         outerWind.radius = 0.24f;
-        outerWind.emitCount = opening ? 9 : 3;
-        const float spread = 0.66f + 0.08f * reaction.GetPeakProgress();
+        outerWind.emitCount = (opening ? kOpeningRoar : kSustainedRoar).fanCount;
+        const float spread = kBaseFanSpread + kPeakFanSpreadGain * reaction.GetPeakProgress();
         constexpr int kFanSections = 5;
         for (int i = 0; i < kFanSections; ++i) {
-            const float angle = -1.8f + 3.6f * static_cast<float>(i) / (kFanSections - 1);
+            const float angle = kFanStartRadians + kFanSweepRadians * static_cast<float>(i) / (kFanSections - 1);
             outerWind.direction = direction(0.23f + spread * std::cos(angle), spread * 0.75f * std::sin(angle));
             burst.emitters.push_back(outerWind);
         }
@@ -597,13 +635,13 @@ struct KrakenChasePreview::Impl {
     }
 
     float ClosePass(float at) const {
-        return Ease(4.15f, 5.35f, at) * (1.0f - Ease(6.15f, 6.85f, at));
+        return Ease(kClosePassApproach.startSeconds, kClosePassApproach.endSeconds, at) * (1.0f - Ease(kClosePassRelease.startSeconds, kClosePassRelease.endSeconds, at));
     }
 
     Vector3 ParallelPosition(float at, const Matrix4x4& nominal, float side, float finAdvance) const {
         const float secondStroke = at - secondDeparture;
         const float surge = side == cloudRoute.side
-            ? 14.0f * Ease(0.26f, 1.34f, secondStroke) : 0.0f;
+            ? kSecondPassSurgeDistance * Ease(kSecondPassSurge.startSeconds, kSecondPassSurge.endSeconds, secondStroke) : 0.0f;
         const float gap = playerForwardAtStart + 35.0f + finAdvance + surge;
         return TransformPoint({ side * 4.8f, 3.1f, gap }, nominal);
     }
@@ -621,9 +659,9 @@ struct KrakenChasePreview::Impl {
     Vector3 FlightPosition(float at, const Matrix4x4& nominal, float finAdvance) const {
         const float departureTime = RouteDepartureTime();
         const float exitTime = cloudRoute.IsValid() ? 0.0f : (std::max)(0.0f, at - departureTime);
-        const float gapScale = (std::min)(1.35f, speed / kGlide * 0.85f);
+        const float gapScale = (std::min)(kMaximumApproachGapScale, speed / kGlide * 0.85f);
         const float lateral = -0.6f + 8.2f * Ease(0.75f, 3.45f, at) - 2.8f * Ease(3.7f, 5.8f, at)
-            + 4.1f * Ease(6.55f, departureTime, at) + 1.5f * exitTime * exitTime;
+            + 4.1f * Ease(kLateralDepartureStart, departureTime, at) + 1.5f * exitTime * exitTime;
         const float height = -15.0f + 19.0f * Ease(0.0f, kInitialRiseDuration, at) - 0.9f * Ease(4.4f, 5.85f, at)
             + 1.1f * Ease(6.45f, departureTime, at)
             - 1.25f * ClosePass(at);
@@ -632,15 +670,18 @@ struct KrakenChasePreview::Impl {
         const float forward = playerForwardAtStart + 24.0f + separation
             + (ApproachGap(at) - 31.5f) * gapScale + SwimLead(at) + finAdvance + 1.8f * exitTime * exitTime;
         const float captureLead = fromCarrierCapture ? emergenceLead * (1.0f - Ease(6.1f, 9.8f, at)) : 0.0f;
-        Vector3 railPosition{1.35f * lateral, height, forward + captureLead};
+        Vector3 railPosition{kApproachLateralScale * lateral, height, forward + captureLead};
         if (UsesTrialChaseRoute()) {
             // 遠方を左から回り込み、咆哮後は自機との間隔を広げる。
-            railPosition.x += -10.0f * Ease(0.5f, 2.6f, at) + 12.5f * Ease(2.75f, 5.6f, at);
-            railPosition.y += 2.0f * Ease(2.2f, 4.5f, at) - 2.8f * Ease(5.7f, 9.0f, at);
-            railPosition.z += 19.0f - 16.0f * Ease(1.15f, 4.8f, at);
+            railPosition.x += kTrialSweepLeft.distance * Ease(kTrialSweepLeft.window.startSeconds, kTrialSweepLeft.window.endSeconds, at)
+                + kTrialSweepRight.distance * Ease(kTrialSweepRight.window.startSeconds, kTrialSweepRight.window.endSeconds, at);
+            railPosition.y += kTrialClimb.distance * Ease(kTrialClimb.window.startSeconds, kTrialClimb.window.endSeconds, at)
+                - kTrialDescent.distance * Ease(kTrialDescent.window.startSeconds, kTrialDescent.window.endSeconds, at);
+            railPosition.z += kTrialInitialLead - kTrialApproach.distance * Ease(kTrialApproach.window.startSeconds, kTrialApproach.window.endSeconds, at);
             if (trialRetreatStartedAt > 0.0f) {
-                railPosition.x -= 11.5f * Ease(trialRetreatStartedAt + 0.50f, trialRetreatStartedAt + 4.05f, at);
-                railPosition.z += 24.0f * Ease(trialRetreatStartedAt, trialRetreatStartedAt + kTrialRetreatDuration, at);
+                railPosition.x -= kTrialRetreatLeft.distance * Ease(trialRetreatStartedAt + kTrialRetreatLeft.window.startSeconds,
+                    trialRetreatStartedAt + kTrialRetreatLeft.window.endSeconds, at);
+                railPosition.z += kTrialRetreatLead * Ease(trialRetreatStartedAt, trialRetreatStartedAt + kTrialRetreatDuration, at);
             }
         }
         auto approach = TransformPoint(railPosition, nominal);
@@ -692,8 +733,8 @@ struct KrakenChasePreview::Impl {
 
     bool CloudOpening(Vector4& centerRadius, Vector4& directionStrength) const {
         if (!active || time >= EndTime()) return false;
-        if (fromCarrierCapture && time < 2.8f) {
-            const float strength = Ease(.15f,.95f,time) * (1.0f - Ease(1.8f,2.8f,time));
+        if (fromCarrierCapture && time < kCarrierOpeningFade.endSeconds) {
+            const float strength = Ease(kCarrierOpeningRise.startSeconds, kCarrierOpeningRise.endSeconds, time) * (1.0f - Ease(kCarrierOpeningFade.startSeconds, kCarrierOpeningFade.endSeconds, time));
             if (strength > 0.0f) {
                 centerRadius = {emergenceOrigin.x,emergenceOrigin.y - 2.0f,emergenceOrigin.z,5.5f + 4.3f * strength};
                 directionStrength = {0,1,0,strength};
@@ -703,8 +744,8 @@ struct KrakenChasePreview::Impl {
         for (const auto& crossing : crossings) {
             if (crossing.entryTime <= 0.0f) continue;
             const float age = time - crossing.entryTime;
-            const float opening = Ease(-1.18f, -0.47f, age);
-            const float remaining = 1.0f - Ease(-0.04f, 1.27f, age);
+            const float opening = Ease(kCrossingOpeningRise.startSeconds, kCrossingOpeningRise.endSeconds, age);
+            const float remaining = 1.0f - Ease(kCrossingOpeningFade.startSeconds, kCrossingOpeningFade.endSeconds, age);
             const float strength = opening * remaining;
             if (strength <= 0.0f) continue;
             const float radius = 11.0f * std::lerp(0.25f, 1.0f, opening) * std::lerp(0.22f, 1.0f, remaining);
@@ -771,7 +812,7 @@ struct KrakenChasePreview::Impl {
         const auto position = FlightPosition(at, nominal);
         auto orientation = RouteRotation(at);
         if (fromCarrierCapture) orientation.x -= .82f * (1.0f - Ease(.55f, 2.95f, at));
-        const float flank = Ease(4.15f, 5.15f, at) * (1.0f - Ease(6.55f, 7.5f, at));
+        const float flank = Ease(4.15f, 5.15f, at) * (1.0f - Ease(kFlankPoseFadeStart, 7.5f, at));
         const float headingBias = UsesTrialChaseRoute() ? 1.0f : Ease(kRouteEnd, 10.4f, at);
         orientation.y += kRadians * (14.0f * flank + 10.0f * headingBias);
         if (cloudRoute.IsValid() && at > kCloudTurnStart) {

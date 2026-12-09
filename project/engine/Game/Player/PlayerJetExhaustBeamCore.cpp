@@ -80,7 +80,8 @@ void PlayerJetExhaustBeamCore::Update(
     float boostPower,
     float deltaTime,
     bool exhaustEnabled) {
-    time_ += std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxExhaustBeamStepSeconds = 1.0f / 15.0f;
+    time_ += std::clamp(deltaTime, 0.0f, kMaxExhaustBeamStepSeconds);
     exhaustEnabled_ = exhaustEnabled;
     const float boostT = std::clamp(boostPower, 0.0f, 1.0f);
     currentNozzlePosition_ = nozzlePosition;

@@ -235,9 +235,9 @@ void AimCorridorTargetingController::ProjectTargets() {
                 ? CircleOverlapsBounds(softRect_, target.boundsMinimum, target.boundsMaximum)
                 : RectsOverlap(target.boundsMinimum, target.boundsMaximum, softRect_.minimum, softRect_.maximum);
             const float normalizedX = (target.screenUv.x - visibleRect_.center.x)
-                / (std::max)(softRect_.halfSize.x, 0.00001f);
+                / (std::max)(softRect_.halfSize.x, kMinimumSoftRectUvHalfSize);
             const float normalizedY = (target.screenUv.y - visibleRect_.center.y)
-                / (std::max)(softRect_.halfSize.y, 0.00001f);
+                / (std::max)(softRect_.halfSize.y, kMinimumSoftRectUvHalfSize);
             const float centerScore = std::sqrt(normalizedX * normalizedX + normalizedY * normalizedY);
             const float normalizedDepth = std::clamp(
                 (target.cameraDepth - minimumTargetDepth_) / (maximumTargetDepth_ - minimumTargetDepth_),

@@ -81,7 +81,8 @@ KrakenTentacleDefeatAdvanceResult AdvanceKrakenTentacleDefeatMotion(
         result.stateElapsedTime += consumed;
         remaining -= consumed;
         result.motion.valid = true;
-        if (result.stateElapsedTime + 0.000001f < settings.holdTime) {
+        constexpr float kDefeatHoldToleranceSeconds = 0.000001f;
+        if (result.stateElapsedTime + kDefeatHoldToleranceSeconds < settings.holdTime) {
             result.valid = true;
             return result;
         }

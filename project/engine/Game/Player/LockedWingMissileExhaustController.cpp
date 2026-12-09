@@ -13,6 +13,13 @@
 #include <filesystem>
 
 namespace {
+    constexpr uint32_t kSlotSeedStride = 97u;
+    constexpr uint32_t kTemplateSeedStride = 17u;
+    constexpr float kSmokeTeleportDistance = 8.0f;
+    constexpr unsigned kHandleGenerationShift = 32u;
+    constexpr uint32_t kHandleSlotMask = 0xffffffffu;
+    constexpr float kMinDrainSeconds = 0.01f;
+
 constexpr float kMinimumVectorLength = 0.00001f;
 constexpr float kPlayerJetCoreStartScaleReference = 0.055f;
 
@@ -126,7 +133,7 @@ bool LockedWingMissileExhaustController::LoadPreset() {
     emittersPerSlot_ = static_cast<uint32_t>(emitterTemplates_.size());
     jsonBaseScale_ = particleTypeTemplates_.front().startScale
         / kPlayerJetCoreStartScaleReference;
-    maxParticleLifetime_ = 0.01f;
+    maxParticleLifetime_ = kMinDrainSeconds;
     for (const GpuParticle::ParticleType& type : particleTypeTemplates_) {
         maxParticleLifetime_ =
             (std::max)(maxParticleLifetime_, type.lifeTimeMax);
@@ -143,7 +150,7 @@ bool LockedWingMissileExhaustController::LoadPreset() {
             emitter.enabled = false;
             emitter.position = {};
             emitter.direction = { 0.0f, 0.0f, -1.0f };
-            emitter.randomSeed += slotIndex * 97u + templateIndex * 17u;
+            emitter.randomSeed += slotIndex * kSlotSeedStride + templateIndex * kTemplateSeedStride;
             emitter.emitTimer = 0.0f;
             emitter.emissionAccumulator = 0.0f;
             emitter.pendingEmitCount = 0;
@@ -292,7 +299,7 @@ void LockedWingMissileExhaustController::EmitSmokeTrail(
     const auto emitSegment = [&](const Vector3& endpoint, const Vector3& drift) {
         const Vector3 step = Subtract(endpoint, previous);
         const float length = Length(step);
-        if (length > 8.0f) {
+        if (length > kSmokeTeleportDistance) {
             // A camera/rail reset can reposition the source without flying this segment.
             smoke_->Emit(endpoint, drift);
             slot.smokeDistanceRemaining = LockedWingSmokePass::kSpacing;
@@ -328,7 +335,7 @@ void LockedWingMissileExhaustController::Stop(uint64_t handle) {
     Slot& slot = slots_[slotIndex];
     SetSlotEmitters(slotIndex, false, slot.position, slot.direction);
     slot.state = SlotState::Draining;
-    slot.drainRemaining = (std::max)(maxParticleLifetime_, 0.01f);
+    slot.drainRemaining = (std::max)(maxParticleLifetime_, kMinDrainSeconds);
     ++emitterStopCount_;
     ++drainingStartCount_;
     lastHandle_ = handle;
@@ -405,8 +412,8 @@ void LockedWingMissileExhaustController::Reset(bool resetStatistics) {
 
 bool LockedWingMissileExhaustController::DecodeHandle(
     uint64_t handle, uint32_t& slotIndex) const {
-    const uint32_t encodedSlot = static_cast<uint32_t>(handle & 0xffffffffu);
-    const uint32_t generation = static_cast<uint32_t>(handle >> 32u);
+    const uint32_t encodedSlot = static_cast<uint32_t>(handle & kHandleSlotMask);
+    const uint32_t generation = static_cast<uint32_t>(handle >> kHandleGenerationShift);
     if (encodedSlot == 0 || encodedSlot > kHardSlotCapacity) {
         return false;
     }
@@ -418,7 +425,7 @@ bool LockedWingMissileExhaustController::DecodeHandle(
 
 uint64_t LockedWingMissileExhaustController::MakeHandle(
     uint32_t slotIndex) const {
-    return (static_cast<uint64_t>(slots_[slotIndex].generation) << 32u)
+    return (static_cast<uint64_t>(slots_[slotIndex].generation) << kHandleGenerationShift)
         | static_cast<uint64_t>(slotIndex + 1u);
 }
 
@@ -440,7 +447,7 @@ bool LockedWingMissileExhaustController::SetSlotEmitters(
         emitter.enabled = enabled;
         emitter.position = position;
         emitter.direction = direction;
-        emitter.randomSeed += slotIndex * 97u + templateIndex * 17u;
+        emitter.randomSeed += slotIndex * kSlotSeedStride + templateIndex * kTemplateSeedStride;
         const size_t runtimeIndex =
             static_cast<size_t>(slotIndex) * emittersPerSlot_
             + templateIndex;

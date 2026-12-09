@@ -182,7 +182,7 @@ bool GpuParticleSystem::SetParticleTypeRuntime(size_t index, const GpuParticle::
 
 bool GpuParticleSystem::SetAfterCloudRendering() { return renderer_ && renderer_->SetAfterCloudRendering(); }
 void GpuParticleSystem::SetDeltaTime(float deltaTime) {
-	state_.deltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+	state_.deltaTime = std::clamp(deltaTime, 0.0f, GpuParticle::kMaxSimulationStepSeconds);
 }
 
 void GpuParticleSystem::SetInfluenceFields(const Vector4* centersAndRadius, const Vector4* params, uint32_t count) {
@@ -263,7 +263,7 @@ void GpuParticleSystem::Update(const Camera* camera, const Matrix4x4* particleTo
 	}
 
 	renderer_->UpdateView(camera, particleToWorld);
-	state_.deltaTime = std::clamp(state_.deltaTime, 0.0f, 1.0f / 15.0f);
+	state_.deltaTime = std::clamp(state_.deltaTime, 0.0f, GpuParticle::kMaxSimulationStepSeconds);
 	state_.lastRequestedEmitCount = 0;
 	state_.lastActualEmitCount = 0;
 	state_.lastSkippedEmitCount = 0;

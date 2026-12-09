@@ -8,6 +8,8 @@ class PlayerBulletManager;
 class StageCombatState {
 public:
     static constexpr int kMaxScore = 99999;
+    static constexpr int kScoreDisplayDigits = 5;
+
     static float GetNearMissScale();
     void Initialize(PlayerBulletManager* bullets);
     void Reset();

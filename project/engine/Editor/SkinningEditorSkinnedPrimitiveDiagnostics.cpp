@@ -1,4 +1,6 @@
 #include "SkinningEditor.h"
+#include "Engine/Graphics/Model/GltfBinaryLayoutReader.h"
+
 
 #include "KrakenPreviewAssetMode.h"
 #include "SkinningEditorKrakenMotionPreview.h"

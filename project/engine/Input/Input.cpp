@@ -4,6 +4,12 @@
 #include <cstring>   // memcpy, memset
 #include <algorithm> // std::clamp
 
+namespace {
+constexpr LONG kPadAxisLimit = 1000;
+constexpr DWORD kPadDeadZoneHundredthsOfPercent = 2500;
+constexpr int kPressedButtonMask = 0x80;
+}
+
 // ========== ヘルパ ==========
 
 // DirectInput の列挙コールバック：最初に見つかったコントローラを確保して終了
@@ -29,15 +35,15 @@ void Input::SetupPadAxisProperties()
     range.diph.dwSize = sizeof(DIPROPRANGE);
     range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
     range.diph.dwHow = DIPH_BYOFFSET;
-    range.lMin = -1000;
-    range.lMax = +1000;
+    range.lMin = -kPadAxisLimit;
+    range.lMax = +kPadAxisLimit;
 
     // デッドゾーン（0～10000 の 1/100％表記）。25% を例示
     DIPROPDWORD deadzone{};
     deadzone.diph.dwSize = sizeof(DIPROPDWORD);
     deadzone.diph.dwHeaderSize = sizeof(DIPROPHEADER);
     deadzone.diph.dwHow = DIPH_BYOFFSET;
-    deadzone.dwData = 2500;
+    deadzone.dwData = kPadDeadZoneHundredthsOfPercent;
 
     // 対象軸（必要十分）：X,Y,Z,Rx,Ry,Rz
     const DWORD axes[] = { DIJOFS_X, DIJOFS_Y, DIJOFS_Z, DIJOFS_RX, DIJOFS_RY, DIJOFS_RZ };
@@ -52,7 +58,7 @@ void Input::SetupPadAxisProperties()
 float Input::NormalizeAxis(LONG v)
 {
     // [-1000,+1000] → [-1,+1] に正規化（オーバーは丸め）
-    return std::clamp(v / 1000.0f, -1.0f, 1.0f);
+    return std::clamp(v / static_cast<float>(kPadAxisLimit), -1.0f, 1.0f);
 }
 
 // ========== 初期化 ==========
@@ -133,7 +139,7 @@ void Input::Update()
         if (FAILED(hr)) { std::memset(&mouseNow_, 0, sizeof(mouseNow_)); }
     }
 
-    if ((mouseNow_.rgbButtons[MouseLeft] & 0x80) == 0) suppressLeftMouse_ = false;
+    if ((mouseNow_.rgbButtons[MouseLeft] & kPressedButtonMask) == 0) suppressLeftMouse_ = false;
 
     // ---- パッド ----
     padPrev_ = padNow_;
@@ -167,14 +173,14 @@ bool Input::TriggerKey(BYTE keyNumber) const
 bool Input::MouseDown(MouseButton button) const
 {
     if (manualInputSuppressed_ || (button == MouseLeft && suppressLeftMouse_)) return false;
-    return (mouseNow_.rgbButtons[button] & 0x80) != 0;
+    return (mouseNow_.rgbButtons[button] & kPressedButtonMask) != 0;
 }
 
 bool Input::MouseTrigger(MouseButton button) const
 {
     if (manualInputSuppressed_ || (button == MouseLeft && suppressLeftMouse_)) return false;
-    const bool prev = (mousePrev_.rgbButtons[button] & 0x80) != 0;
-    const bool curr = (mouseNow_.rgbButtons[button] & 0x80) != 0;
+    const bool prev = (mousePrev_.rgbButtons[button] & kPressedButtonMask) != 0;
+    const bool curr = (mouseNow_.rgbButtons[button] & kPressedButtonMask) != 0;
     return (!prev && curr);
 }
 
@@ -193,14 +199,14 @@ bool Input::PadAvailable() const { return !manualInputSuppressed_ && gamepad_ !=
 bool Input::PadButtonDown(int index) const
 {
     if (!PadAvailable() || index < 0 || index >= 128) return false;
-    return (padNow_.rgbButtons[index] & 0x80) != 0;
+    return (padNow_.rgbButtons[index] & kPressedButtonMask) != 0;
 }
 
 bool Input::PadButtonTrigger(int index) const
 {
     if (!PadAvailable() || index < 0 || index >= 128) return false;
-    const bool prev = (padPrev_.rgbButtons[index] & 0x80) != 0;
-    const bool curr = (padNow_.rgbButtons[index] & 0x80) != 0;
+    const bool prev = (padPrev_.rgbButtons[index] & kPressedButtonMask) != 0;
+    const bool curr = (padNow_.rgbButtons[index] & kPressedButtonMask) != 0;
     return (!prev && curr);
 }
 

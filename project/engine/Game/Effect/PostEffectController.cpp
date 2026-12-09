@@ -71,7 +71,8 @@ void PostEffectController::Update(float deltaTime, float unscaledDeltaTime) {
         return;
     }
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxPostEffectStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxPostEffectStepSeconds);
     UpdateBoostPostEffect(unscaledDeltaTime < 0 ? safeDeltaTime : unscaledDeltaTime);
     if (flashActive_) {
         flashElapsed_ += safeDeltaTime;
@@ -284,7 +285,8 @@ void PostEffectController::UpdateBoostPostEffect(float deltaTime) {
         ? requestedBoostPower_ * std::clamp(maxBoostEffectIntensity_, 0.0f, 1.0f)
         : 0.0f;
     const float smoothSpeed = (std::max)(boostEffectSmoothSpeed_, 0.0f);
-    const float t = smoothSpeed <= 0.0f ? 1.0f : 1.0f - std::exp(-std::clamp(deltaTime, 0.0f, 1.0f / 15.0f) * smoothSpeed);
+    constexpr float kMaxPostEffectSmoothingStepSeconds = 1.0f / 15.0f;
+    const float t = smoothSpeed <= 0.0f ? 1.0f : 1.0f - std::exp(-std::clamp(deltaTime, 0.0f, kMaxPostEffectSmoothingStepSeconds) * smoothSpeed);
     currentBoostEffectIntensity_ += (targetIntensity - currentBoostEffectIntensity_) * std::clamp(t, 0.0f, 1.0f);
     if (boostEffectCenterFollowPlayer_ && requestedBoostCenterValid_) {
         currentBoostCenterX_ = requestedBoostCenterX_;

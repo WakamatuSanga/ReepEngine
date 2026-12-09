@@ -13,7 +13,8 @@
 
 namespace {
     uint32_t AlignConstantBufferSize(uint32_t size) {
-        return (size + 0xffu) & ~0xffu;
+        constexpr uint32_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+        return (size + kAlignmentMask) & ~kAlignmentMask;
     }
 
     Vector3 Add(const Vector3& lhs, const Vector3& rhs) {

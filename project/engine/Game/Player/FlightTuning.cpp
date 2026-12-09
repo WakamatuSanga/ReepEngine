@@ -1,5 +1,6 @@
 #include "Engine/Core/DebugUiWorkspace.h"
 #include "FlightTuning.h"
+#include "Engine/Graphics/Cloud/VolumetricCloudSettings.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -8,6 +9,8 @@
 #include <regex>
 #include <string>
 #ifdef USE_IMGUI
+#include "Engine/Game/Effect/GameplaySpeedLineController.h"
+#include "PlayerAfterimageController.h"
 #include "externals/imgui/imgui.h"
 #endif
 
@@ -16,6 +19,8 @@ constexpr const char* kPath = "resources/gameplay/flight_tuning.json";
 struct Field { const char* key; const char* label; float FlightTuning::* value; float low; float high; };
 constexpr Field kBoostCooldownField{
     "boostCooldownReal", "再発動待ち(実秒)", &FlightTuning::boostCooldown, 0.0f, 5.0f};
+const std::string kCloudSpeedLabel = "Gameplay雲・基準流速(上限"
+    + std::to_string(static_cast<int>(VolumetricCloudSettings::kMaxBaseFlowSpeed)) + ")";
 const Field fields[] = {
     // 読み込みとImGuiの両方で近接カメラの距離を調整できるようにする。
     {"cameraDistance", "カメラと機体の距離", &FlightTuning::cameraDistance, 1.0f, 8},
@@ -40,7 +45,7 @@ const Field fields[] = {
     {"boostRampSeconds", "加速・速度復帰の長さ(実秒)", &FlightTuning::boostRampSeconds, .01f, .50f},
     kBoostCooldownField,
     {"vignette", "画面中央ビネット", &FlightTuning::vignette, 0, 1},
-    {"cloudSpeed", "Gameplay雲・基準流速(上限120)", &FlightTuning::cloudSpeed, 0, 120},
+    {"cloudSpeed", kCloudSpeedLabel.c_str(), &FlightTuning::cloudSpeed, 0, VolumetricCloudSettings::kMaxBaseFlowSpeed},
     {"defeatAmplitude", "撃破シェイク(度)", &FlightTuning::defeatAmplitude, 0, .65f},
     {"defeatDuration", "撃破シェイク(ゲーム秒)", &FlightTuning::defeatDuration, .04f, .5f},
     {"cancelAmplitude", "弾無効化シェイク(度)", &FlightTuning::cancelAmplitude, 0, .65f},
@@ -115,7 +120,9 @@ void FlightTuning::DrawImGui() {
         if (edited) {
             ApplySettings(next);
         }
-        ImGui::Text("残像は最大6描画、風は最大128粒・8粒/フレームです。");
+        ImGui::Text("残像は最大%d描画、風は最大%u粒・%u粒/フレームです。",
+            PlayerAfterimageController::kSlotCount, GameplaySpeedLineController::kMaxParticles,
+            GameplaySpeedLineController::kMaxEmitPerFrame);
     }
     DebugUiWorkspace::EndPanel();
 #endif

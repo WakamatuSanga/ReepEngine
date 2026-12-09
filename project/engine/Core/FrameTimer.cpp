@@ -14,10 +14,10 @@ void FrameTimer::BeginFrame() {
         const std::chrono::duration<float> elapsed = now - previousTime_;
         rawDeltaTime_ = elapsed.count();
         if (!std::isfinite(rawDeltaTime_) || rawDeltaTime_ < 0.0f) {
-            rawDeltaTime_ = 1.0f / 60.0f;
+            rawDeltaTime_ = kFallbackStepSeconds;
         }
     } else {
-        rawDeltaTime_ = 1.0f / 60.0f;
+        rawDeltaTime_ = kFallbackStepSeconds;
         hasPreviousTime_ = true;
     }
 
@@ -29,7 +29,8 @@ void FrameTimer::BeginFrame() {
 }
 
 float FrameTimer::GetFps() const {
-    if (rawDeltaTime_ <= 0.000001f || !std::isfinite(rawDeltaTime_)) {
+    constexpr float kMinimumFpsStepSeconds = 0.000001f;
+    if (rawDeltaTime_ <= kMinimumFpsStepSeconds || !std::isfinite(rawDeltaTime_)) {
         return 0.0f;
     }
     return 1.0f / rawDeltaTime_;
@@ -39,7 +40,9 @@ void FrameTimer::SetMaxDeltaTime(float maxDeltaTime) {
     if (!std::isfinite(maxDeltaTime)) {
         return;
     }
-    maxDeltaTime_ = std::clamp(maxDeltaTime, 1.0f / 240.0f, 0.25f);
+    constexpr float kMinConfigurableStepSeconds = 1.0f / 240.0f;
+    constexpr float kMaxConfigurableStepSeconds = 0.25f;
+    maxDeltaTime_ = std::clamp(maxDeltaTime, kMinConfigurableStepSeconds, kMaxConfigurableStepSeconds);
 }
 
 void FrameTimer::SetBulletMeasurementEnabled(bool enabled) {

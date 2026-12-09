@@ -29,7 +29,8 @@ namespace {
     using GltfAccessorData = GltfBinaryLayoutReader::GltfAccessorData;
 
     constexpr size_t AlignConstantBufferSize(size_t sizeInBytes) {
-        return (sizeInBytes + 0xff) & ~static_cast<size_t>(0xff);
+        constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+        return (sizeInBytes + kAlignmentMask) & ~kAlignmentMask;
     }
 
     Microsoft::WRL::ComPtr<ID3D12Resource> CreateUAVBufferResource(
@@ -554,14 +555,14 @@ namespace {
 
     size_t GetComponentSize(uint32_t componentType) {
         switch (componentType) {
-        case 5120:
-        case 5121:
+        case GltfBinaryLayoutReader::kByteComponent:
+        case GltfBinaryLayoutReader::kUnsignedByteComponent:
             return 1;
-        case 5122:
-        case 5123:
+        case GltfBinaryLayoutReader::kShortComponent:
+        case GltfBinaryLayoutReader::kUnsignedShortComponent:
             return 2;
-        case 5125:
-        case 5126:
+        case GltfBinaryLayoutReader::kUnsignedIntComponent:
+        case GltfBinaryLayoutReader::kFloatComponent:
             return 4;
         default:
             return 0;
@@ -778,7 +779,7 @@ namespace {
         std::vector<Vector3>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 3) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 3) {
             return false;
         }
 
@@ -802,7 +803,7 @@ namespace {
         std::vector<Vector2>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 2) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 2) {
             return false;
         }
 
@@ -835,10 +836,10 @@ namespace {
             std::array<uint32_t, 4> values{};
             for (size_t componentIndex = 0; componentIndex < 4; ++componentIndex) {
                 switch (view.componentType) {
-                case 5121:
+                case GltfBinaryLayoutReader::kUnsignedByteComponent:
                     values[componentIndex] = static_cast<uint32_t>(*(source + componentIndex));
                     break;
-                case 5123: {
+                case GltfBinaryLayoutReader::kUnsignedShortComponent: {
                     uint16_t value = 0;
                     std::memcpy(&value, source + sizeof(uint16_t) * componentIndex, sizeof(uint16_t));
                     values[componentIndex] = static_cast<uint32_t>(value);
@@ -861,7 +862,7 @@ namespace {
         std::vector<std::array<float, 4>>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 4) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 4) {
             return false;
         }
 
@@ -903,16 +904,16 @@ namespace {
         for (size_t elementIndex = 0; elementIndex < view.count; ++elementIndex) {
             const uint8_t* source = view.data + (view.stride * elementIndex);
             switch (view.componentType) {
-            case 5121:
+            case GltfBinaryLayoutReader::kUnsignedByteComponent:
                 outValues[elementIndex] = static_cast<uint32_t>(*source);
                 break;
-            case 5123: {
+            case GltfBinaryLayoutReader::kUnsignedShortComponent: {
                 uint16_t value = 0;
                 std::memcpy(&value, source, sizeof(uint16_t));
                 outValues[elementIndex] = static_cast<uint32_t>(value);
                 break;
             }
-            case 5125: {
+            case GltfBinaryLayoutReader::kUnsignedIntComponent: {
                 uint32_t value = 0;
                 std::memcpy(&value, source, sizeof(uint32_t));
                 outValues[elementIndex] = value;
@@ -933,7 +934,7 @@ namespace {
         std::vector<Matrix4x4>& outMatrices) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 16) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 16) {
             return false;
         }
 

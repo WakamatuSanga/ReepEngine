@@ -11,6 +11,13 @@
 
 class GltfBinaryLayoutReader {
 public:
+    static constexpr uint32_t kByteComponent = 5120;
+    static constexpr uint32_t kUnsignedByteComponent = 5121;
+    static constexpr uint32_t kShortComponent = 5122;
+    static constexpr uint32_t kUnsignedShortComponent = 5123;
+    static constexpr uint32_t kUnsignedIntComponent = 5125;
+    static constexpr uint32_t kFloatComponent = 5126;
+
     struct GltfBufferData {
         std::string uri;
     };

@@ -91,7 +91,7 @@ void RailShooterCameraRig::DrawRuntimeV2TrialImGui() {
     ImGui::Text("BoostController有効: %s", boostControllerActive_ ? "はい" : "いいえ");
     ImGui::Text("通常Rail Speed: %.3f", railSpeed_);
     ImGui::Text("既存Speed Scale: %.3f", existingRailSpeedScale_);
-    ImGui::DragFloat("Boost時Rail倍率##BoostRailMultiplier", &boostRailSpeedMultiplier_, 0.01f, 1.0f, 2.0f, "%.2f");
+    ImGui::DragFloat("Boost時Rail倍率##BoostRailMultiplier", &boostRailSpeedMultiplier_, 0.01f, kMinBoostRailMultiplier, kMaxBoostRailMultiplier, "%.2f");
     HelpMarker("Boost中のRail Speedへ1回だけ掛ける倍率です。Cloud Flowより控えめな値を推奨します。");
     ImGui::Text("現在Rail倍率: %.4f", currentRailSpeedMultiplier_);
     ImGui::Text("目標Rail倍率: %.4f", targetRailSpeedMultiplier_);
@@ -114,7 +114,7 @@ void RailShooterCameraRig::DrawRuntimeV2TrialImGui() {
         forceBoostRailSpeedOff_ = true;
     }
     if (ImGui::Button("Rail Speed設定をリセット##ResetRailSpeed")) {
-        boostRailSpeedMultiplier_ = 1.50f;
+        boostRailSpeedMultiplier_ = kDefaultBoostRailMultiplier;
         boostMultiplierApplyCount_ = 0;
         ResetBoostRailSpeedState();
     }

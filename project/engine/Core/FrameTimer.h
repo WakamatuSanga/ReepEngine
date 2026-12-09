@@ -62,13 +62,15 @@ public:
     const BulletReport& GetLastGameBulletReport() const { return lastGameBulletReport_; }
 
 private:
+    static constexpr float kFallbackStepSeconds = 1.0f / 60.0f;
+
     FrameTimer() = default;
 
     using Clock = std::chrono::steady_clock;
 
     Clock::time_point previousTime_{};
-    float rawDeltaTime_ = 1.0f / 60.0f;
-    float gameplayDeltaTime_ = 1.0f / 60.0f;
+    float rawDeltaTime_ = kFallbackStepSeconds;
+    float gameplayDeltaTime_ = kFallbackStepSeconds;
     float maxDeltaTime_ = 1.0f / 15.0f;
     uint64_t frameIndex_ = 0;
     bool hasPreviousTime_ = false;

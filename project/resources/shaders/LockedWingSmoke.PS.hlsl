@@ -1,6 +1,12 @@
 #include "CopyImage.hlsli"
 #include "LockedWingSmoke.hlsli"
 #include "VolumeNoise.hlsli"
+// Matches the tile layout written by LockedWingSmokePass.cpp.
+static const uint kTileSizePixels = 16u;
+static const uint kTileCapacity = 48u;
+static const uint kTileCountSlots = 1u;
+static const uint kTileStride = kTileCapacity + kTileCountSlots;
+
 
 struct SmokePuff
 {
@@ -14,8 +20,8 @@ StructuredBuffer<uint> gTiles : register(t3);
 float4 main(VertexShaderOutput input) : SV_TARGET0
 {
     uint2 pixel = uint2(input.position.xy);
-    uint tile = (pixel.y / 16 * gSmoke.tileColumns + pixel.x / 16) * 49;
-    uint count = min(48u, gTiles[tile]);
+    uint tile = (pixel.y / kTileSizePixels * gSmoke.tileColumns + pixel.x / kTileSizePixels) * kTileStride;
+    uint count = min(kTileCapacity, gTiles[tile]);
     if (count == 0) return 0.0;
 
     float2 uv = input.position.xy / gSmoke.smokeSize;
@@ -32,7 +38,7 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
     [loop]
     for (uint index = 0; index < count; ++index)
     {
-        SmokePuff puff = gPuffs[gTiles[tile + index + 1]];
+        SmokePuff puff = gPuffs[gTiles[tile + index + kTileCountSlots]];
         float3 center = puff.centerAndRadius.xyz;
         float radius = puff.centerAndRadius.w;
         float alongRay = dot(center, ray);

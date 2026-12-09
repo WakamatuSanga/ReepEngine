@@ -214,19 +214,20 @@ void AimCorridorTargetingController::ReleaseFiredTarget(const std::string& targe
 }
 
 void AimCorridorTargetingController::ClampParameters() {
-    softAssistScale_ = std::clamp(softAssistScale_, 1.0f, 2.5f);
-    fallbackWorldRadius_ = std::clamp(fallbackWorldRadius_, 0.01f, 100.0f);
-    minimumScreenRadius_ = std::clamp(minimumScreenRadius_, 0.001f, 0.1f);
-    maximumScreenRadius_ = std::clamp(maximumScreenRadius_, minimumScreenRadius_, 0.5f);
-    minimumTargetDepth_ = std::clamp(minimumTargetDepth_, 0.01f, 1000.0f);
-    maximumTargetDepth_ = std::clamp(maximumTargetDepth_, minimumTargetDepth_ + 0.01f, 5000.0f);
-    depthScoreWeight_ = std::clamp(depthScoreWeight_, 0.0f, 1.0f);
-    visibleRectBonus_ = std::clamp(visibleRectBonus_, 0.0f, 1.0f);
-    targetHoldTime_ = std::clamp(targetHoldTime_, 0.0f, 2.0f);
-    targetSwitchMargin_ = std::clamp(targetSwitchMargin_, 0.0f, 1.0f);
-    lockAcquireTime_ = std::clamp(lockAcquireTime_, 0.2f, 3.0f);
-    lockBreakGraceTime_ = std::clamp(lockBreakGraceTime_, 0.0f, 2.0f);
-    maximumCandidateCount_ = std::clamp(maximumCandidateCount_, 1, 32);
+    softAssistScale_ = std::clamp(softAssistScale_, kSoftAssistScaleLowerBound, kSoftAssistScaleUpperBound);
+    fallbackWorldRadius_ = std::clamp(fallbackWorldRadius_, kFallbackWorldRadiusLowerBound, kFallbackWorldRadiusUpperBound);
+    minimumScreenRadius_ = std::clamp(minimumScreenRadius_, kMinScreenRadiusLowerBound, kMinScreenRadiusUpperBound);
+    maximumScreenRadius_ = std::clamp(maximumScreenRadius_, minimumScreenRadius_, kMaxScreenRadiusUpperBound);
+    minimumTargetDepth_ = std::clamp(minimumTargetDepth_, kMinTargetDepthLowerBound, kMinTargetDepthUpperBound);
+    constexpr float kMinTargetDepthSpan = 0.01f;
+    maximumTargetDepth_ = std::clamp(maximumTargetDepth_, minimumTargetDepth_ + kMinTargetDepthSpan, kMaxTargetDepthUpperBound);
+    depthScoreWeight_ = std::clamp(depthScoreWeight_, kDepthScoreWeightLowerBound, kDepthScoreWeightUpperBound);
+    visibleRectBonus_ = std::clamp(visibleRectBonus_, kVisibleRectBonusLowerBound, kVisibleRectBonusUpperBound);
+    targetHoldTime_ = std::clamp(targetHoldTime_, kHoldSecondsLowerBound, kHoldSecondsUpperBound);
+    targetSwitchMargin_ = std::clamp(targetSwitchMargin_, kSwitchMarginLowerBound, kSwitchMarginUpperBound);
+    lockAcquireTime_ = std::clamp(lockAcquireTime_, kAcquireSecondsLowerBound, kAcquireSecondsUpperBound);
+    lockBreakGraceTime_ = std::clamp(lockBreakGraceTime_, kLockGraceSecondsLowerBound, kLockGraceSecondsUpperBound);
+    maximumCandidateCount_ = std::clamp(maximumCandidateCount_, kCandidateCountLowerBound, kCandidateCountUpperBound);
 }
 
 void AimCorridorTargetingController::SetLockAmmoAvailable(bool available) {

@@ -242,7 +242,8 @@ void VolumetricCloudPass::UpdateCloudFlow(const Camera* camera, const CloudVolum
         previousCloudElapsedTime_ = elapsedTime;
         hasPreviousCloudElapsedTime_ = true;
     }
-    const float safeDeltaTime = std::clamp(std::isfinite(deltaTime) ? deltaTime : 0.0f, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxCloudStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(std::isfinite(deltaTime) ? deltaTime : 0.0f, 0.0f, kMaxCloudStepSeconds);
     // Integrate scalar travel and noise position continuously across speed edits.
     // Neither a speed edit nor a turn may rotate/re-scale past travel.
     previousCloudFlowPhase_ = cloudFlowPhase_;
@@ -289,5 +290,5 @@ void VolumetricCloudPass::UpdateCloudFlow(const Camera* camera, const CloudVolum
     constantData_->padding4 = 0.0f;
 }
 float VolumetricCloudPass::GetCloudBaseFlowSpeed() const {
-    return std::clamp(gameplayFlowActive_ ? FlightTuning::Get().cloudSpeed : settings_.cloudBaseFlowSpeed_, 0.0f, 120.0f);
+    return std::clamp(gameplayFlowActive_ ? FlightTuning::Get().cloudSpeed : settings_.cloudBaseFlowSpeed_, 0.0f, VolumetricCloudSettings::kMaxBaseFlowSpeed);
 }

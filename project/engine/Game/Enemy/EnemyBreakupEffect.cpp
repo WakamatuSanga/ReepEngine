@@ -152,7 +152,8 @@ bool EnemyBreakupEffect::Spawn(const EnemyBreakupPose& pose) {
 }
 
 void EnemyBreakupEffect::Update(float deltaTime) {
-    const float step = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxBreakupStepSeconds = 1.0f / 15.0f;
+    const float step = std::clamp(deltaTime, 0.0f, kMaxBreakupStepSeconds);
     for (auto& breakup : breakups_) {
         if (!breakup.active) {
             continue;

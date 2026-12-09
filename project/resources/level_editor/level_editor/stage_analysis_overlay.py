@@ -9,6 +9,31 @@ from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
 
+DEFAULT_BRIGHTNESS_TARGET_MIN = 0.35
+DEFAULT_BRIGHTNESS_TARGET_MAX = 0.75
+DEFAULT_DARK_THRESHOLD = 0.25
+DEFAULT_BRIGHT_THRESHOLD = 0.85
+DEFAULT_PREVIEW_WIDTH = 420
+MIN_PREVIEW_WIDTH = 240
+MAX_PREVIEW_WIDTH = 960
+DEFAULT_PREVIEW_HEIGHT = 236
+MIN_PREVIEW_HEIGHT = 135
+MAX_PREVIEW_HEIGHT = 540
+DEFAULT_PREVIEW_ALPHA = 1.0
+MIN_PREVIEW_ALPHA = 0.1
+MAX_PREVIEW_ALPHA = 1.0
+DEFAULT_PREVIEW_INTERVAL_SECONDS = 0.1
+MIN_PREVIEW_INTERVAL_SECONDS = 0.03
+DEFAULT_BRIGHTNESS_INTERVAL_SECONDS = 2.0
+MIN_BRIGHTNESS_INTERVAL_SECONDS = 0.2
+SMALL_PROJECTED_RADIUS_RATIO = 0.025
+MIN_OBJECT_RADIUS = 0.0001
+FALLBACK_OBJECT_RADIUS = 0.25
+LEFT_COLUMN_RATIO = 0.68
+RIGHT_TOP_ROW_RATIO = 0.55
+MIN_WORKSPACE_AREA_PIXELS = 80
+
+
 _ROLE_ITEMS = (
     ("Enemy", "Enemy", "敵 / Enemy"),
     ("Landmark", "Landmark", "目印 / Landmark"),
@@ -167,12 +192,12 @@ class MYADDON_OT_setup_stage_editor_layout(bpy.types.Operator):
                 self.report({'INFO'}, "既存の右側Areaを使ってステージエディタ レイアウトを設定しました")
                 return {'FINISHED'}
 
-            left_area, right_area = _split_area(context, main_area, 'VERTICAL', 0.68)
+            left_area, right_area = _split_area(context, main_area, 'VERTICAL', LEFT_COLUMN_RATIO)
             if right_area is None:
                 self.report({'WARNING'}, "Area分割に失敗しました。右上Areaで「このエリアをカメラビューにする」を使ってください。")
                 return {'CANCELLED'}
 
-            top_area, bottom_area = _split_area(context, right_area, 'HORIZONTAL', 0.55)
+            top_area, bottom_area = _split_area(context, right_area, 'HORIZONTAL', RIGHT_TOP_ROW_RATIO)
             if top_area is None or bottom_area is None:
                 _set_area_as_main_edit_view(left_area)
                 _set_area_as_camera_preview(right_area, context.scene)
@@ -400,7 +425,7 @@ def _find_right_column_areas(screen, main_area):
     main_right = main_area.x + main_area.width
     candidates = []
     for area in screen.areas:
-        if area == main_area or area.width <= 80 or area.height <= 80:
+        if area == main_area or area.width <= MIN_WORKSPACE_AREA_PIXELS or area.height <= MIN_WORKSPACE_AREA_PIXELS:
             continue
         center_x = area.x + area.width * 0.5
         if center_x >= main_right - 4:
@@ -530,9 +555,9 @@ def _set_area_as_parameter_panel_view(area):
 def _draw_camera_preview(context):
     scene = context.scene
     region = context.region
-    preview_width = max(240, min(960, int(getattr(scene, "level_stage_analysis_camera_preview_width", 420))))
-    preview_height = max(135, min(540, int(getattr(scene, "level_stage_analysis_camera_preview_height", 236))))
-    alpha = max(0.1, min(1.0, getattr(scene, "level_stage_analysis_camera_preview_alpha", 1.0)))
+    preview_width = max(MIN_PREVIEW_WIDTH, min(MAX_PREVIEW_WIDTH, int(getattr(scene, "level_stage_analysis_camera_preview_width", DEFAULT_PREVIEW_WIDTH))))
+    preview_height = max(MIN_PREVIEW_HEIGHT, min(MAX_PREVIEW_HEIGHT, int(getattr(scene, "level_stage_analysis_camera_preview_height", DEFAULT_PREVIEW_HEIGHT))))
+    alpha = max(MIN_PREVIEW_ALPHA, min(MAX_PREVIEW_ALPHA, getattr(scene, "level_stage_analysis_camera_preview_alpha", DEFAULT_PREVIEW_ALPHA)))
     position = getattr(scene, "level_stage_analysis_camera_preview_position", "TOP_RIGHT")
     title_height = 30
     panel_width = preview_width + 20
@@ -591,7 +616,7 @@ def _draw_parameter_panel(context):
 def _draw_camera_offscreen(context, camera, x, y, width, height, alpha):
     try:
         now = time.time()
-        interval = max(0.03, getattr(context.scene, "level_stage_analysis_camera_preview_update_interval", 0.1))
+        interval = max(MIN_PREVIEW_INTERVAL_SECONDS, getattr(context.scene, "level_stage_analysis_camera_preview_update_interval", DEFAULT_PREVIEW_INTERVAL_SECONDS))
         if CameraPreviewCache.offscreen is None or CameraPreviewCache.width != width or CameraPreviewCache.height != height:
             CameraPreviewCache.free()
             CameraPreviewCache.offscreen = gpu.types.GPUOffScreen(width, height)
@@ -771,7 +796,7 @@ def _refresh_cache_if_needed(scene):
         StageAnalysisCache.brightness = _analyze_brightness(scene)
         StageAnalysisCache.brightness_time = now
     if getattr(scene, "level_stage_analysis_auto_update_brightness", False):
-        interval = max(0.2, getattr(scene, "level_stage_analysis_brightness_update_interval", 2.0))
+        interval = max(MIN_BRIGHTNESS_INTERVAL_SECONDS, getattr(scene, "level_stage_analysis_brightness_update_interval", DEFAULT_BRIGHTNESS_INTERVAL_SECONDS))
         if now - StageAnalysisCache.brightness_time >= interval:
             StageAnalysisCache.brightness = _analyze_brightness(scene)
             StageAnalysisCache.brightness_time = now
@@ -783,10 +808,10 @@ def _refresh_cache_if_needed(scene):
 def _brightness_lines(scene):
     data = StageAnalysisCache.brightness or _analyze_brightness(scene)
     avg = data["average"]
-    min_target = getattr(scene, "level_stage_analysis_target_brightness_min", 0.35)
-    max_target = getattr(scene, "level_stage_analysis_target_brightness_max", 0.75)
-    too_dark = getattr(scene, "level_stage_analysis_too_dark_threshold", 0.25)
-    too_bright = getattr(scene, "level_stage_analysis_too_bright_threshold", 0.85)
+    min_target = getattr(scene, "level_stage_analysis_target_brightness_min", DEFAULT_BRIGHTNESS_TARGET_MIN)
+    max_target = getattr(scene, "level_stage_analysis_target_brightness_max", DEFAULT_BRIGHTNESS_TARGET_MAX)
+    too_dark = getattr(scene, "level_stage_analysis_too_dark_threshold", DEFAULT_DARK_THRESHOLD)
+    too_bright = getattr(scene, "level_stage_analysis_too_bright_threshold", DEFAULT_BRIGHT_THRESHOLD)
     if avg < too_dark:
         state = "暗すぎ"
         kind = "bad"
@@ -877,8 +902,8 @@ def _analyze_brightness(scene):
             samples.append(max(0.0, min(1.0, _luminance(getattr(material, "diffuse_color", (0.5, 0.5, 0.5, 1.0))))))
     if not samples:
         samples = [0.5]
-    too_dark = getattr(scene, "level_stage_analysis_too_dark_threshold", 0.25)
-    too_bright = getattr(scene, "level_stage_analysis_too_bright_threshold", 0.85)
+    too_dark = getattr(scene, "level_stage_analysis_too_dark_threshold", DEFAULT_DARK_THRESHOLD)
+    too_bright = getattr(scene, "level_stage_analysis_too_bright_threshold", DEFAULT_BRIGHT_THRESHOLD)
     average = sum(samples) / len(samples)
     return {
         "average": max(0.0, min(1.0, average)),
@@ -905,7 +930,7 @@ def _analyze_perception(scene):
             offscreen += 1
             continue
         visible += 1
-        if _projected_radius(scene, camera, obj, co) < 0.025:
+        if _projected_radius(scene, camera, obj, co) < SMALL_PROJECTED_RADIUS_RATIO:
             too_small += 1
     return {"total": len(important), "visible": visible, "offscreen": offscreen, "too_small": too_small, "camera_missing": False}
 
@@ -923,8 +948,8 @@ def _is_important_object(obj):
 def _projected_radius(scene, camera, obj, center_co):
     try:
         radius = max(obj.dimensions.x, obj.dimensions.y, obj.dimensions.z) * 0.5
-        if radius <= 0.0001:
-            radius = 0.25
+        if radius <= MIN_OBJECT_RADIUS:
+            radius = FALLBACK_OBJECT_RADIUS
         offset = obj.matrix_world.translation + Vector((radius, 0.0, 0.0))
         edge_co = world_to_camera_view(scene, camera, offset)
         return abs(edge_co.x - center_co.x)
@@ -1047,13 +1072,13 @@ def register_stage_analysis_properties():
     if not hasattr(scene_type, "level_stage_analysis_camera_preview_position"):
         scene_type.level_stage_analysis_camera_preview_position = bpy.props.EnumProperty(items=_POSITION_ITEMS, default="TOP_RIGHT")
     if not hasattr(scene_type, "level_stage_analysis_camera_preview_width"):
-        scene_type.level_stage_analysis_camera_preview_width = bpy.props.IntProperty(default=420, min=240, max=960)
+        scene_type.level_stage_analysis_camera_preview_width = bpy.props.IntProperty(default=DEFAULT_PREVIEW_WIDTH, min=MIN_PREVIEW_WIDTH, max=MAX_PREVIEW_WIDTH)
     if not hasattr(scene_type, "level_stage_analysis_camera_preview_height"):
-        scene_type.level_stage_analysis_camera_preview_height = bpy.props.IntProperty(default=236, min=135, max=540)
+        scene_type.level_stage_analysis_camera_preview_height = bpy.props.IntProperty(default=DEFAULT_PREVIEW_HEIGHT, min=MIN_PREVIEW_HEIGHT, max=MAX_PREVIEW_HEIGHT)
     if not hasattr(scene_type, "level_stage_analysis_camera_preview_alpha"):
-        scene_type.level_stage_analysis_camera_preview_alpha = bpy.props.FloatProperty(default=1.0, min=0.1, max=1.0)
+        scene_type.level_stage_analysis_camera_preview_alpha = bpy.props.FloatProperty(default=DEFAULT_PREVIEW_ALPHA, min=MIN_PREVIEW_ALPHA, max=MAX_PREVIEW_ALPHA)
     if not hasattr(scene_type, "level_stage_analysis_camera_preview_update_interval"):
-        scene_type.level_stage_analysis_camera_preview_update_interval = bpy.props.FloatProperty(default=0.1, min=0.03, max=2.0)
+        scene_type.level_stage_analysis_camera_preview_update_interval = bpy.props.FloatProperty(default=DEFAULT_PREVIEW_INTERVAL_SECONDS, min=MIN_PREVIEW_INTERVAL_SECONDS, max=2.0)
     if not hasattr(scene_type, "level_stage_analysis_preview_camera_name"):
         scene_type.level_stage_analysis_preview_camera_name = bpy.props.StringProperty(default="")
     if not hasattr(scene_type, "level_stage_analysis_use_scene_camera"):
@@ -1089,15 +1114,15 @@ def register_stage_analysis_properties():
     if not hasattr(scene_type, "level_stage_analysis_auto_update_brightness"):
         scene_type.level_stage_analysis_auto_update_brightness = bpy.props.BoolProperty(default=False)
     if not hasattr(scene_type, "level_stage_analysis_brightness_update_interval"):
-        scene_type.level_stage_analysis_brightness_update_interval = bpy.props.FloatProperty(default=2.0, min=0.2, max=30.0)
+        scene_type.level_stage_analysis_brightness_update_interval = bpy.props.FloatProperty(default=DEFAULT_BRIGHTNESS_INTERVAL_SECONDS, min=MIN_BRIGHTNESS_INTERVAL_SECONDS, max=30.0)
     if not hasattr(scene_type, "level_stage_analysis_target_brightness_min"):
-        scene_type.level_stage_analysis_target_brightness_min = bpy.props.FloatProperty(default=0.35, min=0.0, max=1.0)
+        scene_type.level_stage_analysis_target_brightness_min = bpy.props.FloatProperty(default=DEFAULT_BRIGHTNESS_TARGET_MIN, min=0.0, max=1.0)
     if not hasattr(scene_type, "level_stage_analysis_target_brightness_max"):
-        scene_type.level_stage_analysis_target_brightness_max = bpy.props.FloatProperty(default=0.75, min=0.0, max=1.0)
+        scene_type.level_stage_analysis_target_brightness_max = bpy.props.FloatProperty(default=DEFAULT_BRIGHTNESS_TARGET_MAX, min=0.0, max=1.0)
     if not hasattr(scene_type, "level_stage_analysis_too_dark_threshold"):
-        scene_type.level_stage_analysis_too_dark_threshold = bpy.props.FloatProperty(default=0.25, min=0.0, max=1.0)
+        scene_type.level_stage_analysis_too_dark_threshold = bpy.props.FloatProperty(default=DEFAULT_DARK_THRESHOLD, min=0.0, max=1.0)
     if not hasattr(scene_type, "level_stage_analysis_too_bright_threshold"):
-        scene_type.level_stage_analysis_too_bright_threshold = bpy.props.FloatProperty(default=0.85, min=0.0, max=1.0)
+        scene_type.level_stage_analysis_too_bright_threshold = bpy.props.FloatProperty(default=DEFAULT_BRIGHT_THRESHOLD, min=0.0, max=1.0)
 
     if not hasattr(scene_type, "level_stage_analysis_show_composition"):
         scene_type.level_stage_analysis_show_composition = bpy.props.BoolProperty(default=True)

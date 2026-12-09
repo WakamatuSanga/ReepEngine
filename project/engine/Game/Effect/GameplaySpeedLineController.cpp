@@ -12,8 +12,6 @@
 namespace {
 constexpr float kSpawnAhead = 8.0f;
 constexpr float kDespawnBehind = 0.5f;
-constexpr uint32_t kMaxParticles = 128;
-constexpr uint32_t kMaxEmitPerFrame = 8;
 }
 
 GameplaySpeedLineController::GameplaySpeedLineController() = default;
@@ -122,7 +120,7 @@ void GameplaySpeedLineController::Update(float deltaTime, bool ordinaryGameplayA
     // Simulate within the unshaken rail frame, render through the final camera.
     particles_->SetRailParticleFlow(true, {}, { 0, 0, -1 }, tuning.windSpeed * strength,
         1.0f, kSpawnAhead + 0.2f, kDespawnBehind);
-    particles_->SetDeltaTime(std::clamp(deltaTime, 0.0f, 1.0f / 15.0f));
+    particles_->SetDeltaTime(std::clamp(deltaTime, 0.0f, GpuParticle::kMaxSimulationStepSeconds));
     particles_->Update(camera_, &rig_->GetGameplayReferenceFrame());
 }
 

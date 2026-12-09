@@ -4,6 +4,9 @@
 #include <cmath>
 
 namespace {
+constexpr int kSweepRefinementIterations = 48;
+constexpr double kSweepContactTolerance = 0.0001;
+
     bool IsFinite(const Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
@@ -212,13 +215,13 @@ KrakenTentacleCollisionQueryResult QueryKrakenMovingCapsuleSphereIntersection(
 
     double t = 0.0;
     KrakenTentacleCollisionQueryResult closest{};
-    for (int i = 0; i < 48; ++i) {
+    for (int i = 0; i < kSweepRefinementIterations; ++i) {
         auto sample = QueryKrakenCapsuleSphereIntersection(
             AddScaled(previousStart, startMotion, t), AddScaled(previousEnd, endMotion, t),
             capsuleRadius, AddScaled(previousSphere, sphereMotion, t), sphereRadius);
         if (!sample.valid) return closest;
         const double gap = static_cast<double>(sample.centerDistance) - sample.radiusSum;
-        if (gap <= 0.0001) {
+        if (gap <= kSweepContactTolerance) {
             sample.intersecting = true;
             return sample;
         }

@@ -10,6 +10,11 @@
 #include <cmath>
 #include <d3dcompiler.h>
 
+uint32_t GpuParticle::AlignConstantBufferSize(uint32_t size) {
+    constexpr uint32_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+    return (size + kAlignmentMask) & ~kAlignmentMask;
+}
+
 namespace {
 
 struct EmitterDispatchConstants {

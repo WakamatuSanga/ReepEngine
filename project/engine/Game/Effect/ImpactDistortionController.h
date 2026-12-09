@@ -90,13 +90,14 @@ private:
         std::array<float, 4> data2{};
     };
 
+    static constexpr uint32_t kMaxGpuInstances = 32;
+
     struct GpuConstants {
         std::array<float, 4> screenSizeAndOptions{};
         std::array<float, 4> commonParams{};
-        std::array<GpuInstance, 32> instances{};
+        std::array<GpuInstance, kMaxGpuInstances> instances{};
     };
 
-    static constexpr uint32_t kMaxGpuInstances = 32;
 
     bool ProjectWorldToScreenUv(const Vector3& worldPosition, Vector2& screenUv) const;
     bool CalculateCameraDepth(const Vector3& worldPosition, float& cameraDepth) const;
@@ -133,7 +134,7 @@ private:
 
     bool enabled_ = true;
     QualityMode qualityMode_ = QualityMode::Balanced;
-    int maxActiveInstances_ = 32;
+    int maxActiveInstances_ = static_cast<int>(kMaxGpuInstances);
     bool showScreenPositionMarker_ = false;
     bool forceStrongDistortion_ = false;
     bool disableChromatic_ = false;

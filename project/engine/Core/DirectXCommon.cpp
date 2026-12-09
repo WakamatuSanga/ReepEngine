@@ -25,6 +25,13 @@
 
 using namespace Microsoft::WRL;
 
+namespace {
+constexpr size_t PostEffectParameterStride() {
+    constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+    return (sizeof(DirectXCommon::PostEffectParameters) + kAlignmentMask) & ~kAlignmentMask;
+}
+}
+
 DirectXCommon::DirectXCommon() : gpuProfiler_(std::make_unique<GpuTimestampProfiler>()) {}
 
 // ======================================
@@ -160,7 +167,7 @@ void DirectXCommon::CopyRenderTextureToSwapChain()
 
     const auto postToken = gpuProfiler_->Begin(commandList.Get(), GpuTimestampProfiler::Stage::Post, {});
     D3D12_RESOURCE_BARRIER barrier{};
-    constexpr size_t parameterStride = (sizeof(PostEffectParameters) + 0xff) & ~static_cast<size_t>(0xff);
+    constexpr size_t parameterStride = PostEffectParameterStride();
     const bool departureBlur = departureRadialBlur_.strength > 0.0001f;
     *postEffectData_ = postEffectParameters_;
     if (departureBlur) {
@@ -733,7 +740,7 @@ bool DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
     stencilView.Texture2D.PlaneSlice = 1;
     device->CreateShaderResourceView(depthBuffer.Get(), &stencilView, sceneStencilSRVCPU_);
 
-    const size_t postEffectBufferSize = (sizeof(PostEffectParameters) + 0xff) & ~static_cast<size_t>(0xff);
+    const size_t postEffectBufferSize = PostEffectParameterStride();
     postEffectResource_ = CreateBufferResource(postEffectBufferSize * 2);
     HRESULT hr = postEffectResource_->Map(0, nullptr, reinterpret_cast<void**>(&postEffectData_));
     assert(SUCCEEDED(hr));
@@ -833,7 +840,7 @@ void DirectXCommon::FinalizeFixFPS() {
 // Keep the existing 60 FPS period and end-of-wait reference update.
 void DirectXCommon::UpdateFixFPS() {
     using Clock = std::chrono::steady_clock;
-    using TimerTick = std::chrono::duration<long long, std::ratio<1, 10000000>>;
+    using WaitableTimerTick = std::chrono::duration<long long, std::ratio<100, std::nano::den>>;
     constexpr std::chrono::microseconds kMinTime(16666);
     const auto deadline = reference_ + kMinTime;
     auto now = Clock::now();
@@ -844,7 +851,7 @@ void DirectXCommon::UpdateFixFPS() {
         const auto remaining = deadline - now;
         LARGE_INTEGER dueTime{};
         // Negative means relative time; ceil keeps sub-100ns values nonzero.
-        dueTime.QuadPart = -std::chrono::ceil<TimerTick>(remaining).count();
+        dueTime.QuadPart = -std::chrono::ceil<WaitableTimerTick>(remaining).count();
         if (!SetWaitableTimer(fixedFpsTimer_, &dueTime, 0, nullptr, nullptr, FALSE)) {
             FinalizeFixFPS();
             break;

@@ -273,7 +273,8 @@ void Enemy::Update(float deltaTime) {
         return;
     }
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxEnemyStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxEnemyStepSeconds);
     lifecycle_ = &lifecycle_->Update(*this, safeDeltaTime);
     worldMotionVelocity_ = safeDeltaTime > 0.0f
         ? ScaleVector3(SubtractVector3(position_, previousMotionPosition_), 1.0f / safeDeltaTime)

@@ -22,7 +22,8 @@ namespace {
     constexpr size_t kInitialVertexCapacity = 32;
 
     size_t AlignConstantBufferSize(size_t size) {
-        return (size + 0xff) & ~static_cast<size_t>(0xff);
+        constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+        return (size + kAlignmentMask) & ~kAlignmentMask;
     }
 }
 

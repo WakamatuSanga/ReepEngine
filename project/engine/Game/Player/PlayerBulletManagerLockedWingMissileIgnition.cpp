@@ -13,10 +13,6 @@
 
 namespace {
 constexpr float kMinimumVectorLength = 0.00001f;
-constexpr float kRecommendedDropDuration = 0.06f;
-constexpr float kRecommendedDropDistance = 0.20f;
-constexpr float kRecommendedHoldDuration = 0.24f;
-constexpr float kRecommendedIgnitionRampDuration = 0.15f;
 
 Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
     return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
@@ -336,22 +332,22 @@ void PlayerBulletManager::DrawLockedWingMissileIgnitionImGui() {
         "下方分離時間##MissileDropDuration",
         &lockedWingEjectionDropDuration_,
         0.005f,
-        0.01f,
-        0.30f,
+        kMinWingDropSeconds,
+        kMaxWingDropSeconds,
         "%.3f 秒");
     ImGui::DragFloat(
         "下方分離距離##MissileDropDistance",
         &lockedWingEjectionDropDistance_,
         0.01f,
-        0.01f,
-        2.0f,
+        kMinWingDropDistance,
+        kMaxWingDropDistance,
         "%.2f");
     ImGui::DragFloat(
         "点火前待機時間##MissilePreIgnitionHold",
         &lockedWingPreIgnitionHoldDuration_,
         0.01f,
-        0.15f,
-        0.50f,
+        kMinWingHoldSeconds,
+        kMaxWingHoldSeconds,
         "%.2f 秒");
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip(
@@ -362,8 +358,8 @@ void PlayerBulletManager::DrawLockedWingMissileIgnitionImGui() {
         "点火加速時間##MissileIgnitionRamp",
         &lockedWingIgnitionRampDuration_,
         0.005f,
-        0.01f,
-        0.50f,
+        kMinWingIgnitionRampSeconds,
+        kMaxWingIgnitionRampSeconds,
         "%.3f 秒");
     const float ignitionStart =
         lockedWingEjectionDropDuration_
@@ -374,11 +370,11 @@ void PlayerBulletManager::DrawLockedWingMissileIgnitionImGui() {
         ignitionStart + lockedWingIgnitionRampDuration_);
     if (ImGui::Button(
             "分離・待機・点火を推奨値へ戻す##ResetMissileIgnitionSettings")) {
-        lockedWingEjectionDropDuration_ = kRecommendedDropDuration;
-        lockedWingEjectionDropDistance_ = kRecommendedDropDistance;
-        lockedWingPreIgnitionHoldDuration_ = kRecommendedHoldDuration;
+        lockedWingEjectionDropDuration_ = kDefaultWingDropSeconds;
+        lockedWingEjectionDropDistance_ = kDefaultWingDropDistance;
+        lockedWingPreIgnitionHoldDuration_ = kDefaultWingHoldSeconds;
         lockedWingIgnitionRampDuration_ =
-            kRecommendedIgnitionRampDuration;
+            kDefaultWingIgnitionRampSeconds;
     }
 
     ImGui::SeparatorText("直近ミサイルの状態");

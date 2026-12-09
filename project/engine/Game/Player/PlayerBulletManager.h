@@ -191,6 +191,19 @@ private:
         NonFiniteDirection,
     };
 
+    static constexpr float kDefaultWingDropSeconds = 0.06f;
+    static constexpr float kMinWingDropSeconds = 0.01f;
+    static constexpr float kMaxWingDropSeconds = 0.30f;
+    static constexpr float kDefaultWingDropDistance = 0.20f;
+    static constexpr float kMinWingDropDistance = 0.01f;
+    static constexpr float kMaxWingDropDistance = 2.0f;
+    static constexpr float kDefaultWingHoldSeconds = 0.24f;
+    static constexpr float kMinWingHoldSeconds = 0.15f;
+    static constexpr float kMaxWingHoldSeconds = 0.50f;
+    static constexpr float kDefaultWingIgnitionRampSeconds = 0.15f;
+    static constexpr float kMinWingIgnitionRampSeconds = 0.01f;
+    static constexpr float kMaxWingIgnitionRampSeconds = 0.50f;
+
     struct LockedWingLaunchState {
         std::string lockedTargetId;
         Vector3 currentFlightDirection{ 0.0f, 0.0f, 1.0f };
@@ -205,10 +218,10 @@ private:
         uint64_t sequence = 0;
         uint64_t exhaustHandle = 0;
         float totalElapsed = 0.0f;
-        float ejectionDropDuration = 0.06f;
-        float ejectionDropDistance = 0.20f;
-        float preIgnitionHoldDuration = 0.24f;
-        float ignitionRampDuration = 0.15f;
+        float ejectionDropDuration = kDefaultWingDropSeconds;
+        float ejectionDropDistance = kDefaultWingDropDistance;
+        float preIgnitionHoldDuration = kDefaultWingHoldSeconds;
+        float ignitionRampDuration = kDefaultWingIgnitionRampSeconds;
         float baseBulletSpeed = 0.0f;
         float helixLength = 0.0f;
         float helixProgressDistance = 0.0f;
@@ -385,10 +398,10 @@ private:
     Vector3 lastLockedWingRelativeVelocity_{};
     std::string lastLockedWingTargetId_;
     std::string lastLockedWingStatus_ = "未実行";
-    float lockedWingEjectionDropDuration_ = 0.06f;
-    float lockedWingEjectionDropDistance_ = 0.20f;
-    float lockedWingPreIgnitionHoldDuration_ = 0.24f;
-    float lockedWingIgnitionRampDuration_ = 0.15f;
+    float lockedWingEjectionDropDuration_ = kDefaultWingDropSeconds;
+    float lockedWingEjectionDropDistance_ = kDefaultWingDropDistance;
+    float lockedWingPreIgnitionHoldDuration_ = kDefaultWingHoldSeconds;
+    float lockedWingIgnitionRampDuration_ = kDefaultWingIgnitionRampSeconds;
     float lastLockedWingLaunchElapsed_ = 0.0f;
     float lastLockedWingSpeedRate_ = 0.0f;
     float lastLockedWingCurrentSpeed_ = 0.0f;

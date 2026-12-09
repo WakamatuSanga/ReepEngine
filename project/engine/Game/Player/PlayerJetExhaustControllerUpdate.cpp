@@ -105,7 +105,8 @@ void PlayerJetExhaustController::UpdateVisualPose(float deltaTime, const Vector3
         return;
     }
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxJetExhaustStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxJetExhaustStepSeconds);
     const float targetBoostPower = std::clamp(boostPower, 0.0f, 1.0f);
     const float smoothT = std::clamp(safeDeltaTime * boostSmoothSpeed_, 0.0f, 1.0f);
     smoothedBoostPower_ = LerpFloat(smoothedBoostPower_, targetBoostPower, smoothT);

@@ -250,7 +250,10 @@ private:
     float straightSpeed_ = 5.0f;
     float effectiveRailSpeed_ = 5.0f;
     float existingRailSpeedScale_ = 1.0f;
-    float boostRailSpeedMultiplier_ = 1.50f;
+    static constexpr float kDefaultBoostRailMultiplier = 1.50f;
+    static constexpr float kMinBoostRailMultiplier = 1.0f;
+    static constexpr float kMaxBoostRailMultiplier = 2.0f;
+    float boostRailSpeedMultiplier_ = kDefaultBoostRailMultiplier;
     float currentRailSpeedMultiplier_ = 1.0f;
     float externalEncounterRailSpeedMultiplier_ = 1.0f;
     float targetRailSpeedMultiplier_ = 1.0f;

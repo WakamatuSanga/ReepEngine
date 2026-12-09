@@ -1,4 +1,6 @@
 #include "AnimationClip.h"
+#include <string_view>
+
 #include "Engine/math/Matrix4x4.h"
 #include "Skeleton.h"
 #include <algorithm>
@@ -469,16 +471,19 @@ namespace {
                 float ignored = 0.0f;
                 return ParseFloat(ignored);
             }
-            if (source_.compare(cursor_, 4, "true") == 0) {
-                cursor_ += 4;
+            constexpr std::string_view kTrueToken = "true";
+            if (source_.compare(cursor_, kTrueToken.size(), kTrueToken) == 0) {
+                cursor_ += kTrueToken.size();
                 return true;
             }
-            if (source_.compare(cursor_, 5, "false") == 0) {
-                cursor_ += 5;
+            constexpr std::string_view kFalseToken = "false";
+            if (source_.compare(cursor_, kFalseToken.size(), kFalseToken) == 0) {
+                cursor_ += kFalseToken.size();
                 return true;
             }
-            if (source_.compare(cursor_, 4, "null") == 0) {
-                cursor_ += 4;
+            constexpr std::string_view kNullToken = "null";
+            if (source_.compare(cursor_, kNullToken.size(), kNullToken) == 0) {
+                cursor_ += kNullToken.size();
                 return true;
             }
             return false;

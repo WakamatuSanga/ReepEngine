@@ -138,7 +138,8 @@ void EnemyDefeatEffectController::BeginFrame() {
 }
 
 void EnemyDefeatEffectController::Update(float deltaTime) {
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxDefeatEffectStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxDefeatEffectStepSeconds);
     if (breakup_) {
         breakup_->Update(safeDeltaTime);
     }

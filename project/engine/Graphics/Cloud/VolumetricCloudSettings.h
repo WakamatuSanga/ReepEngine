@@ -4,6 +4,8 @@
 
 // User-editable cloud rendering configuration. No device, scene, or frame state.
 struct VolumetricCloudSettings {
+    static constexpr float kMaxBaseFlowSpeed = 120.0f;
+
     enum class DebugViewMode : uint32_t {
         Final = 0,
         AlphaOnly = 1,

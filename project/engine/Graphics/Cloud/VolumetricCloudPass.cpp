@@ -299,7 +299,7 @@ void VolumetricCloudPass::SetTransientCloudOpening(const Vector4& centerRadius, 
 
 void VolumetricCloudPass::SetInfluenceFields(const Vector4* centersAndRadius, const Vector4* params, uint32_t count)
 {
-    const uint32_t clampedCount = std::clamp(count, 0u, 16u);
+    const uint32_t clampedCount = std::clamp(count, 0u, kMaxInfluenceFields);
     influenceFieldCount_ = clampedCount;
     influenceCentersAndRadius_.fill({ 0.0f, 0.0f, 0.0f, 0.0f });
     influenceParams_.fill({ 0.0f, 0.0f, 1.0f, 0.0f });
@@ -466,7 +466,7 @@ void VolumetricCloudPass::UpdateConstantBuffer(const Camera* camera, const Cloud
     constantData_->influenceParams = influenceParams_;
     const Vector3 tunnelForward = Normalize(GetCameraForward(camera));
     constantData_->influenceSettings = {
-        static_cast<float>(std::clamp(influenceFieldCount_, 0u, 16u)),
+        static_cast<float>(std::clamp(influenceFieldCount_, 0u, kMaxInfluenceFields)),
         settings_.enableCloudInfluenceClear_ ? 1.0f : 0.0f,
         settings_.enableCameraForwardTunnel_ ? 1.0f : 0.0f,
         settings_.cameraForwardTunnelClearStrength_

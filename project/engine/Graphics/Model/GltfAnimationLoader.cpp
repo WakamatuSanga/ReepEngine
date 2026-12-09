@@ -564,14 +564,14 @@ namespace {
 
     size_t GetComponentSize(uint32_t componentType) {
         switch (componentType) {
-        case 5120:
-        case 5121:
+        case GltfBinaryLayoutReader::kByteComponent:
+        case GltfBinaryLayoutReader::kUnsignedByteComponent:
             return 1;
-        case 5122:
-        case 5123:
+        case GltfBinaryLayoutReader::kShortComponent:
+        case GltfBinaryLayoutReader::kUnsignedShortComponent:
             return 2;
-        case 5125:
-        case 5126:
+        case GltfBinaryLayoutReader::kUnsignedIntComponent:
+        case GltfBinaryLayoutReader::kFloatComponent:
             return 4;
         default:
             return 0;
@@ -632,7 +632,7 @@ namespace {
         std::vector<float>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 1) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 1) {
             return false;
         }
 
@@ -652,7 +652,7 @@ namespace {
         std::vector<Vector3>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 3) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 3) {
             return false;
         }
 
@@ -676,7 +676,7 @@ namespace {
         std::vector<std::array<float, 4>>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 4) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 4) {
             return false;
         }
 

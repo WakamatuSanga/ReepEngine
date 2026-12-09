@@ -184,8 +184,14 @@ void StageClearResultController::Draw() {
         score.insert(0, 5 - score.size(), '0');
         drawNumber(score, 115, 30, 48);
         const std::string kills = std::to_string(defeats_);
-        const float advance = (std::min)(32.0f, 215.0f / static_cast<float>(kills.size()));
-        const float x = drawNumber(kills, 398, advance, 48 * advance / 32);
+        constexpr float kDefeatCountWidthPixels = 215.0f;
+        constexpr int kDefeatCountBaseAdvancePixels = 32;
+        constexpr int kDefeatCountBaseHeightPixels = 48;
+        constexpr int kDefeatCountX = 398;
+        const float advance = (std::min)(static_cast<float>(kDefeatCountBaseAdvancePixels),
+            kDefeatCountWidthPixels / static_cast<float>(kills.size()));
+        const float x = drawNumber(kills, kDefeatCountX, advance,
+            kDefeatCountBaseHeightPixels * advance / kDefeatCountBaseAdvancePixels);
         DrawSprite(*unit_, layout, {x + 13, 501, 26, 27}, {1, 1, 1, panelAlpha});
     }
 

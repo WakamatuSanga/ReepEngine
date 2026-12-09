@@ -140,7 +140,8 @@ void EnemyBullet::Update(float deltaTime) {
         return;
     }
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxEnemyBulletStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxEnemyBulletStepSeconds);
     previousTime_ = currentTime_;
     currentTime_ += safeDeltaTime;
     if (currentTime_ >= lifeTime_) {

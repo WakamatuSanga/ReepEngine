@@ -20,6 +20,8 @@ constexpr uint32_t GetDispatchGroupCount(uint32_t threadCount) {
     return (threadCount + kThreadsPerGroup - 1) / kThreadsPerGroup;
 }
 inline constexpr uint32_t kMaxParticleTypes = 8;
+inline constexpr float kMaxSimulationStepSeconds = 1.0f / 15.0f;
+
 inline constexpr uint32_t kMaxParticleTextureDescriptors = 512;
 inline constexpr uint32_t kMaxInfluenceFields = 16;
 inline constexpr const char* kFallbackParticleTexturePath = "resources/particle/circle2.png";
@@ -335,9 +337,7 @@ struct State {
 	std::vector<EmitBatchEstimate> emitBatchEstimates;
 };
 
-inline uint32_t AlignConstantBufferSize(uint32_t size) {
-	return (size + 0xff) & ~0xff;
-}
+uint32_t AlignConstantBufferSize(uint32_t size);
 
 inline void EnsureDefaultParticleTypes(State& state) {
 	if (!state.particleTypes.empty()) {

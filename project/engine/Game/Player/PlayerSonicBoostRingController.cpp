@@ -118,7 +118,8 @@ void PlayerSonicBoostRingController::Update(float deltaTime) {
         return;
     }
     ClampSettings();
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxSonicBoostRingStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxSonicBoostRingStepSeconds);
     time_ += safeDeltaTime;
     currentBoostPower_ = boostController_ ? Saturate(boostController_->GetCurrentBoostPower()) : 0.0f;
 

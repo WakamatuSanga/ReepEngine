@@ -58,11 +58,12 @@ Vector3 Normalize(const Vector3& v, const Vector3& fallback) {
 Matrix4x4 AimChild(const Vector3& from, const Vector3& to) {
     const float cosine = std::clamp(Dot(from, to), -1.0f, 1.0f);
     Vector3 axis = MatrixMath::Cross(from, to);
-    if (cosine < -0.99999f) {
+    constexpr float kAntiparallelDotThreshold = -0.99999f;
+    if (cosine < kAntiparallelDotThreshold) {
         const Vector3 reference = std::abs(from.y) < 0.9f ? Vector3{0, 1, 0} : Vector3{1, 0, 0};
         axis = Normalize(MatrixMath::Cross(from, reference), {1, 0, 0});
     }
-    const float scalar = cosine < -0.99999f ? 0.0f : 1.0f + cosine;
+    const float scalar = cosine < kAntiparallelDotThreshold ? 0.0f : 1.0f + cosine;
     const float inverseLength = 1.0f / std::sqrt(Dot(axis, axis) + scalar * scalar);
     const Quaternion rotation{axis.x * inverseLength, axis.y * inverseLength,
         axis.z * inverseLength, scalar * inverseLength};

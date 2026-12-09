@@ -44,7 +44,8 @@ void CombatSlowMotionController::Reset() {
 
 void CombatSlowMotionController::Update(float unscaledDeltaTime) {
     ClampSettings();
-    const float safeDeltaTime = std::clamp(unscaledDeltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxSlowMotionRealStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(unscaledDeltaTime, 0.0f, kMaxSlowMotionRealStepSeconds);
 
     if (cooldownTimer_ > 0.0f) {
         cooldownTimer_ = (std::max)(0.0f, cooldownTimer_ - safeDeltaTime);

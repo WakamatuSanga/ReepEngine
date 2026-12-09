@@ -36,17 +36,17 @@ float3 MakeSphereEmitterOffset(uint baseSeed, bool useRandom, uint particleIndex
     float angle = float(particleIndex) / max(float(emitCount), 1.0f) * 6.28318530718f;
     float3 deterministicDirection = normalize(float3(cos(angle), sin(angle), 0.25f) + float3(0.001f, 0.001f, 0.001f));
     float3 emitterDirection = useRandom ? RandomUnitVector(baseSeed ^ 0x7f4a7c15u) : deterministicDirection;
-    float distanceRate = useRandom ? pow(Random01(baseSeed ^ 0x94d049bbu), 1.0f / 3.0f) : float(particleIndex % 16u) / 15.0f;
+    float distanceRate = useRandom ? pow(Random01(baseSeed ^ 0x94d049bbu), 1.0f / 3.0f) : float(particleIndex % uint(kDeterministicSampleCount)) / kDeterministicSampleDivisor;
     return emitterDirection * distanceRate * max(radius, 0.0f);
 }
 
 float3 MakeEmitterOffset(uint baseSeed, bool useRandom, uint particleIndex, uint emitCount)
 {
-    if (gInitializeInfo.emitterShape == 1u)
+    if (gInitializeInfo.emitterShape == kEmitterShapeBox)
     {
         return MakeBoxEmitterOffset(baseSeed, useRandom, particleIndex, gInitializeInfo.emitterBoxSize);
     }
-    if (gInitializeInfo.emitterShape == 2u)
+    if (gInitializeInfo.emitterShape == kEmitterShapeCone)
     {
         return MakeConeEmitterOffset(baseSeed, useRandom, particleIndex, emitCount, gInitializeInfo.emitterRadius, gInitializeInfo.emitterConeHeight);
     }
@@ -89,7 +89,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 
     float2 grid = (float2(x, y) - float2(15.5f, 15.5f)) * 0.18f;
     float colorRate = float(x) / float(kColumns - 1);
-    float lifeRate = useRandom ? Random01(baseSeed ^ 0x3f6e4a1bu) : float((x + y) % 16) / 15.0f;
+    float lifeRate = useRandom ? Random01(baseSeed ^ 0x3f6e4a1bu) : float((x + y) % kDeterministicSampleCount) / kDeterministicSampleDivisor;
     float2 direction = normalize(grid + float2(0.001f, 0.001f));
     float2 randomOffset = useRandom
         ? float2(

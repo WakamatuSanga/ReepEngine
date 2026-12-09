@@ -255,9 +255,9 @@ PlayerBulletManager::SpawnLockedWingShot(
     const Vector3 ejectionDownDirection =
         ResolveLockedWingEjectionDownDirection();
     const float ejectionDropDuration =
-        std::clamp(lockedWingEjectionDropDuration_, 0.01f, 0.30f);
+        std::clamp(lockedWingEjectionDropDuration_, kMinWingDropSeconds, kMaxWingDropSeconds);
     const float ejectionDropDistance =
-        std::clamp(lockedWingEjectionDropDistance_, 0.01f, 2.0f);
+        std::clamp(lockedWingEjectionDropDistance_, kMinWingDropDistance, kMaxWingDropDistance);
     const float ejectionDropSpeed =
         ejectionDropDistance / (std::max)(ejectionDropDuration, 0.001f);
     const Vector3 relativeVelocity =
@@ -291,9 +291,9 @@ PlayerBulletManager::SpawnLockedWingShot(
     launchState.ejectionDropDuration = ejectionDropDuration;
     launchState.ejectionDropDistance = ejectionDropDistance;
     launchState.preIgnitionHoldDuration =
-        std::clamp(lockedWingPreIgnitionHoldDuration_, 0.15f, 0.50f);
+        std::clamp(lockedWingPreIgnitionHoldDuration_, kMinWingHoldSeconds, kMaxWingHoldSeconds);
     launchState.ignitionRampDuration =
-        std::clamp(lockedWingIgnitionRampDuration_, 0.01f, 0.50f);
+        std::clamp(lockedWingIgnitionRampDuration_, kMinWingIgnitionRampSeconds, kMaxWingIgnitionRampSeconds);
     launchState.baseBulletSpeed = kPreviousLockedWingCruiseSpeed * kLockedWingCruiseSpeedMultiplier;
     launchState.currentSpeedRate = 0.0f;
     launchState.launchWing = wing;

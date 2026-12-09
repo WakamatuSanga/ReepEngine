@@ -510,7 +510,8 @@ bool LevelEventRuntime::TestFlagSweep(const LevelEventRuntimeFlagState& flag) co
     // 線分上の箱への距離は凸。角でも広げた箱の近似を使わず、球の半径で判定する。
     float left = 0.0f;
     float right = 1.0f;
-    for (int i = 0; i < 28; ++i) {
+    constexpr int kSweepSearchIterations = 28;
+    for (int i = 0; i < kSweepSearchIterations; ++i) {
         const float first = std::lerp(left, right, 1.0f / 3.0f);
         const float second = std::lerp(left, right, 2.0f / 3.0f);
         if (squaredDistance(first) < squaredDistance(second)) right = second;

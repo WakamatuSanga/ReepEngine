@@ -79,7 +79,8 @@ void PlayerBarrelRollRingController::Update(float deltaTime) {
         return;
     }
     ClampSettings();
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxBarrelRollRingStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxBarrelRollRingStepSeconds);
     time_ += safeDeltaTime;
     for (RollRing& ring : rings_) {
         ring.age += safeDeltaTime;

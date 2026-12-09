@@ -103,7 +103,8 @@ void EditorCameraController::Update(
         return;
     }
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxEditorCameraStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxEditorCameraStepSeconds);
     const bool shiftDown = IsShiftDown(*input);
     bool changedCamera = false;
 

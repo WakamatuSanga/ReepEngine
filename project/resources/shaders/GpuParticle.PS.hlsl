@@ -1,6 +1,19 @@
 #include "GpuParticle.hlsli"
+static const uint kParticleDebugViewSolidColor = 1u;
+static const uint kParticleDebugViewTextureAlpha = 2u;
+static const uint kParticleDebugViewTextureRgb = 3u;
+static const uint kParticleDebugViewFinalAlpha = 4u;
+static const uint kParticleDebugViewForceMagenta = 5u;
+static const uint kParticleDebugViewForceDiscardAll = 6u;
+static const uint kParticleDebugViewParticleColor = 7u;
+static const uint kParticleDebugViewTextureAlphaTransparent = 8u;
+static const uint kParticleDebugViewProceduralCircleMask = 9u;
 
-Texture2D<float4> gParticleTextures[512] : register(t2);
+
+// Matches GpuParticle::kMaxParticleTextureDescriptors in GpuParticleTypes.h.
+static const uint kMaxParticleTextureDescriptors = 512u;
+
+Texture2D<float4> gParticleTextures[kMaxParticleTextureDescriptors] : register(t2);
 SamplerState gSampler : register(s0);
 
 struct ParticleDebugInfo
@@ -27,7 +40,7 @@ PixelShaderOutput MakeOutput(float4 color)
 
 PixelShaderOutput main(VertexShaderOutput input)
 {
-    if (gParticleDebug.debugViewMode == 6u)
+    if (gParticleDebug.debugViewMode == kParticleDebugViewForceDiscardAll)
     {
         discard;
     }
@@ -37,22 +50,22 @@ PixelShaderOutput main(VertexShaderOutput input)
         discard;
     }
 
-    if (gParticleDebug.debugViewMode == 5u)
+    if (gParticleDebug.debugViewMode == kParticleDebugViewForceMagenta)
     {
         return MakeOutput(float4(1.0f, 0.0f, 1.0f, 1.0f));
     }
 
     float3 particleColor = lerp(input.color.rgb, input.typeColor.rgb, 0.35f);
     float particleAlpha = input.color.a * input.typeColor.a;
-    if (gParticleDebug.debugViewMode == 1u)
+    if (gParticleDebug.debugViewMode == kParticleDebugViewSolidColor)
     {
         return MakeOutput(float4(particleColor, particleAlpha));
     }
-    if (gParticleDebug.debugViewMode == 7u)
+    if (gParticleDebug.debugViewMode == kParticleDebugViewParticleColor)
     {
         return MakeOutput(float4(input.color.rgb, 1.0f));
     }
-    if (gParticleDebug.debugViewMode == 9u)
+    if (gParticleDebug.debugViewMode == kParticleDebugViewProceduralCircleMask)
     {
         float2 center = input.texcoord * 2.0f - 1.0f;
         float circleMask = saturate(1.0f - dot(center, center));
@@ -63,17 +76,17 @@ PixelShaderOutput main(VertexShaderOutput input)
         return MakeOutput(float4(particleColor, particleAlpha * circleMask));
     }
 
-    uint textureIndex = input.textureIndex < 512u ? input.textureIndex : 0u;
+    uint textureIndex = input.textureIndex < kMaxParticleTextureDescriptors ? input.textureIndex : 0u;
     float4 textureColor = gParticleTextures[NonUniformResourceIndex(textureIndex)].Sample(gSampler, input.texcoord);
-    if (gParticleDebug.debugViewMode == 2u)
+    if (gParticleDebug.debugViewMode == kParticleDebugViewTextureAlpha)
     {
         return MakeOutput(float4(textureColor.aaa, 1.0f));
     }
-    if (gParticleDebug.debugViewMode == 8u)
+    if (gParticleDebug.debugViewMode == kParticleDebugViewTextureAlphaTransparent)
     {
         return MakeOutput(float4(textureColor.aaa, textureColor.a));
     }
-    if (gParticleDebug.debugViewMode == 3u)
+    if (gParticleDebug.debugViewMode == kParticleDebugViewTextureRgb)
     {
         return MakeOutput(float4(textureColor.rgb, 1.0f));
     }
@@ -86,7 +99,7 @@ PixelShaderOutput main(VertexShaderOutput input)
     }
     mask = saturate(mask);
     float finalAlpha = input.color.a * mask;
-    if (gParticleDebug.debugViewMode == 4u)
+    if (gParticleDebug.debugViewMode == kParticleDebugViewFinalAlpha)
     {
         return MakeOutput(float4(finalAlpha.xxx, 1.0f));
     }

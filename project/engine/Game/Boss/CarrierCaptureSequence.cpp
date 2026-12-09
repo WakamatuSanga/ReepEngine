@@ -19,13 +19,88 @@
 namespace {
 constexpr float kSideCut = 2.15f;
 constexpr float kBreakTime = 5.65f;
-constexpr float kSinkStart = 6.20f;
+constexpr float kHullSinkStart = 6.20f;
 constexpr float kSinkEnd = 9.40f;
 constexpr float kLowerCut = 9.65f;
 constexpr float kEmergenceTime = 10.15f;
 constexpr float kReturnStart = 12.45f;
 constexpr float kAircraftReturnTime = 13.55f;
 constexpr float kEnd = 14.05f;
+constexpr struct CaptureEffectSchedule {
+    float firstWispSeconds;
+    float firstSmokeSeconds;
+    float wispIntervalSeconds;
+    float smokeIntervalSeconds;
+    float lastSmokeSeconds;
+} kCaptureEffects{.82f, kBreakTime + .21f, .17f, .49f, 8.55f};
+
+constexpr struct HullMotion {
+    float gripStartSeconds;
+    float gripEndSeconds;
+    float gripDrop;
+    Vector3 sinkOffset;
+    Vector3 gripRotation;
+    Vector3 sinkRotation;
+} kHullMotion{3.5f, 5.5f, -.45f, {-1.6f, 24.0f, 2.2f},
+    {-.09f, .035f, .115f}, {.30f, 0.0f, .29f}};
+
+constexpr struct SideCameraMotion {
+    float pushEndSeconds;
+    float sinkFollowStartSeconds;
+    float breakJoltSeconds;
+    Vector3 position;
+    Vector3 motion;
+    Vector3 focus;
+    float focusDrop;
+    float joltHeight;
+    int joltFrequency;
+    float fovRadians;
+} kSideCamera{6.2f, 6.35f, .47f, {-17.8f, 12.7f, -33.8f}, {2.4f, 5.1f, 2.6f},
+    {0, -2.0f, 0}, 6.4f, .21f, 89, .51f};
+
+constexpr struct LowerCameraMotion {
+    float riseEndSeconds;
+    Vector3 position;
+    Vector3 riseOffset;
+    Vector3 focus;
+    Vector3 focusRiseOffset;
+    float fovRadians;
+} kLowerCamera{12.6f, {12.8f, 4.0f, -28.5f}, {1.5f, 3.8f, 3.8f},
+    {0, -3.7f, 2.6f}, {0, 9.2f, 4.0f}, .53f};
+
+constexpr struct ArmMotion {
+    float appearanceSeconds;
+    float gripStartSeconds;
+    float gripEndSeconds;
+    float growthSeconds;
+    float followStart;
+    float followEnd;
+    float waveTimeRate;
+    float waveLengthRate;
+} kArmMotion{.68f, 3.35f, 5.32f, 2.9f, .18f, .66f, 4.6f, 7.2f};
+
+constexpr struct DebrisMotion {
+    float crackSeconds;
+    float sinkBlendStartSeconds;
+    float pullStartAgeSeconds;
+    float pullEndAgeSeconds;
+    float fadeStartAgeSeconds;
+    float expireAgeSeconds;
+} kDebrisMotion{.75f, 6.25f, .34f, 3.42f, 3.0f, 3.55f};
+
+struct CloudOpeningWindow {
+    float openStartSeconds;
+    float openEndSeconds;
+    float closeStartSeconds;
+    float closeEndSeconds;
+};
+constexpr CloudOpeningWindow kLiftOpening{.75f, 1.9f, 2.0f, 3.7f};
+constexpr CloudOpeningWindow kSinkOpening{6.6f, 7.55f, 8.8f, 9.75f};
+constexpr float kMinimumCloudOpeningStrength = .001f;
+constexpr Vector3 kCloudOpeningOffset{0, -8.0f, 0};
+constexpr float kCloudOpeningBaseRadius = 7.5f;
+constexpr float kCloudOpeningRadiusGain = 4.2f;
+
 constexpr struct LetterboxSettings {
     float heightRatio;
     float enterSeconds;
@@ -210,8 +285,8 @@ struct CarrierCaptureSequence::Impl {
     float scale = 1.0f;
     float time = 0.0f;
     float previousTime = 0.0f;
-    float nextWisp = .82f;
-    float nextSmoke = kBreakTime + .21f;
+    float nextWisp = kCaptureEffects.firstWispSeconds;
+    float nextSmoke = kCaptureEffects.firstSmokeSeconds;
     std::size_t nextFlash = 0;
     std::size_t wispCount = 0;
     bool visibleArms = false;
@@ -293,11 +368,13 @@ struct CarrierCaptureSequence::Impl {
     }
 
     void PoseHull() {
-        const float grip = Ease(3.5f, 5.5f, time);
-        const float drag = Ease(kSinkStart, kSinkEnd, time);
-        hullPosition = FromOrigin({-1.6f * drag, -.45f * grip - 24.0f * drag, 2.2f * drag});
+        const float grip = Ease(kHullMotion.gripStartSeconds, kHullMotion.gripEndSeconds, time);
+        const float drag = Ease(kHullSinkStart, kSinkEnd, time);
+        hullPosition = FromOrigin({kHullMotion.sinkOffset.x * drag, kHullMotion.gripDrop * grip - kHullMotion.sinkOffset.y * drag,
+            kHullMotion.sinkOffset.z * drag});
         hullRotation = MatrixMath::Multipty(MatrixMath::MakeAffine({1,1,1},
-            {-.09f * grip + .30f * drag, .035f * grip, .115f * grip + .29f * drag}, {}), basis);
+            {kHullMotion.gripRotation.x * grip + kHullMotion.sinkRotation.x * drag, kHullMotion.gripRotation.y * grip,
+                kHullMotion.gripRotation.z * grip + kHullMotion.sinkRotation.z * drag}, {}), basis);
     }
 
     void PoseCamera(const Camera* followCamera) const {
@@ -308,19 +385,22 @@ struct CarrierCaptureSequence::Impl {
             originalCamera.GetRotate().y + originalCamera.GetViewRotationOffset().y,
             originalCamera.GetRotate().z + originalCamera.GetViewRotationOffset().z};
         if (time >= kSideCut && time < kLowerCut) {
-            const float push = Ease(kSideCut, 6.2f, time);
-            const float drag = Ease(6.35f, kSinkEnd, time);
-            const float jolt = (1.0f - Ease(kBreakTime, kBreakTime + .47f, time)) * (time >= kBreakTime ? 1.0f : 0.0f);
-            position = FromOrigin({-17.8f + 2.4f * push, 12.7f - 5.1f * drag + .21f * jolt * std::sin(time * 89),
-                -33.8f - 2.6f * push});
-            angles = LookAt(position, FromOrigin({0, -2.0f - 6.4f * drag, 0}));
-            fov = .51f;
+            const float push = Ease(kSideCut, kSideCamera.pushEndSeconds, time);
+            const float drag = Ease(kSideCamera.sinkFollowStartSeconds, kSinkEnd, time);
+            const float jolt = (1.0f - Ease(kBreakTime, kBreakTime + kSideCamera.breakJoltSeconds, time)) * (time >= kBreakTime ? 1.0f : 0.0f);
+            position = FromOrigin({kSideCamera.position.x + kSideCamera.motion.x * push,
+                kSideCamera.position.y - kSideCamera.motion.y * drag + kSideCamera.joltHeight * jolt * std::sin(time * kSideCamera.joltFrequency),
+                kSideCamera.position.z - kSideCamera.motion.z * push});
+            angles = LookAt(position, FromOrigin({kSideCamera.focus.x, kSideCamera.focus.y - kSideCamera.focusDrop * drag, kSideCamera.focus.z}));
+            fov = kSideCamera.fovRadians;
         } else if (time >= kLowerCut) {
-            const float rise = Ease(kEmergenceTime, 12.6f, time);
+            const float rise = Ease(kEmergenceTime, kLowerCamera.riseEndSeconds, time);
             const auto target = GetEmergenceOrigin();
-            position = Add(target, Rotate({12.8f - 1.5f * rise, 4.0f + 3.8f * rise, -28.5f - 3.8f * rise}, basis));
-            angles = LookAt(position, Add(target, Rotate({0, -3.7f + 9.2f * rise, 2.6f + 4.0f * rise}, basis)));
-            fov = .53f;
+            position = Add(target, Rotate({kLowerCamera.position.x - kLowerCamera.riseOffset.x * rise,
+                kLowerCamera.position.y + kLowerCamera.riseOffset.y * rise, kLowerCamera.position.z - kLowerCamera.riseOffset.z * rise}, basis));
+            angles = LookAt(position, Add(target, Rotate({kLowerCamera.focus.x, kLowerCamera.focus.y + kLowerCamera.focusRiseOffset.y * rise,
+                kLowerCamera.focus.z + kLowerCamera.focusRiseOffset.z * rise}, basis)));
+            fov = kLowerCamera.fovRadians;
             const auto& follow = followCamera ? *followCamera : originalCamera;
             const float fade = Ease(kReturnStart, kEnd, time);
             position = Mix(position, follow.GetViewTranslate(), fade);
@@ -336,23 +416,23 @@ struct CarrierCaptureSequence::Impl {
     }
 
     void PoseArms() {
-        visibleArms = time >= .68f && time < kLowerCut;
+        visibleArms = time >= kArmMotion.appearanceSeconds && time < kLowerCut;
         if (!visibleArms) return;
-        const float grip = Ease(3.35f, 5.32f, time);
-        const float pull = Ease(kSinkStart, kSinkEnd, time);
+        const float grip = Ease(kArmMotion.gripStartSeconds, kArmMotion.gripEndSeconds, time);
+        const float pull = Ease(kHullSinkStart, kSinkEnd, time);
         for (std::size_t arm = 0; arm < kArmCount; ++arm) {
             const float side = arm % 2 == 0 ? -1.0f : 1.0f;
-            const float start = .68f + kArmDelay[arm];
-            const float growth = Ease(start, start + 2.9f, time);
+            const float start = kArmMotion.appearanceSeconds + kArmDelay[arm];
+            const float growth = Ease(start, start + kArmMotion.growthSeconds, time);
             const auto controls = ArmPath(side, kArmLengthwise[arm], grip);
             const auto sample = [&](float u) {
                 auto p = Cubic(controls, u);
-                const float wave = (1.0f - grip) * std::sin(time * 4.6f - u * 7.2f + arm);
+                const float wave = (1.0f - grip) * std::sin(time * kArmMotion.waveTimeRate - u * kArmMotion.waveLengthRate + arm);
                 p.x += .45f * wave * std::sin(u * std::numbers::pi_v<float>);
                 p.y -= 2.1f * (1.0f - grip) * std::sin(u * 2.6f);
                 // 巻き付いた先は船体と一緒に沈み、根元は雲の下に残る。
                 const auto local = Scale(p, scale);
-                const float follow = .38f + .62f * Ease(.18f, .66f, u);
+                const float follow = .38f + .62f * Ease(kArmMotion.followStart, kArmMotion.followEnd, u);
                 return Mix(FromOrigin(local), FromHull(p), follow);
             };
             std::array<RingBasis, kRings> rings{};
@@ -401,8 +481,8 @@ struct CarrierCaptureSequence::Impl {
 
     void PoseDebris() {
         if (time < kBreakTime || time >= kLowerCut) return;
-        const float crack = Ease(kBreakTime, kBreakTime + .75f, time);
-        const float drag = Ease(6.25f, kSinkEnd, time);
+        const float crack = Ease(kBreakTime, kBreakTime + kDebrisMotion.crackSeconds, time);
+        const float drag = Ease(kDebrisMotion.sinkBlendStartSeconds, kSinkEnd, time);
         constexpr Vector3 separation[]{{-.9f,1.25f,4.2f}, {.35f,.6f,.15f}, {-4.2f,1.28f,-2.8f},
             {0,-1.0f,-3.85f},{4.3f,1.5f,-2.55f}};
         for (std::size_t i = 0; i < chunks.size(); ++i) {
@@ -412,14 +492,14 @@ struct CarrierCaptureSequence::Impl {
         }
         for (auto& shard : shards) {
             const float age = time - kBreakTime - shard.delay;
-            shard.visible = age > 0.0f && age < 3.55f;
+            shard.visible = age > 0.0f && age < kDebrisMotion.expireAgeSeconds;
             if (!shard.visible) continue;
-            const float pulled = Ease(.34f, 3.42f, age);
+            const float pulled = Ease(kDebrisMotion.pullStartAgeSeconds, kDebrisMotion.pullEndAgeSeconds, age);
             auto ballistic = Add(shard.start, Scale(shard.velocity, (std::min)(age, 1.3f)));
             ballistic.y -= 3.25f * age * age;
             const auto grip = Add(shard.start, {-.8f, -32.5f * pulled, 1.8f * pulled});
             const auto p = Mix(ballistic, grip, .76f * pulled);
-            const float s = shard.size * scale * (1.0f - Ease(3.0f, 3.55f, age));
+            const float s = shard.size * scale * (1.0f - Ease(kDebrisMotion.fadeStartAgeSeconds, kDebrisMotion.expireAgeSeconds, age));
             const auto rotation = MatrixMath::Multipty(MatrixMath::MakeAffine({1,1,1}, Scale(shard.spin, age), {}), basis);
             shard.object->SetTransform({{s,s,s},MatrixMath::ExtractEulerXYZ(rotation),FromOrigin(Scale(p, scale))});
             shard.object->Update();
@@ -439,10 +519,10 @@ struct CarrierCaptureSequence::Impl {
             ++nextFlash;
         }
         // 残った火と黒煙の発生点を船体片と一緒に下げ、雲の下へ消す。
-        while (time >= nextSmoke && nextSmoke <= 8.55f) {
+        while (time >= nextSmoke && nextSmoke <= kCaptureEffects.lastSmokeSeconds) {
             const auto offset = kFlashPoints[static_cast<std::size_t>(nextSmoke * 5) % std::size(kFlashPoints)];
             smoke->EmitBurst(FromHull(offset), nextSmoke < 6.0f ? 3.0f : 2.5f);
-            nextSmoke += .49f;
+            nextSmoke += kCaptureEffects.smokeIntervalSeconds;
         }
         while (time >= nextWisp && nextWisp < kSinkEnd) {
             if (nextWisp <= 2.35f || nextWisp >= 6.6f) {
@@ -451,7 +531,7 @@ struct CarrierCaptureSequence::Impl {
                 const auto p = FromOrigin({radius * std::cos(angle), -8.1f, 4.9f * std::sin(angle)});
                 wake->EmitCloudWisp(p, Rotate({2.3f * std::cos(angle), .46f, 1.8f * std::sin(angle)},basis), 3.9f, time-nextWisp);
             }
-            nextWisp += .17f;
+            nextWisp += kCaptureEffects.wispIntervalSeconds;
         }
     }
 
@@ -494,8 +574,8 @@ void CarrierCaptureSequence::Start(const Vector3& position, const Matrix4x4& rot
 void CarrierCaptureSequence::Reset() {
     auto& s = *impl_;
     s.time = s.previousTime = 0.0f;
-    s.nextWisp = .82f;
-    s.nextSmoke = kBreakTime + .21f;
+    s.nextWisp = kCaptureEffects.firstWispSeconds;
+    s.nextSmoke = kCaptureEffects.firstSmokeSeconds;
     s.nextFlash = s.wispCount = 0;
     s.visibleArms = false;
     if (s.flames) s.flames->Reset();
@@ -527,7 +607,7 @@ void CarrierCaptureSequence::Draw() const {
         s.cups.object->Draw();
     }
     if (s.time < kBreakTime) return;
-    if (s.time < kSinkStart) s.objects->CommonDrawSetting();
+    if (s.time < kHullSinkStart) s.objects->CommonDrawSetting();
     for (auto& chunk : s.chunks) chunk.actor.object->Draw();
     for (auto& shard : s.shards) if (shard.visible) shard.object->Draw();
 }
@@ -575,13 +655,15 @@ Vector3 CarrierCaptureSequence::GetEmergenceOrigin() const { return impl_->GetEm
 
 bool CarrierCaptureSequence::GetCloudOpening(Vector4& centerRadius, Vector4& directionStrength) const {
     auto& s = *impl_;
-    const float lift = Ease(.75f, 1.9f, s.time) * (1.0f - Ease(2.0f, 3.7f, s.time));
-    const float sink = Ease(6.6f, 7.55f, s.time) * (1.0f - Ease(8.8f, 9.75f, s.time));
+    const float lift = Ease(kLiftOpening.openStartSeconds, kLiftOpening.openEndSeconds, s.time)
+        * (1.0f - Ease(kLiftOpening.closeStartSeconds, kLiftOpening.closeEndSeconds, s.time));
+    const float sink = Ease(kSinkOpening.openStartSeconds, kSinkOpening.openEndSeconds, s.time)
+        * (1.0f - Ease(kSinkOpening.closeStartSeconds, kSinkOpening.closeEndSeconds, s.time));
     const float strength = (std::max)(lift, sink);
-    if (strength <= .001f) return false;
-    const auto p = s.FromOrigin({0, -8.0f, 0});
+    if (strength <= kMinimumCloudOpeningStrength) return false;
+    const auto p = s.FromOrigin(kCloudOpeningOffset);
     const auto up = Axis(s.basis, 1);
-    centerRadius = {p.x,p.y,p.z,7.5f + 4.2f * strength};
+    centerRadius = {p.x,p.y,p.z,kCloudOpeningBaseRadius + kCloudOpeningRadiusGain * strength};
     directionStrength = {up.x,up.y,up.z,strength};
     return true;
 }

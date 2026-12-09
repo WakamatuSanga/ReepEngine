@@ -332,7 +332,8 @@ void RailShooterCameraRig::Update(float deltaTime) {
     }
     wasCameraRigActive_ = true;
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxRailMovementStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxRailMovementStepSeconds);
     modeState_ = &modeState_->Update(*this, safeDeltaTime);
 
     if (UsesGameplayComposition()) {

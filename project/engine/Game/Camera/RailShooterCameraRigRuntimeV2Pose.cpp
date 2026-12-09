@@ -298,7 +298,8 @@ void RailShooterCameraRig::UpdatePlayerFollow(float deltaTime, float unscaledDel
         ResetGameplayInputHistory();
         playerFollowInitialized_ = true;
     }
-    const float dt = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxInputPoseStepSeconds = 1.0f / 15.0f;
+    const float dt = std::clamp(deltaTime, 0.0f, kMaxInputPoseStepSeconds);
     const auto& tuning = FlightTuning::Get();
     const float elapsed = unscaledDeltaTime < 0 ? deltaTime : unscaledDeltaTime;
     const float realDt = std::isfinite(elapsed) ? (std::max)(0.0f, elapsed) : 0.0f;

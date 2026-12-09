@@ -1,4 +1,11 @@
 #include "CopyImage.hlsli"
+// Matches ImpactDistortionController's instance limit and packed float flags.
+static const uint kMaxGpuInstances = 32u;
+static const float kDisableChromaticFlag = 1.0f;
+static const float kDisableRingFlag = 2.0f;
+static const float kDisableFlashFlag = 4.0f;
+static const float kFlagBitRadix = 2.0f;
+
 
 Texture2D<float4> gSceneTexture : register(t0);
 SamplerState gSampler : register(s0);
@@ -14,7 +21,7 @@ cbuffer ImpactDistortionConstants : register(b0)
 {
     float4 gScreenSizeAndOptions; // width, height, enabled, show marker
     float4 gCommonParams;         // count, force strong, disable flags, quality
-    ImpactInstance gInstances[32];
+    ImpactInstance gInstances[kMaxGpuInstances];
 };
 
 float RingMask(float distanceToCenter, float radius, float thickness)
@@ -33,11 +40,11 @@ float4 main(VertexShaderOutput input) : SV_TARGET
 
     float2 screenSize = max(gScreenSizeAndOptions.xy, float2(1.0f, 1.0f));
     float aspect = screenSize.x / screenSize.y;
-    uint instanceCount = min((uint)gCommonParams.x, 32u);
+    uint instanceCount = min((uint)gCommonParams.x, kMaxGpuInstances);
     float forceStrong = gCommonParams.y > 0.5f ? 1.55f : 1.0f;
-    bool disableChromatic = fmod(gCommonParams.z, 2.0f) >= 1.0f;
-    bool disableRing = fmod(floor(gCommonParams.z / 2.0f), 2.0f) >= 1.0f;
-    bool disableFlash = fmod(floor(gCommonParams.z / 4.0f), 2.0f) >= 1.0f;
+    bool disableChromatic = fmod(gCommonParams.z, kFlagBitRadix) >= kDisableChromaticFlag;
+    bool disableRing = fmod(floor(gCommonParams.z / kDisableRingFlag), kFlagBitRadix) >= 1.0f;
+    bool disableFlash = fmod(floor(gCommonParams.z / kDisableFlashFlag), kFlagBitRadix) >= 1.0f;
     bool visualQuality = gCommonParams.w > 0.5f;
 
     float2 totalOffset = 0.0f;

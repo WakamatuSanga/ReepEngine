@@ -53,27 +53,28 @@ void AimCorridorTargetingController::DrawImGui() {
         ImGui::Text("カメラ有効: %s", camera_ ? "はい" : "いいえ");
         ImGui::Text("対象プロバイダー接続: %s", targetProvider_ ? "はい" : "いいえ");
         ImGui::Text("メイン照準矩形有効: %s", visibleRect_.valid ? "はい" : "いいえ");
-        ImGui::DragInt("最大候補数##MaximumCandidateCount", &maximumCandidateCount_, 1.0f, 1, 32);
+        ImGui::DragInt("最大候補数##MaximumCandidateCount", &maximumCandidateCount_, 1.0f, kCandidateCountLowerBound, kCandidateCountUpperBound);
     }
 
     if (ImGui::CollapsingHeader("捕捉範囲##CaptureRange", ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::DragFloat("補助捕捉倍率##SoftAssistScale", &softAssistScale_, 0.01f, 1.0f, 2.5f);
+        ImGui::DragFloat("補助捕捉倍率##SoftAssistScale", &softAssistScale_, 0.01f, kSoftAssistScaleLowerBound, kSoftAssistScaleUpperBound);
         ImGui::Text("表示枠の中心UV: (%.4f, %.4f)", visibleRect_.center.x, visibleRect_.center.y);
         ImGui::Text("表示枠の半サイズUV: (%.4f, %.4f)", visibleRect_.halfSize.x, visibleRect_.halfSize.y);
         ImGui::Text("補助捕捉範囲の半サイズUV: (%.4f, %.4f)", softRect_.halfSize.x, softRect_.halfSize.y);
         ImGui::Checkbox("敵の投影範囲を考慮##ConsiderEnemyBounds", &considerEnemyBounds_);
-        ImGui::DragFloat("既定ワールド半径##FallbackWorldRadius", &fallbackWorldRadius_, 0.05f, 0.01f, 100.0f);
-        ImGui::DragFloat("最小画面半径##MinimumScreenRadius", &minimumScreenRadius_, 0.001f, 0.001f, 0.1f, "%.3f");
-        ImGui::DragFloat("最小対象深度##MinimumTargetDepth", &minimumTargetDepth_, 0.1f, 0.01f, 1000.0f);
-        ImGui::DragFloat("最大対象深度##MaximumTargetDepth", &maximumTargetDepth_, 1.0f, 1.0f, 5000.0f);
+        ImGui::DragFloat("既定ワールド半径##FallbackWorldRadius", &fallbackWorldRadius_, 0.05f, kFallbackWorldRadiusLowerBound, kFallbackWorldRadiusUpperBound);
+        ImGui::DragFloat("最小画面半径##MinimumScreenRadius", &minimumScreenRadius_, 0.001f, kMinScreenRadiusLowerBound, kMinScreenRadiusUpperBound, "%.3f");
+        ImGui::DragFloat("最小対象深度##MinimumTargetDepth", &minimumTargetDepth_, 0.1f, kMinTargetDepthLowerBound, kMinTargetDepthUpperBound);
+        constexpr float kDragMaxTargetDepthMinimum = 1.0f;
+        ImGui::DragFloat("最大対象深度##MaximumTargetDepth", &maximumTargetDepth_, 1.0f, kDragMaxTargetDepthMinimum, kMaxTargetDepthUpperBound);
     }
 
     if (ImGui::CollapsingHeader("候補選択##CandidateSelection", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::Text("候補数: %d", candidateCount_);
-        ImGui::DragFloat("対象保持時間##TargetHoldTime", &targetHoldTime_, 0.01f, 0.0f, 2.0f, "%.2f 秒");
-        ImGui::DragFloat("対象切替余裕値##TargetSwitchMargin", &targetSwitchMargin_, 0.01f, 0.0f, 1.0f);
-        ImGui::DragFloat("深度スコア重み##DepthScoreWeight", &depthScoreWeight_, 0.01f, 0.0f, 1.0f);
-        ImGui::DragFloat("表示枠内ボーナス##VisibleRectBonus", &visibleRectBonus_, 0.01f, 0.0f, 1.0f);
+        ImGui::DragFloat("対象保持時間##TargetHoldTime", &targetHoldTime_, 0.01f, kHoldSecondsLowerBound, kHoldSecondsUpperBound, "%.2f 秒");
+        ImGui::DragFloat("対象切替余裕値##TargetSwitchMargin", &targetSwitchMargin_, 0.01f, kSwitchMarginLowerBound, kSwitchMarginUpperBound);
+        ImGui::DragFloat("深度スコア重み##DepthScoreWeight", &depthScoreWeight_, 0.01f, kDepthScoreWeightLowerBound, kDepthScoreWeightUpperBound);
+        ImGui::DragFloat("表示枠内ボーナス##VisibleRectBonus", &visibleRectBonus_, 0.01f, kVisibleRectBonusLowerBound, kVisibleRectBonusUpperBound);
         ImGui::Text("現在候補ID: %s", candidateTargetId_.empty() ? "なし" : candidateTargetId_.c_str());
         ImGui::Text("現在候補スコア: %.4f", currentCandidateScore_);
         ImGui::Text("最良候補ID: %s", bestCandidateId_.empty() ? "なし" : bestCandidateId_.c_str());
@@ -85,10 +86,10 @@ void AimCorridorTargetingController::DrawImGui() {
 
     if (ImGui::CollapsingHeader("ロック取得##LockAcquisition", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::Text("現在のロック状態: %s", GetLockStateName(GetLockState()));
-        ImGui::DragFloat("ロック取得時間##LockAcquireTime", &lockAcquireTime_, 0.01f, 0.2f, 3.0f, "%.2f 秒");
+        ImGui::DragFloat("ロック取得時間##LockAcquireTime", &lockAcquireTime_, 0.01f, kAcquireSecondsLowerBound, kAcquireSecondsUpperBound, "%.2f 秒");
         ImGui::Text("ロック経過時間: %.3f 秒", lockElapsed_);
         ImGui::ProgressBar(lockProgress_, ImVec2(-1.0f, 0.0f), "ロック進行率");
-        ImGui::DragFloat("ロック解除猶予時間##LockBreakGraceTime", &lockBreakGraceTime_, 0.01f, 0.0f, 2.0f, "%.2f 秒");
+        ImGui::DragFloat("ロック解除猶予時間##LockBreakGraceTime", &lockBreakGraceTime_, 0.01f, kLockGraceSecondsLowerBound, kLockGraceSecondsUpperBound, "%.2f 秒");
         ImGui::Text("現在の解除猶予タイマー: %.3f 秒", breakGraceElapsed_);
         ImGui::Text("ロック完了回数: %u", lockCompletedCount_);
         ImGui::Text("ロック解除回数: %u", lockBreakCount_);

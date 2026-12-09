@@ -6,6 +6,12 @@
 #include <cassert>
 #include <algorithm>
 
+namespace {
+constexpr float kNoiseOffMode = 0.0f;
+constexpr float kScreenStaticMode = 1.0f;
+constexpr float kTextureNoiseMode = 2.0f;
+}
+
 using namespace MatrixMath;
 
 void Sprite::Initialize(SpriteCommon* spriteCommon) {
@@ -80,12 +86,12 @@ void Sprite::SetTextureSampling(bool clamp, float verticalEdgeFade) {
 }
 
 void Sprite::SetScreenNoise(bool enabled, float timeSeconds, float grainPixels) {
-    materialData_->screenNoise = {enabled ? 1.0f : 0.0f, timeSeconds,
+    materialData_->screenNoise = {enabled ? kScreenStaticMode : kNoiseOffMode, timeSeconds,
         std::clamp(grainPixels, 1.0f, 6.0f), .03f};
 }
 
 void Sprite::SetTextureNoise(bool enabled, float timeSeconds, float strength, float grainPixels) {
-    materialData_->screenNoise = {enabled ? 2.0f : 0.0f, timeSeconds,
+    materialData_->screenNoise = {enabled ? kTextureNoiseMode : kNoiseOffMode, timeSeconds,
         std::clamp(grainPixels, 1.0f, 6.0f), std::clamp(strength, 0.0f, 1.0f)};
 }
 

@@ -101,7 +101,8 @@ void BlenderUdpReceiver::Update() {
     }
 
     SOCKET udpSocket = ToSocket(socketHandle_);
-    for (int receiveCount = 0; receiveCount < 32; ++receiveCount) {
+    constexpr int kMaxPacketsPerUpdate = 32;
+    for (int receiveCount = 0; receiveCount < kMaxPacketsPerUpdate; ++receiveCount) {
         sockaddr_in fromAddress{};
         int fromSize = sizeof(fromAddress);
         const int receivedBytes = recvfrom(

@@ -121,7 +121,8 @@ void WarningUIController::Update(float deltaTime) {
         return;
     }
 
-    elapsedTime_ += std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxWarningStepSeconds = 1.0f / 15.0f;
+    elapsedTime_ += std::clamp(deltaTime, 0.0f, kMaxWarningStepSeconds);
     if (elapsedTime_ >= duration_) {
         isActive_ = false;
         elapsedTime_ = duration_;

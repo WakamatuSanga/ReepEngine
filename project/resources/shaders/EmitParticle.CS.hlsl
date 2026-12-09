@@ -63,17 +63,17 @@ float3 MakeSphereEmitterOffset(uint baseSeed, bool useRandom, uint emitIndex, ui
     float angle = float(emitIndex) / max(float(emitCount), 1.0f) * 6.28318530718f;
     float3 deterministicDirection = normalize(float3(cos(angle), sin(angle), 0.25f) + float3(0.001f, 0.001f, 0.001f));
     float3 emitterDirection = useRandom ? RandomUnitVector(baseSeed ^ 0x7f4a7c15u) : deterministicDirection;
-    float distanceRate = useRandom ? pow(Random01(baseSeed ^ 0x94d049bbu), 1.0f / 3.0f) : float(emitIndex % 16u) / 15.0f;
+    float distanceRate = useRandom ? pow(Random01(baseSeed ^ 0x94d049bbu), 1.0f / 3.0f) : float(emitIndex % uint(kDeterministicSampleCount)) / kDeterministicSampleDivisor;
     return emitterDirection * distanceRate * max(radius, 0.0f);
 }
 
 float3 MakeEmitterOffset(uint baseSeed, bool useRandom, uint emitIndex, uint emitCount)
 {
-    if (gEmitterInfo.emitterShape == 1u)
+    if (gEmitterInfo.emitterShape == kEmitterShapeBox)
     {
         return MakeBoxEmitterOffset(baseSeed, useRandom, emitIndex, gEmitterInfo.emitterBoxSize);
     }
-    if (gEmitterInfo.emitterShape == 2u)
+    if (gEmitterInfo.emitterShape == kEmitterShapeCone)
     {
         return TransformConeLocalToWorld(MakeConeEmitterOffset(baseSeed, useRandom, emitIndex, emitCount, gEmitterInfo.emitterRadius, gEmitterInfo.emitterConeHeight), gEmitterInfo.emitterDirection);
     }
@@ -101,7 +101,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
     {
         velocityDirection = SafeNormalize(emitterOffset, RandomUnitVector(baseSeed ^ 0x487712a1u));
     }
-    if (gEmitterInfo.emitterShape == 2u)
+    if (gEmitterInfo.emitterShape == kEmitterShapeCone)
     {
         velocityDirection = SafeNormalize(emitterOffset + emitterForward * 0.25f, emitterForward);
     }

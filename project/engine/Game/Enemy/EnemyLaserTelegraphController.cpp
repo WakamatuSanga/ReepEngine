@@ -117,7 +117,8 @@ void EnemyLaserTelegraphController::Update(float deltaTime) {
         return;
     }
     ClampSettings();
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxTelegraphStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxTelegraphStepSeconds);
     time_ += safeDeltaTime;
     for (LaserEffect& effect : effects_) {
         if (!effect.active) {

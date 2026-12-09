@@ -66,8 +66,10 @@ void StageCombatState::RecordEvade(EnemyBullet& bullet) {
 void StageCombatState::DrawImGui() {
 #ifdef USE_IMGUI
     Tuning next = tuning_;
-    ImGui::Text("スコア %05d / %d、進行端数 %.3f", score_, kMaxScore, progressFraction_);
-    ImGui::TextWrapped("仮値：敵撃破100／実弾消去10／回避接触・ニアミス20／進行1点/ゲーム秒");
+    ImGui::Text("スコア %0*d / %d、進行端数 %.3f", kScoreDisplayDigits, score_, kMaxScore, progressFraction_);
+    constexpr Tuning kDefaultTuning{};
+    ImGui::TextWrapped("仮値：敵撃破%d／実弾消去%d／回避接触・ニアミス%d／進行%g点/ゲーム秒",
+        kDefaultTuning.defeat, kDefaultTuning.cancel, kDefaultTuning.evade, kDefaultTuning.progressPerSecond);
     bool edited = ImGui::DragInt("敵1体の撃破点", &next.defeat, 1, 0, kMaxScore);
     edited |= ImGui::DragInt("実際の敵弾消去点", &next.cancel, 1, 0, kMaxScore);
     edited |= ImGui::DragInt("回避成功点", &next.evade, 1, 0, kMaxScore);

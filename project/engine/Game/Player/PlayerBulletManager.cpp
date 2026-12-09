@@ -135,7 +135,8 @@ void PlayerBulletManager::UpdateNormalShotsOnly(float deltaTime) {
 std::uint64_t PlayerBulletManager::UpdateProjectiles(float deltaTime, const AutomatedFire* automated,
     bool allowMissiles) {
     FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::PlayerUpdateMs);
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxPlayerBulletStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxPlayerBulletStepSeconds);
     UpdateCameraVelocity(safeDeltaTime);
     UpdateViewportDebugState();
     UpdateLockedWingShotDiagnostics();

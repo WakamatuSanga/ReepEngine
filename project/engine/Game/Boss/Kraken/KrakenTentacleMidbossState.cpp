@@ -419,7 +419,8 @@ void KrakenTentacleMidbossController::Impl::AdvanceState(float deltaTime) {
         stateElapsedTime += consumed;
         attackElapsedTime += consumed;
         remaining -= consumed;
-        if (stateElapsedTime + 0.000001f < duration) {
+        constexpr float kActionEndToleranceSeconds = 0.000001f;
+        if (stateElapsedTime + kActionEndToleranceSeconds < duration) {
             return;
         }
 

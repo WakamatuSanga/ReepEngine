@@ -14,7 +14,8 @@
 namespace {
     constexpr std::size_t AlignConstantBufferSize(
         std::size_t sizeInBytes) {
-        return (sizeInBytes + 0xffu) & ~std::size_t{ 0xffu };
+        constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+        return (sizeInBytes + kAlignmentMask) & ~kAlignmentMask;
     }
 
     bool FailBinding(

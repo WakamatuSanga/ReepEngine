@@ -1,4 +1,9 @@
 ﻿#include "Sprite.hlsli"
+static const float kNoiseUpdateRateHz = 30.0f;
+// Midpoints of the modes packed by Sprite.cpp.
+static const float kScreenStaticModeBoundary = 0.5f;
+static const float kTextureNoiseModeBoundary = 1.5f;
+
 
 struct Material
 {
@@ -29,7 +34,7 @@ struct PixelShaderOutput
 
 float StaticNoise(float2 pixelPosition)
 {
-    float tick = floor(gMaterial.screenNoise.y * 30.0f);
+    float tick = floor(gMaterial.screenNoise.y * kNoiseUpdateRateHz);
     float2 cell = floor(pixelPosition / max(gMaterial.screenNoise.z, 1.0f));
     return frac(sin(dot(cell + float2(tick * 13.37f, tick * 7.19f),
         float2(12.9898f, 78.233f))) * 43758.5453f);
@@ -39,11 +44,11 @@ PixelShaderOutput main(VertexShaderOutput input)
 {
     PixelShaderOutput output;
 
-    if (gMaterial.screenNoise.x > 0.5f && gMaterial.screenNoise.x < 1.5f)
+    if (gMaterial.screenNoise.x > kScreenStaticModeBoundary && gMaterial.screenNoise.x < kTextureNoiseModeBoundary)
     {
         // Reuse the existing Object3d random-noise hash for TV-style static.
         // Screen pixels keep the grain size independent of Game View aspect.
-        float tick = floor(gMaterial.screenNoise.y * 30.0f);
+        float tick = floor(gMaterial.screenNoise.y * kNoiseUpdateRateHz);
         float noise = StaticNoise(input.position.xy);
         float row = floor(input.position.y / 2.0f);
         float lineNoise = frac(sin(dot(float2(row, tick), float2(12.9898f, 78.233f))) * 43758.5453f);
@@ -108,7 +113,7 @@ PixelShaderOutput main(VertexShaderOutput input)
         output.color.a *= smoothstep(0.0f, edge, input.localPosition.y)
             * smoothstep(0.0f, edge, 1.0f - input.localPosition.y);
     }
-    if (gMaterial.screenNoise.x > 1.5f)
+    if (gMaterial.screenNoise.x > kTextureNoiseModeBoundary)
     {
         // Modulate the sampled lettering, preserving its original transparent
         // silhouette and red glitch details. This adds no rectangular overlay.

@@ -62,6 +62,32 @@ public:
     bool ProjectWorldToScreen(const Vector3& worldPosition, Vector2& screenUv, float& clipW) const;
 
 private:
+    static constexpr int kCandidateCountLowerBound = 1;
+    static constexpr int kCandidateCountUpperBound = 32;
+    static constexpr float kSoftAssistScaleLowerBound = 1.0f;
+    static constexpr float kSoftAssistScaleUpperBound = 2.5f;
+    static constexpr float kFallbackWorldRadiusLowerBound = 0.01f;
+    static constexpr float kFallbackWorldRadiusUpperBound = 100.0f;
+    static constexpr float kMinScreenRadiusLowerBound = 0.001f;
+    static constexpr float kMinScreenRadiusUpperBound = 0.1f;
+    static constexpr float kMinTargetDepthLowerBound = 0.01f;
+    static constexpr float kMinTargetDepthUpperBound = 1000.0f;
+    static constexpr float kHoldSecondsLowerBound = 0.0f;
+    static constexpr float kHoldSecondsUpperBound = 2.0f;
+    static constexpr float kSwitchMarginLowerBound = 0.0f;
+    static constexpr float kSwitchMarginUpperBound = 1.0f;
+    static constexpr float kDepthScoreWeightLowerBound = 0.0f;
+    static constexpr float kDepthScoreWeightUpperBound = 1.0f;
+    static constexpr float kVisibleRectBonusLowerBound = 0.0f;
+    static constexpr float kVisibleRectBonusUpperBound = 1.0f;
+    static constexpr float kAcquireSecondsLowerBound = 0.2f;
+    static constexpr float kAcquireSecondsUpperBound = 3.0f;
+    static constexpr float kLockGraceSecondsLowerBound = 0.0f;
+    static constexpr float kLockGraceSecondsUpperBound = 2.0f;
+    static constexpr float kMaxScreenRadiusUpperBound = 0.5f;
+    static constexpr float kMaxTargetDepthUpperBound = 5000.0f;
+    static constexpr float kMinimumSoftRectUvHalfSize = 0.00001f;
+
     struct HeldLock {
         std::string targetId;
         std::unique_ptr<AimCorridorTargetMarkerRenderer> marker;

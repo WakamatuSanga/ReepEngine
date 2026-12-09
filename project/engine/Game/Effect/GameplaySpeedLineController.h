@@ -10,6 +10,9 @@ class SrvManager;
 
 class GameplaySpeedLineController {
 public:
+    static constexpr uint32_t kMaxParticles = 128;
+    static constexpr uint32_t kMaxEmitPerFrame = 8;
+
     GameplaySpeedLineController();
     ~GameplaySpeedLineController();
     bool Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, Camera* camera,

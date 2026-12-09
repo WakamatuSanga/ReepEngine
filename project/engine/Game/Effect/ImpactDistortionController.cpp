@@ -14,10 +14,15 @@
 using Microsoft::WRL::ComPtr;
 
 namespace {
+    constexpr float kDisableChromaticFlag = 1.0f;
+    constexpr float kDisableRingFlag = 2.0f;
+    constexpr float kDisableFlashFlag = 4.0f;
+
     constexpr float kClipMargin = 0.25f;
 
     size_t AlignConstantBufferSize(size_t size) {
-        return (size + 0xff) & ~static_cast<size_t>(0xff);
+        constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+        return (size + kAlignmentMask) & ~kAlignmentMask;
     }
 
     Vector3 NormalizeOr(const Vector3& value, const Vector3& fallback) {
@@ -132,7 +137,8 @@ void ImpactDistortionController::BeginFrame() {
 }
 
 void ImpactDistortionController::Update(float deltaTime) {
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxDistortionStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxDistortionStepSeconds);
     activeInstanceCount_ = 0;
     for (Instance& instance : instances_) {
         if (!instance.active) {
@@ -519,9 +525,9 @@ void ImpactDistortionController::UpdateConstantBuffer() {
     };
 
     float disableFlags = 0.0f;
-    disableFlags += disableChromatic_ ? 1.0f : 0.0f;
-    disableFlags += disableRingHighlight_ ? 2.0f : 0.0f;
-    disableFlags += disableFlash_ ? 4.0f : 0.0f;
+    disableFlags += disableChromatic_ ? kDisableChromaticFlag : 0.0f;
+    disableFlags += disableRingHighlight_ ? kDisableRingFlag : 0.0f;
+    disableFlags += disableFlash_ ? kDisableFlashFlag : 0.0f;
     constantData_->commonParams = {
         0.0f,
         forceStrongDistortion_ ? 1.0f : 0.0f,

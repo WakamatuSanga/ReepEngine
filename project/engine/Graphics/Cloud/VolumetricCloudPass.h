@@ -2,6 +2,7 @@
 
 #include "VolumetricCloudSettings.h"
 #include "CloudResolutionComparison.h"
+#include "Engine/Game/Field/InfluenceField.h"
 
 #include <array>
 #include <memory>
@@ -145,8 +146,8 @@ private:
         Vector4 cloudSeaShape;
         Vector4 cloudSeaFlow;
         Vector4 cloudSeaColor;
-        std::array<Vector4, 16> influenceCentersAndRadius{};
-        std::array<Vector4, 16> influenceParams{};
+        std::array<Vector4, kMaxInfluenceFields> influenceCentersAndRadius{};
+        std::array<Vector4, kMaxInfluenceFields> influenceParams{};
         Vector4 influenceSettings;
         Vector4 cameraTunnelStartLength;
         Vector4 cameraTunnelDirectionRadius;
@@ -191,7 +192,10 @@ private:
     void UpdateQualityConstantBuffer();
     void ApplyUserPreferredCloudPreset();
     void ApplyQualityPreset(VolumetricCloudSettings::QualityPreset preset);
-    static constexpr size_t AlignConstantBufferSize(size_t size) { return (size + 0xff) & ~size_t{0xff}; }
+    static constexpr size_t AlignConstantBufferSize(size_t size) {
+        constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+        return (size + kAlignmentMask) & ~kAlignmentMask;
+    }
     void DrawQualityImGuiControls();
     void UpdateCompositeConstantBuffer();
     void RenderDirect(const Camera* camera, const CloudVolume* cloudVolume, const ProjectedBounds& projectedBounds);
@@ -263,8 +267,8 @@ private:
     bool hasPreviousCloudElapsedTime_ = false;
     bool cloudFlowPhaseIncreasing_ = true;
     bool cloudFlowPhaseDecreasedWarning_ = false;
-    std::array<Vector4, 16> influenceCentersAndRadius_{};
-    std::array<Vector4, 16> influenceParams_{};
+    std::array<Vector4, kMaxInfluenceFields> influenceCentersAndRadius_{};
+    std::array<Vector4, kMaxInfluenceFields> influenceParams_{};
     uint32_t influenceFieldCount_ = 0;
     uint32_t frameCounter_ = 0;
     uint32_t renderedFrameCount_ = 0;

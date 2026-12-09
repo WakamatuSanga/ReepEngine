@@ -25,6 +25,13 @@
 #endif
 
 namespace {
+    constexpr float kOvertakeStartingLane = 0.32f;
+    constexpr float kOvertakeStartingY = -0.085f;
+    constexpr float kOvertakeTravelInitialGain = 1.45f;
+    constexpr float kOvertakeTravelFalloff = 0.45f;
+    constexpr float kOvertakeVerticalBobAmplitude = 0.008f;
+    constexpr float kOvertakeVerticalBobRate = 1.9f;
+
     constexpr size_t kMaxWaveLogCount = 128;
     constexpr float kMinVectorLength = 0.00001f;
     constexpr std::string_view kRailOvertakePattern = "RailOvertake";
@@ -847,10 +854,10 @@ Vector3 EnemyWaveManager::ComputeOvertakePosition(float railDistance, float scre
     // 後方から前方へ抜けたあとも前進を続け、遠ざかってから退出する。
     constexpr float kRearDepth = -1.5f;
     const float t = std::clamp(age / (std::max)(0.1f, travelDuration), 0.0f, 1.0f);
-    const float travel = t * (1.45f - 0.45f * t);
+    const float travel = t * (kOvertakeTravelInitialGain - kOvertakeTravelFalloff * t);
     const float side = screenX < 0.0f ? -1.0f : 1.0f;
-    const float x = std::lerp(side * 0.32f, screenX, travel);
-    const float y = std::lerp(-0.085f, screenY, travel) + 0.008f * std::sin(age * 1.9f);
+    const float x = std::lerp(side * kOvertakeStartingLane, screenX, travel);
+    const float y = std::lerp(kOvertakeStartingY, screenY, travel) + kOvertakeVerticalBobAmplitude * std::sin(age * kOvertakeVerticalBobRate);
     const float z = std::lerp(kRearDepth, depth, travel);
 
     Vector3 position{};
@@ -868,7 +875,7 @@ Vector3 EnemyWaveManager::ComputeOvertakePosition(float railDistance, float scre
         right = camera_ ? GetCameraRight(*camera_) : Vector3{1.0f, 0.0f, 0.0f};
     }
     if (forward) {
-        const float lateralHeading = (screenX - side * 0.32f) * spawnWidth_ / (std::max)(1.0f, depth - kRearDepth);
+        const float lateralHeading = (screenX - side * kOvertakeStartingLane) * spawnWidth_ / (std::max)(1.0f, depth - kRearDepth);
         *forward = Normalize(AddVector3(railForward, ScaleVector3(right, lateralHeading)), railForward);
     }
     return position;
@@ -1002,7 +1009,9 @@ bool EnemyWaveManager::TryGetCursorAimPoint(const Vector3& rayDirection, const V
     }
     if (!target) {
         // Convert 12 pixels at 720p to a world-space margin at each enemy's depth.
-        constexpr float aimMarginNdc = 2.0f * 12.0f / 720.0f;
+        constexpr float kAimMarginPixels = 12.0f;
+        constexpr float kAimReferenceHeightPixels = 720.0f;
+        constexpr float aimMarginNdc = 2.0f * kAimMarginPixels / kAimReferenceHeightPixels;
         const float marginPerDepth = aimMarginNdc / camera_->GetProjectionMatrix().m[1][1];
         float bestMarginFraction = 1.0f;
         for (const Enemy* enemy : activeEnemies) {

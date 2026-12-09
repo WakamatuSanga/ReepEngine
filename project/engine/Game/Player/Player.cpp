@@ -108,7 +108,8 @@ void Player::Update(float deltaTime) {
         return;
     }
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxPlayerStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxPlayerStepSeconds);
     Input* input = MyGame::GetInstance()->GetInput();
     if (input) {
         lastAPressed_ = input->PushKey(DIK_A);

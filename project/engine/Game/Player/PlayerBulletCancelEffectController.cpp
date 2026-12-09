@@ -102,7 +102,8 @@ void PlayerBulletCancelEffectController::Update(float deltaTime) {
     }
     ClampSettings();
     EnsureEffectSlots();
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxCancelEffectStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxCancelEffectStepSeconds);
     time_ += safeDeltaTime;
     for (CancelEffect& effect : effects_) {
         if (!effect.active) {

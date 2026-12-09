@@ -346,8 +346,9 @@ float TitleCloudTransition::GetBackingAlpha() const {
 TitleCloudTransition::LayerPose TitleCloudTransition::GetLayerPose(size_t i, Vector2 viewport) const {
     const auto& l = activeSettings_.layers.at(i);
     const float w = (std::max)(viewport.x, 1.0f), h = (std::max)(viewport.y, 1.0f);
-    const float cover = (std::max)(w / 1672.0f, h / 941.0f) * l.width;
-    const Vector2 size{1672.0f * cover, 941.0f * cover};
+    constexpr Vector2 kCloudImageSizePixels{1672.0f, 941.0f};
+    const float cover = (std::max)(w / kCloudImageSizePixels.x, h / kCloudImageSizePixels.y) * l.width;
+    const Vector2 size{kCloudImageSizePixels.x * cover, kCloudImageSizePixels.y * cover};
     // Keep both endpoints outside even for very wide aspect ratios and rotated corners.
     const float margin = (size.y + std::abs(l.rotation) * size.x) / (2 * h) + 2 / h;
     const auto motion = state_->GetLayerMotion(*this, {l, size.y, h, margin});

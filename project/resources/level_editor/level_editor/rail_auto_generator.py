@@ -10,6 +10,14 @@ GENERATOR_VERSION = 1
 AUTO_RAIL_KEY = "level_auto_rail_generated"
 META_PREFIX = "level_auto_rail_"
 
+TEST_RIGHT_START, TEST_LEFT_START, TEST_CLIMB_START, TEST_RETURN_START, TEST_RETURN_END = (
+    0.15, 0.35, 0.55, 0.70, 0.85
+)
+LENGTH_SEARCH_ITERATIONS = 24
+MIN_CONTROL_POINTS = 4
+MIN_SEGMENT_LENGTH = 0.000001
+
+
 DEFAULTS = {
     "preset": "TestCourse",
     "rail_name": "Rail_Auto",
@@ -75,18 +83,18 @@ def _preset_offsets(preset, t, horizontal_amount, vertical_amount, curve_count):
     elif preset == "Descend":
         vertical = -vertical_amount * _smoothstep(t)
     elif preset == "TestCourse":
-        if 0.15 <= t < 0.35:
-            horizontal = horizontal_amount * _segment_smooth(t, 0.15, 0.35)
-        elif 0.35 <= t < 0.55:
+        if TEST_RIGHT_START <= t < TEST_LEFT_START:
+            horizontal = horizontal_amount * _segment_smooth(t, TEST_RIGHT_START, TEST_LEFT_START)
+        elif TEST_LEFT_START <= t < TEST_CLIMB_START:
             horizontal = horizontal_amount * (
-                1.0 - 2.0 * _segment_smooth(t, 0.35, 0.55))
-        elif 0.55 <= t < 0.70:
-            blend = _segment_smooth(t, 0.55, 0.70)
+                1.0 - 2.0 * _segment_smooth(t, TEST_LEFT_START, TEST_CLIMB_START))
+        elif TEST_CLIMB_START <= t < TEST_RETURN_START:
+            blend = _segment_smooth(t, TEST_CLIMB_START, TEST_RETURN_START)
             horizontal = -horizontal_amount * (1.0 - blend)
             vertical = vertical_amount * blend
-        elif 0.70 <= t < 0.85:
+        elif TEST_RETURN_START <= t < TEST_RETURN_END:
             vertical = vertical_amount * (
-                1.0 - _segment_smooth(t, 0.70, 0.85))
+                1.0 - _segment_smooth(t, TEST_RETURN_START, TEST_RETURN_END))
     return horizontal, vertical
 
 
@@ -140,7 +148,7 @@ def _generate_points(settings):
 
     low = 0.0
     high = target
-    for _iteration in range(24):
+    for _iteration in range(LENGTH_SEARCH_ITERATIONS):
         middle = (low + high) * 0.5
         points = _build_points(settings, middle)
         if _polyline_length(points, settings.loop) < target:
@@ -153,15 +161,15 @@ def _generate_points(settings):
 
 
 def _validate_points(settings, points):
-    if int(settings.control_point_count) < 4:
-        return "制御点数は4以上にしてください。"
+    if int(settings.control_point_count) < MIN_CONTROL_POINTS:
+        return f"制御点数は{MIN_CONTROL_POINTS}以上にしてください。"
     if len(points) != int(settings.control_point_count):
         return "生成した制御点数が設定値と一致しません。"
     for point in points:
         if not all(math.isfinite(component) for component in point):
             return "制御点に無効な数値が含まれています。"
     for index in range(1, len(points)):
-        if (points[index] - points[index - 1]).length <= 0.000001:
+        if (points[index] - points[index - 1]).length <= MIN_SEGMENT_LENGTH:
             return "連続する制御点が同じ位置になりました。設定を調整してください。"
     return ""
 
@@ -283,7 +291,7 @@ class MYADDON_PG_auto_rail_settings(bpy.types.PropertyGroup):
         default=DEFAULTS["target_length"], min=100.0, max=100000.0)
     control_point_count: bpy.props.IntProperty(
         name="制御点数", description="生成するカーブの編集用制御点数です",
-        default=DEFAULTS["control_point_count"], min=4, max=256)
+        default=DEFAULTS["control_point_count"], min=MIN_CONTROL_POINTS, max=256)
     horizontal_amount: bpy.props.FloatProperty(
         name="横方向の変化量", description="進行方向に対する左右の変化量です",
         default=DEFAULTS["horizontal_amount"], min=0.0, max=1000.0)

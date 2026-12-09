@@ -142,7 +142,8 @@ void GameScene::UpdateKrakenBodyBattle(float deltaTime) {
 }
 
 void GameScene::UpdateCarrierCapturePresentation(float deltaTime) {
-    const float dt = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxCapturePresentationStepSeconds = 1.0f / 15.0f;
+    const float dt = std::clamp(deltaTime, 0.0f, kMaxCapturePresentationStepSeconds);
     // 本戦の弾やロック状態を残さず、演出中のプレイヤー操作を止める。
     if (!carrierCaptureEntered_) {
         carrierCaptureEntered_ = true;

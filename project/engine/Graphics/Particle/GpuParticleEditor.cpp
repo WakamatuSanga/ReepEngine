@@ -408,7 +408,7 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 
 		ImGui::SeparatorText("実行状態 (Runtime)");
 		ImGui::Checkbox("更新CS有効 (Update Particle CS)", &state.isUpdateEnabled);
-		ImGui::DragFloat("経過時間 (Delta Time)", &state.deltaTime, 0.001f, 0.0f, 1.0f / 15.0f, "%.4f");
+		ImGui::DragFloat("経過時間 (Delta Time)", &state.deltaTime, 0.001f, 0.0f, GpuParticle::kMaxSimulationStepSeconds, "%.4f");
 		ImGui::Checkbox("乱数初期化 (Random Initialize)", &state.isRandomInitializeEnabled);
 		ImGui::Checkbox("エミッターシステム有効 (Emitter System)", &state.isEmitterEnabled);
 		if (ImGui::Checkbox("未使用リスト発生 (Use FreeList Emit)", &state.useFreeListEmit)) {

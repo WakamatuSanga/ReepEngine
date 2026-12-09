@@ -36,7 +36,8 @@ namespace {
         }
     private:
         bool ParseValue(JsonValue& outValue, int depth) {
-            if (depth > 128) return Fail("JSONの入れ子が深すぎます。");
+            constexpr int kMaximumJsonNestingDepth = 128;
+            if (depth > kMaximumJsonNestingDepth) return Fail("JSONの入れ子が深すぎます。");
             SkipWhitespace();
             if (position_ >= source_.size()) return Fail("JSON値が途中で終了しています。");
             const char token = source_[position_];

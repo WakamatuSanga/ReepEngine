@@ -90,7 +90,8 @@ void TitleSortieEffects::Update(float dt, const Transform* aircraft, bool flying
     if (!dx_ || !camera_) return;
     const float blurDeltaTime = std::isfinite(dt) ? (std::max)(dt, 0.0f) : 0.0f;
     // Match the reused ring controller's bounded effect timestep.
-    dt = std::clamp(dt, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxSortieEffectStepSeconds = 1.0f / 15.0f;
+    dt = std::clamp(dt, 0.0f, kMaxSortieEffectStepSeconds);
     for (auto& ring : rings_) if (ring) ring->Update(dt);
     Vector2 center{};
     float radius = 0.0f;

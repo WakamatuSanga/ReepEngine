@@ -136,8 +136,8 @@ bool AimCorridorTargetingController::ProjectKrakenTarget(
     target.boundsMaximum = { -(std::numeric_limits<float>::max)(), -(std::numeric_limits<float>::max)() };
     target.score = (std::numeric_limits<float>::max)();
     bool anyProjected = false;
-    const float halfX = (std::max)(softRect_.halfSize.x, 0.00001f);
-    const float halfY = (std::max)(softRect_.halfSize.y, 0.00001f);
+    const float halfX = (std::max)(softRect_.halfSize.x, kMinimumSoftRectUvHalfSize);
+    const float halfY = (std::max)(softRect_.halfSize.y, kMinimumSoftRectUvHalfSize);
     for (const auto& segment : geometry.segments) {
         if (!std::isfinite(segment.worldRadius) || segment.worldRadius <= 0.0f) {
             continue;
