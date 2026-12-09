@@ -1,14 +1,30 @@
 #include "MyGame.h"
+#include "Engine/Audio/Audio.h"
+#include "Engine/Core/DirectXCommon.h"
 #include "Engine/Core/FrameTimer.h"
 #include "Engine/Core/GpuTimestampProfiler.h"
+#include "Engine/Core/ImGuiManager.h"
+#include "Engine/Core/SrvManager.h"
+#include "Engine/Core/WinApp.h"
+#include "Engine/Graphics/Cloud/VolumetricCloudPass.h"
+#include "Engine/Graphics/Model/ModelManager.h"
+#include "Engine/Graphics/Object3d/Object3dCommon.h"
+#include "Engine/Graphics/Particle/ParticleManager.h"
+#include "Engine/Graphics/Skybox/SkyboxCommon.h"
+#include "Engine/Graphics/Sprite/SpriteCommon.h"
+#include "Engine/Graphics/Texture/TextureManager.h"
+#include "Engine/Input/Input.h"
 #include "SceneManager.h"
 #include "TitleScene.h"
 
 std::unique_ptr<MyGame> MyGame::instance_ = nullptr;
 
+MyGame::MyGame(ConstructionKey) {}
+MyGame::~MyGame() = default;
+
 MyGame* MyGame::GetInstance() {
     if (!instance_) {
-        instance_.reset(new MyGame());
+        instance_ = std::make_unique<MyGame>(ConstructionKey{});
     }
     return instance_.get();
 }

@@ -13,6 +13,7 @@
 #include "Engine/Game/Enemy/EnemyBulletManager.h"
 #include "Engine/Game/Player/PlayerBulletManager.h"
 #include "Engine/Game/RailShooter/ProjectileRailMotionAdapter.h"
+#include "Engine/Input/Input.h"
 
 void GameScene::Initialize() {
     presentationPrepared_ = false;

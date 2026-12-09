@@ -1,4 +1,8 @@
 ﻿#include "TextureManager.h"
+#include "Engine/Core/DirectXCommon.h"
+#include "Engine/Core/SrvManager.h"
+#include "Engine/Utility/StringUtility.h"
+#include <algorithm>
 #include <cassert>
 #include <cctype>
 #include <filesystem>
@@ -8,7 +12,7 @@ std::unique_ptr<TextureManager> TextureManager::instance_ = nullptr;
 
 TextureManager* TextureManager::GetInstance() {
     if (!instance_) {
-        instance_.reset(new TextureManager());
+        instance_ = std::make_unique<TextureManager>(ConstructionKey{});
     }
     return instance_.get();
 }

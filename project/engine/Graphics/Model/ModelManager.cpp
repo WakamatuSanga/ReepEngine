@@ -1,12 +1,16 @@
 #include "ModelManager.h"
+#include "ModelCommon.h"
 #include <filesystem>
 
 std::unique_ptr<ModelManager> ModelManager::instance_ = nullptr;
 
+ModelManager::ModelManager(ConstructionKey) {}
+ModelManager::~ModelManager() = default;
+
 ModelManager* ModelManager::GetInstance()
 {
     if (!instance_) {
-        instance_.reset(new ModelManager());
+        instance_ = std::make_unique<ModelManager>(ConstructionKey{});
     }
     return instance_.get();
 }

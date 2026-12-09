@@ -4,6 +4,7 @@
 #include "MyGame.h"    
 #include "Engine/Input/Input.h"
 #include "Engine/Core/FrameTimer.h"
+#include "Engine/Core/SrvManager.h"
 #include "Engine/Game/Player/PlayerJetExhaustController.h"
 #include "TitleSortieEffects.h"
 #include "TitleLogoController.h"
@@ -15,6 +16,7 @@
 #include "Engine/Graphics/Cloud/VolumetricCloudPass.h"
 #include "Engine/Graphics/Model/ModelManager.h"
 #include "Engine/Graphics/Object3d/Object3d.h"
+#include "Engine/Graphics/Object3d/Object3dCommon.h"
 #include "Engine/Graphics/Skybox/Skybox.h"
 #include <array>
 #include <cmath>

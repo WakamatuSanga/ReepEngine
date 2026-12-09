@@ -1,4 +1,5 @@
 #include "SrvManager.h"
+#include "DirectXCommon.h"
 #include <cassert>
 #include <algorithm>
 #include <stdexcept>
@@ -8,9 +9,13 @@ const uint32_t SrvManager::kMaxSrvCount = 512;
 
 SrvManager* SrvManager::GetInstance() {
     if (!instance_) {
-        instance_.reset(new SrvManager());
+        instance_ = std::make_unique<SrvManager>(ConstructionKey{});
     }
     return instance_.get();
+}
+
+ID3D12DescriptorHeap* SrvManager::GetSrvDescriptorHeap() const {
+    return dxCommon_->GetSrvDescriptorHeap();
 }
 
 void SrvManager::Initialize(DirectXCommon* dxCommon) {

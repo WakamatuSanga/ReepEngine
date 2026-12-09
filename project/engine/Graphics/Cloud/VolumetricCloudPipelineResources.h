@@ -13,7 +13,13 @@ struct IDxcBlob;
 // The complete recipe (entry/targets/build flags/root layout/format/blend/depth)
 // is fixed here; these are not interchangeable with any other engine PSOs.
 class VolumetricCloudPipelineResources {
+    class ConstructionKey {
+        friend class VolumetricCloudPipelineResources;
+        ConstructionKey() = default;
+    };
+
 public:
+    VolumetricCloudPipelineResources(ConstructionKey, DirectXCommon& dxCommon);
     static constexpr DXGI_FORMAT kColorFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     static std::shared_ptr<VolumetricCloudPipelineResources> Acquire(DirectXCommon& dxCommon);
     ~VolumetricCloudPipelineResources();
@@ -22,7 +28,6 @@ public:
     ID3D12RootSignature* GetCompositeRootSignature() const { return compositeRootSignature_.Get(); }
     ID3D12PipelineState* GetCompositePipelineState() const { return compositePipelineState_.Get(); }
 private:
-    explicit VolumetricCloudPipelineResources(DirectXCommon& dxCommon);
     void CreateRootSignature(DirectXCommon& dxCommon);
     void CreatePipelineState(DirectXCommon& dxCommon, IDxcBlob* vertexShaderBlob, IDxcBlob* pixelShaderBlob);
     void CreateCompositeRootSignature(DirectXCommon& dxCommon);

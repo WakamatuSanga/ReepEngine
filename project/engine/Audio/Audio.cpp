@@ -7,7 +7,7 @@ std::unique_ptr<Audio> Audio::instance_ = nullptr;
 
 Audio* Audio::GetInstance() {
     if (!instance_) {
-        instance_.reset(new Audio());
+        instance_ = std::make_unique<Audio>(ConstructionKey{});
     }
     return instance_.get();
 }
@@ -25,11 +25,10 @@ void Audio::Initialize() {
 }
 
 void Audio::Finalize() {
-    for (auto voice : sourceVoices_) {
-        voice->Stop();
-        voice->DestroyVoice();
+    for (auto it = sourceVoices_.begin(); it != sourceVoices_.end();) {
+        (*it)->Stop();
+        it = sourceVoices_.erase(it);
     }
-    sourceVoices_.clear();
 
     for (auto& pair : soundDatas_) {
         UnloadAudio(&pair.second);
@@ -66,7 +65,9 @@ void Audio::LoadAudio(const std::string& filename) {
     WAVEFORMATEX* pWfex = nullptr;
     UINT32 wfexSize = 0;
     hr = MFCreateWaveFormatExFromMFMediaType(pUncompressedAudioType.Get(), &pWfex, &wfexSize);
+    std::unique_ptr<WAVEFORMATEX, decltype(&CoTaskMemFree)> waveFormat(pWfex, &CoTaskMemFree);
     assert(SUCCEEDED(hr));
+    if (FAILED(hr)) return;
 
     std::vector<BYTE> audioData;
     while (true) {
@@ -96,8 +97,8 @@ void Audio::LoadAudio(const std::string& filename) {
     }
 
     SoundData soundData{};
-    soundData.wfex = *pWfex;
-    CoTaskMemFree(pWfex);
+    soundData.wfex = *waveFormat;
+    waveFormat.reset();
 
     soundData.bufferSize = static_cast<unsigned int>(audioData.size());
     soundData.pBuffer = std::make_unique<BYTE[]>(soundData.bufferSize);
@@ -112,6 +113,10 @@ void Audio::UnloadAudio(SoundData* soundData) {
     soundData->wfex = {};
 }
 
+void Audio::SourceVoiceDeleter::operator()(IXAudio2SourceVoice* voice) const noexcept {
+    voice->DestroyVoice();
+}
+
 void Audio::PlayAudio(const std::string& filename) {
     assert(soundDatas_.contains(filename));
 
@@ -119,7 +124,6 @@ void Audio::PlayAudio(const std::string& filename) {
         XAUDIO2_VOICE_STATE state;
         (*it)->GetState(&state);
         if (state.BuffersQueued == 0) {
-            (*it)->DestroyVoice();
             it = sourceVoices_.erase(it);
         } else {
             ++it;
@@ -130,17 +134,21 @@ void Audio::PlayAudio(const std::string& filename) {
     HRESULT result;
     IXAudio2SourceVoice* pSourceVoice = nullptr;
     result = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex);
+    SourceVoice voice(pSourceVoice);
     assert(SUCCEEDED(result));
+    if (FAILED(result)) return;
 
     XAUDIO2_BUFFER buf{};
     buf.pAudioData = soundData.pBuffer.get();
     buf.AudioBytes = soundData.bufferSize;
     buf.Flags = XAUDIO2_END_OF_STREAM;
 
-    result = pSourceVoice->SubmitSourceBuffer(&buf);
+    result = voice->SubmitSourceBuffer(&buf);
     assert(SUCCEEDED(result));
-    result = pSourceVoice->Start();
+    if (FAILED(result)) return;
+    result = voice->Start();
     assert(SUCCEEDED(result));
+    if (FAILED(result)) return;
 
-    sourceVoices_.insert(pSourceVoice);
+    sourceVoices_.insert(std::move(voice));
 }

@@ -14,7 +14,13 @@ class SrvManager;
 class ParticleManager {
     friend struct std::default_delete<ParticleManager>;
 
+    class ConstructionKey {
+        friend class ParticleManager;
+        ConstructionKey() = default;
+    };
+
 public:
+    explicit ParticleManager(ConstructionKey) {}
     struct Particle {
         Transform transform;
         Vector3 velocity;
@@ -61,7 +67,6 @@ public:
     const std::string& GetTexture() const { return textureName_; }
 
 private:
-    ParticleManager() = default;
     ~ParticleManager() = default;
     ParticleManager(const ParticleManager&) = delete;
     ParticleManager& operator=(const ParticleManager&) = delete;

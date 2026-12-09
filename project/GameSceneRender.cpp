@@ -37,6 +37,7 @@
 #include "Engine/Graphics/Effect/PrimitiveEffectSystem.h"
 #include "Engine/Graphics/Model/GltfSkinnedModel.h"
 #include "Engine/Graphics/Object3d/Object3d.h"
+#include "Engine/Graphics/Object3d/Object3dCommon.h"
 #include "Engine/Graphics/Particle/GpuParticleSystem.h"
 #include "Engine/Graphics/Particle/ParticleManager.h"
 #include "Engine/Graphics/Shadow/ScreenSpaceFakeShadowPass.h"

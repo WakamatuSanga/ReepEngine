@@ -1,19 +1,25 @@
 #pragma once
 #include <string>
 #include <vector>
-#include <algorithm>
 #include <wrl.h>
 #include <d3d12.h>
+#include <cstdint>
 #include <memory>
 #include "externals/DirectXTex/DirectXTex.h"
-#include "Engine/Core/DirectXCommon.h"
-#include "Engine/Core/SrvManager.h"
-#include "Engine/Utility/StringUtility.h"
+
+class DirectXCommon;
+class SrvManager;
 
 class TextureManager {
     friend struct std::default_delete<TextureManager>;
 
+    class ConstructionKey {
+        friend class TextureManager;
+        ConstructionKey() = default;
+    };
+
 public:
+    explicit TextureManager(ConstructionKey) {}
     static TextureManager* GetInstance();
 
     void Initialize(DirectXCommon* dxCommon, SrvManager* srvManager);
@@ -27,7 +33,6 @@ public:
     const DirectX::TexMetadata& GetMetaData(uint32_t textureIndex);
 
 private:
-    TextureManager() = default;
     ~TextureManager() = default;
     TextureManager(const TextureManager&) = delete;
     TextureManager& operator=(const TextureManager&) = delete;

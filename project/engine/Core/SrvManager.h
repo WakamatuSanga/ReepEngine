@@ -1,12 +1,21 @@
 #pragma once
-#include "DirectXCommon.h"
+#include <cstdint>
+#include <d3d12.h>
 #include <memory>
 #include <vector>
+
+class DirectXCommon;
 
 class SrvManager {
     friend struct std::default_delete<SrvManager>;
 
+    class ConstructionKey {
+        friend class SrvManager;
+        ConstructionKey() = default;
+    };
+
 public:
+    explicit SrvManager(ConstructionKey) {}
     static SrvManager* GetInstance();
 
     void Initialize(DirectXCommon* dxCommon);
@@ -21,12 +30,11 @@ public:
     void CreateUAVforStructuredBuffer(uint32_t uavIndex, ID3D12Resource* pResource, UINT numElements, UINT structureByteStride);
     void PreDraw();
 
-    ID3D12DescriptorHeap* GetSrvDescriptorHeap() const { return dxCommon_->GetSrvDescriptorHeap(); }
+    ID3D12DescriptorHeap* GetSrvDescriptorHeap() const;
     D3D12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptorHandle(uint32_t index);
     D3D12_GPU_DESCRIPTOR_HANDLE GetGPUDescriptorHandle(uint32_t index);
 
 private:
-    SrvManager() = default;
     ~SrvManager() = default;
     SrvManager(const SrvManager&) = delete;
     SrvManager& operator=(const SrvManager&) = delete;

@@ -38,6 +38,7 @@
 #include "Engine/Game/GameState/PlayerDeathSequenceController.h"
 #include "Engine/Game/GameState/GameOverFlowController.h"
 #include "Engine/Core/GameViewport.h"
+#include "Engine/Input/Input.h"
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"

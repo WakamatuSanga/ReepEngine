@@ -3,21 +3,27 @@
 #include <string>
 #include <memory>
 #include "Model.h"
-#include "ModelCommon.h"
+
+class ModelCommon;
 
 class ModelManager
 {
     friend struct std::default_delete<ModelManager>;
 
+    class ConstructionKey {
+        friend class ModelManager;
+        ConstructionKey() = default;
+    };
+
 private:
     static std::unique_ptr<ModelManager> instance_;
 
-    ModelManager() = default;
-    ~ModelManager() = default;
+    ~ModelManager();
     ModelManager(const ModelManager&) = delete;
     ModelManager& operator=(const ModelManager&) = delete;
 
 public:
+    explicit ModelManager(ConstructionKey);
     static ModelManager* GetInstance();
 
     void Initialize(DirectXCommon* dxCommon);

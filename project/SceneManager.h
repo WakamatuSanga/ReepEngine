@@ -1,14 +1,21 @@
 #pragma once
-#include "Engine/Scene/IScene.h"
 #include <memory>
 #include <string>
+class IScene;
 class TitleCloudTransition;
 class ParticleContestDemo;
 
 // シーンを管理するクラス
 class SceneManager {
     friend struct std::default_delete<SceneManager>;
+
+    class ConstructionKey {
+        friend class SceneManager;
+        ConstructionKey() = default;
+    };
+
 public:
+    explicit SceneManager(ConstructionKey);
     static SceneManager* GetInstance();
 
     void Update();
@@ -26,15 +33,9 @@ public:
     void ChangeScene(std::unique_ptr<IScene> newScene);
 
     bool BlocksDebugUiForNextUpdate() const;
-    bool UsesFullscreenScenePresentationForNextUpdate() const {
-        if (IsTitleTransitionActive()) return true;
-        // ImGui begins before Update applies a pending scene change.
-        const IScene* scene = nextScene_ ? nextScene_.get() : currentScene_.get();
-        return scene && scene->UsesFullscreenScenePresentation();
-    }
+    bool UsesFullscreenScenePresentationForNextUpdate() const;
 
 private:
-    SceneManager();
     ~SceneManager();
     SceneManager(const SceneManager&) = delete;
     SceneManager& operator=(const SceneManager&) = delete;

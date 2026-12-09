@@ -17,12 +17,12 @@ std::shared_ptr<VolumetricCloudPipelineResources> VolumetricCloudPipelineResourc
     }
     auto& cached = devices[dxCommon.GetDevice()];
     if (auto existing = cached.lock()) return existing;
-    auto resources = std::shared_ptr<VolumetricCloudPipelineResources>(new VolumetricCloudPipelineResources(dxCommon));
+    auto resources = std::make_shared<VolumetricCloudPipelineResources>(ConstructionKey{}, dxCommon);
     cached = resources;
     return resources;
 }
 VolumetricCloudPipelineResources::~VolumetricCloudPipelineResources() = default;
-VolumetricCloudPipelineResources::VolumetricCloudPipelineResources(DirectXCommon& dxCommon)
+VolumetricCloudPipelineResources::VolumetricCloudPipelineResources(ConstructionKey, DirectXCommon& dxCommon)
     : device_(dxCommon.GetDevice()) {
     // DirectXCommon fixes main, row-major matrices, and build-specific DXC flags.
     // Reuse only this exact VS blob across the two distinct PSO recipes below.

@@ -66,6 +66,7 @@
 #include "Engine/Graphics/Shadow/ScreenSpaceFakeShadowPass.h"
 #include "Engine/Graphics/Skybox/Skybox.h"
 #include "Engine/Graphics/Sprite/Sprite.h"
+#include "Engine/Input/Input.h"
 #include "Engine/Level/LevelSceneRuntime.h"
 #include <algorithm>
 #include <cmath>

@@ -4,19 +4,21 @@
 #include "GameScene.h"
 #include "ParticleContestDemo.h"
 #include "TitleScene.h"
+#include "Engine/Core/WinApp.h"
+#include "Engine/Scene/IScene.h"
 #include "Engine/Utility/Logger.h"
 #include <exception>
 #include "Engine/Core/FrameTimer.h"
 #include "Engine/Input/Input.h"
 
-SceneManager::SceneManager() : particleContestDemo_(std::make_unique<ParticleContestDemo>()) {}
+SceneManager::SceneManager(ConstructionKey) : particleContestDemo_(std::make_unique<ParticleContestDemo>()) {}
 SceneManager::~SceneManager() = default;
 
 std::unique_ptr<SceneManager> SceneManager::instance_ = nullptr;
 
 SceneManager* SceneManager::GetInstance() {
     if (!instance_) {
-        instance_.reset(new SceneManager());
+        instance_ = std::make_unique<SceneManager>(ConstructionKey{});
     }
     return instance_.get();
 }
@@ -109,6 +111,13 @@ void SceneManager::UpdateParticleContestDemo() {
 bool SceneManager::BlocksDebugUiForNextUpdate() const {
     const IScene* scene = nextScene_ ? nextScene_.get() : currentScene_.get();
     return particleContestDemo_->BlocksManualInput() || (scene && scene->BlocksDebugUiForPresentation());
+}
+
+bool SceneManager::UsesFullscreenScenePresentationForNextUpdate() const {
+    if (IsTitleTransitionActive()) return true;
+    // ImGui begins before Update applies a pending scene change.
+    const IScene* scene = nextScene_ ? nextScene_.get() : currentScene_.get();
+    return scene && scene->UsesFullscreenScenePresentation();
 }
 
 void SceneManager::Draw() {
