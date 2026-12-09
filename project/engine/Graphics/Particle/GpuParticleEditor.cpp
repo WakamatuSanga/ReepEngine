@@ -590,9 +590,9 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		ImGui::Text("GPU読込待ち (Readback Pending): %s", state.isCounterReadbackPending ? "true" : "false");
 		ImGui::Text("パーティクル総数 (Particle Count): %u", GpuParticle::kParticleCount);
 		ImGui::Text("描画呼び出し (Draw): DrawInstanced(6, %u, 0, 0)", GpuParticle::kParticleCount);
-		ImGui::Text("初期化Dispatchグループ数: %u", (GpuParticle::kParticleCount + 1023) / 1024);
-		ImGui::Text("更新Dispatchグループ数: %u", (GpuParticle::kParticleCount + 1023) / 1024);
-		ImGui::Text("未使用リスト初期化Dispatchグループ数: %u", (GpuParticle::kParticleCount + 1023) / 1024);
+		ImGui::Text("初期化Dispatchグループ数: %u", GpuParticle::GetDispatchGroupCount(GpuParticle::kParticleCount));
+		ImGui::Text("更新Dispatchグループ数: %u", GpuParticle::GetDispatchGroupCount(GpuParticle::kParticleCount));
+		ImGui::Text("未使用リスト初期化Dispatchグループ数: %u", GpuParticle::GetDispatchGroupCount(GpuParticle::kParticleCount));
 		ImGui::Text("再利用Dispatch (Recycle): %s", state.needsRecycleDispatch ? "pending" : "idle");
 		ImGui::Text("発生Dispatch (Emit): %s", state.needsEmitDispatch ? "pending" : "idle");
 		ImGui::Text("前回発生Dispatch数 (Last Emit): %u", state.lastEmitDispatchCount);

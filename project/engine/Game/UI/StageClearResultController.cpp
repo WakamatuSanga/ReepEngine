@@ -2,6 +2,7 @@
 
 #include "Engine/Core/GameViewport.h"
 #include "Engine/Core/SrvManager.h"
+#include "Engine/Game/GameState/StageCombatState.h"
 #include "Engine/Graphics/Sprite/Sprite.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Input/Input.h"
@@ -81,7 +82,7 @@ void StageClearResultController::Initialize(SpriteCommon* sprites, GameViewport*
 }
 
 void StageClearResultController::Begin(int score, std::uint32_t defeats) {
-    score_ = std::clamp(score, 0, 99999);
+    score_ = std::clamp(score, 0, StageCombatState::kMaxScore);
     defeats_ = defeats;
     elapsed_ = 0;
     selected_ = 0;

@@ -9,6 +9,7 @@
 #include "Engine/Utility/Logger.h"
 #include <exception>
 #include "Engine/Core/FrameTimer.h"
+#include "Engine/Core/SrvManager.h"
 #include "Engine/Input/Input.h"
 
 SceneManager::SceneManager(ConstructionKey) : particleContestDemo_(std::make_unique<ParticleContestDemo>()) {}
@@ -55,6 +56,13 @@ void SceneManager::Update() {
         try {
             currentScene_->Initialize();
             currentScene_->PrepareForPresentation();
+        } catch (const SrvDescriptorUnavailable& error) {
+            if (dynamic_cast<TitleScene*>(currentScene_.get())) throw;
+            lastPreparationError_ = error.what();
+            Logger::Log("[Stage preparation failed] " + lastPreparationError_ + "\n");
+            failedPreparationScene_ = std::move(currentScene_);
+            ChangeScene(std::make_unique<TitleScene>());
+            return;
         } catch (const std::exception& error) {
             lastPreparationError_ = error.what();
             Logger::Log("[Stage preparation failed] " + lastPreparationError_ + "\n");
@@ -75,7 +83,18 @@ void SceneManager::Update() {
     if (IsTitleTransitionActive()) {
         if (!titleTransition_->IsCovering() || testTransition_) return;
     }
-    if (currentScene_) currentScene_->Update();
+    if (currentScene_) {
+        try {
+            currentScene_->Update();
+        } catch (const SrvDescriptorUnavailable& error) {
+            if (failedPreparationScene_ || dynamic_cast<TitleScene*>(currentScene_.get())) throw;
+            lastPreparationError_ = error.what();
+            Logger::Log("[Scene update failed] " + lastPreparationError_ + "\n");
+            // Keep anything referenced by this frame alive through PostDraw's fence.
+            failedPreparationScene_ = std::move(currentScene_);
+            ChangeScene(std::make_unique<TitleScene>());
+        }
+    }
 }
 
 void SceneManager::UpdateParticleContestDemo() {

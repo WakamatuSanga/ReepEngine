@@ -12,9 +12,60 @@
 #include <algorithm>
 #include <cmath>
 
+class RuntimeModeController::ModeState {
+public:
+    virtual ~ModeState() = default;
+
+    virtual RuntimeMode GetMode() const = 0;
+    virtual const ModeState& GetToggleTarget() const = 0;
+    virtual bool ShouldDrawDebugUi() const = 0;
+    virtual bool ShouldUseWindowFullscreen() const = 0;
+    virtual float GetDesiredRenderScale(const RuntimeModeController&) const { return 1.0f; }
+    virtual void DrawImGui(RuntimeModeController&) const {}
+
+    static const ModeState& For(RuntimeMode mode);
+
+private:
+    class DebugModeState;
+    class GameModeState;
+};
+
+class RuntimeModeController::ModeState::DebugModeState final : public ModeState {
+public:
+    RuntimeMode GetMode() const override { return RuntimeMode::Debug; }
+    const ModeState& GetToggleTarget() const override { return For(RuntimeMode::Game); }
+    bool ShouldDrawDebugUi() const override { return true; }
+    bool ShouldUseWindowFullscreen() const override { return false; }
+    void DrawImGui(RuntimeModeController& controller) const override { controller.DrawDebugImGui(); }
+};
+
+class RuntimeModeController::ModeState::GameModeState final : public ModeState {
+public:
+    RuntimeMode GetMode() const override { return RuntimeMode::Game; }
+    const ModeState& GetToggleTarget() const override { return For(RuntimeMode::Debug); }
+    bool ShouldDrawDebugUi() const override { return false; }
+    bool ShouldUseWindowFullscreen() const override { return true; }
+
+    float GetDesiredRenderScale(const RuntimeModeController& controller) const override {
+        if (controller.useGameModeRenderScale_) {
+            return std::clamp(controller.gameModeRenderScale_, 0.25f, 1.0f);
+        }
+        return 1.0f;
+    }
+};
+
+const RuntimeModeController::ModeState& RuntimeModeController::ModeState::For(RuntimeMode mode) {
+    static const DebugModeState debug;
+    static const GameModeState game;
+    if (mode == RuntimeMode::Debug) {
+        return debug;
+    }
+    return game;
+}
+
 RuntimeModeController* RuntimeModeController::activeController_ = nullptr;
 
-RuntimeModeController::RuntimeModeController() = default;
+RuntimeModeController::RuntimeModeController() : modeState_(&ModeState::For(RuntimeMode::Game)) {}
 
 RuntimeModeController::~RuntimeModeController() {
 #ifdef USE_IMGUI
@@ -29,22 +80,20 @@ void RuntimeModeController::Initialize(WinApp* winApp, [[maybe_unused]] bool sta
     winApp_ = winApp;
     activeController_ = this;
 #ifdef USE_IMGUI
-    mode_ = startInGameMode ? RuntimeMode::Game : RuntimeMode::Debug;
+    modeState_ = &ModeState::For(startInGameMode ? RuntimeMode::Game : RuntimeMode::Debug);
     RequestWindowFullscreen(false);
 #else
-    mode_ = RuntimeMode::Game;
+    modeState_ = &ModeState::For(RuntimeMode::Game);
     RequestWindowFullscreen(true);
 #endif
     FrameTimer::GetInstance().SetBulletMeasurementGameMode(IsGameMode());
 }
 
-void RuntimeModeController::Update(Input* input) {
+void RuntimeModeController::Update([[maybe_unused]] Input* input) {
 #ifdef USE_IMGUI
     if (input && input->TriggerKey(DIK_F1)) {
-        SetMode(IsDebugMode() ? RuntimeMode::Game : RuntimeMode::Debug);
+        ChangeMode(modeState_->GetToggleTarget());
     }
-#else
-    mode_ = RuntimeMode::Game;
 #endif
 }
 
@@ -73,11 +122,11 @@ void RuntimeModeController::EndCameraModeSwitchDiagnostics(Camera* camera, bool 
 }
 
 void RuntimeModeController::DrawImGui() {
-#ifdef USE_IMGUI
-    if (!ShouldDrawDebugUi()) {
-        return;
-    }
+    modeState_->DrawImGui(*this);
+}
 
+void RuntimeModeController::DrawDebugImGui() {
+#ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(440.0f, 560.0f), ImGuiCond_FirstUseEver);
     if (!DebugUiWorkspace::BeginPanel("実行モード / 性能確認 (Runtime Mode / Performance Debug)")) {
         DebugUiWorkspace::EndPanel();
@@ -93,7 +142,7 @@ void RuntimeModeController::DrawImGui() {
     if (ImGui::DragFloat("最大DeltaTime (Max DeltaTime)", &maxDeltaTime, 0.001f, 1.0f / 240.0f, 0.25f, "%.4f")) {
         timer.SetMaxDeltaTime(maxDeltaTime);
     }
-    ImGui::Text("Runtime Mode: %s", IsDebugMode() ? "Debug" : "Game");
+    ImGui::TextUnformatted("Runtime Mode: Debug");
     ImGui::Text("FPS: %.1f", timer.GetFps());
     ImGui::Text("Frame Time ms: %.3f", timer.GetFrameTimeMs());
     ImGui::Text("Raw DeltaTime: %.5f", timer.GetRawDeltaTime());
@@ -295,11 +344,11 @@ void RuntimeModeController::DrawMenuBarImGui() {
     ImGui::TextDisabled("Runtime: %s", IsDebugMode() ? "Debug" : "Game");
     ImGui::SameLine();
     if (ImGui::SmallButton("Debugへ")) {
-        SetMode(RuntimeMode::Debug);
+        ChangeMode(ModeState::For(RuntimeMode::Debug));
     }
     ImGui::SameLine();
     if (ImGui::SmallButton("Gameへ")) {
-        SetMode(RuntimeMode::Game);
+        ChangeMode(ModeState::For(RuntimeMode::Game));
     }
     ImGui::SameLine();
     ImGui::TextDisabled("F1で切替");
@@ -308,11 +357,7 @@ void RuntimeModeController::DrawMenuBarImGui() {
 }
 
 RuntimeMode RuntimeModeController::GetMode() const {
-#ifdef USE_IMGUI
-    return mode_;
-#else
-    return RuntimeMode::Game;
-#endif
+    return modeState_->GetMode();
 }
 
 bool RuntimeModeController::IsDebugMode() const {
@@ -324,19 +369,19 @@ bool RuntimeModeController::IsGameMode() const {
 }
 
 bool RuntimeModeController::ShouldDrawDebugUi() const {
-    return IsDebugMode();
+    return modeState_->ShouldDrawDebugUi();
 }
 
 bool RuntimeModeController::ShouldDrawLevelDebug() const {
-    return IsDebugMode();
+    return ShouldDrawDebugUi();
 }
 
 bool RuntimeModeController::ShouldDrawEventDebug() const {
-    return IsDebugMode();
+    return ShouldDrawDebugUi();
 }
 
 bool RuntimeModeController::ShouldDrawRailDebug() const {
-    return IsDebugMode();
+    return ShouldDrawDebugUi();
 }
 
 bool RuntimeModeController::ShouldKeepDockSpaceAlive() const {
@@ -348,7 +393,7 @@ bool RuntimeModeController::ShouldUseGameViewFullscreenPanel() const {
 }
 
 bool RuntimeModeController::ShouldUseWindowFullscreen() const {
-    return IsGameMode();
+    return modeState_->ShouldUseWindowFullscreen();
 }
 
 void RuntimeModeController::RequestWindowFullscreen(bool fullscreen) {
@@ -364,10 +409,7 @@ void RuntimeModeController::SetPerformanceStats(const PerformanceStats& stats) {
 }
 
 float RuntimeModeController::GetDesiredRenderScale() const {
-    if (IsGameMode() && useGameModeRenderScale_) {
-        return std::clamp(gameModeRenderScale_, 0.25f, 1.0f);
-    }
-    return 1.0f;
+    return modeState_->GetDesiredRenderScale(*this);
 }
 
 RuntimeModeController::CameraPoseSnapshot RuntimeModeController::CaptureCameraPose(const Camera* camera) const {
@@ -470,13 +512,8 @@ void RuntimeModeController::DrawActiveMenuBarImGui() {
     }
 }
 
-void RuntimeModeController::SetMode(RuntimeMode mode) {
-#ifdef USE_IMGUI
-    mode_ = mode;
+void RuntimeModeController::ChangeMode(const ModeState& state) {
+    modeState_ = &state;
     RequestWindowFullscreen(ShouldUseWindowFullscreen());
-#else
-    mode_ = RuntimeMode::Game;
-    RequestWindowFullscreen(true);
-#endif
     FrameTimer::GetInstance().SetBulletMeasurementGameMode(IsGameMode());
 }

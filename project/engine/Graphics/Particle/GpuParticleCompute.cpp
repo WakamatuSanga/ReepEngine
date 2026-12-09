@@ -253,7 +253,7 @@ void GpuParticleCompute::DispatchInitializeFreeListIfNeeded(
 	commandList->SetComputeRootSignature(initializeFreeListRootSignature_.Get());
 	commandList->SetPipelineState(initializeFreeListPipelineState_.Get());
 	commandList->SetComputeRootDescriptorTable(0, resources.GetFreeListUavHandle());
-	commandList->Dispatch((GpuParticle::kParticleCount + 1023) / 1024, 1, 1);
+	commandList->Dispatch(GpuParticle::GetDispatchGroupCount(GpuParticle::kParticleCount), 1, 1);
 	InsertUavBarrier(commandList);
 
 	state.needsInitializeFreeListDispatch = false;
@@ -304,7 +304,7 @@ void GpuParticleCompute::DispatchInitializeIfNeeded(
 	commandList->SetComputeRootDescriptorTable(0, resources.GetParticleUavHandle());
 	commandList->SetComputeRootConstantBufferView(1, initializeInfoResource_->GetGPUVirtualAddress());
 	commandList->SetComputeRootDescriptorTable(2, resources.GetParticleTypeSrvHandle());
-	commandList->Dispatch((GpuParticle::kParticleCount + 1023) / 1024, 1, 1);
+	commandList->Dispatch(GpuParticle::GetDispatchGroupCount(GpuParticle::kParticleCount), 1, 1);
 	InsertUavBarrier(commandList);
 	resources.TransitionParticleResource(commandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
@@ -349,7 +349,7 @@ void GpuParticleCompute::DispatchEmitIfNeeded(
 		WriteEmitterShapeSettings(emitter, emitterInfo);
 		// Keep each emitter's constants in the recorded command stream.
 		commandList->SetComputeRoot32BitConstants(2, kEmitterInfoDwords, &constants, 0);
-		commandList->Dispatch((actualEmitCount + 1023) / 1024, 1, 1);
+		commandList->Dispatch(GpuParticle::GetDispatchGroupCount(actualEmitCount), 1, 1);
 		InsertUavBarrier(commandList);
 
 		state.freeListRemainingEstimate -= actualEmitCount;
@@ -428,7 +428,7 @@ void GpuParticleCompute::DispatchUpdate(ID3D12GraphicsCommandList* commandList, 
 	commandList->SetComputeRootDescriptorTable(2, resources.GetDeadListUavHandle());
 	commandList->SetComputeRootConstantBufferView(3, updateInfoResource_->GetGPUVirtualAddress());
 	commandList->SetComputeRootDescriptorTable(4, resources.GetParticleTypeSrvHandle());
-	commandList->Dispatch((GpuParticle::kParticleCount + 1023) / 1024, 1, 1);
+	commandList->Dispatch(GpuParticle::GetDispatchGroupCount(GpuParticle::kParticleCount), 1, 1);
 	InsertUavBarrier(commandList);
 	resources.TransitionParticleResource(commandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
@@ -467,7 +467,7 @@ void GpuParticleCompute::DispatchRecycleIfNeeded(
 	commandList->SetComputeRootDescriptorTable(0, resources.GetDeadListUavHandle());
 	commandList->SetComputeRootDescriptorTable(1, resources.GetFreeListUavHandle());
 	commandList->SetComputeRootConstantBufferView(2, recycleInfoResource_->GetGPUVirtualAddress());
-	commandList->Dispatch((count + 1023) / 1024, 1, 1);
+	commandList->Dispatch(GpuParticle::GetDispatchGroupCount(count), 1, 1);
 	InsertUavBarrier(commandList);
 
 	state.deadListCountEstimate -= count;

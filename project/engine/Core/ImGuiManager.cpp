@@ -105,12 +105,28 @@ void ImGuiManager::End() {
 
 void ImGuiManager::Draw() {
 #ifdef USE_IMGUI
+	ImDrawData* drawData = ImGui::GetDrawData();
+	if (!drawData || drawData->DisplaySize.x <= 0.0f || drawData->DisplaySize.y <= 0.0f) return;
+	SrvManager* srvManager = SrvManager::GetInstance();
+	auto* heap = srvManager->GetSrvDescriptorHeap();
+	if (!heap) return;
+
+	// The DX12 callback has no failure return. Only WantCreate consumes a slot,
+	// and the backend processes this list synchronously before recording draws.
+	uint32_t newTextures = 0;
+	if (drawData->Textures) {
+		for (const ImTextureData* texture : *drawData->Textures) {
+			if (texture->Status == ImTextureStatus_WantCreate) ++newTextures;
+		}
+	}
+	if (!srvManager->CanAllocate(newTextures)) return;
+
 	ID3D12GraphicsCommandList* commandList = dxCommon_->GetCommandList();
 
-	ID3D12DescriptorHeap* descriptorHeaps[] = { SrvManager::GetInstance()->GetSrvDescriptorHeap() };
+	ID3D12DescriptorHeap* descriptorHeaps[] = { heap };
 	commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
 
-	ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), commandList);
+	ImGui_ImplDX12_RenderDrawData(drawData, commandList);
 #endif
 }
 

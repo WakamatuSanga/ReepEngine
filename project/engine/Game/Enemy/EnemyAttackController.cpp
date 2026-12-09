@@ -19,6 +19,8 @@
 
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
+    constexpr float kDefaultBulletSpeed = 9.0f;
+    constexpr float kMaxAttackUpdateSeconds = 1.0f / 15.0f;
 
     Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
@@ -48,7 +50,7 @@ namespace {
     }
 }
 
-EnemyAttackController::EnemyAttackController() = default;
+EnemyAttackController::EnemyAttackController() : bulletSpeed_(kDefaultBulletSpeed) {}
 
 EnemyAttackController::~EnemyAttackController() = default;
 
@@ -93,7 +95,7 @@ void EnemyAttackController::Update(float deltaTime) {
         return;
     }
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxAttackUpdateSeconds);
     fireTimer_ += safeDeltaTime;
     const bool groupShotDue = fireTimer_ >= fireInterval_;
     if (groupShotDue) fireTimer_ = 0.0f;
@@ -223,7 +225,8 @@ Vector3 EnemyAttackController::ResolveShotTarget(const Vector3& muzzle) const {
         float late = sample * step;
         if (!canReach(late)) continue;
         float early = (sample - 1) * step;
-        for (int iteration = 0; iteration < 10; ++iteration) {
+        constexpr int kInterceptRefinementSteps = 10;
+        for (int iteration = 0; iteration < kInterceptRefinementSteps; ++iteration) {
             const float middle = 0.5f * (early + late);
             if (canReach(middle)) late = middle;
             else early = middle;

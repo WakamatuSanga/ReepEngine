@@ -1,3 +1,6 @@
+// Matches GpuParticle::kThreadsPerGroup on the CPU.
+#define GPU_PARTICLE_THREADS_PER_GROUP 1024
+
 struct Particle
 {
     float3 translate;

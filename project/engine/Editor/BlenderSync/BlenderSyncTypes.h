@@ -3,10 +3,12 @@
 #include <cstdint>
 #include <string>
 
+inline constexpr uint16_t kDefaultBlenderLiveSyncPort = 50000;
+
 struct BlenderUdpReceiverStatus {
     bool isRunning = false;
     std::string address = "127.0.0.1";
-    uint16_t port = 50000;
+    uint16_t port = kDefaultBlenderLiveSyncPort;
     uint64_t packetCount = 0;
     size_t lastPacketSize = 0;
     std::string lastReceiveTime;

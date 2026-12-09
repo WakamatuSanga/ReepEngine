@@ -7,6 +7,7 @@ class PlayerBulletManager;
 // Scene-lifetime score ledger. The corresponding combat object owns its one-shot claim.
 class StageCombatState {
 public:
+    static constexpr int kMaxScore = 99999;
     static float GetNearMissScale();
     void Initialize(PlayerBulletManager* bullets);
     void Reset();

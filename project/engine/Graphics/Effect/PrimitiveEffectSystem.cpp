@@ -7,6 +7,7 @@
 #include "Engine/Graphics/Object3d/Object3dCommon.h"
 #include <algorithm>
 #include <cctype>
+#include <initializer_list>
 #include <string>
 #include <utility>
 
@@ -28,38 +29,22 @@ PrimitiveEffectSystem::PrimitiveEffectSystem() = default;
 PrimitiveEffectSystem::~PrimitiveEffectSystem() = default;
 
 void PrimitiveEffectSystem::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
-    auto rotatingPlane = std::make_unique<RotatingPlaneHitEffect>();
-    rotatingPlane->Initialize(object3dCommon, camera);
-
-    auto ring = std::make_unique<RingEffect>();
-    ring->Initialize(object3dCommon, camera);
-
-    auto cylinder = std::make_unique<CylinderEffect>();
-    cylinder->Initialize(object3dCommon, camera);
-
-    auto* rotatingPlaneEffect = rotatingPlane.get();
-    auto* ringEffect = ring.get();
-    auto* cylinderEffect = cylinder.get();
-
-    std::vector<std::unique_ptr<IPrimitiveEffect>> normalEffects;
-    normalEffects.reserve(2);
-    normalEffects.push_back(std::move(rotatingPlane));
-    normalEffects.push_back(std::move(ring));
-    std::vector<std::unique_ptr<IPrimitiveEffect>> additiveEffects;
-    additiveEffects.push_back(std::move(cylinder));
+    EffectList effects;
+    effects[static_cast<std::size_t>(EffectKind::Hit)] = std::make_unique<RotatingPlaneHitEffect>();
+    effects[static_cast<std::size_t>(EffectKind::Ring)] = std::make_unique<RingEffect>();
+    effects[static_cast<std::size_t>(EffectKind::Cylinder)] = std::make_unique<CylinderEffect>();
+    for (const auto& effect : effects) {
+        effect->Initialize(object3dCommon, camera);
+    }
 
     object3dCommon_ = object3dCommon;
     camera_ = camera;
-    normalEffects_ = std::move(normalEffects);
-    additiveEffects_ = std::move(additiveEffects);
-    rotatingPlaneHitEffect_ = rotatingPlaneEffect;
-    ringEffect_ = ringEffect;
-    cylinderEffect_ = cylinderEffect;
+    effects_ = std::move(effects);
 }
 
 void PrimitiveEffectSystem::Update(float deltaTime) {
-    for (const auto* effects : { &normalEffects_, &additiveEffects_ }) {
-        for (const auto& effect : *effects) {
+    for (const auto& effect : effects_) {
+        if (effect) {
             effect->Update(deltaTime, camera_);
         }
     }
@@ -71,16 +56,15 @@ void PrimitiveEffectSystem::Draw() {
     }
 
     using BlendMode = Object3dCommon::BlendMode;
-    const auto layers = {
-        std::pair{ &normalEffects_, BlendMode::kNormal },
-        std::pair{ &additiveEffects_, BlendMode::kAdd },
-    };
-    for (const auto& [effects, blendMode] : layers) {
+    const auto drawLayer = [this](BlendMode blendMode, std::initializer_list<EffectKind> kinds) {
         object3dCommon_->CommonDrawSetting(blendMode);
-        for (const auto& effect : *effects) {
+        for (EffectKind kind : kinds) {
+            const auto& effect = effects_[static_cast<std::size_t>(kind)];
             effect->Draw();
         }
-    }
+    };
+    drawLayer(BlendMode::kNormal, {EffectKind::Hit, EffectKind::Ring});
+    drawLayer(BlendMode::kAdd, {EffectKind::Cylinder});
     object3dCommon_->CommonDrawSetting(BlendMode::kNormal);
 }
 
@@ -93,51 +77,47 @@ void PrimitiveEffectSystem::DrawImGui() {
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.25f, 1.0f), "影診断でPrimitive Effectが一時非表示です。");
     }
 
-    if (ImGui::CollapsingHeader("Plane回転ヒット (Rotating Plane Hit)", ImGuiTreeNodeFlags_DefaultOpen)) {
-        if (rotatingPlaneHitEffect_) {
-            rotatingPlaneHitEffect_->DrawImGui();
+    const auto drawPanel = [this](EffectKind kind, const char* label) {
+        const auto& effect = effects_[static_cast<std::size_t>(kind)];
+        if (ImGui::CollapsingHeader(label, ImGuiTreeNodeFlags_DefaultOpen) && effect) {
+            effect->DrawImGui();
         }
-    }
-    if (ImGui::CollapsingHeader("Ringエフェクト (Ring Effect)", ImGuiTreeNodeFlags_DefaultOpen)) {
-        if (ringEffect_) {
-            ringEffect_->DrawImGui();
-        }
-    }
-    if (ImGui::CollapsingHeader("Cylinderエフェクト (Cylinder Effect)", ImGuiTreeNodeFlags_DefaultOpen)) {
-        if (cylinderEffect_) {
-            cylinderEffect_->DrawImGui();
-        }
-    }
+    };
+    drawPanel(EffectKind::Hit, "Plane回転ヒット (Rotating Plane Hit)");
+    drawPanel(EffectKind::Ring, "Ringエフェクト (Ring Effect)");
+    drawPanel(EffectKind::Cylinder, "Cylinderエフェクト (Cylinder Effect)");
 
     DebugUiWorkspace::EndPanel();
 #endif
 }
 
 size_t PrimitiveEffectSystem::GetEffectCount() const {
-    return normalEffects_.size() + additiveEffects_.size();
+    return static_cast<size_t>(std::count_if(effects_.begin(), effects_.end(), [](const auto& effect) {
+        return effect != nullptr;
+    }));
 }
 
 void PrimitiveEffectSystem::PlayHitEffectAt(const Vector3& position) {
-    if (rotatingPlaneHitEffect_) {
-        rotatingPlaneHitEffect_->PlayAt(position);
-    }
+    PlayEffectAt(EffectKind::Hit, position);
 }
 
 void PrimitiveEffectSystem::PlayRingEffectAt(const Vector3& position) {
-    if (ringEffect_) {
-        ringEffect_->PlayAt(position);
-    }
+    PlayEffectAt(EffectKind::Ring, position);
 }
 
 void PrimitiveEffectSystem::PlayRingEffectAt(const Vector3& position, float scaleMultiplier, float alphaMultiplier) {
-    if (ringEffect_) {
-        ringEffect_->PlayAt(position, scaleMultiplier, alphaMultiplier);
-    }
+    PlayEffectAt(EffectKind::Ring, position, scaleMultiplier, alphaMultiplier);
 }
 
 void PrimitiveEffectSystem::PlayCylinderEffectAt(const Vector3& position) {
-    if (cylinderEffect_) {
-        cylinderEffect_->PlayAt(position);
+    PlayEffectAt(EffectKind::Cylinder, position);
+}
+
+void PrimitiveEffectSystem::PlayEffectAt(EffectKind kind, const Vector3& position,
+    float scaleMultiplier, float alphaMultiplier) {
+    const auto& effect = effects_[static_cast<std::size_t>(kind)];
+    if (effect) {
+        effect->PlayAt(position, {scaleMultiplier, alphaMultiplier});
     }
 }
 

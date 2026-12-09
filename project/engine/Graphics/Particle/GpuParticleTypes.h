@@ -13,6 +13,12 @@
 namespace GpuParticle {
 
 inline constexpr uint32_t kParticleCount = 1024;
+// Matches GPU_PARTICLE_THREADS_PER_GROUP in GpuParticle.hlsli.
+inline constexpr uint32_t kThreadsPerGroup = 1024;
+
+constexpr uint32_t GetDispatchGroupCount(uint32_t threadCount) {
+    return (threadCount + kThreadsPerGroup - 1) / kThreadsPerGroup;
+}
 inline constexpr uint32_t kMaxParticleTypes = 8;
 inline constexpr uint32_t kMaxParticleTextureDescriptors = 512;
 inline constexpr uint32_t kMaxInfluenceFields = 16;

@@ -108,7 +108,7 @@ void EditorCameraController::Update(
     bool changedCamera = false;
 
     if (wheelDollyEnabled_) {
-        const float wheelSteps = static_cast<float>(input->MouseWheelDelta()) / 120.0f;
+        const float wheelSteps = static_cast<float>(input->MouseWheelDelta()) / WHEEL_DELTA;
         if (wheelSteps != 0.0f) {
             ApplyTranslation(ScaleVector3(GetForward(), wheelSteps * wheelDollySpeed_));
             changedCamera = true;

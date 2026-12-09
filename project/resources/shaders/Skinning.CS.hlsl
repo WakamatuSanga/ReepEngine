@@ -30,7 +30,10 @@ StructuredBuffer<MatrixPalette> gMatrixPalette : register(t2);
 RWStructuredBuffer<Vertex> gOutputVertices : register(u0);
 ConstantBuffer<SkinningInformation> gSkinningInformation : register(b0);
 
-[numthreads(1024, 1, 1)]
+// Matches the skinning dispatch group size on the CPU.
+#define SKINNING_THREADS_PER_GROUP 1024
+
+[numthreads(SKINNING_THREADS_PER_GROUP, 1, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
     uint vertexIndex = dispatchThreadId.x;

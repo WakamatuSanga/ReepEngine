@@ -68,7 +68,7 @@ void RotatingPlaneHitEffect::Play() {
     isPlaying_ = true;
 }
 
-void RotatingPlaneHitEffect::PlayAt(const Vector3& position) {
+void RotatingPlaneHitEffect::PlayAt(const Vector3& position, PlaybackOptions) {
     settings_.position = position;
     Play();
 }

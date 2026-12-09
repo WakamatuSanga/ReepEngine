@@ -8,32 +8,42 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace {
+constexpr float kMaxProgressPointsPerGameSecond = 100.0f;
+constexpr float kMinNearMissRadiusScale = 1.05f;
+constexpr float kMaxNearMissRadiusScale = 3.0f;
+constexpr double kProgressRoundingTolerance = 0.000001;
+}
+
 StageCombatState::Tuning StageCombatState::tuning_{};
 
 float StageCombatState::GetNearMissScale() { return tuning_.nearMissScale; }
 
 void StageCombatState::ApplyTuning(Tuning next) {
-    next.defeat = std::clamp(next.defeat, 0, 99999);
-    next.cancel = std::clamp(next.cancel, 0, 99999);
-    next.evade = std::clamp(next.evade, 0, 99999);
+    next.defeat = std::clamp(next.defeat, 0, kMaxScore);
+    next.cancel = std::clamp(next.cancel, 0, kMaxScore);
+    next.evade = std::clamp(next.evade, 0, kMaxScore);
     next.progressPerSecond = std::isfinite(next.progressPerSecond)
-        ? std::clamp(next.progressPerSecond, 0.0f, 100.0f) : tuning_.progressPerSecond;
+        ? std::clamp(next.progressPerSecond, 0.0f, kMaxProgressPointsPerGameSecond) : tuning_.progressPerSecond;
     next.nearMissScale = std::isfinite(next.nearMissScale)
-        ? std::clamp(next.nearMissScale, 1.05f, 3.0f) : tuning_.nearMissScale;
+        ? std::clamp(next.nearMissScale, kMinNearMissRadiusScale, kMaxNearMissRadiusScale) : tuning_.nearMissScale;
     tuning_ = next;
 }
 
 void StageCombatState::Initialize(PlayerBulletManager* bullets) { bullets_ = bullets; Reset(); }
 void StageCombatState::Reset() { score_ = 0; defeatCount_ = 0; progressFraction_ = 0; lastKrakenSequence_ = 0; gameplayActive_ = false; paused_ = false; }
 void StageCombatState::AddScore(uint64_t amount) {
-    const auto room = static_cast<uint64_t>(99999 - score_);
+    const auto room = static_cast<uint64_t>(kMaxScore - score_);
     score_ += static_cast<int>((std::min)(room, amount));
 }
 void StageCombatState::UpdateProgress(float seconds, bool enabled) {
     if (!enabled || !gameplayActive_ || !std::isfinite(seconds) || seconds <= 0) return;
     progressFraction_ += static_cast<double>(seconds) * tuning_.progressPerSecond;
-    const double whole = std::floor(progressFraction_ + 0.000001);
-    if (whole >= 1) { AddScore(static_cast<uint64_t>((std::min)(whole, 99999.0))); progressFraction_ = (std::max)(0.0, progressFraction_ - whole); }
+    const double whole = std::floor(progressFraction_ + kProgressRoundingTolerance);
+    if (whole >= 1) {
+        AddScore(static_cast<uint64_t>((std::min)(whole, static_cast<double>(kMaxScore))));
+        progressFraction_ = (std::max)(0.0, progressFraction_ - whole);
+    }
 }
 void StageCombatState::DefeatReward() {
     ++defeatCount_;
@@ -56,13 +66,13 @@ void StageCombatState::RecordEvade(EnemyBullet& bullet) {
 void StageCombatState::DrawImGui() {
 #ifdef USE_IMGUI
     Tuning next = tuning_;
-    ImGui::Text("スコア %05d / 99999、進行端数 %.3f", score_, progressFraction_);
+    ImGui::Text("スコア %05d / %d、進行端数 %.3f", score_, kMaxScore, progressFraction_);
     ImGui::TextWrapped("仮値：敵撃破100／実弾消去10／回避接触・ニアミス20／進行1点/ゲーム秒");
-    bool edited = ImGui::DragInt("敵1体の撃破点", &next.defeat, 1, 0, 99999);
-    edited |= ImGui::DragInt("実際の敵弾消去点", &next.cancel, 1, 0, 99999);
-    edited |= ImGui::DragInt("回避成功点", &next.evade, 1, 0, 99999);
-    edited |= ImGui::DragFloat("通常進行の点/ゲーム秒", &next.progressPerSecond, .1f, 0, 100);
-    edited |= ImGui::SliderFloat("ニアミス外周倍率（被弾半径和）", &next.nearMissScale, 1.05f, 3);
+    bool edited = ImGui::DragInt("敵1体の撃破点", &next.defeat, 1, 0, kMaxScore);
+    edited |= ImGui::DragInt("実際の敵弾消去点", &next.cancel, 1, 0, kMaxScore);
+    edited |= ImGui::DragInt("回避成功点", &next.evade, 1, 0, kMaxScore);
+    edited |= ImGui::DragFloat("通常進行の点/ゲーム秒", &next.progressPerSecond, .1f, 0, kMaxProgressPointsPerGameSecond);
+    edited |= ImGui::SliderFloat("ニアミス外周倍率（被弾半径和）", &next.nearMissScale, kMinNearMissRadiusScale, kMaxNearMissRadiusScale);
     if (edited) {
         ApplyTuning(next);
     }

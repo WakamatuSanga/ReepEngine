@@ -83,6 +83,7 @@ public:
     void SetVertices(const std::vector<VertexData>& vertices);
     void SetVertexBufferViewOverride(const D3D12_VERTEX_BUFFER_VIEW* vertexBufferView);
     void ClearVertexBufferViewOverride();
+    uint64_t GetVertexBufferOverrideLastUse() const { return vertexBufferOverrideLastUse_; }
 
     void SetTextureIndex(uint32_t index);
     void SetIndexDrawMaterialBindings(
@@ -147,6 +148,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
     const D3D12_VERTEX_BUFFER_VIEW* vertexBufferViewOverride_ = nullptr;
+    uint64_t vertexBufferOverrideLastUse_ = 0;
     VertexData* vertexData_ = nullptr;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_;

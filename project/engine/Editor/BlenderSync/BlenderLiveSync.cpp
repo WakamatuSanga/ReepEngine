@@ -12,7 +12,6 @@
 #endif
 
 namespace {
-    constexpr uint16_t kDefaultPort = 50000;
     constexpr size_t kJsonPreviewMaxLength = 2048;
 }
 
@@ -137,7 +136,7 @@ void BlenderLiveSync::DrawImGui() {
 
     ImGui::Text("受信状態 (Receiver Status): %s", status.isRunning ? "Running" : "Stopped");
     if (ImGui::Button("受信開始 (Start Receiver)")) {
-        if (receiver_->Start(kDefaultPort)) {
+        if (receiver_->Start()) {
             lastApplyStatus_ = "受信を開始しました。 (Receiver started.)";
         }
     }
@@ -185,7 +184,7 @@ void BlenderLiveSync::OpenBlender() {
     SyncLauncherPathsFromBuffers();
     autoApply_ = true;
 
-    if (!receiver_->IsRunning() && !receiver_->Start(kDefaultPort)) {
+    if (!receiver_->IsRunning() && !receiver_->Start()) {
         lastError_ = receiver_->GetStatus().lastError;
         lastApplyStatus_ = "BlenderOpenに失敗しました。受信を開始できません。 (Receiver could not start.)";
         return;
@@ -290,7 +289,7 @@ void BlenderLiveSync::ApplyPendingScene() {
     levelSceneRuntime_->ApplySceneData(
         pendingSceneData_,
         status,
-        "UDP 127.0.0.1:50000 packet=" + std::to_string(pendingPacketCount_));
+        "UDP 127.0.0.1:" + std::to_string(kDefaultBlenderLiveSyncPort) + " packet=" + std::to_string(pendingPacketCount_));
     lastAppliedJsonText_ = pendingJsonText_;
     appliedPacketCount_ = pendingPacketCount_;
     lastApplyStatus_ = status;

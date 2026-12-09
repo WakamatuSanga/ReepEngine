@@ -140,6 +140,9 @@ public:
     virtual ~LifecycleState() = default;
     virtual State GetState() const = 0;
     virtual const LifecycleState& Update(Enemy& enemy, float deltaTime) const = 0;
+    virtual bool CanAttack() const { return false; }
+    virtual bool CanReceivePlayerBullet(const Enemy&) const { return false; }
+    virtual bool UsesSpawnVisualRotation() const { return false; }
 
     static const LifecycleState& For(State state);
 
@@ -153,6 +156,8 @@ private:
 class Enemy::LifecycleState::Spawning final : public LifecycleState {
 public:
     State GetState() const override { return State::Spawning; }
+    bool CanReceivePlayerBullet(const Enemy& enemy) const override { return enemy.enableCollisionDuringSpawn_; }
+    bool UsesSpawnVisualRotation() const override { return true; }
 
     const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
         enemy.UpdateSpawnAnimation(deltaTime);
@@ -170,6 +175,7 @@ public:
 class Enemy::LifecycleState::Aligning final : public LifecycleState {
 public:
     State GetState() const override { return State::AligningToPlayer; }
+    bool UsesSpawnVisualRotation() const override { return true; }
 
     const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
         enemy.UpdateAlignToPlayer(deltaTime);
@@ -184,6 +190,8 @@ public:
 class Enemy::LifecycleState::Active final : public LifecycleState {
 public:
     State GetState() const override { return State::Active; }
+    bool CanAttack() const override { return true; }
+    bool CanReceivePlayerBullet(const Enemy&) const override { return true; }
 
     const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
         enemy.position_ = AddVector3(enemy.position_, ScaleVector3(enemy.velocity_, deltaTime));
@@ -215,6 +223,14 @@ const Enemy::LifecycleState& Enemy::LifecycleState::For(State state) {
 Enemy::Enemy() : lifecycle_(&LifecycleState::For(State::Active)) {}
 
 Enemy::State Enemy::GetState() const { return lifecycle_->GetState(); }
+
+bool Enemy::CanAttack() const {
+    return isActive_ && !isDead_ && lifecycle_->CanAttack();
+}
+
+bool Enemy::CanReceivePlayerBullet() const {
+    return isActive_ && !isDead_ && lifecycle_->CanReceivePlayerBullet(*this);
+}
 
 Enemy::~Enemy() = default;
 
@@ -626,8 +642,7 @@ void Enemy::UpdateObjectTransform() {
     }
 
     object_->SetTranslate(position_);
-    const State state = GetState();
-    if ((state == State::Spawning || state == State::AligningToPlayer) && spawnFaceDownDuringSpawn_) {
+    if (spawnFaceDownDuringSpawn_ && lifecycle_->UsesSpawnVisualRotation()) {
         visualModelRotation_ = rotation_;
     } else {
         visualModelRotation_ = ComputeFlightVisualRotation(rotation_);

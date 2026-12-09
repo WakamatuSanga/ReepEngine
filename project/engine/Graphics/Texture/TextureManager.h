@@ -27,6 +27,7 @@ public:
 
     bool IsLoaded(const std::string& filePath) const;
     void LoadTexture(const std::string& filePath);
+    bool TryLoadTexture(const std::string& filePath);
     uint32_t GetTextureIndexByFilePath(const std::string& filePath);
     D3D12_GPU_DESCRIPTOR_HANDLE GetSrvHandleGPU(uint32_t textureIndex);
     void ReleaseIntermediateResources();

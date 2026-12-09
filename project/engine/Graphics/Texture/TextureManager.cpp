@@ -39,16 +39,20 @@ bool TextureManager::IsLoaded(const std::string& filePath) const {
 }
 
 void TextureManager::LoadTexture(const std::string& filePath) {
-    assert(dxCommon_);
+    if (!TryLoadTexture(filePath)) throw SrvDescriptorUnavailable("Texture descriptor capacity: " + filePath);
+}
+
+bool TextureManager::TryLoadTexture(const std::string& filePath) {
+    if (!dxCommon_ || !srvManager_) return false;
 
     auto it = std::find_if(
         textureDatas.begin(), textureDatas.end(),
         [&](TextureData& data) { return data.filePath == filePath; });
     if (it != textureDatas.end()) {
-        return;
+        return true;
     }
 
-    if (!srvManager_->CanAllocate()) throw std::runtime_error("Texture descriptor capacity: " + filePath);
+    if (!srvManager_->CanAllocate()) return false;
 
     TextureData textureData{};
     textureData.filePath = filePath;
@@ -114,6 +118,7 @@ void TextureManager::LoadTexture(const std::string& filePath) {
         );
     }
     textureDatas.push_back(std::move(textureData));
+    return true;
 }
 
 void TextureManager::ReleaseIntermediateResources() {

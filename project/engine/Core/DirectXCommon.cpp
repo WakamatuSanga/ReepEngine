@@ -313,6 +313,10 @@ void DirectXCommon::Finalize()
         }
     }
 
+    // Shutdown will not submit the open recording. Drop it before releasing its owners.
+    commandList.Reset();
+    CollectCompletedGpuOwners();
+
     if (fenceEvent) {
         CloseHandle(fenceEvent);
         fenceEvent = nullptr;
@@ -420,6 +424,7 @@ void DirectXCommon::PostDraw()
             assert(SUCCEEDED(hr));
             WaitForSingleObject(fenceEvent, INFINITE);
         }
+        CollectCompletedGpuOwners();
     }
 
     // VSync待ちの直後に 60fps 固定処理
@@ -434,6 +439,22 @@ void DirectXCommon::PostDraw()
     assert(SUCCEEDED(hr));
     hr = commandList->Reset(commandAllocator.Get(), nullptr);
     assert(SUCCEEDED(hr));
+}
+
+void DirectXCommon::RetainUntilGraphicsFence(uint64_t lastUse, std::shared_ptr<void> owner)
+{
+    if (lastUse != 0 && fence && fence->GetCompletedValue() < lastUse) {
+        pendingGpuOwners_.push_back({lastUse, std::move(owner)});
+    }
+}
+
+void DirectXCommon::CollectCompletedGpuOwners()
+{
+    if (pendingGpuOwners_.empty() || !fence) return;
+    const uint64_t completed = fence->GetCompletedValue();
+    std::erase_if(pendingGpuOwners_, [completed](const PendingGpuOwner& entry) {
+        return entry.lastUse <= completed;
+    });
 }
 
 void DirectXCommon::TransitionDepthBuffer(D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after)
@@ -600,11 +621,14 @@ void DirectXCommon::CreateCopyPipelineState()
     CreatePostEffectPipelineState(L"resources/shaders/GaussianBlurY.PS.hlsl", gaussianBlurYPipelineState_);
 }
 
-void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
+bool DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
 {
     assert(device);
     assert(rtvDescriptorHeap);
     assert(srvManager);
+    constexpr uint32_t kRenderTextureAndDepthSlots = 5;
+    const uint32_t requiredSlots = kRenderTextureAndDepthSlots + (sceneStencilSRVGPU_.ptr == 0 ? 1u : 0u);
+    if (!srvManager->CanAllocate(requiredSlots)) return false;
     srvManager_ = srvManager;
 
     CreateCopyPipelineState();
@@ -624,8 +648,6 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
         uint32_t rtvIndex,
         DXGI_FORMAT format,
         const std::array<float, 4>& clearColor) {
-            assert(srvManager->CanAllocate());
-
             resource.Reset();
             resource.Attach(CreateRenderTextureResource(
                 device.Get(),
@@ -655,7 +677,7 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
         renderTextureSRVHandleCPU_,
         renderTextureSRVHandleGPU_,
         renderTextureSRVIndex_,
-        2,
+        kSceneColorRtvSlot,
         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
         renderTextureClearColor_);
 
@@ -665,7 +687,7 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
         normalTextureSRVHandleCPU_,
         normalTextureSRVHandleGPU_,
         normalTextureSRVIndex_,
-        3,
+        kSceneNormalRtvSlot,
         DXGI_FORMAT_R8G8B8A8_UNORM,
         normalTextureClearColor_);
 
@@ -675,7 +697,7 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
         gaussianIntermediateSRVHandleCPU_,
         gaussianIntermediateSRVHandleGPU_,
         gaussianIntermediateSRVIndex_,
-        4,
+        kGaussianIntermediateRtvSlot,
         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
         renderTextureClearColor_);
 
@@ -685,11 +707,10 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
         finalOutputTextureSRVHandleCPU_,
         finalOutputTextureSRVHandleGPU_,
         finalOutputTextureSRVIndex_,
-        5,
+        kFinalOutputRtvSlot,
         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
         renderTextureClearColor_);
 
-    assert(srvManager->CanAllocate());
     depthTextureSRVIndex_ = srvManager->Allocate();
     depthTextureSRVHandleCPU_ = srvManager->GetCPUDescriptorHandle(depthTextureSRVIndex_);
     depthTextureSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(depthTextureSRVIndex_);
@@ -700,7 +721,6 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
         1);
 
     if (sceneStencilSRVGPU_.ptr == 0) {
-        assert(srvManager->CanAllocate());
         const auto index = srvManager->Allocate();
         sceneStencilSRVCPU_ = srvManager->GetCPUDescriptorHandle(index);
         sceneStencilSRVGPU_ = srvManager->GetGPUDescriptorHandle(index);
@@ -721,6 +741,7 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
     auto* passthrough = reinterpret_cast<PostEffectParameters*>(reinterpret_cast<std::byte*>(postEffectData_) + postEffectBufferSize);
     *passthrough = {};
     UpdateOffscreenViewportAndScissor();
+    return true;
 }
 
 // FPS固定 初期化
@@ -762,9 +783,11 @@ void DirectXCommon::SetGrayscale(uint32_t enabled, float intensity) {
 
 void DirectXCommon::SetDissolveNoiseTextureIndex(uint32_t textureIndex)
 {
+    const auto cpu = GetSRVCPUDescriptorHandle(textureIndex);
+    const auto gpu = GetSRVGPUDescriptorHandle(textureIndex);
     dissolveNoiseTextureSRVIndex_ = textureIndex;
-    dissolveNoiseTextureSRVHandleCPU_ = GetSRVCPUDescriptorHandle(textureIndex);
-    dissolveNoiseTextureSRVHandleGPU_ = GetSRVGPUDescriptorHandle(textureIndex);
+    dissolveNoiseTextureSRVHandleCPU_ = cpu;
+    dissolveNoiseTextureSRVHandleGPU_ = gpu;
 }
 
 void DirectXCommon::SetOffscreenRenderScale(float scale)
@@ -777,9 +800,10 @@ void DirectXCommon::SetOffscreenRenderScale(float scale)
         return;
     }
 
+    const float previousScale = offscreenRenderScale_;
     offscreenRenderScale_ = scale;
     if (srvManager_ && device && depthBuffer) {
-        CreateRenderTexture(srvManager_);
+        if (!CreateRenderTexture(srvManager_)) offscreenRenderScale_ = previousScale;
     } else {
         UpdateOffscreenViewportAndScissor();
     }
@@ -951,7 +975,7 @@ void DirectXCommon::CreateSwapChain()
     swapChainDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     swapChainDesc.SampleDesc.Count = 1;
     swapChainDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    swapChainDesc.BufferCount = 2;
+    swapChainDesc.BufferCount = kSwapChainBufferCount;
     swapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 
     HRESULT hr = dxgiFactory->CreateSwapChainForHwnd(
@@ -962,11 +986,10 @@ void DirectXCommon::CreateSwapChain()
         reinterpret_cast<IDXGISwapChain1**>(swapChain.GetAddressOf()));
     assert(SUCCEEDED(hr));
 
-    // バックバッファ 2 枚取得だけここでやる
-    hr = swapChain->GetBuffer(0, IID_PPV_ARGS(swapChainResources[0].GetAddressOf()));
-    assert(SUCCEEDED(hr));
-    hr = swapChain->GetBuffer(1, IID_PPV_ARGS(swapChainResources[1].GetAddressOf()));
-    assert(SUCCEEDED(hr));
+    for (UINT i = 0; i < kSwapChainBufferCount; ++i) {
+        hr = swapChain->GetBuffer(i, IID_PPV_ARGS(swapChainResources[i].GetAddressOf()));
+        assert(SUCCEEDED(hr));
+    }
 }
 
 // --------------------
@@ -995,7 +1018,7 @@ void DirectXCommon::CreateDescriptorHeaps()
     {
         D3D12_DESCRIPTOR_HEAP_DESC desc{};
         desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
-        desc.NumDescriptors = 6;
+        desc.NumDescriptors = kRtvDescriptorCount;
         desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
         hr = device->CreateDescriptorHeap(&desc,
             IID_PPV_ARGS(&rtvDescriptorHeap));
@@ -1017,11 +1040,12 @@ void DirectXCommon::CreateDescriptorHeaps()
     {
         D3D12_DESCRIPTOR_HEAP_DESC desc{};
         desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-        desc.NumDescriptors = 128;
+        desc.NumDescriptors = 512;
         desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
         hr = device->CreateDescriptorHeap(&desc,
             IID_PPV_ARGS(&srvDescriptorHeap));
-        assert(SUCCEEDED(hr));
+        if (FAILED(hr)) throw SrvDescriptorUnavailable("Shared SRV heap creation failed");
+        ++srvHeapGeneration_;
     }
 
     descriptorSizeRTV = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
@@ -1034,8 +1058,6 @@ void DirectXCommon::CreateDescriptorHeaps()
 // --------------------
 void DirectXCommon::InitializeRenderTargetView()
 {
-    HRESULT hr = S_OK;
-
     D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
     rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
@@ -1043,15 +1065,10 @@ void DirectXCommon::InitializeRenderTargetView()
     D3D12_CPU_DESCRIPTOR_HANDLE rtvStartHandle =
         rtvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
 
-    // 1 枚目
-    rtvHandles[0] = rtvStartHandle;
-    device->CreateRenderTargetView(
-        swapChainResources[0].Get(), &rtvDesc, rtvHandles[0]);
-
-    // 2 枚目
-    rtvHandles[1].ptr = rtvHandles[0].ptr + descriptorSizeRTV;
-    device->CreateRenderTargetView(
-        swapChainResources[1].Get(), &rtvDesc, rtvHandles[1]);
+    for (UINT i = 0; i < kSwapChainBufferCount; ++i) {
+        rtvHandles[i].ptr = rtvStartHandle.ptr + static_cast<SIZE_T>(i) * descriptorSizeRTV;
+        device->CreateRenderTargetView(swapChainResources[i].Get(), &rtvDesc, rtvHandles[i]);
+    }
 }
 
 // --------------------
@@ -1396,12 +1413,19 @@ D3D12_GPU_DESCRIPTOR_HANDLE DirectXCommon::GetGPUDescriptorHandle(
     return handle;
 }
 
+uint32_t DirectXCommon::GetSrvDescriptorCapacity() const
+{
+    return srvDescriptorHeap ? srvDescriptorHeap->GetDesc().NumDescriptors : 0;
+}
+
 D3D12_CPU_DESCRIPTOR_HANDLE DirectXCommon::GetSRVCPUDescriptorHandle(uint32_t index)
 {
+    if (index >= GetSrvDescriptorCapacity()) throw SrvDescriptorUnavailable("Shared SRV CPU handle index out of range");
     return GetCPUDescriptorHandle(srvDescriptorHeap, descriptorSizeSRV, index);
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE DirectXCommon::GetSRVGPUDescriptorHandle(uint32_t index)
 {
+    if (index >= GetSrvDescriptorCapacity()) throw SrvDescriptorUnavailable("Shared SRV GPU handle index out of range");
     return GetGPUDescriptorHandle(srvDescriptorHeap, descriptorSizeSRV, index);
 }

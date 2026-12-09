@@ -181,6 +181,11 @@ void VolumetricCloudPass::EnsureCloudBuffer()
 void VolumetricCloudPass::CreateCloudBuffer(uint32_t width, uint32_t height)
 {
     assert(srvManager_);
+    if (!cloudColorSrvAllocated_) {
+        if (!srvManager_->CanAllocate()) return;
+        cloudColorSRVIndex_ = srvManager_->Allocate();
+        cloudColorSrvAllocated_ = true;
+    }
     ID3D12Device* device = dxCommon_->GetDevice();
     assert(device);
 
@@ -202,11 +207,6 @@ void VolumetricCloudPass::CreateCloudBuffer(uint32_t width, uint32_t height)
     rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
     device->CreateRenderTargetView(cloudColorResource_.Get(), &rtvDesc, cloudColorRTV_);
 
-    if (!cloudColorSrvAllocated_) {
-        assert(srvManager_->CanAllocate());
-        cloudColorSRVIndex_ = srvManager_->Allocate();
-        cloudColorSrvAllocated_ = true;
-    }
     cloudColorSRVCPU_ = srvManager_->GetCPUDescriptorHandle(cloudColorSRVIndex_);
     cloudColorSRVGPU_ = srvManager_->GetGPUDescriptorHandle(cloudColorSRVIndex_);
     srvManager_->CreateSRVforTexture2D(cloudColorSRVIndex_, cloudColorResource_.Get(), kCloudBufferFormat, 1);

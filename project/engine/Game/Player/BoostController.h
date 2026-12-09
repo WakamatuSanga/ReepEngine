@@ -46,7 +46,7 @@ public:
     bool IsCoolingDown() const { return GetState() == State::Cooldown; }
     bool IsEvadeActive() const { return IsBoosting(); }
     float GetCooldownRemaining() const { return boostCooldownTimer_; }
-    float GetCooldownDuration() const { return boostCooldown_; }
+    float GetCooldownDuration() const;
     float GetCurrentBoostPower() const { return currentBoostPower_; }
     float GetCurrentCloudBoostExtraSpeed() const { return currentCloudBoostExtraSpeed_; }
     float GetBoostGaugeRate() const;
@@ -81,7 +81,6 @@ private:
     bool lastCanBoost_ = false;
 
     float boostDuration_ = 0.20f;
-    float boostCooldown_ = 3.0f;
     float boostTimer_ = 0.0f;
     float boostFrameFraction_ = 0.0f;
     float frameAccelerationPower_ = 0.0f;

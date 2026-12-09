@@ -12,6 +12,11 @@ from .event_data import (
     split_csv as _split_csv,
 )
 
+MIN_RAIL_SAMPLE_LENGTH = 0.00001
+DEFAULT_CAMERA_START_FOV_DEGREES = 45.0
+DEFAULT_CAMERA_START_NEAR = 0.1
+DEFAULT_CAMERA_START_FAR = 100.0
+
 
 def write_and_print(file, text):
     print(text)
@@ -262,7 +267,7 @@ def _resample_points(points, sample_count):
         total_length += _distance_between(points[index - 1], points[index])
         distances.append(total_length)
 
-    if total_length <= 0.00001:
+    if total_length <= MIN_RAIL_SAMPLE_LENGTH:
         return [points[0], points[-1]]
 
     result = []
@@ -374,9 +379,9 @@ def build_camera_start_json():
         "id": _custom_string(obj, "camera_start_id", _safe_id(obj.name, "camera_start")),
         "name": _custom_string(obj, "camera_start_name", obj.name),
         "transform": _transform_json_from_matrix(obj.matrix_world),
-        "fov": _custom_float(obj, "camera_start_fov", 45.0),
-        "near": _custom_float(obj, "camera_start_near", 0.1),
-        "far": _custom_float(obj, "camera_start_far", 100.0),
+        "fov": _custom_float(obj, "camera_start_fov", DEFAULT_CAMERA_START_FOV_DEGREES),
+        "near": _custom_float(obj, "camera_start_near", DEFAULT_CAMERA_START_NEAR),
+        "far": _custom_float(obj, "camera_start_far", DEFAULT_CAMERA_START_FAR),
     }
     if obj.type == "CAMERA" and obj.data:
         camera_start["fov"] = _custom_float(obj, "camera_start_fov", math.degrees(obj.data.angle))

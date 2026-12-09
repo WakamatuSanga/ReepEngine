@@ -72,12 +72,15 @@ bool GpuParticleSystem::Initialize(DirectXCommon* dxCommon, SrvManager* srvManag
 	renderer_ = std::make_unique<GpuParticleRenderer>();
 	editor_ = std::make_unique<GpuParticleEditor>();
 	if (!resources_->Initialize(dxCommon_, srvManager_, state_)) {
+		resources_.reset();
 		return false;
 	}
 	if (!compute_->Initialize(dxCommon_, state_)) {
+		resources_.reset();
 		return false;
 	}
 	if (!renderer_->Initialize(dxCommon_)) {
+		resources_.reset();
 		return false;
 	}
 
@@ -105,7 +108,7 @@ bool GpuParticleSystem::PlayEffectDataAt(const GpuParticle::ParticleEffectData& 
 	// Restart transient state using the already retained texture descriptors.
 	// Explicit ApplyEffectData/editor reload still invalidates its local cache.
 	GpuParticle::ApplyParticleEffectDataToState(effectData, state_);
-	renderer_->RefreshParticleTypeTextures(state_);
+	if (!renderer_->RefreshParticleTypeTextures(state_)) return false;
 	resources_->UploadParticleTypes(state_);
 	for (GpuParticle::Emitter& emitter : state_.emitters) {
 		emitter.position = position;
@@ -340,15 +343,16 @@ void GpuParticleSystem::Draw() {
 	if (!isInitialized_ || !state_.isEnabled) {
 		return;
 	}
-
+    auto* heap = srvManager_->GetSrvDescriptorHeap();
+    if (!heap) return;
     if (simulationPaused_) { renderer_->Draw(dxCommon_->GetCommandList(), *resources_, state_); return; }
 	resources_->RefreshCounterReadbackValues(state_);
 	GpuParticle::ClampEmitterParticleTypeIndices(state_);
-	renderer_->RefreshParticleTypeTextures(state_);
+	if (!renderer_->RefreshParticleTypeTextures(state_)) return;
 	resources_->UploadParticleTypes(state_);
 
 	ID3D12GraphicsCommandList* commandList = dxCommon_->GetCommandList();
-	ID3D12DescriptorHeap* descriptorHeaps[] = { srvManager_->GetSrvDescriptorHeap() };
+	ID3D12DescriptorHeap* descriptorHeaps[] = { heap };
 	commandList->SetDescriptorHeaps(1, descriptorHeaps);
 	// Dispatch is recorded during Draw; this span is nested in scene/AfterCloud.
 	auto& profiler = dxCommon_->GetGpuProfiler();

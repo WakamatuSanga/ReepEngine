@@ -1,14 +1,11 @@
 #pragma once
+#include <array>
+#include <cstddef>
 #include <memory>
 #include <string>
-#include <cstddef>
-#include <vector>
 
 class Camera;
 class Object3dCommon;
-class RotatingPlaneHitEffect;
-class RingEffect;
-class CylinderEffect;
 class IPrimitiveEffect;
 struct Vector3;
 
@@ -35,14 +32,15 @@ public:
     bool IsDiagnosticSuppressed() const { return diagnosticSuppressed_; }
 
 private:
+    enum class EffectKind : std::size_t { Hit, Ring, Cylinder, Count };
+    using EffectList = std::array<std::unique_ptr<IPrimitiveEffect>, static_cast<std::size_t>(EffectKind::Count)>;
+
+    void PlayEffectAt(EffectKind kind, const Vector3& position,
+        float scaleMultiplier = 1.0f, float alphaMultiplier = 1.0f);
+
     Object3dCommon* object3dCommon_ = nullptr;
     Camera* camera_ = nullptr;
-    std::vector<std::unique_ptr<IPrimitiveEffect>> normalEffects_;
-    std::vector<std::unique_ptr<IPrimitiveEffect>> additiveEffects_;
-    // Playback and debug settings access the same effects owned by the draw lists.
-    RotatingPlaneHitEffect* rotatingPlaneHitEffect_ = nullptr;
-    RingEffect* ringEffect_ = nullptr;
-    CylinderEffect* cylinderEffect_ = nullptr;
+    EffectList effects_{};
     bool isVisible_ = true;
     bool diagnosticSuppressed_ = false;
 };

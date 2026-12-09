@@ -17,6 +17,10 @@
 #endif
 
 namespace {
+constexpr float kMinimumGaugeDurationSeconds = 0.001f;
+constexpr float kBoostFinishToleranceSeconds = 0.000001f;
+constexpr float kMaxCloudBoostExtraSpeed = 30.0f;
+constexpr float kBoostEffectNdcMargin = 1.25f;
 // 滑らかな立ち上がりの積分。開始・終了をまたぐフレームでも加速した区間だけを足す。
 float IntegratedRamp(float time, float ramp) {
     const float t = std::clamp(time / ramp, 0.0f, 1.0f);
@@ -63,14 +67,14 @@ public:
     }
 
     float GaugeRate(const BoostController& boost) const override {
-        const float duration = (std::max)(boost.boostDuration_, 0.001f);
+        const float duration = (std::max)(boost.boostDuration_, kMinimumGaugeDurationSeconds);
         return 1.0f - Saturate(boost.boostTimer_ / duration);
     }
 
     static Transition Advance(BoostController& boost, float realDt) {
         const float begin = boost.boostTimer_;
         const float remaining = boost.boostDuration_ - begin;
-        const bool finishes = realDt >= remaining - 0.000001f;
+        const bool finishes = realDt >= remaining - kBoostFinishToleranceSeconds;
         const float step = (std::min)(realDt, remaining);
         boost.boostTimer_ = finishes ? boost.boostDuration_ : begin + step;
         boost.boostFrameFraction_ = realDt > 0.0f ? step / realDt : 1.0f;
@@ -86,7 +90,7 @@ public:
             boost.frameAccelerationPower_ = Saturate((integratedPower(begin + step) - integratedPower(begin)) / realDt);
         }
         if (finishes) {
-            boost.boostCooldownTimer_ = (std::max)(0.0f, boost.boostCooldown_ - (realDt - step));
+            boost.boostCooldownTimer_ = (std::max)(0.0f, boost.GetCooldownDuration() - (realDt - step));
             return {boost.boostCooldownTimer_ > 0.0f ? CooldownPhase() : IdlePhase(), true};
         }
         return {BoostingPhase()};
@@ -121,7 +125,7 @@ public:
     }
 
     float GaugeRate(const BoostController& boost) const override {
-        const float duration = (std::max)(boost.boostCooldown_, 0.001f);
+        const float duration = (std::max)(boost.GetCooldownDuration(), kMinimumGaugeDurationSeconds);
         return 1.0f - Saturate(boost.boostCooldownTimer_ / duration);
     }
 };
@@ -186,7 +190,7 @@ bool BoostController::PollBoostInput(bool canStart) {
 void BoostController::RefreshPresentation(float railAccelerationPower) {
     // 雲と排気などの強調は、このフレームで実際に加速できた場合にだけ出す。
     currentBoostPower_ = Saturate(railAccelerationPower);
-    currentCloudBoostExtraSpeed_ = std::clamp(maxCloudBoostExtraSpeed_, 0.0f, 30.0f) * currentBoostPower_;
+    currentCloudBoostExtraSpeed_ = std::clamp(maxCloudBoostExtraSpeed_, 0.0f, kMaxCloudBoostExtraSpeed) * currentBoostPower_;
     PushMultiplierToCloud();
     UpdateBoostPostEffect();
 }
@@ -198,12 +202,12 @@ void BoostController::DrawImGui() {
         ImGui::Checkbox("ブーストを使う", &enableBoost_);
         int key = static_cast<int>(boostInputKey_);
         const char* keys[] = { "左Shift", "右Shift", "B" };
-        if (ImGui::Combo("発動キー", &key, keys, 3)) boostInputKey_ = static_cast<InputKey>(key);
+        if (ImGui::Combo("発動キー", &key, keys, IM_ARRAYSIZE(keys))) boostInputKey_ = static_cast<InputKey>(key);
         ImGui::Text("状態: %s / 実時間経過 %.2f / 前進加速強度 %.2f", GetStateName(), boostTimer_, currentBoostPower_);
         ImGui::Text("雲の基準 %.1f / 追加 %.1f / 実流速 %.1f", cloudPass_ ? cloudPass_->GetCloudBaseFlowSpeed() : 0,
             currentCloudBoostExtraSpeed_, cloudPass_ ? cloudPass_->GetCurrentCloudFlowSpeed() : 0);
         DrawEvadeSettingsImGui();
-        ImGui::SliderFloat("雲Boost追加速度", &maxCloudBoostExtraSpeed_, 0, 30);
+        ImGui::SliderFloat("雲Boost追加速度", &maxCloudBoostExtraSpeed_, 0, kMaxCloudBoostExtraSpeed);
         ImGui::Text("無敵時間と加減速の長さは飛行調整へ。");
         if (ImGui::Button("テスト発動")) {
             BeginBoost();
@@ -219,8 +223,8 @@ void BoostController::DrawEvadeSettingsImGui() {
 #ifdef USE_IMGUI
     ImGui::Text("回避キー: %s / %s / 待ち %.2f 実秒", GetInputKeyName(),
         IsEvadeActive() ? "回避中" : IsCoolingDown() ? "回復待ち" : "READY", GetCooldownRemaining());
-    ImGui::SliderFloat("再発動待ち(実秒)", &boostCooldown_, 0, 5);
-    ImGui::TextWrapped("初期案は終了から3実秒。ワールドのスローでは遅くなりません。");
+    FlightTuning::DrawBoostCooldownImGui();
+    ImGui::TextWrapped("再発動待ちは回避終了時に確定します。設定の保存・読み込みは飛行調整へ。");
 #endif
 }
 
@@ -230,6 +234,10 @@ BoostController::State BoostController::GetState() const {
 
 float BoostController::GetBoostGaugeRate() const {
     return phase_->GaugeRate(*this);
+}
+
+float BoostController::GetCooldownDuration() const {
+    return FlightTuning::Get().boostCooldown;
 }
 
 void BoostController::BeginBoost() {
@@ -292,7 +300,8 @@ bool BoostController::ProjectPlayerToScreen(float& outX, float& outY) const {
     }
     outX = std::clamp(ndcX * 0.5f + 0.5f, 0.0f, 1.0f);
     outY = std::clamp(-ndcY * 0.5f + 0.5f, 0.0f, 1.0f);
-    return ndcX >= -1.25f && ndcX <= 1.25f && ndcY >= -1.25f && ndcY <= 1.25f;
+    return ndcX >= -kBoostEffectNdcMargin && ndcX <= kBoostEffectNdcMargin &&
+        ndcY >= -kBoostEffectNdcMargin && ndcY <= kBoostEffectNdcMargin;
 }
 
 void BoostController::PushMultiplierToCloud() {

@@ -39,6 +39,7 @@ constexpr float kTrialRetreatStart = 5.35f;
 constexpr float kTrialRetreatDuration = 3.90f;
 constexpr int kTrialRoarBurstCount = 7;
 constexpr float kTrialRoarBurstInterval = 0.183f;
+constexpr float kMaxTrialReactionStepSeconds = 1.0f / 15.0f;
 constexpr int kExitEnd = 13;
 constexpr int kRailSamplesPerSecond = 8;
 constexpr float kGlide = 6.25f;
@@ -924,7 +925,7 @@ void KrakenChasePreview::UpdateDamageTrial(float deltaTime, PlayerBulletManager&
     if (!IsDamageTrialActive()) return;
     auto& state = *impl_;
     const bool exposed = state.TrialTargetExposed();
-    const float dt = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    const float dt = std::clamp(deltaTime, 0.0f, kMaxTrialReactionStepSeconds);
     const bool enteredPeak = state.reaction.Advance(dt, exposed);
     if (state.reaction.CanAcceptDamage(exposed)) {
         const auto pose = state.SampleBodyPose(state.time);

@@ -15,7 +15,19 @@
 #include <iomanip>
 #include <numbers>
 #include <sstream>
-namespace { float Smooth(float t) { t=std::clamp(t,0.0f,1.0f); return t*t*(3-2*t); } }
+namespace {
+constexpr float kDesignWidthPixels = 1920.0f;
+constexpr float kDesignHeightPixels = 1080.0f;
+constexpr float kIncompleteStageProgressLimit = .99f;
+constexpr Vector2 kFirstAmmoSlotPosition{42.0f, 968.0f};
+constexpr float kAmmoSlotPitchPixels = 53.906087f;
+
+Vector2 GetAmmoSlotPosition(int slot) {
+    return {kFirstAmmoSlotPosition.x + slot * kAmmoSlotPitchPixels, kFirstAmmoSlotPosition.y};
+}
+
+float Smooth(float t) { t=std::clamp(t,0.0f,1.0f); return t*t*(3-2*t); }
+}
 PlayerHudController::PlayerHudController() = default;
 PlayerHudController::~PlayerHudController() = default;
 void PlayerHudController::Initialize(SpriteCommon* s, PlayerDamageFeedbackController* d, PlayerBulletManager* b, BoostController* boost) {
@@ -96,7 +108,7 @@ void PlayerHudController::Reset() {
     entranceReplayElapsed_.reset();
     topReveal_ = bottomReveal_ = 0.0f;
     ammoPulse_ = 0.0f;
-    previousAmmo_ = bullets_ ? bullets_->GetLockAmmo() : 5;
+    previousAmmo_ = bullets_ ? bullets_->GetLockAmmo() : PlayerBulletManager::kMaxLockAmmo;
 }
 
 void PlayerHudController::ReplayEntrance() {
@@ -121,8 +133,8 @@ void PlayerHudController::Update(float dt){
 Vector2 PlayerHudController::Map(Vector2 p,int group) const {
     float x=left_+p.x*scale_;
     if(group==1)x=left_+width_*.5f+(p.x-960)*scale_;
-    if(group==3)x=left_+width_+(p.x-1920)*scale_;
-    const float y=group>=2?top_+height_+(p.y-1080)*scale_:top_+p.y*scale_;
+    if(group==3)x=left_+width_+(p.x-kDesignWidthPixels)*scale_;
+    const float y=group>=2?top_+height_+(p.y-kDesignHeightPixels)*scale_:top_+p.y*scale_;
     return {x+jitter_*scale_,y};
 }
 void PlayerHudController::DrawItem(uint32_t texture,Vector2 position,Vector2 size,int group,float alpha,Vector2 origin,Vector2 uvSize,bool frame,float rotation,const Vector3& tint){
@@ -165,16 +177,16 @@ void PlayerHudController::DrawGroup(int group){
     dx->GetCommandList()->RSSetScissorRects(1,&clip);
     DrawItem(framesTexture_,framePos[group],frameSize[group],group,1,framePos[group],frameSize[group],true);
     if(group==0){DrawPart("score-label",0,1);std::ostringstream score;score<<std::setw(5)<<std::setfill('0')<<(combat_?combat_->GetScore():0);DrawNumber(score.str(),{44.347826f,112.173913f},false,0);}
-    if(group==1){DrawPart("progress-label",1,1);DrawPart("progress-track",1,1);float progress=waves_?waves_->GetStageProgress():0;if(rig_&&rig_->HasStageRailProgress())progress=waves_&&waves_->IsStageComplete()?1:(std::min)(rig_->GetStageRailProgress(),.99f);DrawPart("progress-fill",1,1,progress);}
+    if(group==1){DrawPart("progress-label",1,1);DrawPart("progress-track",1,1);float progress=waves_?waves_->GetStageProgress():0;if(rig_&&rig_->HasStageRailProgress())progress=waves_&&waves_->IsStageComplete()?1:(std::min)(rig_->GetStageRailProgress(),kIncompleteStageProgressLimit);DrawPart("progress-fill",1,1,progress);}
     if(group==2){
         DrawPart("lock-label",2,1);const int ammo=bullets_?bullets_->GetLockAmmo():0;
-        for(int i=0;i<5;++i){const auto& p=parts_.at(i<ammo?"ammo-slot-on":"ammo-slot-off");DrawItem(p.texture,{42+i*53.906087f,968},p.size,2,1);}
-        DrawPart("missile-icon",2,1);DrawNumber(std::to_string(ammo)+" / 5",{355.61739f,999.13043f},true,2);
+        for(int i=0;i<PlayerBulletManager::kMaxLockAmmo;++i){const auto& p=parts_.at(i<ammo?"ammo-slot-on":"ammo-slot-off");DrawItem(p.texture,GetAmmoSlotPosition(i),p.size,2,1);}
+        DrawPart("missile-icon",2,1);DrawNumber(std::to_string(ammo)+" / "+std::to_string(PlayerBulletManager::kMaxLockAmmo),{355.61739f,999.13043f},true,2);
         DrawPart("evade-label",2,1);const bool active=boost_&&boost_->IsEvadeActive(),waiting=boost_&&boost_->IsCoolingDown();
         DrawPart(active?"evade-state-safe":waiting?"evade-state-wait":"evade-state-ready",2,1);
         if(waiting)DrawNumber(std::to_string(static_cast<int>(std::ceil(boost_->GetCooldownRemaining()))),{865,955},true,2);
         DrawPart("evade-track",2,1);DrawPart(active?"evade-fill-active":"evade-fill-ready",2,1,boost_?boost_->GetBoostGaugeRate():1);
-        if(ammoPulse_>0){const auto& p=parts_.at("ammo-slot-on");DrawItem(p.texture,{42+std::clamp(ammo,0,4)*53.906087f,968},p.size,2,ammoPulse_*1.2f);}
+        if(ammoPulse_>0){const auto& p=parts_.at("ammo-slot-on");DrawItem(p.texture,GetAmmoSlotPosition(std::clamp(ammo,0,PlayerBulletManager::kMaxLockAmmo-1)),p.size,2,ammoPulse_*1.2f);}
     }
     if(group==3){DrawPart("hp-label",3,1);const int hp=damage_?damage_->GetHp():0,maxHp=damage_?damage_->GetMaxHp():0;DrawNumber(std::to_string(hp)+" / "+std::to_string(maxHp),{1875.65217f,954.78261f},true,3,true);DrawPart("hp-track",3,1);DrawPart("hp-fill",3,1,maxHp>0?static_cast<float>(hp)/maxHp:0);}
     DrawSystemErrors(group);
@@ -231,7 +243,7 @@ void PlayerHudController::Draw(){auto v=sprites_->GetDxCommon()->GetBackBufferVi
 void PlayerHudController::DrawInRect(float l,float t,float w,float h){
     if(!enabled_||!sprites_||w<=1||h<=1)return;
     if(death_&&death_->IsActiveOrFinished()&&death_->GetHudVisibility()<=0)return;
-    left_=l;top_=t;width_=w;height_=h;scale_=(std::min)(w/1920,h/1080);used_=0;
+    left_=l;top_=t;width_=w;height_=h;scale_=(std::min)(w/kDesignWidthPixels,h/kDesignHeightPixels);used_=0;
     auto* dx=sprites_->GetDxCommon();const auto viewport=dx->GetBackBufferViewport();const auto scissor=dx->GetBackBufferScissorRect();
     dx->GetCommandList()->RSSetViewports(1,&viewport);sprites_->CommonDrawSetting(true);
     for(int group=0;group<4;++group)DrawGroup(group);

@@ -123,6 +123,15 @@ public:
 
     Mode GetMode() const { return mode_; }
     virtual const ModeState& Update(RailShooterCameraRig& rig, float deltaTime) const = 0;
+    virtual bool IsEnabled() const { return true; }
+    virtual bool IsRailPosePending(const RailShooterCameraRig&) const { return false; }
+    virtual void CaptureDebugCameraOnActivation(RailShooterCameraRig& rig) const {
+        rig.SaveDebugHomeCameraIfNeeded();
+        rig.CaptureCameraPose();
+    }
+    virtual void ApplyAfterUpdate(RailShooterCameraRig& rig) const {
+        if (rig.IsCameraRigActive()) rig.ApplyToCamera();
+    }
     static const ModeState& For(Mode mode);
 
 private:
@@ -136,6 +145,8 @@ private:
 class RailShooterCameraRig::ModeState::Disabled final : public ModeState {
 public:
     Disabled() : ModeState(Mode::Disabled) {}
+    bool IsEnabled() const override { return false; }
+    void ApplyAfterUpdate(RailShooterCameraRig&) const override {}
 
     const ModeState& Update(RailShooterCameraRig& rig, float) const override {
         rig.currentEvaluationValid_ = false;
@@ -166,6 +177,10 @@ public:
 class RailShooterCameraRig::RailMode final : public ModeState {
 public:
     RailMode() : ModeState(Mode::Rail) {}
+
+    bool IsRailPosePending(const RailShooterCameraRig& rig) const override { return !rig.currentEvaluationValid_; }
+    void CaptureDebugCameraOnActivation(RailShooterCameraRig&) const override {}
+    void ApplyAfterUpdate(RailShooterCameraRig&) const override {}
 
     const ModeState& Update(RailShooterCameraRig& rig, float deltaTime) const override {
         if (!rig.railBlendActive_) return Advance(rig, deltaTime);
@@ -299,7 +314,7 @@ void RailShooterCameraRig::Update(float deltaTime) {
     PrepareForPresentation();
     if (gameplayStartRailActive_ && runtimeContextInitialized_ && !gameModeActive_) return;
     if (UsesGameplayComposition() && !gameplayBaseInitialized_) {
-        if (!IsCameraRigActive() || (GetMode() == Mode::Rail && !currentEvaluationValid_)) {
+        if (!IsCameraRigActive() || modeState_->IsRailPosePending(*this)) {
             // Initialize/initial-camera loading already captured the logical
             // basis. The live camera may now contain editor or visual offsets.
             currentPosition_ = AddVector3(currentPosition_, ScaleVector3(currentUp_, -cameraHeightOffset_));
@@ -312,23 +327,23 @@ void RailShooterCameraRig::Update(float deltaTime) {
         return;
     }
 
-    if (!wasCameraRigActive_ && GetMode() != Mode::Rail && !UsesGameplayComposition()) {
-        SaveDebugHomeCameraIfNeeded();
-        CaptureCameraPose();
+    if (!wasCameraRigActive_ && !UsesGameplayComposition()) {
+        modeState_->CaptureDebugCameraOnActivation(*this);
     }
     wasCameraRigActive_ = true;
 
     const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
     modeState_ = &modeState_->Update(*this, safeDeltaTime);
 
-    if (UsesGameplayComposition() ||
-        (IsCameraRigActive() && GetMode() != Mode::Rail && GetMode() != Mode::Disabled)) {
+    if (UsesGameplayComposition()) {
         ApplyToCamera();
+    } else {
+        modeState_->ApplyAfterUpdate(*this);
     }
 }
 
 bool RailShooterCameraRig::IsCameraRigActive() const {
-    return camera_ && enableCameraRig_ && useCameraRig_ && GetMode() != Mode::Disabled;
+    return camera_ && enableCameraRig_ && useCameraRig_ && modeState_->IsEnabled();
 }
 
 void RailShooterCameraRig::SyncSelectedRailDefaults() {

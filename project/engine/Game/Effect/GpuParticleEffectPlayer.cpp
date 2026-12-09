@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <string_view>
+#include <unordered_set>
 
 struct GpuParticleEffectPlayer::EffectInstance {
     std::string path;
@@ -91,7 +93,7 @@ bool GpuParticleEffectPlayer::PrepareBurstEffect(const std::string& jsonPath) {
         return false;
     }
     if (!instance->burst) {
-        if (!instance->system->SetAfterCloudRendering()) {
+        if (instance->system && !instance->system->SetAfterCloudRendering()) {
             return false;
         }
         instance->burst = true;
@@ -118,7 +120,7 @@ bool GpuParticleEffectPlayer::QueueBurst(const std::string& jsonPath, const Vect
 void GpuParticleEffectPlayer::SetBurstRailWind(bool enabled, const Vector3& direction) {
     constexpr float kRailAcceleration = 10.0f;
     for (const auto& instance : effects_) {
-        if (instance->burst) {
+        if (instance->burst && instance->system) {
             instance->system->SetRailParticleFlow(enabled, {}, direction, kRailAcceleration, 1.0f, 0.0f, 0.0f, true);
         }
     }
@@ -233,9 +235,6 @@ GpuParticleEffectPlayer::EffectInstance* GpuParticleEffectPlayer::FindOrCreateIn
 
     auto instance = std::make_unique<EffectInstance>();
     instance->path = jsonPath;
-    instance->system = std::make_unique<GpuParticleSystem>();
-    if (!instance->system->Initialize(dxCommon_, srvManager_)) return nullptr;
-
     effects_.push_back(std::move(instance));
     return effects_.back().get();
 }
@@ -258,9 +257,35 @@ bool GpuParticleEffectPlayer::LoadInstance(EffectInstance& instance) {
         return false;
     }
 
-    for (const auto& type : instance.data.particleTypes) {
-        if (!type.texturePath.empty()) TextureManager::GetInstance()->LoadTexture(type.texturePath);
+    std::unique_ptr<GpuParticleSystem> pendingSystem;
+    if (!instance.system) {
+        pendingSystem = std::make_unique<GpuParticleSystem>();
+        if (!pendingSystem->Initialize(dxCommon_, srvManager_) ||
+            (instance.burst && !pendingSystem->SetAfterCloudRendering())) {
+            instance.loaded = false;
+            instance.status = "Failed to initialize GPU particle system";
+            return false;
+        }
     }
+
+    auto* textures = TextureManager::GetInstance();
+    std::unordered_set<std::string_view> missingTextures;
+    for (const auto& type : instance.data.particleTypes) {
+        if (!type.texturePath.empty() && !textures->IsLoaded(type.texturePath)) missingTextures.insert(type.texturePath);
+    }
+    if (!srvManager_->CanAllocate(static_cast<uint32_t>(missingTextures.size()))) {
+        instance.loaded = false;
+        instance.status = "Shared SRV descriptor capacity: " + instance.path;
+        return false;
+    }
+    for (const auto& type : instance.data.particleTypes) {
+        if (!type.texturePath.empty() && !textures->TryLoadTexture(type.texturePath)) {
+            instance.loaded = false;
+            instance.status = "Shared SRV descriptor capacity: " + type.texturePath;
+            return false;
+        }
+    }
+    if (pendingSystem) instance.system = std::move(pendingSystem);
     if (instance.burst) {
         auto runtimeData = instance.data;
         for (auto& emitter : runtimeData.emitters) {

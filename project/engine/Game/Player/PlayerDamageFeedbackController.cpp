@@ -17,13 +17,20 @@
 
 namespace {
     constexpr float kTwoPi = 6.28318530718f;
+    constexpr int kDefaultMaxHp = 10;
+    constexpr int kMinimumDamage = 1;
+    constexpr float kMaxFeedbackStepSeconds = 1.0f / 10.0f;
+    constexpr float kMinimumBlinkAlpha = 0.55f;
+    constexpr float kBlinkAlphaRange = 0.45f;
+    constexpr float kMinVisibleFlashAlpha = 0.001f;
+    constexpr Vector3 kDamageFlashTint{1.0f, 0.08f, 0.03f};
 
     float Clamp01(float value) {
         return std::clamp(value, 0.0f, 1.0f);
     }
 }
 
-PlayerDamageFeedbackController::PlayerDamageFeedbackController() = default;
+PlayerDamageFeedbackController::PlayerDamageFeedbackController() : maxHp_(kDefaultMaxHp) {}
 
 PlayerDamageFeedbackController::~PlayerDamageFeedbackController() = default;
 
@@ -42,7 +49,7 @@ void PlayerDamageFeedbackController::Initialize(
         flashSprite_->SetTexture("resources/human/white.png");
         flashSprite_->SetPosition({ 0.0f, 0.0f });
         flashSprite_->SetSize({ static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight) });
-        flashSprite_->SetColor({ 1.0f, 0.08f, 0.03f, 0.0f });
+        flashSprite_->SetColor({ kDamageFlashTint.x, kDamageFlashTint.y, kDamageFlashTint.z, 0.0f });
         flashSprite_->Update();
     }
     ApplyBlinkAlpha(1.0f);
@@ -60,7 +67,7 @@ void PlayerDamageFeedbackController::Finalize() {
 }
 
 void PlayerDamageFeedbackController::Update(float unscaledDeltaTime) {
-    const float dt = std::clamp(unscaledDeltaTime, 0.0f, 1.0f / 10.0f);
+    const float dt = std::clamp(unscaledDeltaTime, 0.0f, kMaxFeedbackStepSeconds);
     blinkTimer_ += dt;
 
     if (invincibleTimer_ > 0.0f) {
@@ -73,7 +80,7 @@ void PlayerDamageFeedbackController::Update(float unscaledDeltaTime) {
     float blinkAlpha = 1.0f;
     if (enableDamageFeedback_ && (debugForceInvincible_ || invincibleTimer_ > 0.0f) && !IsDead()) {
         const float wave = std::sin(blinkTimer_ * blinkRate_ * kTwoPi) * 0.5f + 0.5f;
-        blinkAlpha = 0.55f + 0.45f * wave;
+        blinkAlpha = kMinimumBlinkAlpha + kBlinkAlphaRange * wave;
     }
     ApplyBlinkAlpha(blinkAlpha);
 }
@@ -85,13 +92,13 @@ void PlayerDamageFeedbackController::Draw() {
 
     const float t = Clamp01(damageFlashTimer_ / damageFlashDuration_);
     const float alpha = damageFlashAlpha_ * t * t;
-    if (alpha <= 0.001f) {
+    if (alpha <= kMinVisibleFlashAlpha) {
         return;
     }
 
     flashSprite_->SetPosition({ 0.0f, 0.0f });
     flashSprite_->SetSize({ static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight) });
-    flashSprite_->SetColor({ 1.0f, 0.08f, 0.03f, alpha });
+    flashSprite_->SetColor({ kDamageFlashTint.x, kDamageFlashTint.y, kDamageFlashTint.z, alpha });
     flashSprite_->Update();
     flashSprite_->Draw();
 }
@@ -150,7 +157,7 @@ bool PlayerDamageFeedbackController::ApplyDamage(const Vector3& position, int da
     }
 
     const bool wasAlive = hp_ > 0;
-    const int damageAmount = (std::max)(1, damage);
+    const int damageAmount = (std::max)(kMinimumDamage, damage);
     hp_ = (std::max)(0, hp_ - damageAmount);
     invincibleTimer_ = (std::max)(0.0f, invincibleDuration_);
     lastDamagePosition_ = position;
@@ -193,7 +200,7 @@ void PlayerDamageFeedbackController::TriggerDamageVisuals(const Vector3& positio
 
     damageFlashTimer_ = (std::max)(0.0f, damageFlashDuration_);
     blinkTimer_ = 0.0f;
-    ApplyBlinkAlpha(0.55f);
+    ApplyBlinkAlpha(kMinimumBlinkAlpha);
     if (damageSparkEnabled_ && combatEffectController_) {
         combatEffectController_->PlayEnemyBulletHitPlayer(position);
     }

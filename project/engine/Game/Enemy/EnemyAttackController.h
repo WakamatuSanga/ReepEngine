@@ -44,7 +44,7 @@ private:
     bool enableShooting_ = true;
     bool enableOffscreenAttackGate_ = true;
     float fireInterval_ = 1.5f;
-    float bulletSpeed_ = 9.0f;
+    float bulletSpeed_;
     float screenGateNdcLimitX_ = 1.2f;
     float screenGateNdcLimitY_ = 1.2f;
     float fireTimer_ = 0.0f;

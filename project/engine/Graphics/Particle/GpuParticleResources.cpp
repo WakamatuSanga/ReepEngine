@@ -75,6 +75,9 @@ uint32_t GpuParticleResources::AllocateDescriptor() {
 bool GpuParticleResources::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, const GpuParticle::State& state) {
 	assert(dxCommon);
 	assert(srvManager);
+	constexpr uint32_t kParticleResourceDescriptorCount = 5;
+	if (!srvManager->CanAllocate(kParticleResourceDescriptorCount)) return false;
+	descriptors_.reserve(kParticleResourceDescriptorCount);
 	dxCommon_ = dxCommon;
 	srvManager_ = srvManager;
     descriptorGeneration_ = srvManager_->GetGeneration();

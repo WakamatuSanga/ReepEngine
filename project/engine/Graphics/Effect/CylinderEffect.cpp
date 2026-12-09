@@ -54,7 +54,7 @@ void CylinderEffect::Play() {
     isPlaying_ = true;
 }
 
-void CylinderEffect::PlayAt(const Vector3& position) {
+void CylinderEffect::PlayAt(const Vector3& position, PlaybackOptions) {
     settings_.position = position;
     Play();
 }

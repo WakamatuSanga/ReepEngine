@@ -21,6 +21,9 @@ constexpr float kVolleyInterval = 2.65f;
 constexpr float kFirstVolleyDelay = 1.40f;
 constexpr float kWindupSeconds = 0.65f;
 constexpr float kBulletSpeed = 25.0f;
+constexpr float kVolleyBulletLifetimeSeconds = 5.0f;
+constexpr float kMinimumAimDistance = 0.001f;
+constexpr float kVolleyAimLaneOffsets[]{-2.25f, 0.0f, 2.25f};
 // 本体は一度だけ戦う。触手戦の連番と重ならない報酬IDを使う。
 constexpr std::uint64_t kBodyDefeatId = std::uint64_t{1} << 63;
 
@@ -37,15 +40,15 @@ Vector3 Offset(const Vector3& from, const Matrix4x4& frame, float x, float y, fl
 
 void FireVolley(EnemyBulletManager& shots, const Matrix4x4& frame, const Vector3& muzzle, const Vector3& target) {
     // 通常敵弾と同じ判定を使い、中央の狙いに左右の弾を加える。
-    for (const float lane : {-2.25f, 0.0f, 2.25f}) {
+    for (const float lane : kVolleyAimLaneOffsets) {
         const auto aim = Offset(target, frame, lane, 0.0f, 0.0f);
         const Vector3 delta{aim.x - muzzle.x, aim.y - muzzle.y, aim.z - muzzle.z};
         const float length = std::hypot(delta.x, delta.y, delta.z);
-        if (length <= 0.001f) continue;
+        if (length <= kMinimumAimDistance) continue;
         const Vector3 direction{delta.x / length, delta.y / length, delta.z / length};
         const Vector3 velocity{direction.x * kBulletSpeed, direction.y * kBulletSpeed, direction.z * kBulletSpeed};
         if (auto* bullet = shots.SpawnBullet(muzzle, velocity, EnemyBulletManager::HitShape::BodyBox)) {
-            bullet->SetLifeTime(5.0f);
+            bullet->SetLifeTime(kVolleyBulletLifetimeSeconds);
             shots.RecordProjectileShot(muzzle, aim, direction, velocity);
         }
     }

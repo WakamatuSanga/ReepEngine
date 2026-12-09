@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <d3d12.h>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <wrl.h>
@@ -21,7 +22,7 @@ class GpuParticleRenderer {
 public:
 	bool Initialize(DirectXCommon* dxCommon);
     bool SetAfterCloudRendering() { afterCloud_ = true; return CreatePipelineState(); }
-	void RefreshParticleTypeTextures(GpuParticle::State& state);
+	bool RefreshParticleTypeTextures(GpuParticle::State& state);
 	void ReloadParticleTypeTextures(GpuParticle::State& state);
 	void UpdateView(const Camera* camera, const Matrix4x4* particleToWorld = nullptr);
 	void Draw(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, const GpuParticle::State& state);
@@ -37,8 +38,8 @@ public:
 private:
 	bool CreateRootSignature();
 	bool CreatePipelineState();
-	uint32_t ResolveParticleTextureDescriptorIndex(const std::string& texturePath);
-	uint32_t GetDescriptorIndex(D3D12_GPU_DESCRIPTOR_HANDLE handle) const;
+	std::optional<uint32_t> ResolveParticleTextureDescriptorIndex(const std::string& texturePath);
+	std::optional<uint32_t> GetDescriptorIndex(D3D12_GPU_DESCRIPTOR_HANDLE handle) const;
 
 	DirectXCommon* dxCommon_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12Resource> perViewResource_;
@@ -49,6 +50,7 @@ private:
 	uint32_t fallbackTextureDescriptorIndex_ = 0;
 	D3D12_GPU_DESCRIPTOR_HANDLE particleTextureTableHandle_{};
 	std::unordered_map<std::string, uint32_t> textureDescriptorIndexCache_;
+	bool particleTexturesReady_ = true;
 	bool particleBlendEnabled_ = true;
     bool afterCloud_ = false;
 	D3D12_BLEND particleSrcBlend_ = D3D12_BLEND_SRC_ALPHA;

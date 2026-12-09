@@ -80,7 +80,7 @@ float3 MakeEmitterOffset(uint baseSeed, bool useRandom, uint emitIndex, uint emi
     return MakeSphereEmitterOffset(baseSeed, useRandom, emitIndex, emitCount, gEmitterInfo.emitterRadius);
 }
 
-[numthreads(1024, 1, 1)]
+[numthreads(GPU_PARTICLE_THREADS_PER_GROUP, 1, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
     uint emitIndex = dispatchThreadId.x;

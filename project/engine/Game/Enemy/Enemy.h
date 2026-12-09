@@ -119,11 +119,8 @@ public:
 
     bool IsActive() const { return isActive_; }
     bool IsDead() const { return isDead_; }
-    bool CanAttack() const { return GetState() == State::Active && isActive_ && !isDead_; }
-    bool CanReceivePlayerBullet() const {
-        const State state = GetState();
-        return isActive_ && !isDead_ && (state == State::Active || (state == State::Spawning && enableCollisionDuringSpawn_));
-    }
+    bool CanAttack() const;
+    bool CanReceivePlayerBullet() const;
     State GetState() const;
     const std::string& GetEnemyId() const { return enemyId_; }
     const std::string& GetEnemyType() const { return enemyType_; }

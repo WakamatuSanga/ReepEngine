@@ -49,6 +49,11 @@ ParticleManager* ParticleManager::GetInstance() {
 
 void ParticleManager::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager) {
     assert(dxCommon);
+    auto* textures = TextureManager::GetInstance();
+    constexpr auto kDefaultTexture = "resources/obj/axis/uvChecker.png";
+    if (!srvManager->CanAllocate(textures->IsLoaded(kDefaultTexture) ? 1u : 2u)) {
+        throw SrvDescriptorUnavailable("Shared SRV heap cannot initialize ParticleManager");
+    }
     dxCommon_ = dxCommon;
     srvManager_ = srvManager;
 
@@ -62,8 +67,8 @@ void ParticleManager::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager
     srvIndex_ = srvManager_->Allocate();
     srvManager_->CreateSRVforStructuredBuffer(srvIndex_, instancingResource_.Get(), kMaxInstance, sizeof(ParticleForGPU));
 
-    textureName_ = "resources/obj/axis/uvChecker.png";
-    TextureManager::GetInstance()->LoadTexture(textureName_);
+    textureName_ = kDefaultTexture;
+    textures->LoadTexture(textureName_);
 }
 
 void ParticleManager::Finalize() {
@@ -87,8 +92,7 @@ void ParticleManager::SetTexture(const std::string& texturePath) {
         return;
     }
 
-    textureName_ = texturePath;
-    TextureManager::GetInstance()->LoadTexture(textureName_);
+    if (TextureManager::GetInstance()->TryLoadTexture(texturePath)) textureName_ = texturePath;
 }
 
 void ParticleManager::Update(Camera* camera, float gameDeltaTime) {

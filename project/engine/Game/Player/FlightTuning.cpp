@@ -14,6 +14,8 @@
 namespace {
 constexpr const char* kPath = "resources/gameplay/flight_tuning.json";
 struct Field { const char* key; const char* label; float FlightTuning::* value; float low; float high; };
+constexpr Field kBoostCooldownField{
+    "boostCooldownReal", "再発動待ち(実秒)", &FlightTuning::boostCooldown, 0.0f, 5.0f};
 const Field fields[] = {
     // 読み込みとImGuiの両方で近接カメラの距離を調整できるようにする。
     {"cameraDistance", "カメラと機体の距離", &FlightTuning::cameraDistance, 1.0f, 8},
@@ -36,12 +38,15 @@ const Field fields[] = {
     {"ghostAlpha", "残像の最大Alpha", &FlightTuning::ghostAlpha, 0, .4f},
     {"boostDurationReal", "加速回避の無敵時間(実秒)", &FlightTuning::boostDuration, .10f, 6.0f},
     {"boostRampSeconds", "加速・速度復帰の長さ(実秒)", &FlightTuning::boostRampSeconds, .01f, .50f},
+    kBoostCooldownField,
     {"vignette", "画面中央ビネット", &FlightTuning::vignette, 0, 1},
     {"cloudSpeed", "Gameplay雲・基準流速(上限120)", &FlightTuning::cloudSpeed, 0, 120},
     {"defeatAmplitude", "撃破シェイク(度)", &FlightTuning::defeatAmplitude, 0, .65f},
     {"defeatDuration", "撃破シェイク(ゲーム秒)", &FlightTuning::defeatDuration, .04f, .5f},
     {"cancelAmplitude", "弾無効化シェイク(度)", &FlightTuning::cancelAmplitude, 0, .65f},
     {"cancelDuration", "弾無効化シェイク(ゲーム秒)", &FlightTuning::cancelDuration, .04f, .5f},
+    {"explosionAmplitude", "爆発シェイク(度)", &FlightTuning::explosionAmplitude, 0, .65f},
+    {"explosionDuration", "爆発シェイク(ゲーム秒)", &FlightTuning::explosionDuration, .04f, .5f},
     {"shakeLimit", "イベント合成振幅の上限(度)", &FlightTuning::shakeLimit, .5f, .8f},
 };
 const char* status = "未保存の調整はRestartでも保持します。保存で次回起動にも適用します。";
@@ -113,5 +118,12 @@ void FlightTuning::DrawImGui() {
         ImGui::Text("残像は最大6描画、風は最大128粒・8粒/フレームです。");
     }
     DebugUiWorkspace::EndPanel();
+#endif
+}
+
+void FlightTuning::DrawBoostCooldownImGui() {
+#ifdef USE_IMGUI
+    ImGui::SliderFloat(kBoostCooldownField.label, &(CurrentSettings().*kBoostCooldownField.value),
+        kBoostCooldownField.low, kBoostCooldownField.high);
 #endif
 }

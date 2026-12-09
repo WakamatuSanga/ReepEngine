@@ -40,8 +40,9 @@ void MyGame::Initialize() {
     dxCommon_->Initialize(winApp_.get());
 
     srvManager_ = SrvManager::GetInstance();
-    srvManager_->Initialize(dxCommon_.get());
-    dxCommon_->CreateRenderTexture(srvManager_);
+    if (!srvManager_->Initialize(dxCommon_.get()) || !dxCommon_->CreateRenderTexture(srvManager_)) {
+        throw SrvDescriptorUnavailable("Shared SRV heap cannot initialize the render targets");
+    }
 
     imguiManager_ = std::make_unique<ImGuiManager>();
     imguiManager_->Initialize(winApp_.get(), dxCommon_.get());
@@ -89,12 +90,13 @@ void MyGame::Initialize() {
 
 void MyGame::Finalize() {
     SceneManager::GetInstance()->Finalize();
+    if (dxCommon_) dxCommon_->Finalize();
 
-    texManager_->ReleaseIntermediateResources();
-    particleManager_->Finalize();
-    imguiManager_->Finalize();
-    texManager_->Finalize();
-    modelManager_->Finalize();
+    if (texManager_) texManager_->ReleaseIntermediateResources();
+    if (particleManager_) particleManager_->Finalize();
+    if (imguiManager_) imguiManager_->Finalize();
+    if (texManager_) texManager_->Finalize();
+    if (modelManager_) modelManager_->Finalize();
 
     if (audio_) {
         audio_->Finalize();

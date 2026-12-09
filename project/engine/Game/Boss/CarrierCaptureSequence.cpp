@@ -24,6 +24,7 @@ constexpr float kSinkEnd = 9.40f;
 constexpr float kLowerCut = 9.65f;
 constexpr float kEmergenceTime = 10.15f;
 constexpr float kReturnStart = 12.45f;
+constexpr float kAircraftReturnTime = 13.55f;
 constexpr float kEnd = 14.05f;
 constexpr struct LetterboxSettings {
     float heightRatio;
@@ -54,7 +55,8 @@ float LetterboxHeight(float viewportHeight, float time) {
     const float enter = Ease(0.0f, kLetterbox.enterSeconds, time);
     const float exit = Ease(kReturnStart, kLetterboxEnd, time);
     // 補間の途中で0pxに丸まっても、終了フレームまでは黒帯を1px残す。
-    return (std::max)(1.0f, std::round(viewportHeight * kLetterbox.heightRatio * enter * (1.0f - exit)));
+    constexpr float kMinimumVisibleBarPixels = 1.0f;
+    return (std::max)(kMinimumVisibleBarPixels, std::round(viewportHeight * kLetterbox.heightRatio * enter * (1.0f - exit)));
 }
 
 Vector3 Add(const Vector3& a, const Vector3& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
@@ -585,6 +587,6 @@ bool CarrierCaptureSequence::GetCloudOpening(Vector4& centerRadius, Vector4& dir
 }
 
 bool CarrierCaptureSequence::HasIntactHull() const { return impl_->time < kBreakTime; }
-bool CarrierCaptureSequence::ShowsAircraft() const { return impl_->time < kSideCut || impl_->time >= 13.55f; }
+bool CarrierCaptureSequence::ShowsAircraft() const { return impl_->time < kSideCut || impl_->time >= kAircraftReturnTime; }
 bool CarrierCaptureSequence::IsEmergenceDue() const { return impl_->time >= kEmergenceTime; }
 bool CarrierCaptureSequence::IsFinished() const { return impl_->time >= kEnd; }

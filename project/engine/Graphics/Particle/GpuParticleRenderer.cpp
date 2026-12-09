@@ -44,18 +44,27 @@ bool GpuParticleRenderer::Initialize(DirectXCommon* dxCommon) {
 	particleDebugResource_ = dxCommon_->CreateBufferResource(GpuParticle::AlignConstantBufferSize(sizeof(GpuParticle::ParticleDebugInfo)));
 	particleDebugResource_->Map(0, nullptr, reinterpret_cast<void**>(&particleDebugData_));
 
-	TextureManager::GetInstance()->LoadTexture(GpuParticle::kFallbackParticleTexturePath);
+	if (!TextureManager::GetInstance()->TryLoadTexture(GpuParticle::kFallbackParticleTexturePath)) return false;
 	particleTextureIndex_ = TextureManager::GetInstance()->GetTextureIndexByFilePath(GpuParticle::kFallbackParticleTexturePath);
-	fallbackTextureDescriptorIndex_ = GetDescriptorIndex(TextureManager::GetInstance()->GetSrvHandleGPU(particleTextureIndex_));
+	const auto fallbackDescriptor = GetDescriptorIndex(TextureManager::GetInstance()->GetSrvHandleGPU(particleTextureIndex_));
+	if (!fallbackDescriptor) return false;
+	fallbackTextureDescriptorIndex_ = *fallbackDescriptor;
 	particleTextureTableHandle_ = dxCommon_->GetSRVGPUDescriptorHandle(0);
 	textureDescriptorIndexCache_[GpuParticle::kFallbackParticleTexturePath] = fallbackTextureDescriptorIndex_;
 	return CreateRootSignature() && CreatePipelineState();
 }
 
-void GpuParticleRenderer::RefreshParticleTypeTextures(GpuParticle::State& state) {
+bool GpuParticleRenderer::RefreshParticleTypeTextures(GpuParticle::State& state) {
 	for (GpuParticle::ParticleType& particleType : state.particleTypes) {
-		particleType.textureIndex = static_cast<int>(ResolveParticleTextureDescriptorIndex(particleType.texturePath));
+		const auto descriptorIndex = ResolveParticleTextureDescriptorIndex(particleType.texturePath);
+		if (!descriptorIndex) {
+			particleTexturesReady_ = false;
+			return false;
+		}
+		particleType.textureIndex = static_cast<int>(*descriptorIndex);
 	}
+	particleTexturesReady_ = true;
+	return true;
 }
 
 void GpuParticleRenderer::ReloadParticleTypeTextures(GpuParticle::State& state) {
@@ -89,6 +98,7 @@ void GpuParticleRenderer::UpdateView(const Camera* camera, const Matrix4x4* part
 }
 
 void GpuParticleRenderer::Draw(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, const GpuParticle::State& state) {
+	if (!particleTexturesReady_) return;
 	if (particleDebugData_) {
 		particleDebugData_->debugViewMode = state.particleDebugViewMode;
 	}
@@ -166,7 +176,7 @@ bool GpuParticleRenderer::CreateRootSignature() {
 	return SUCCEEDED(hr);
 }
 
-uint32_t GpuParticleRenderer::ResolveParticleTextureDescriptorIndex(const std::string& texturePath) {
+std::optional<uint32_t> GpuParticleRenderer::ResolveParticleTextureDescriptorIndex(const std::string& texturePath) {
 	const std::string resolvedPath = texturePath.empty() ? GpuParticle::kFallbackParticleTexturePath : texturePath;
 	const auto cachedIt = textureDescriptorIndexCache_.find(resolvedPath);
 	if (cachedIt != textureDescriptorIndexCache_.end()) {
@@ -177,23 +187,27 @@ uint32_t GpuParticleRenderer::ResolveParticleTextureDescriptorIndex(const std::s
 		return fallbackTextureDescriptorIndex_;
 	}
 
-	TextureManager::GetInstance()->LoadTexture(resolvedPath);
+	if (!TextureManager::GetInstance()->TryLoadTexture(resolvedPath)) return std::nullopt;
 	const uint32_t textureIndex = TextureManager::GetInstance()->GetTextureIndexByFilePath(resolvedPath);
-	const uint32_t descriptorIndex = GetDescriptorIndex(TextureManager::GetInstance()->GetSrvHandleGPU(textureIndex));
-	textureDescriptorIndexCache_[resolvedPath] = descriptorIndex;
+	const auto descriptorIndex = GetDescriptorIndex(TextureManager::GetInstance()->GetSrvHandleGPU(textureIndex));
+	if (descriptorIndex) textureDescriptorIndexCache_[resolvedPath] = *descriptorIndex;
 	return descriptorIndex;
 }
 
-uint32_t GpuParticleRenderer::GetDescriptorIndex(D3D12_GPU_DESCRIPTOR_HANDLE handle) const {
+std::optional<uint32_t> GpuParticleRenderer::GetDescriptorIndex(D3D12_GPU_DESCRIPTOR_HANDLE handle) const {
 	const D3D12_GPU_DESCRIPTOR_HANDLE baseHandle = dxCommon_->GetSRVGPUDescriptorHandle(0);
 	const UINT descriptorSize = dxCommon_->GetSrvDescriptorSize();
-	if (handle.ptr < baseHandle.ptr || descriptorSize == 0) {
-		return 0;
+	if (handle.ptr <= baseHandle.ptr || descriptorSize == 0) {
+		return std::nullopt;
 	}
 
 	const uint64_t offset = handle.ptr - baseHandle.ptr;
-	const uint32_t descriptorIndex = static_cast<uint32_t>(offset / descriptorSize);
-	return descriptorIndex < GpuParticle::kMaxParticleTextureDescriptors ? descriptorIndex : fallbackTextureDescriptorIndex_;
+	const uint64_t descriptorIndex = offset / descriptorSize;
+	if (offset % descriptorSize != 0 || descriptorIndex >= dxCommon_->GetSrvDescriptorCapacity() ||
+		descriptorIndex >= GpuParticle::kMaxParticleTextureDescriptors) {
+		return std::nullopt;
+	}
+	return static_cast<uint32_t>(descriptorIndex);
 }
 
 bool GpuParticleRenderer::CreatePipelineState() {

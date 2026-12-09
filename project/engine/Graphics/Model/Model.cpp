@@ -272,7 +272,8 @@ void Model::Initialize(ModelCommon* modelCommon, const ModelData& modelData) {
 }
 
 void Model::Draw(D3D12_GPU_VIRTUAL_ADDRESS materialOverride) {
-    ID3D12GraphicsCommandList* commandList = modelCommon_->GetDxCommon()->GetCommandList();
+    DirectXCommon* dxCommon = modelCommon_->GetDxCommon();
+    ID3D12GraphicsCommandList* commandList = dxCommon->GetCommandList();
 
     if (!commandList) {
         return;
@@ -290,6 +291,7 @@ void Model::Draw(D3D12_GPU_VIRTUAL_ADDRESS materialOverride) {
 
     const D3D12_VERTEX_BUFFER_VIEW& activeVertexBufferView =
         vertexBufferViewOverride_ ? *vertexBufferViewOverride_ : vertexBufferView_;
+    if (vertexBufferViewOverride_) vertexBufferOverrideLastUse_ = dxCommon->GetRecordingFenceValue();
     commandList->IASetVertexBuffers(0, 1, &activeVertexBufferView);
     commandList->IASetIndexBuffer(&indexBufferView_);
 

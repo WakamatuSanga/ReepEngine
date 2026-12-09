@@ -14,6 +14,7 @@ class GpuTimestampProfiler;
 #include <chrono>
 #include <thread>
 #include <cstdint>
+#include <vector>
 
 #include "WinApp.h"
 class SrvManager;
@@ -80,7 +81,9 @@ public:
     void PrepareRenderTextureForImGui();
     void RestoreRenderTextureAfterImGui();
     void PostDraw();
-    void CreateRenderTexture(SrvManager* srvManager);
+    uint64_t GetRecordingFenceValue() const { return fenceValue + 1; }
+    void RetainUntilGraphicsFence(uint64_t lastUse, std::shared_ptr<void> owner);
+    bool CreateRenderTexture(SrvManager* srvManager);
     void SetOffscreenRenderScale(float scale);
     struct DepartureRadialBlur {
         std::array<float, 2> center{};
@@ -100,6 +103,8 @@ public:
     IDXGISwapChain4* GetSwapChain() const { return swapChain.Get(); }
 
     ID3D12DescriptorHeap* GetSrvDescriptorHeap() const { return srvDescriptorHeap.Get(); }
+    uint32_t GetSrvDescriptorCapacity() const;
+    uint64_t GetSrvHeapGeneration() const { return srvHeapGeneration_; }
     ID3D12DescriptorHeap* GetRtvDescriptorHeap() const { return rtvDescriptorHeap.Get(); }
     ID3D12DescriptorHeap* GetDsvDescriptorHeap() const { return dsvDescriptorHeap.Get(); }
     D3D12_CPU_DESCRIPTOR_HANDLE GetDepthStencilView() const { return dsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart(); }
@@ -236,6 +241,7 @@ private:
     // FPS固定更新
     void UpdateFixFPS();
     void UpdateOffscreenViewportAndScissor();
+    void CollectCompletedGpuOwners();
 
     // 記録時間（FPS固定用）
     std::chrono::steady_clock::time_point reference_;
@@ -258,7 +264,15 @@ private:
 
     // スワップチェーンとバックバッファ
     Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain;
-    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, 2> swapChainResources;
+    static constexpr UINT kSwapChainBufferCount = 2;
+    enum RtvSlot : UINT {
+        kSceneColorRtvSlot = kSwapChainBufferCount,
+        kSceneNormalRtvSlot,
+        kGaussianIntermediateRtvSlot,
+        kFinalOutputRtvSlot,
+        kRtvDescriptorCount,
+    };
+    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, kSwapChainBufferCount> swapChainResources;
 
     // 深度バッファ
     Microsoft::WRL::ComPtr<ID3D12Resource> depthBuffer;
@@ -276,6 +290,7 @@ private:
     // デスクリプタヒープ
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvDescriptorHeap;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvDescriptorHeap;
+    uint64_t srvHeapGeneration_ = 0;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvDescriptorHeap;
 
     // デスクリプタサイズ
@@ -287,6 +302,11 @@ private:
     Microsoft::WRL::ComPtr<ID3D12Fence> fence;
     uint64_t fenceValue = 0;
     HANDLE   fenceEvent = nullptr;
+    struct PendingGpuOwner {
+        uint64_t lastUse;
+        std::shared_ptr<void> owner;
+    };
+    std::vector<PendingGpuOwner> pendingGpuOwners_;
 
     // ビューポート / シザー
     D3D12_VIEWPORT viewport{};
@@ -300,7 +320,7 @@ private:
     Microsoft::WRL::ComPtr<IDxcIncludeHandler> dxcIncludeHandler;
 
     // バックバッファ 2 枚分の RTV
-    D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[2]{};
+    D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[kSwapChainBufferCount]{};
     Microsoft::WRL::ComPtr<ID3D12Resource> renderTextureResource_;
     D3D12_CPU_DESCRIPTOR_HANDLE renderTextureRTVHandle_{};
     D3D12_CPU_DESCRIPTOR_HANDLE renderTextureSRVHandleCPU_{};

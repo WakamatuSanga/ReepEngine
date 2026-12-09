@@ -32,7 +32,8 @@ namespace {
     constexpr float kOvertakeWarningEnd = 1.16f;
 
     float GetFormationEntryLane(float screenX) {
-        return screenX < 0.0f ? -1.65f : 1.65f;
+        constexpr float kOffscreenEntryLane = 1.65f;
+        return screenX < 0.0f ? -kOffscreenEntryLane : kOffscreenEntryLane;
     }
 
     Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
@@ -92,16 +93,17 @@ namespace {
             return point && Length(SubtractVector3(*point, muzzle)) <= bulletSpeed * time;
         };
         // A drone can cross the shot's reach before leaving it again during a lane change.
-        constexpr int samples = 12;
+        constexpr int kInterceptSearchSamples = 12;
+        constexpr int kInterceptRefinementSteps = 12;
         float early = 0.0f;
         float late = 0.0f;
-        for (int sample = 1; sample <= samples; ++sample) {
-            late = horizon * (static_cast<float>(sample) / samples);
+        for (int sample = 1; sample <= kInterceptSearchSamples; ++sample) {
+            late = horizon * (static_cast<float>(sample) / kInterceptSearchSamples);
             if (canReach(late)) break;
             early = late;
         }
         if (early == late) return false;
-        for (int iteration = 0; iteration < 12; ++iteration) {
+        for (int iteration = 0; iteration < kInterceptRefinementSteps; ++iteration) {
             const float time = 0.5f * (early + late);
             if (canReach(time)) late = time;
             else early = time;

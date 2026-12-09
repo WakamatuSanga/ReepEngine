@@ -53,17 +53,10 @@ void RingEffect::Play() {
     isPlaying_ = true;
 }
 
-void RingEffect::PlayAt(const Vector3& position) {
+void RingEffect::PlayAt(const Vector3& position, PlaybackOptions options) {
     settings_.position = position;
-    playScaleMultiplier_ = 1.0f;
-    playAlphaMultiplier_ = 1.0f;
-    Play();
-}
-
-void RingEffect::PlayAt(const Vector3& position, float scaleMultiplier, float alphaMultiplier) {
-    settings_.position = position;
-    playScaleMultiplier_ = (std::max)(0.001f, scaleMultiplier);
-    playAlphaMultiplier_ = std::clamp(alphaMultiplier, 0.0f, 1.0f);
+    playScaleMultiplier_ = (std::max)(0.001f, options.scaleMultiplier);
+    playAlphaMultiplier_ = std::clamp(options.alphaMultiplier, 0.0f, 1.0f);
     Play();
 }
 

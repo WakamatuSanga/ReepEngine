@@ -73,7 +73,8 @@ void RailShooterCameraRig::UpdateBoostRailSpeed(float deltaTime, bool advancing)
     const float normalAdvance = advancing ? normalSpeed * deltaTime : 0.0f;
     lastBoostRailAdvance_ = normalAdvance * extraScale * framePower;
     lastRailAdvance_ = normalAdvance + lastBoostRailAdvance_;
-    appliedBoostPower_ = std::clamp(extraScale * endPower / 0.50f, 0.0f, 1.0f);
+    constexpr float kExtraRailSpeedForFullEffects = 0.50f;
+    appliedBoostPower_ = std::clamp(extraScale * endPower / kExtraRailSpeedForFullEffects, 0.0f, 1.0f);
     if (lastBoostRailAdvance_ > 0.0f) ++boostMultiplierApplyCount_;
     boostDoubleApplicationDetected_ = false;
 }

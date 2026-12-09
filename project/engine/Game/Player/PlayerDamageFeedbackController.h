@@ -47,7 +47,7 @@ private:
     bool enableDamageFeedback_ = true;
     bool damageSparkEnabled_ = true;
     bool debugForceInvincible_ = false;
-    int maxHp_ = 10;
+    int maxHp_;
     int hp_ = maxHp_;
     float invincibleDuration_ = 1.0f;
     float invincibleTimer_ = 0.0f;

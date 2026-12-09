@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -985,9 +986,80 @@ namespace {
     }
 }
 
+struct GltfSkinnedModel::SkinningDescriptorLease {
+    static constexpr uint32_t kDescriptorCount = 5;
+
+    SkinningDescriptorLease(DirectXCommon& graphics, SrvManager& descriptors)
+        : dx(graphics), srv(descriptors), generation(descriptors.GetGeneration()) {}
+
+    ~SkinningDescriptorLease() {
+        for (uint32_t i = 0; i < allocatedCount; ++i) {
+            srv.Release(indices[i], generation);
+        }
+    }
+
+    uint32_t Allocate() {
+        const uint32_t index = srv.Allocate();
+        indices[allocatedCount++] = index;
+        return index;
+    }
+
+    DirectXCommon& dx;
+    SrvManager& srv;
+    const uint64_t generation;
+    std::array<uint32_t, kDescriptorCount> indices{};
+    uint32_t allocatedCount = 0;
+    std::array<Microsoft::WRL::ComPtr<IUnknown>, kDescriptorCount + 2> gpuObjects;
+    std::unique_ptr<Model> drawnModel;
+    std::unique_ptr<GltfSkinnedMaterialState> drawnMaterials;
+};
+
 GltfSkinnedModel::GltfSkinnedModel() = default;
 
-GltfSkinnedModel::~GltfSkinnedModel() = default;
+GltfSkinnedModel::~GltfSkinnedModel() {
+    ReleaseComputeSkinningResources();
+}
+
+void GltfSkinnedModel::ReleaseComputeSkinningResources() {
+    auto lease = std::move(skinningDescriptors_);
+    uint64_t lastUse = std::exchange(skinningLastDispatchUse_, 0);
+    if (model_) {
+        lastUse = (std::max)(lastUse, model_->GetVertexBufferOverrideLastUse());
+        model_->ClearVertexBufferViewOverride();
+    }
+
+    if (lease) {
+        lease->gpuObjects = {
+            std::move(skinningInformationResource_),
+            std::move(inputVerticesResource_),
+            std::move(vertexInfluenceResource_),
+            std::move(matrixPaletteResource_),
+            std::move(outputVerticesResource_),
+            std::move(skinningComputeRootSignature_),
+            std::move(skinningComputePipelineState_),
+        };
+        if (lastUse != 0) {
+            // Draws from the skinned buffer also reference the mesh and its materials.
+            lease->drawnModel = std::move(model_);
+            lease->drawnMaterials = std::move(materialState_);
+        }
+        auto& dx = lease->dx;
+        dx.RetainUntilGraphicsFence(lastUse, std::move(lease));
+    }
+
+    // Pipeline setup can fail before a descriptor lease has been created.
+    skinningComputeRootSignature_.Reset();
+    skinningComputePipelineState_.Reset();
+    skinningInformationData_ = nullptr;
+    matrixPaletteData_ = nullptr;
+    inputVerticesSRVHandleGPU_ = {};
+    vertexInfluenceSRVHandleGPU_ = {};
+    matrixPaletteSRVHandleGPU_ = {};
+    outputVerticesUAVHandleGPU_ = {};
+    outputVerticesVertexBufferView_ = {};
+    outputVerticesState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+    useComputeOutputVertices_ = false;
+}
 
 bool GltfSkinnedModel::InitializeStatic(ModelCommon* modelCommon, const std::string& gltfPath) {
     if (!modelCommon) {
@@ -1061,6 +1133,7 @@ bool GltfSkinnedModel::InitializeStatic(ModelCommon* modelCommon, const std::str
         ResolveGltfBaseColorTexture(gltfPath, images),
         textureDebugInfo_);
 
+    ReleaseComputeSkinningResources();
     model_ = std::make_unique<Model>();
     model_->Initialize(modelCommon, modelData);
     skeleton_ = nullptr;
@@ -1564,9 +1637,10 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
 
     DirectXCommon* dxCommon = modelCommon->GetDxCommon();
     SrvManager* srvManager = SrvManager::GetInstance();
-    if (!dxCommon || !srvManager) {
+    if (!dxCommon || !srvManager->CanAllocate(SkinningDescriptorLease::kDescriptorCount)) {
         return false;
     }
+    skinningDescriptors_ = std::make_shared<SkinningDescriptorLease>(*dxCommon, *srvManager);
 
     const UINT vertexCount = static_cast<UINT>(sourceVertices_.size());
     const UINT vertexStride = sizeof(Model::VertexData);
@@ -1579,6 +1653,7 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
     const size_t skinningInformationBufferSize = AlignConstantBufferSize(sizeof(SkinningInformation));
 
     skinningInformationResource_ = dxCommon->CreateBufferResource(skinningInformationBufferSize);
+    if (!skinningInformationResource_) return false;
     HRESULT hr = skinningInformationResource_->Map(
         0,
         nullptr,
@@ -1589,6 +1664,7 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
     skinningInformationData_->numVertices = vertexCount;
 
     inputVerticesResource_ = dxCommon->CreateBufferResource(vertexBufferSize);
+    if (!inputVerticesResource_) return false;
     std::vector<Model::VertexData> inputVertices;
     inputVertices.reserve(sourceVertices_.size());
     for (const SourceVertex& sourceVertex : sourceVertices_) {
@@ -1608,6 +1684,7 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
     inputVerticesResource_->Unmap(0, nullptr);
 
     vertexInfluenceResource_ = dxCommon->CreateBufferResource(influenceBufferSize);
+    if (!vertexInfluenceResource_) return false;
     std::vector<VertexInfluence> vertexInfluences;
     vertexInfluences.reserve(sourceVertices_.size());
     for (const SourceVertex& sourceVertex : sourceVertices_) {
@@ -1626,6 +1703,7 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
     vertexInfluenceResource_->Unmap(0, nullptr);
 
     matrixPaletteResource_ = dxCommon->CreateBufferResource(paletteBufferSize);
+    if (!matrixPaletteResource_) return false;
     hr = matrixPaletteResource_->Map(0, nullptr, reinterpret_cast<void**>(&matrixPaletteData_));
     if (FAILED(hr) || !matrixPaletteData_) {
         return false;
@@ -1641,64 +1719,30 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
     outputVerticesVertexBufferView_.StrideInBytes = vertexStride;
     outputVerticesState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 
-    if (!srvManager->CanAllocate()) {
-        return false;
-    }
-    skinningInformationCBVIndex_ = srvManager->Allocate();
-    skinningInformationCBVHandleCPU_ = srvManager->GetCPUDescriptorHandle(skinningInformationCBVIndex_);
-    skinningInformationCBVHandleGPU_ = srvManager->GetGPUDescriptorHandle(skinningInformationCBVIndex_);
-    srvManager->CreateCBV(
-        skinningInformationCBVIndex_,
-        skinningInformationResource_.Get(),
-        static_cast<UINT>(skinningInformationBufferSize));
+    auto& lease = *skinningDescriptors_;
+    try {
+        srvManager->CreateCBV(lease.Allocate(), skinningInformationResource_.Get(),
+            static_cast<UINT>(skinningInformationBufferSize));
 
-    if (!srvManager->CanAllocate()) {
-        return false;
-    }
-    inputVerticesSRVIndex_ = srvManager->Allocate();
-    inputVerticesSRVHandleCPU_ = srvManager->GetCPUDescriptorHandle(inputVerticesSRVIndex_);
-    inputVerticesSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(inputVerticesSRVIndex_);
-    srvManager->CreateSRVforStructuredBuffer(
-        inputVerticesSRVIndex_,
-        inputVerticesResource_.Get(),
-        vertexCount,
-        vertexStride);
+        const uint32_t inputVertices = lease.Allocate();
+        srvManager->CreateSRVforStructuredBuffer(inputVertices, inputVerticesResource_.Get(), vertexCount, vertexStride);
+        inputVerticesSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(inputVertices);
 
-    if (!srvManager->CanAllocate()) {
-        return false;
-    }
-    vertexInfluenceSRVIndex_ = srvManager->Allocate();
-    vertexInfluenceSRVHandleCPU_ = srvManager->GetCPUDescriptorHandle(vertexInfluenceSRVIndex_);
-    vertexInfluenceSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(vertexInfluenceSRVIndex_);
-    srvManager->CreateSRVforStructuredBuffer(
-        vertexInfluenceSRVIndex_,
-        vertexInfluenceResource_.Get(),
-        vertexCount,
-        influenceStride);
+        const uint32_t vertexInfluence = lease.Allocate();
+        srvManager->CreateSRVforStructuredBuffer(vertexInfluence, vertexInfluenceResource_.Get(), vertexCount, influenceStride);
+        vertexInfluenceSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(vertexInfluence);
 
-    if (!srvManager->CanAllocate()) {
-        return false;
-    }
-    matrixPaletteSRVIndex_ = srvManager->Allocate();
-    matrixPaletteSRVHandleCPU_ = srvManager->GetCPUDescriptorHandle(matrixPaletteSRVIndex_);
-    matrixPaletteSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(matrixPaletteSRVIndex_);
-    srvManager->CreateSRVforStructuredBuffer(
-        matrixPaletteSRVIndex_,
-        matrixPaletteResource_.Get(),
-        paletteCount,
-        paletteStride);
+        const uint32_t matrixPalette = lease.Allocate();
+        srvManager->CreateSRVforStructuredBuffer(matrixPalette, matrixPaletteResource_.Get(), paletteCount, paletteStride);
+        matrixPaletteSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(matrixPalette);
 
-    if (!srvManager->CanAllocate()) {
+        const uint32_t outputVertices = lease.Allocate();
+        srvManager->CreateUAVforStructuredBuffer(outputVertices, outputVerticesResource_.Get(), vertexCount, vertexStride);
+        outputVerticesUAVHandleGPU_ = srvManager->GetGPUDescriptorHandle(outputVertices);
+    } catch (const SrvDescriptorUnavailable&) {
+        // The caller resets the partially initialized state. Nothing has been recorded for it.
         return false;
     }
-    outputVerticesUAVIndex_ = srvManager->Allocate();
-    outputVerticesUAVHandleCPU_ = srvManager->GetCPUDescriptorHandle(outputVerticesUAVIndex_);
-    outputVerticesUAVHandleGPU_ = srvManager->GetGPUDescriptorHandle(outputVerticesUAVIndex_);
-    srvManager->CreateUAVforStructuredBuffer(
-        outputVerticesUAVIndex_,
-        outputVerticesResource_.Get(),
-        vertexCount,
-        vertexStride);
 
     return true;
 }
@@ -1716,6 +1760,13 @@ void GltfSkinnedModel::DispatchComputeSkinning(ID3D12GraphicsCommandList* comman
         skinningInformationData_->numVertices == 0) {
         return;
     }
+    if (!skinningDescriptors_ || commandList != skinningDescriptors_->dx.GetCommandList() ||
+        skinningDescriptors_->generation != skinningDescriptors_->srv.GetGeneration()) {
+        return;
+    }
+    auto* heap = skinningDescriptors_->srv.GetSrvDescriptorHeap();
+    if (!heap) return;
+    skinningLastDispatchUse_ = skinningDescriptors_->dx.GetRecordingFenceValue();
 
     if (outputVerticesState_ != D3D12_RESOURCE_STATE_UNORDERED_ACCESS) {
         D3D12_RESOURCE_BARRIER transitionToUAV{};
@@ -1728,9 +1779,7 @@ void GltfSkinnedModel::DispatchComputeSkinning(ID3D12GraphicsCommandList* comman
         outputVerticesState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
     }
 
-    ID3D12DescriptorHeap* descriptorHeaps[] = {
-        SrvManager::GetInstance()->GetSrvDescriptorHeap()
-    };
+    ID3D12DescriptorHeap* descriptorHeaps[] = { heap };
     commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
     commandList->SetComputeRootSignature(skinningComputeRootSignature_.Get());
     commandList->SetPipelineState(skinningComputePipelineState_.Get());
@@ -1740,7 +1789,9 @@ void GltfSkinnedModel::DispatchComputeSkinning(ID3D12GraphicsCommandList* comman
     commandList->SetComputeRootDescriptorTable(3, vertexInfluenceSRVHandleGPU_);
     commandList->SetComputeRootDescriptorTable(4, matrixPaletteSRVHandleGPU_);
 
-    const UINT threadGroupCount = (skinningInformationData_->numVertices + 1023u) / 1024u;
+    constexpr UINT kSkinningThreadsPerGroup = 1024u; // Matches Skinning.CS.hlsl.
+    const UINT threadGroupCount =
+        (skinningInformationData_->numVertices + kSkinningThreadsPerGroup - 1u) / kSkinningThreadsPerGroup;
     commandList->Dispatch(threadGroupCount, 1, 1);
 
     D3D12_RESOURCE_BARRIER uavBarrier{};

@@ -6,6 +6,10 @@ import time
 from .export_scene import build_scene_json
 
 MAX_UDP_PAYLOAD_SIZE = 65507
+DEFAULT_LIVE_SYNC_PORT = 50000  # Matches the game receiver.
+DEFAULT_AUTO_SEND_INTERVAL_SECONDS = 0.1
+MIN_AUTO_SEND_INTERVAL_SECONDS = 0.05
+MAX_TIMER_POLL_INTERVAL_SECONDS = 0.25
 
 _last_send_status = "Not sent yet."
 _last_auto_send_time = 0.0
@@ -28,7 +32,7 @@ def send_scene_live_sync(context=None, operator=None, force=True):
 
     context = context or bpy.context
     host = _get_scene_property(context, "level_editor_live_sync_host", "127.0.0.1")
-    port = int(_get_scene_property(context, "level_editor_live_sync_port", 50000))
+    port = int(_get_scene_property(context, "level_editor_live_sync_port", DEFAULT_LIVE_SYNC_PORT))
 
     try:
         scene_json = build_scene_json()
@@ -64,14 +68,15 @@ def _auto_send_timer():
 
     scene = bpy.context.scene
     if scene is not None and getattr(scene, "level_editor_live_sync_auto_send", False):
-        interval = max(0.05, float(getattr(scene, "level_editor_live_sync_interval", 0.1)))
+        interval = max(MIN_AUTO_SEND_INTERVAL_SECONDS, float(getattr(
+            scene, "level_editor_live_sync_interval", DEFAULT_AUTO_SEND_INTERVAL_SECONDS)))
         now = time.perf_counter()
         if now - _last_auto_send_time >= interval:
             send_scene_live_sync(bpy.context, force=False)
             _last_auto_send_time = now
-        return min(interval, 0.25)
+        return min(interval, MAX_TIMER_POLL_INTERVAL_SECONDS)
 
-    return 0.25
+    return MAX_TIMER_POLL_INTERVAL_SECONDS
 
 
 class MYADDON_OT_send_live_sync(bpy.types.Operator):
@@ -112,7 +117,7 @@ def register_live_sync():
     if not hasattr(bpy.types.Scene, "level_editor_live_sync_port"):
         bpy.types.Scene.level_editor_live_sync_port = bpy.props.IntProperty(
             name="Live Sync Port",
-            default=50000,
+            default=DEFAULT_LIVE_SYNC_PORT,
             min=1,
             max=65535)
     if not hasattr(bpy.types.Scene, "level_editor_live_sync_auto_send"):
@@ -122,8 +127,8 @@ def register_live_sync():
     if not hasattr(bpy.types.Scene, "level_editor_live_sync_interval"):
         bpy.types.Scene.level_editor_live_sync_interval = bpy.props.FloatProperty(
             name="Live Sync Interval",
-            default=0.1,
-            min=0.05,
+            default=DEFAULT_AUTO_SEND_INTERVAL_SECONDS,
+            min=MIN_AUTO_SEND_INTERVAL_SECONDS,
             max=10.0)
 
     if not _timer_registered and not bpy.app.timers.is_registered(_auto_send_timer):
