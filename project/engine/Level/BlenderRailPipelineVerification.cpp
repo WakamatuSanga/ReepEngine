@@ -17,6 +17,8 @@
 #include <limits>
 #include <sstream>
 
+namespace ReepEngine {
+
 namespace {
 constexpr float kDuplicateDistanceSquared = 0.000001f;
 
@@ -83,10 +85,10 @@ void BlenderRailPipelineVerification::OnStageRebuilt(
     bool axisConversionEnabled,
     const std::string& applySource) {
     if (applySource.find("LiveSync") != std::string::npos || applySource.find("UDP") != std::string::npos) {
-        dataSource_ = DataSource::UdpLiveSync;
+        dataSource_ = DataSource::kUdpLiveSync;
         lastApplyReason_ = "UDP Live Sync反映";
     } else if (applySource.find("LoadJson") != std::string::npos) {
-        dataSource_ = DataSource::StageJson;
+        dataSource_ = DataSource::kStageJson;
         lastApplyReason_ = "Stage JSON読込";
     } else {
         lastApplyReason_ = "Stage Runtime再構築";
@@ -280,7 +282,7 @@ void BlenderRailPipelineVerification::ResetDiagnostics() {
     selectedWaypointCount_ = 0;
     adapterInputCount_ = 0;
     buildCount_ = buildSuccessCount_ = buildFailureCount_ = 0;
-    dataSource_ = DataSource::Unknown;
+    dataSource_ = DataSource::kUnknown;
     lastApplyReason_ = "未確認";
     lastApplyTime_ = "未確認";
     lastBuildReason_ = "未構築";
@@ -342,7 +344,9 @@ std::string BlenderRailPipelineVerification::CurrentLocalTime() {
 }
 
 const char* BlenderRailPipelineVerification::DataSourceName(DataSource source) {
-    if (source == DataSource::StageJson) return "Stage JSON";
-    if (source == DataSource::UdpLiveSync) return "UDP Live Sync";
+    if (source == DataSource::kStageJson) return "Stage JSON";
+    if (source == DataSource::kUdpLiveSync) return "UDP Live Sync";
     return "未確認";
 }
+
+} // namespace ReepEngine

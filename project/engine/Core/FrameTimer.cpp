@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cmath>
 
+namespace ReepEngine {
+
 FrameTimer& FrameTimer::GetInstance() {
-    static FrameTimer instance;
-    return instance;
+    static FrameTimer sInstance;
+    return sInstance;
 }
 
 void FrameTimer::BeginFrame() {
@@ -68,7 +70,7 @@ void FrameTimer::SetBulletMeasurementGameMode(bool gameMode) {
 
 void FrameTimer::ResetBulletWindow() {
     bulletFrameActive_ = false; // Discard a partial frame when toggled in ImGui.
-    activeBulletDraw_ = BulletMetric::Count;
+    activeBulletDraw_ = BulletMetric::kCount;
     bulletFrame_ = {};
     bulletSum_ = {};
     bulletMaximum_ = {};
@@ -82,15 +84,15 @@ void FrameTimer::FinishBulletFrame() {
         return;
     }
     if (bulletFrameActive_) {
-        bulletFrame_[static_cast<size_t>(BulletMetric::FrameMs)] = GetFrameTimeMs();
+        bulletFrame_[static_cast<size_t>(BulletMetric::kFrameMs)] = GetFrameTimeMs();
         // Only the disjoint outer frame sections belong in this subtraction.
         // Bullet timings are nested inside them and must not be added again.
         double accountedMs = 0.0;
-        for (size_t i = static_cast<size_t>(BulletMetric::GameUpdateMs);
-             i <= static_cast<size_t>(BulletMetric::MessagesMs); ++i) {
+        for (size_t i = static_cast<size_t>(BulletMetric::kGameUpdateMs);
+             i <= static_cast<size_t>(BulletMetric::kMessagesMs); ++i) {
             accountedMs += bulletFrame_[i];
         }
-        bulletFrame_[static_cast<size_t>(BulletMetric::UnaccountedMs)] =
+        bulletFrame_[static_cast<size_t>(BulletMetric::kUnaccountedMs)] =
             static_cast<double>(GetFrameTimeMs()) - accountedMs;
         bulletReport_.last = bulletFrame_;
         for (size_t i = 0; i < bulletFrame_.size(); ++i) {
@@ -128,13 +130,13 @@ void FrameTimer::AddBulletMetric(BulletMetric metric, double value) {
 
 void FrameTimer::SetBulletCounts(size_t player, size_t enemy) {
     if (bulletMeasurementEnabled_ && bulletFrameActive_) {
-        bulletFrame_[static_cast<size_t>(BulletMetric::PlayerAlive)] = static_cast<double>(player);
-        bulletFrame_[static_cast<size_t>(BulletMetric::EnemyAlive)] = static_cast<double>(enemy);
+        bulletFrame_[static_cast<size_t>(BulletMetric::kPlayerAlive)] = static_cast<double>(player);
+        bulletFrame_[static_cast<size_t>(BulletMetric::kEnemyAlive)] = static_cast<double>(enemy);
     }
 }
 
 void FrameTimer::CountBulletDraw() {
-    if (bulletMeasurementEnabled_ && bulletFrameActive_ && activeBulletDraw_ != BulletMetric::Count) {
+    if (bulletMeasurementEnabled_ && bulletFrameActive_ && activeBulletDraw_ != BulletMetric::kCount) {
         AddBulletMetric(activeBulletDraw_);
     }
 }
@@ -146,10 +148,10 @@ FrameTimer::BulletScope::BulletScope(BulletMetric metric) : metric_(metric) {
     }
     timer_ = &timer;
     previousDraw_ = timer.activeBulletDraw_;
-    if (metric == BulletMetric::PlayerDrawMs) {
-        timer.activeBulletDraw_ = BulletMetric::PlayerDrawCount;
-    } else if (metric == BulletMetric::EnemyDrawMs) {
-        timer.activeBulletDraw_ = BulletMetric::EnemyDrawCount;
+    if (metric == BulletMetric::kPlayerDrawMs) {
+        timer.activeBulletDraw_ = BulletMetric::kPlayerDrawCount;
+    } else if (metric == BulletMetric::kEnemyDrawMs) {
+        timer.activeBulletDraw_ = BulletMetric::kEnemyDrawCount;
     }
     start_ = Clock::now();
 }
@@ -161,3 +163,5 @@ FrameTimer::BulletScope::~BulletScope() {
         timer_->activeBulletDraw_ = previousDraw_;
     }
 }
+
+} // namespace ReepEngine

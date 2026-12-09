@@ -58,7 +58,7 @@ public:
     bool IsLoopEnabled() const { return loop_; }
     bool IsWaitingForLoop() const { return waitingForLoop_; }
     bool HasAttackPose() const {
-        return phase_ != KrakenTentacleAttackPreviewPhase::Completed;
+        return phase_ != KrakenTentacleAttackPreviewPhase::kCompleted;
     }
     const std::string& GetLastError() const { return lastError_; }
     void ClearLastError() { lastError_.clear(); }
@@ -76,7 +76,7 @@ private:
 
     KrakenTentacleAttackPreviewSettings settings_{};
     KrakenTentacleAttackPreviewPhase phase_ =
-        KrakenTentacleAttackPreviewPhase::Windup;
+        KrakenTentacleAttackPreviewPhase::kWindup;
     float elapsedTime_ = 0.0f;
     float phaseElapsedTime_ = 0.0f;
     float loopWaitElapsedTime_ = 0.0f;

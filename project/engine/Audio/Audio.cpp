@@ -3,13 +3,15 @@
 #include <cassert>
 #include <vector>
 
-std::unique_ptr<Audio> Audio::instance_ = nullptr;
+namespace ReepEngine {
+
+std::unique_ptr<Audio> Audio::sInstance = nullptr;
 
 Audio* Audio::GetInstance() {
-    if (!instance_) {
-        instance_ = std::make_unique<Audio>(ConstructionKey{});
+    if (!sInstance) {
+        sInstance = std::make_unique<Audio>(ConstructionKey{});
     }
-    return instance_.get();
+    return sInstance.get();
 }
 
 void Audio::Initialize() {
@@ -42,7 +44,7 @@ void Audio::Finalize() {
 void Audio::LoadAudio(const std::string& filename) {
     if (soundDatas_.contains(filename)) return;
 
-    std::wstring wFilePath = StringUtility::ConvertString(filename);
+    std::wstring wFilePath = stringUtility::ConvertString(filename);
     Microsoft::WRL::ComPtr<IMFSourceReader> pReader;
     HRESULT hr = MFCreateSourceReaderFromURL(wFilePath.c_str(), nullptr, &pReader);
     assert(SUCCEEDED(hr));
@@ -152,3 +154,5 @@ void Audio::PlayAudio(const std::string& filename) {
 
     sourceVoices_.insert(std::move(voice));
 }
+
+} // namespace ReepEngine

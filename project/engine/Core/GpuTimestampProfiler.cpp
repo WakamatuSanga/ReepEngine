@@ -1,5 +1,7 @@
 #include "GpuTimestampProfiler.h"
 
+namespace ReepEngine {
+
 bool GpuTimestampProfiler::Initialize(ID3D12Device* device, ID3D12CommandQueue* queue, ID3D12Fence* fence) {
     if (!device || !queue || !fence || queue->GetDesc().Type != D3D12_COMMAND_LIST_TYPE_DIRECT) return false;
     // A profiler belongs to one device/queue/fence lifetime. Rebinding requires
@@ -38,7 +40,7 @@ void GpuTimestampProfiler::BeginFrame(ID3D12GraphicsCommandList* commands, uint3
         slot.result = {}; slot.result.frame = frame; slot.result.frequency = frequency_;
         slot.usedQueries = 0; slot.recording = true; slot.resolved = false; active_ = &slot;
         Context context; context.outputWidth = width; context.outputHeight = height;
-        frameToken_ = Begin(commands, Stage::Frame, context);
+        frameToken_ = Begin(commands, Stage::kFrame, context);
         return;
     }
     ++droppedFrames_; // Ring full: skip diagnostics, never block rendering.
@@ -58,7 +60,7 @@ uint32_t GpuTimestampProfiler::Begin(ID3D12GraphicsCommandList* commands, Stage 
     const uint32_t token = static_cast<uint32_t>(active_->result.samples.size());
     Sample sample; sample.context = context; sample.stage = stage;
     if (active_->usedQueries + 2 > kQueriesPerFrame) {
-        sample.state = State::CapacityExceeded; active_->result.samples.push_back(sample); return kInvalidToken;
+        sample.state = State::kCapacityExceeded; active_->result.samples.push_back(sample); return kInvalidToken;
     }
     sample.beginQuery = active_->usedQueries++; sample.endQuery = active_->usedQueries++;
     commands->EndQuery(active_->queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, sample.beginQuery);
@@ -69,7 +71,7 @@ uint32_t GpuTimestampProfiler::Begin(ID3D12GraphicsCommandList* commands, Stage 
 void GpuTimestampProfiler::End(ID3D12GraphicsCommandList* commands, uint32_t token) {
     if (!active_ || active_->resolved || token >= active_->result.samples.size()) return;
     auto& sample = active_->result.samples[token];
-    if (sample.state != State::Pending || sample.ended) return;
+    if (sample.state != State::kPending || sample.ended) return;
     commands->EndQuery(active_->queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, sample.endQuery);
     sample.ended = true;
 }
@@ -86,8 +88,8 @@ void GpuTimestampProfiler::Resolve(ID3D12GraphicsCommandList* commands) {
     // Resolve only initialized queries, even if a caller forgot an End.
     for (uint32_t i = 0; i < active_->result.samples.size(); ++i) {
         auto& sample = active_->result.samples[i];
-        if (sample.state == State::Pending && !sample.ended) {
-            End(commands, i); sample.state = State::Invalid;
+        if (sample.state == State::kPending && !sample.ended) {
+            End(commands, i); sample.state = State::kInvalid;
         }
     }
     commands->ResolveQueryData(active_->queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0,
@@ -113,11 +115,11 @@ void GpuTimestampProfiler::Collect() {
         if (FAILED(slot.readback->Map(0, &range, &data))) continue;
         const auto* timestamps = static_cast<const uint64_t*>(data);
         for (auto& sample : slot.result.samples) {
-            if (sample.state != State::Pending) continue;
+            if (sample.state != State::kPending) continue;
             const auto begin = timestamps[sample.beginQuery], end = timestamps[sample.endQuery];
-            if (!sample.ended || end < begin) { sample.state = State::Invalid; continue; }
+            if (!sample.ended || end < begin) { sample.state = State::kInvalid; continue; }
             sample.milliseconds = static_cast<double>(end - begin) * 1000.0 / static_cast<double>(slot.result.frequency);
-            sample.state = State::Measured;
+            sample.state = State::kMeasured;
         }
         const D3D12_RANGE written{ 0, 0 }; slot.readback->Unmap(0, &written);
         if (slot.result.frame > latest_.frame) latest_ = slot.result;
@@ -132,17 +134,19 @@ uint32_t GpuTimestampProfiler::GetPendingCount() const {
 
 const char* GpuTimestampProfiler::StateName(State state) {
     switch (state) {
-    case State::Pending: return "Pending"; case State::Measured: return "Measured";
-    case State::Culled: return "Culled"; case State::Disabled: return "Disabled";
-    case State::Reused: return "Interval reuse"; case State::NotApplicable: return "N/A";
-    case State::CapacityExceeded: return "Query capacity"; default: return "Invalid";
+    case State::kPending: return "Pending"; case State::kMeasured: return "Measured";
+    case State::kCulled: return "Culled"; case State::kDisabled: return "Disabled";
+    case State::kReused: return "Interval reuse"; case State::kNotApplicable: return "N/A";
+    case State::kCapacityExceeded: return "Query capacity"; default: return "Invalid";
     }
 }
 const char* GpuTimestampProfiler::RoleName(Role role) {
-    switch (role) { case Role::Game: return "Game"; case Role::TitleBackground: return "Title background";
-    case Role::TitleForeground: return "Title foreground"; default: return "Frame"; }
+    switch (role) { case Role::kGame: return "Game"; case Role::kTitleBackground: return "Title background";
+    case Role::kTitleForeground: return "Title foreground"; default: return "Frame"; }
 }
 const char* GpuTimestampProfiler::PathName(Path path) {
-    switch (path) { case Path::Direct: return "Direct"; case Path::LowResolution: return "Low resolution";
-    case Path::Culled: return "Culled"; case Path::Disabled: return "Disabled"; default: return "Frame"; }
+    switch (path) { case Path::kDirect: return "Direct"; case Path::kLowResolution: return "Low resolution";
+    case Path::kCulled: return "Culled"; case Path::kDisabled: return "Disabled"; default: return "Frame"; }
 }
+
+} // namespace ReepEngine

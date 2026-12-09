@@ -1,5 +1,5 @@
 #include "SkinningEditorKrakenMotionPreview.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include "SkinningEditorKrakenAttackMotion.h"
 #include "Engine/Animation/Skeleton.h"
@@ -8,15 +8,15 @@
 #include <cmath>
 
 namespace {
-    bool IsFiniteVector(const Vector3& value) {
+    bool IsFiniteVector(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
     }
 
     float CalculateDistance(
-        const Vector3& lhs,
-        const Vector3& rhs) {
+        const ReepEngine::Vector3& lhs,
+        const ReepEngine::Vector3& rhs) {
         const float deltaX = lhs.x - rhs.x;
         const float deltaY = lhs.y - rhs.y;
         const float deltaZ = lhs.z - rhs.z;
@@ -54,7 +54,7 @@ void SkinningEditorKrakenMotionPreview::CaptureBindTipPositions() {
             return;
         }
 
-        const Vector3 tipSkeletonPosition =
+        const ReepEngine::Vector3 tipSkeletonPosition =
             skeleton_->GetJoints()[
                 static_cast<std::size_t>(tipJointIndex)].worldTranslate;
         if (!IsFiniteVector(tipSkeletonPosition)) {
@@ -65,7 +65,7 @@ void SkinningEditorKrakenMotionPreview::CaptureBindTipPositions() {
         }
 
         bindChainTipSkeletonPositions_.push_back(tipSkeletonPosition);
-        Vector3 weakPointPosition{};
+        ReepEngine::Vector3 weakPointPosition{};
         if (!TryGetKrakenTentacleWeakPointSkeletonPosition(
                 *skeleton_, chain.joints, weakPointPosition)) {
             bindChainWeakPointSkeletonPositions_.clear();
@@ -115,15 +115,15 @@ void SkinningEditorKrakenMotionPreview::RefreshAttackTipDiagnostics() {
         return;
     }
 
-    const Vector3 tipSkeletonPosition =
+    const ReepEngine::Vector3 tipSkeletonPosition =
         skeleton_->GetJoints()[
             static_cast<std::size_t>(tipJointIndex)].worldTranslate;
-    const Vector3 bindTipSkeletonPosition =
+    const ReepEngine::Vector3 bindTipSkeletonPosition =
         bindChainTipSkeletonPositions_[selectedChainIndex];
-    const Vector3 tipWorldPosition =
-        MatrixMath::TransformPosition(tipSkeletonPosition, previewWorldMatrix_);
-    const Vector3 bindTipWorldPosition =
-        MatrixMath::TransformPosition(bindTipSkeletonPosition, previewWorldMatrix_);
+    const ReepEngine::Vector3 tipWorldPosition =
+        ReepEngine::matrixMath::TransformPosition(tipSkeletonPosition, previewWorldMatrix_);
+    const ReepEngine::Vector3 bindTipWorldPosition =
+        ReepEngine::matrixMath::TransformPosition(bindTipSkeletonPosition, previewWorldMatrix_);
     const float distanceFromBind = CalculateDistance(
         tipWorldPosition,
         bindTipWorldPosition);

@@ -6,51 +6,51 @@
 #include <cstdint>
 #include <vector>
 
-struct Skeleton;
+namespace ReepEngine { struct Skeleton; }
 
 enum class KrakenColliderPreviewRole : std::uint8_t {
-    Attack,
-    Damage,
-    WeakPoint,
+    kAttack,
+    kDamage,
+    kWeakPoint,
 };
 
 enum class KrakenColliderPhaseReason : std::uint8_t {
-    DamageAlwaysActive,
-    WeakPointAlwaysActive,
-    AttackSlamLateActive,
-    AttackImpactHoldActive,
-    ColliderDisabled,
-    ColliderInvalid,
-    MotionStateInvalid,
-    PreviewDisconnected,
-    SafetyRecovery,
-    NotAttackMotionMode,
-    AttackChainOutOfRange,
-    DifferentAttackChain,
-    WindupInactive,
-    WindupHoldInactive,
-    SlamBeforeThreshold,
-    InvalidSlamDuration,
-    ImpactHoldDisabled,
-    LoopWaitInactive,
-    RecoveryInactive,
-    CompletedInactive,
-    UnknownPhase,
-    UnknownRole,
+    kDamageAlwaysActive,
+    kWeakPointAlwaysActive,
+    kAttackSlamLateActive,
+    kAttackImpactHoldActive,
+    kColliderDisabled,
+    kColliderInvalid,
+    kMotionStateInvalid,
+    kPreviewDisconnected,
+    kSafetyRecovery,
+    kNotAttackMotionMode,
+    kAttackChainOutOfRange,
+    kDifferentAttackChain,
+    kWindupInactive,
+    kWindupHoldInactive,
+    kSlamBeforeThreshold,
+    kInvalidSlamDuration,
+    kImpactHoldDisabled,
+    kLoopWaitInactive,
+    kRecoveryInactive,
+    kCompletedInactive,
+    kUnknownPhase,
+    kUnknownRole,
 };
 
 enum class KrakenTentacleColliderDefinitionError : std::uint8_t {
-    None,
-    ChainOutOfRange,
-    ChainEmpty,
-    BindTipPositionNotFinite,
-    InvalidJointIndex,
+    kNone,
+    kChainOutOfRange,
+    kChainEmpty,
+    kBindTipPositionNotFinite,
+    kInvalidJointIndex,
 };
 
 struct KrakenTentacleCapsuleColliderDefinition {
     std::uint32_t colliderIndex = 0;
     std::uint32_t chainIndex = 0;
-    KrakenColliderPreviewRole role = KrakenColliderPreviewRole::Damage;
+    KrakenColliderPreviewRole role = KrakenColliderPreviewRole::kDamage;
     int startJointIndex = -1;
     int endJointIndex = -1;
     float normalizedStart = 0.0f;
@@ -60,25 +60,25 @@ struct KrakenTentacleCapsuleColliderDefinition {
 
 struct KrakenTentacleTipSphereColliderDefinition {
     std::uint32_t chainIndex = 0;
-    KrakenColliderPreviewRole role = KrakenColliderPreviewRole::WeakPoint;
+    KrakenColliderPreviewRole role = KrakenColliderPreviewRole::kWeakPoint;
     int tipJointIndex = -1;
     float recommendedLocalRadius = 0.30f;
-    Vector3 bindTipSkeletonPosition{};
+    ReepEngine::Vector3 bindTipSkeletonPosition{};
 };
 
 struct KrakenTentacleColliderDefinitionResult {
     std::vector<KrakenTentacleCapsuleColliderDefinition> capsules;
     KrakenTentacleTipSphereColliderDefinition tipSphere{};
     KrakenTentacleColliderDefinitionError error =
-        KrakenTentacleColliderDefinitionError::None;
+        KrakenTentacleColliderDefinitionError::kNone;
     bool valid = false;
 };
 
 struct KrakenTentacleCapsuleColliderEvaluation {
-    Vector3 worldStart{};
-    Vector3 worldEnd{};
-    Vector3 worldCenter{};
-    Vector3 worldDirection{ 0.0f, 1.0f, 0.0f };
+    ReepEngine::Vector3 worldStart{};
+    ReepEngine::Vector3 worldEnd{};
+    ReepEngine::Vector3 worldCenter{};
+    ReepEngine::Vector3 worldDirection{ 0.0f, 1.0f, 0.0f };
     float worldLength = 0.0f;
     float worldRadius = 0.0f;
     bool startJointValid = false;
@@ -91,8 +91,8 @@ struct KrakenTentacleCapsuleColliderEvaluation {
 };
 
 struct KrakenTentacleTipSphereColliderEvaluation {
-    Vector3 worldPosition{};
-    Vector3 bindWorldPosition{};
+    ReepEngine::Vector3 worldPosition{};
+    ReepEngine::Vector3 bindWorldPosition{};
     float distanceFromBind = 0.0f;
     float worldRadius = 0.0f;
     bool jointValid = false;
@@ -103,18 +103,18 @@ struct KrakenTentacleTipSphereColliderEvaluation {
 };
 
 enum class KrakenTentacleColliderAttackPhase : std::uint8_t {
-    Windup,
-    WindupHold,
-    Slam,
-    ImpactHold,
-    Recovery,
-    Completed,
-    Invalid = 0xff,
+    kWindup,
+    kWindupHold,
+    kSlam,
+    kImpactHold,
+    kRecovery,
+    kCompleted,
+    kInvalid = 0xff,
 };
 
 struct KrakenTentacleColliderPhaseState {
     KrakenTentacleColliderAttackPhase phase =
-        KrakenTentacleColliderAttackPhase::Invalid;
+        KrakenTentacleColliderAttackPhase::kInvalid;
     std::size_t chainCount = 0;
     std::size_t selectedChainIndex = 0;
     float motionElapsedTime = 0.0f;
@@ -147,14 +147,14 @@ struct KrakenTentacleColliderPhaseContext {
 struct KrakenTentacleColliderPhaseEvaluation {
     bool active = false;
     KrakenColliderPhaseReason reason =
-        KrakenColliderPhaseReason::MotionStateInvalid;
+        KrakenColliderPhaseReason::kMotionStateInvalid;
 };
 
 // The weak point uses the same middle bone(s) as the central lock marker.
 bool TryGetKrakenTentacleWeakPointSkeletonPosition(
-    const Skeleton& skeleton,
+    const ReepEngine::Skeleton& skeleton,
     const std::vector<int>& chainJoints,
-    Vector3& position);
+    ReepEngine::Vector3& position);
 
 KrakenTentacleColliderDefinitionResult
 BuildKrakenTentacleColliderDefinitions(
@@ -163,12 +163,12 @@ BuildKrakenTentacleColliderDefinitions(
     const std::vector<int>& chainJoints,
     int skeletonRootJointIndex,
     std::size_t skeletonJointCount,
-    const Vector3& bindTipSkeletonPosition);
+    const ReepEngine::Vector3& bindTipSkeletonPosition);
 
 KrakenTentacleCapsuleColliderEvaluation
 EvaluateKrakenTentacleCapsuleCollider(
-    const Skeleton& skeleton,
-    const Matrix4x4& worldMatrix,
+    const ReepEngine::Skeleton& skeleton,
+    const ReepEngine::Matrix4x4& worldMatrix,
     int skeletonRootJointIndex,
     int startJointIndex,
     int endJointIndex,
@@ -178,11 +178,11 @@ EvaluateKrakenTentacleCapsuleCollider(
 
 KrakenTentacleTipSphereColliderEvaluation
 EvaluateKrakenTentacleTipSphereCollider(
-    const Skeleton& skeleton,
-    const Matrix4x4& worldMatrix,
+    const ReepEngine::Skeleton& skeleton,
+    const ReepEngine::Matrix4x4& worldMatrix,
     int skeletonRootJointIndex,
     const std::vector<int>& chainJoints,
-    const Vector3& bindTipSkeletonPosition,
+    const ReepEngine::Vector3& bindTipSkeletonPosition,
     bool hasBindTipPosition,
     float localRadius,
     float radiusScale,

@@ -25,23 +25,23 @@ namespace {
         return activeEnemies;
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 SubtractVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -49,30 +49,30 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector3 GetCameraForward(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraForward(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
     }
 
-    Vector3 GetCameraRight(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraRight(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[0][0], matrix.m[0][1], matrix.m[0][2] }, { 1.0f, 0.0f, 0.0f });
     }
 
-    Vector3 GetCameraUp(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraUp(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[1][0], matrix.m[1][1], matrix.m[1][2] }, { 0.0f, 1.0f, 0.0f });
     }
 
     Enemy::AlignSmoothType ToEnemyAlignSmoothType(int index) {
         switch (index) {
         case 0:
-            return Enemy::AlignSmoothType::Linear;
+            return Enemy::AlignSmoothType::kLinear;
         case 2:
-            return Enemy::AlignSmoothType::EaseOut;
+            return Enemy::AlignSmoothType::kEaseOut;
         case 1:
         default:
-            return Enemy::AlignSmoothType::SmoothStep;
+            return Enemy::AlignSmoothType::kSmoothStep;
         }
     }
 }
@@ -81,7 +81,7 @@ EnemyManager::EnemyManager() = default;
 
 EnemyManager::~EnemyManager() = default;
 
-void EnemyManager::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
+void EnemyManager::Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera) {
     object3dCommon_ = object3dCommon;
     camera_ = camera;
 }
@@ -120,23 +120,23 @@ void EnemyManager::Draw() {
 void EnemyManager::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(380.0f, 420.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("敵確認 (Enemy Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("敵確認 (Enemy Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
     ImGui::Text("Enemy Count: %zu", GetEnemyCount());
     ImGui::Text("Active Count: %zu", GetActiveCount());
-    if (ImGui::Checkbox("敵HPを1にする（デバッグ）", &debugHpOneEnabled_)) {
+    if (ImGui::Checkbox("敵HPを1にする（デバッグ）", &sDebugHpOneEnabled)) {
         for (const auto& enemy : enemies_) {
             if (enemy) {
-                enemy->SetDebugHpOne(debugHpOneEnabled_);
+                enemy->SetDebugHpOne(sDebugHpOneEnabled);
             }
         }
     }
     ImGui::Checkbox("Auto Remove Dead Enemies", &autoRemoveDeadEnemies_);
     ImGui::Checkbox("Spawn Faces Camera Opposite", &debugSpawnFaceCameraOpposite_);
-    const Vector3 defaultForward = GetDefaultSpawnForward();
+    const ReepEngine::Vector3 defaultForward = GetDefaultSpawnForward();
     ImGui::Text("Default Spawn Forward: %.3f, %.3f, %.3f", defaultForward.x, defaultForward.y, defaultForward.z);
     ImGui::DragFloat3("Spawn Position", &debugSpawnPosition_.x, 0.05f, -100.0f, 100.0f, "%.2f");
     ImGui::DragFloat3("Spawn Rotation", &debugSpawnRotation_.x, 0.01f, -6.28318f, 6.28318f, "%.3f");
@@ -176,8 +176,8 @@ void EnemyManager::DrawImGui() {
     ImGui::Checkbox("Active時にPitchを戻す (Reset Pitch On Active)", &spawnResetPitchOnActive_);
     ImGui::Checkbox("Active時にRollを戻す (Reset Roll On Active)", &spawnResetRollOnActive_);
     ImGui::Checkbox("Spawn中も当たり判定ON (Enable Collision During Spawn)", &spawnCollisionDuringSpawn_);
-    const Vector3 spawnLookTarget = GetSpawnLookTarget();
-    const Vector3 previewStartPosition = BuildSpawnStartPosition(debugSpawnPosition_);
+    const ReepEngine::Vector3 spawnLookTarget = GetSpawnLookTarget();
+    const ReepEngine::Vector3 previewStartPosition = BuildSpawnStartPosition(debugSpawnPosition_);
     ImGui::Text("Spawn Look Target: %.2f, %.2f, %.2f", spawnLookTarget.x, spawnLookTarget.y, spawnLookTarget.z);
     ImGui::Text("Preview Spawn Start: %.2f, %.2f, %.2f",
         previewStartPosition.x,
@@ -233,15 +233,15 @@ void EnemyManager::DrawImGui() {
         }
     }
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
-Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, const Vector3& position) {
+Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, const ReepEngine::Vector3& position) {
     return SpawnEnemy(enemyType, position, GetDefaultSpawnForward());
 }
 
-Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, const Vector3& position, const Vector3& forward,
+Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, const ReepEngine::Vector3& position, const ReepEngine::Vector3& forward,
     int hitPoints, bool faceTravelDirection, bool animateSpawn) {
     if (!object3dCommon_ || !camera_) {
         return nullptr;
@@ -255,14 +255,14 @@ Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, const Vector3& pos
     enemy->SetHitRadius(defaultHitRadius_);
     enemy->SetHitScale(defaultHitScale_);
     enemy->SetUseEllipsoidHitShape(useEllipsoidHitShape_);
-    const Vector3 spawnLookTarget = GetSpawnLookTarget();
+    const ReepEngine::Vector3 spawnLookTarget = GetSpawnLookTarget();
     enemy->SetSpawnPresentationOptions(
         spawnFaceDownDuringSpawn_,
         spawnFacePlayerOnComplete_ && !faceTravelDirection,
         spawnResetRollOnActive_,
         spawnResetPitchOnActive_,
         spawnCollisionDuringSpawn_,
-        spawnSpinAroundForward_ ? Enemy::SpawnSpinAxisMode::AroundForward : Enemy::SpawnSpinAxisMode::AroundWorldY,
+        spawnSpinAroundForward_ ? Enemy::SpawnSpinAxisMode::kAroundForward : Enemy::SpawnSpinAxisMode::kAroundWorldY,
         spawnFacePlayerDuringSpawn_ && !faceTravelDirection,
         spawnFacePlayerStartT_,
         spawnFacePlayerEndT_,
@@ -289,21 +289,21 @@ Enemy* EnemyManager::SpawnEnemy(const std::string& enemyType, const Vector3& pos
     }
     Enemy* enemyPtr = enemy.get();
 #ifdef USE_IMGUI
-    enemy->SetDebugHpOne(debugHpOneEnabled_);
+    enemy->SetDebugHpOne(sDebugHpOneEnabled);
 #endif
     enemies_.push_back(std::move(enemy));
     return enemyPtr;
 }
 
-Enemy* EnemyManager::SpawnEnemyAt(const Vector3& position) {
+Enemy* EnemyManager::SpawnEnemyAt(const ReepEngine::Vector3& position) {
     return SpawnEnemyAt(position, "Default");
 }
 
-Enemy* EnemyManager::SpawnEnemyAt(const Vector3& position, const std::string& enemyType) {
+Enemy* EnemyManager::SpawnEnemyAt(const ReepEngine::Vector3& position, const std::string& enemyType) {
     return SpawnEnemy(enemyType, position);
 }
 
-Enemy* EnemyManager::SpawnEnemyAt(const Vector3& position, const std::string& enemyType, const Vector3& forward) {
+Enemy* EnemyManager::SpawnEnemyAt(const ReepEngine::Vector3& position, const std::string& enemyType, const ReepEngine::Vector3& forward) {
     return SpawnEnemy(enemyType, position, forward);
 }
 
@@ -331,8 +331,8 @@ size_t EnemyManager::GetActiveCount() const {
     return activeCount;
 }
 
-std::vector<Vector3> EnemyManager::GetActiveEnemyPositions() const {
-    std::vector<Vector3> positions;
+std::vector<ReepEngine::Vector3> EnemyManager::GetActiveEnemyPositions() const {
+    std::vector<ReepEngine::Vector3> positions;
     positions.reserve(enemies_.size());
     for (const std::unique_ptr<Enemy>& enemy : enemies_) {
         if (enemy && enemy->CanAttack()) {
@@ -365,13 +365,13 @@ void EnemyManager::CollectTargetableEnemies(std::vector<EnemyTargetView>& outTar
         if (enemyType == "Debug" || enemyType == "debug") {
             continue;
         }
-        const Vector3& position = enemy->GetPosition();
+        const ReepEngine::Vector3& position = enemy->GetPosition();
         if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z)) {
             continue;
         }
         float radiusScale = 1.0f;
         if (enemy->IsUsingEllipsoidHitShape()) {
-            const Vector3& hitScale = enemy->GetHitScale();
+            const ReepEngine::Vector3& hitScale = enemy->GetHitScale();
             radiusScale = (std::max)({ std::abs(hitScale.x), std::abs(hitScale.y), std::abs(hitScale.z) });
         }
         const float worldRadius = enemy->GetHitRadius() * radiusScale;
@@ -409,7 +409,7 @@ void EnemyManager::SetDefaultHitRadius(float hitRadius) {
     defaultHitRadius_ = (std::max)(0.001f, hitRadius);
 }
 
-void EnemyManager::SetDefaultHitScale(const Vector3& hitScale) {
+void EnemyManager::SetDefaultHitScale(const ReepEngine::Vector3& hitScale) {
     defaultHitScale_ = {
         (std::max)(hitScale.x, 0.1f),
         (std::max)(hitScale.y, 0.1f),
@@ -458,14 +458,14 @@ std::string EnemyManager::MakeEnemyId() {
     return "Enemy_" + std::to_string(nextEnemySerial_++);
 }
 
-Vector3 EnemyManager::GetDefaultSpawnForward() const {
+ReepEngine::Vector3 EnemyManager::GetDefaultSpawnForward() const {
     if (!camera_) {
         return { 0.0f, 0.0f, -1.0f };
     }
     return ScaleVector3(GetCameraForward(*camera_), -1.0f);
 }
 
-Vector3 EnemyManager::GetSpawnLookTarget() const {
+ReepEngine::Vector3 EnemyManager::GetSpawnLookTarget() const {
     if (player_) {
         return player_->GetWorldPosition();
     }
@@ -475,11 +475,11 @@ Vector3 EnemyManager::GetSpawnLookTarget() const {
     return { 0.0f, 0.0f, 0.0f };
 }
 
-Vector3 EnemyManager::BuildSpawnStartPosition(const Vector3& targetPosition) const {
+ReepEngine::Vector3 EnemyManager::BuildSpawnStartPosition(const ReepEngine::Vector3& targetPosition) const {
     if (useCameraRelativeSpawnEntry_ && camera_) {
-        const Vector3 cameraUp = GetCameraUp(*camera_);
-        const Vector3 cameraForward = GetCameraForward(*camera_);
-        const Vector3 cameraRight = GetCameraRight(*camera_);
+        const ReepEngine::Vector3 cameraUp = GetCameraUp(*camera_);
+        const ReepEngine::Vector3 cameraForward = GetCameraForward(*camera_);
+        const ReepEngine::Vector3 cameraRight = GetCameraRight(*camera_);
         return AddVector3(
             AddVector3(
                 AddVector3(targetPosition, ScaleVector3(cameraUp, spawnEntryHeight_)),

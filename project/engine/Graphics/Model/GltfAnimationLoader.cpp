@@ -1,5 +1,5 @@
 #include "GltfAnimationLoader.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "GltfBinaryLayoutReader.h"
 #include "Engine/Graphics/Model/GltfFileIO.h"
 #include "Engine/Animation/Skeleton.h"
@@ -13,6 +13,8 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+namespace ReepEngine {
 
 namespace {
     using GltfBufferData = GltfBinaryLayoutReader::GltfBufferData;
@@ -713,7 +715,7 @@ namespace {
             w = 1.0f;
         }
 
-        return MatrixMath::MakeRotationFromUnitQuaternion({ x, y, z, w });
+        return matrixMath::MakeRotationFromUnitQuaternion({ x, y, z, w });
     }
 
     Vector3 ExtractEulerXYZ(const Matrix4x4& matrix) {
@@ -789,7 +791,7 @@ namespace {
 
 bool GltfAnimationLoader::LoadFirstClipFromFile(const std::string& filePath, const Skeleton& referenceSkeleton, AnimationClip& outClip) {
     std::string gltfText;
-    if (!GltfFileIO::LoadFileToString(filePath, gltfText)) {
+    if (!gltfFileIo::LoadFileToString(filePath, gltfText)) {
         return false;
     }
 
@@ -806,7 +808,7 @@ bool GltfAnimationLoader::LoadFirstClipFromFile(const std::string& filePath, con
     }
 
     std::vector<uint8_t> binary;
-    if (!GltfFileIO::LoadBinaryFile(GltfFileIO::ResolveRelativePath(filePath, buffers.front().uri), binary)) {
+    if (!gltfFileIo::LoadBinaryFile(gltfFileIo::ResolveRelativePath(filePath, buffers.front().uri), binary)) {
         return false;
     }
 
@@ -921,7 +923,7 @@ bool GltfAnimationLoader::LoadFirstClipFromFile(const std::string& filePath, con
 
 bool GltfAnimationLoader::LoadFirstNodeClipFromFile(const std::string& filePath, AnimationClip& outClip) {
     std::string gltfText;
-    if (!GltfFileIO::LoadFileToString(filePath, gltfText)) {
+    if (!gltfFileIo::LoadFileToString(filePath, gltfText)) {
         return false;
     }
 
@@ -938,7 +940,7 @@ bool GltfAnimationLoader::LoadFirstNodeClipFromFile(const std::string& filePath,
     }
 
     std::vector<uint8_t> binary;
-    if (!GltfFileIO::LoadBinaryFile(GltfFileIO::ResolveRelativePath(filePath, buffers.front().uri), binary)) {
+    if (!gltfFileIo::LoadBinaryFile(gltfFileIo::ResolveRelativePath(filePath, buffers.front().uri), binary)) {
         return false;
     }
 
@@ -1048,3 +1050,5 @@ bool GltfAnimationLoader::LoadFirstNodeClipFromFile(const std::string& filePath,
     outClip = std::move(clip);
     return true;
 }
+
+} // namespace ReepEngine

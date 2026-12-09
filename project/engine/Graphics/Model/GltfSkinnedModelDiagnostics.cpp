@@ -1,6 +1,8 @@
 #include "GltfSkinnedModel.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cmath>
+
+namespace ReepEngine {
 
 namespace {
     constexpr float kPositiveWeightEpsilon = 0.000001f;
@@ -101,7 +103,7 @@ GltfSkinnedModel::SkinningDiagnostics GltfSkinnedModel::GetSkinningDiagnostics()
                 jointIndex >= jointPalette_.size())) {
                 const Matrix4x4& jointMatrix = jointPalette_[jointIndex];
                 const Vector3 transformedPosition =
-                    MatrixMath::TransformPosition(vertex.position, jointMatrix);
+                    matrixMath::TransformPosition(vertex.position, jointMatrix);
                 const Vector3 transformedNormal =
                     TransformDirection(vertex.normal, jointMatrix);
                 skinnedPosition.x += transformedPosition.x * weight;
@@ -159,3 +161,5 @@ GltfSkinnedModel::SkinningDiagnostics GltfSkinnedModel::GetSkinningDiagnostics()
     }
     return diagnostics;
 }
+
+} // namespace ReepEngine

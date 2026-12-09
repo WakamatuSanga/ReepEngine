@@ -1,5 +1,5 @@
 #include "ImpactDistortionController.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include "Engine/Core/DirectXCommon.h"
 #include "Engine/Core/SrvManager.h"
@@ -25,7 +25,7 @@ namespace {
         return (size + kAlignmentMask) & ~kAlignmentMask;
     }
 
-    Vector3 NormalizeOr(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 NormalizeOr(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float lengthSq = value.x * value.x + value.y * value.y + value.z * value.z;
         if (lengthSq <= 0.000001f || !std::isfinite(lengthSq)) {
             return fallback;
@@ -34,27 +34,27 @@ namespace {
         return { value.x * invLength, value.y * invLength, value.z * invLength };
     }
 
-    Vector3 GetCameraForward(const Camera* camera) {
+    ReepEngine::Vector3 GetCameraForward(const ReepEngine::Camera* camera) {
         if (!camera) {
             return { 0.0f, 0.0f, 1.0f };
         }
-        const Matrix4x4& matrix = camera->GetWorldMatrix();
+        const ReepEngine::Matrix4x4& matrix = camera->GetWorldMatrix();
         return NormalizeOr({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
     }
 
-    Vector3 Add(const Vector3& a, const Vector3& b) {
+    ReepEngine::Vector3 Add(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
         return { a.x + b.x, a.y + b.y, a.z + b.z };
     }
 
-    Vector3 Scale(const Vector3& value, float scale) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    Vector3 Subtract(const Vector3& a, const Vector3& b) {
+    ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
         return { a.x - b.x, a.y - b.y, a.z - b.z };
     }
 
-    float Dot(const Vector3& a, const Vector3& b) {
+    float Dot(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
         return a.x * b.x + a.y * b.y + a.z * b.z;
     }
 
@@ -97,7 +97,7 @@ ImpactDistortionController::ImpactDistortionController() = default;
 
 ImpactDistortionController::~ImpactDistortionController() = default;
 
-void ImpactDistortionController::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, const Camera* camera) {
+void ImpactDistortionController::Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::SrvManager* srvManager, const ReepEngine::Camera* camera) {
     dxCommon_ = dxCommon;
     srvManager_ = srvManager;
     camera_ = camera;
@@ -197,20 +197,20 @@ void ImpactDistortionController::Draw() {
     sourceCopyState_ = D3D12_RESOURCE_STATE_COPY_DEST;
 }
 
-void ImpactDistortionController::TriggerBulletCancel(const Vector3& worldPosition) {
-    Trigger(TriggerType::BulletCancel, worldPosition);
+void ImpactDistortionController::TriggerBulletCancel(const ReepEngine::Vector3& worldPosition) {
+    Trigger(TriggerType::kBulletCancel, worldPosition);
 }
 
-void ImpactDistortionController::TriggerEnemyDefeat(const Vector3& worldPosition) {
-    Trigger(TriggerType::EnemyDefeat, worldPosition);
+void ImpactDistortionController::TriggerEnemyDefeat(const ReepEngine::Vector3& worldPosition) {
+    Trigger(TriggerType::kEnemyDefeat, worldPosition);
 }
 
-bool ImpactDistortionController::ProjectWorldToScreenUv(const Vector3& worldPosition, Vector2& screenUv) const {
+bool ImpactDistortionController::ProjectWorldToScreenUv(const ReepEngine::Vector3& worldPosition, ReepEngine::Vector2& screenUv) const {
     if (!camera_) {
         return false;
     }
 
-    const Vector4 clip = MatrixMath::TransformPoint(worldPosition, camera_->GetViewProjectionMatrix());
+    const ReepEngine::Vector4 clip = ReepEngine::matrixMath::TransformPoint(worldPosition, camera_->GetViewProjectionMatrix());
     if (clip.w <= 0.0001f || !std::isfinite(clip.w)) {
         return false;
     }
@@ -228,12 +228,12 @@ bool ImpactDistortionController::ProjectWorldToScreenUv(const Vector3& worldPosi
         screenUv.y >= -kClipMargin && screenUv.y <= 1.0f + kClipMargin;
 }
 
-bool ImpactDistortionController::CalculateCameraDepth(const Vector3& worldPosition, float& cameraDepth) const {
+bool ImpactDistortionController::CalculateCameraDepth(const ReepEngine::Vector3& worldPosition, float& cameraDepth) const {
     if (!camera_) {
         return false;
     }
 
-    const Vector3 toImpact = Subtract(worldPosition, camera_->GetTranslate());
+    const ReepEngine::Vector3 toImpact = Subtract(worldPosition, camera_->GetTranslate());
     cameraDepth = Dot(toImpact, GetCameraForward(camera_));
     return std::isfinite(cameraDepth);
 }
@@ -243,14 +243,14 @@ ImpactDistortionController::ComputedDistanceScale ImpactDistortionController::Ca
     if (!enableDistanceBasedScale_) {
         return scale;
     }
-    if (type == TriggerType::BulletCancel && !applyDistanceScaleToBulletCancel_) {
+    if (type == TriggerType::kBulletCancel && !applyDistanceScaleToBulletCancel_) {
         return scale;
     }
 
     const float nearDepth = distanceScaleSettings_.nearDepth;
     const float farDepth = (std::max)(distanceScaleSettings_.farDepth, nearDepth + 0.001f);
     const float t = std::clamp((cameraDepth - nearDepth) / (farDepth - nearDepth), 0.0f, 1.0f);
-    const float bulletBlend = (type == TriggerType::BulletCancel)
+    const float bulletBlend = (type == TriggerType::kBulletCancel)
         ? std::clamp(bulletCancelDistanceScaleStrength_, 0.0f, 1.0f)
         : 1.0f;
 
@@ -275,7 +275,7 @@ void ImpactDistortionController::ApplyDistanceScale(EffectPreset& preset, const 
     preset.ringStrength *= scale.ring;
 }
 
-void ImpactDistortionController::Trigger(TriggerType type, const Vector3& worldPosition) {
+void ImpactDistortionController::Trigger(TriggerType type, const ReepEngine::Vector3& worldPosition) {
     lastTriggerType_ = type;
     lastWorldPosition_ = worldPosition;
     lastComputedRadiusScale_ = 1.0f;
@@ -287,8 +287,8 @@ void ImpactDistortionController::Trigger(TriggerType type, const Vector3& worldP
         return;
     }
 
-    EffectPreset preset = (type == TriggerType::EnemyDefeat) ? enemyDefeatPreset_ : bulletCancelPreset_;
-    int& spawnedThisFrame = (type == TriggerType::EnemyDefeat) ? enemyDefeatSpawnedThisFrame_ : bulletCancelSpawnedThisFrame_;
+    EffectPreset preset = (type == TriggerType::kEnemyDefeat) ? enemyDefeatPreset_ : bulletCancelPreset_;
+    int& spawnedThisFrame = (type == TriggerType::kEnemyDefeat) ? enemyDefeatSpawnedThisFrame_ : bulletCancelSpawnedThisFrame_;
     if (spawnedThisFrame >= (std::max)(0, preset.maxSpawnPerFrame)) {
         ++droppedInstanceCount_;
         lastResult_ = "Dropped: max spawn per frame";
@@ -304,7 +304,7 @@ void ImpactDistortionController::Trigger(TriggerType type, const Vector3& worldP
     }
     lastImpactDepth_ = cameraDepth;
 
-    Vector2 screenUv{};
+    ReepEngine::Vector2 screenUv{};
     if (!ProjectWorldToScreenUv(worldPosition, screenUv)) {
         ++droppedInstanceCount_;
         lastScreenUv_ = screenUv;
@@ -401,7 +401,7 @@ void ImpactDistortionController::CreatePipeline() {
     HRESULT hr = D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
     if (FAILED(hr)) {
         if (errorBlob) {
-            Logger::Log(reinterpret_cast<const char*>(errorBlob->GetBufferPointer()));
+            ReepEngine::logger::Log(reinterpret_cast<const char*>(errorBlob->GetBufferPointer()));
         }
         lastResult_ = "Failed to serialize root signature";
         return;
@@ -557,7 +557,7 @@ void ImpactDistortionController::UpdateConstantBuffer() {
         };
         gpu.data2 = {
             instance.preset.flashStrength,
-            instance.type == TriggerType::EnemyDefeat ? 1.0f : 0.0f,
+            instance.type == TriggerType::kEnemyDefeat ? 1.0f : 0.0f,
             0.0f,
             0.0f
         };
@@ -584,9 +584,9 @@ void ImpactDistortionController::CopySceneToSource() {
 
 const char* ImpactDistortionController::GetTriggerTypeName(TriggerType type) const {
     switch (type) {
-    case TriggerType::EnemyDefeat:
+    case TriggerType::kEnemyDefeat:
         return "EnemyDefeat";
-    case TriggerType::BulletCancel:
+    case TriggerType::kBulletCancel:
     default:
         return "BulletCancel";
     }

@@ -81,14 +81,14 @@ void GameScene::DrawKrakenTentacleWaveEncounterImGui() {
 bool GameScene::TryBeginKrakenChaseAfterMidboss() {
     return krakenChaseAfterMidboss_ && stageCombatState_ && stageCombatState_->IsGameplayActive()
         && krakenTentacleWaveEncounter_
-        && krakenTentacleWaveEncounter_->GetState() == KrakenTentacleWaveEncounterState::Active
+        && krakenTentacleWaveEncounter_->GetState() == KrakenTentacleWaveEncounterState::kActive
         && krakenTentacleMidboss_ && krakenTentacleMidboss_->IsDefeatStarted()
         && StartKrakenChasePreview();
 }
 
-bool GameScene::StartKrakenChasePreview(const Vector3* carrierEmergence, bool damageTrial) {
+bool GameScene::StartKrakenChasePreview(const ReepEngine::Vector3* carrierEmergence, bool damageTrial) {
     if (!camera_ || !player_ || !railShooterCameraRig_) return false;
-    auto* modelCommon = ModelManager::GetInstance()->GetModelCommon();
+    auto* modelCommon = ReepEngine::ModelManager::GetInstance()->GetModelCommon();
     auto* objectCommon = MyGame::GetInstance()->GetObject3dCommon();
     if (!modelCommon || !objectCommon) return false;
     if (!krakenChasePreview_) krakenChasePreview_ = std::make_unique<KrakenChasePreview>();
@@ -173,7 +173,7 @@ void GameScene::UpdateCarrierCapturePresentation(float deltaTime) {
         }
     }
 
-    std::optional<Camera> followCamera;
+    std::optional<ReepEngine::Camera> followCamera;
     if (krakenChaseFromCarrier_ && railShooterCameraRig_) {
         railShooterCameraRig_->SetRuntimeContext(player_.get(), boostController_.get(), true, false, true);
         railShooterCameraRig_->Update(chaseDelta);

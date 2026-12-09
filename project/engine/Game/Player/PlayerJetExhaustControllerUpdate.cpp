@@ -11,28 +11,28 @@
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
     struct VisualBasis {
-        Vector3 right{ 1.0f, 0.0f, 0.0f };
-        Vector3 up{ 0.0f, 1.0f, 0.0f };
-        Vector3 forward{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 right{ 1.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 up{ 0.0f, 1.0f, 0.0f };
+        ReepEngine::Vector3 forward{ 0.0f, 0.0f, 1.0f };
     };
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    Vector3 NegateVector3(const Vector3& value) {
+    ReepEngine::Vector3 NegateVector3(const ReepEngine::Vector3& value) {
         return { -value.x, -value.y, -value.z };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -44,8 +44,8 @@ namespace {
         return start + (end - start) * t;
     }
 
-    VisualBasis MakeBasisFromRotation(const Vector3& rotation, const Vector3& fallbackForward) {
-        const Matrix4x4 matrix = MatrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, rotation, { 0.0f, 0.0f, 0.0f });
+    VisualBasis MakeBasisFromRotation(const ReepEngine::Vector3& rotation, const ReepEngine::Vector3& fallbackForward) {
+        const ReepEngine::Matrix4x4 matrix = ReepEngine::matrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, rotation, { 0.0f, 0.0f, 0.0f });
         VisualBasis basis;
         basis.right = Normalize({ matrix.m[0][0], matrix.m[0][1], matrix.m[0][2] }, { 1.0f, 0.0f, 0.0f });
         basis.up = Normalize({ matrix.m[1][0], matrix.m[1][1], matrix.m[1][2] }, { 0.0f, 1.0f, 0.0f });
@@ -59,18 +59,18 @@ void PlayerJetExhaustController::Update(float deltaTime) {
     if (!player_) return;
     displayOpacity_ = 1.0f;
     displayLocalParticles_ = false;
-    const float visual=RenderStyleComparison::PlayerDisplayScale();
+    const float visual=renderStyleComparison::PlayerDisplayScale();
     UpdateVisualPose(deltaTime, player_->GetDisplayWorldPosition(), player_->GetVisualModelRotation(),
         player_->GetBaseForward(), { visual, visual, visual },
         boostController_ ? boostController_->GetCurrentBoostPower() : 0.0f);
 }
 
-void PlayerJetExhaustController::UpdateDisplay(float deltaTime, const Transform& transform,
+void PlayerJetExhaustController::UpdateDisplay(float deltaTime, const ReepEngine::Transform& transform,
     float referenceModelScale, float displayBoost, float opacity, bool nozzleLocalParticles) {
     if (referenceModelScale <= 0.0f) return;
     displayOpacity_ = std::clamp(opacity, 0.0f, 1.0f);
     displayLocalParticles_ = nozzleLocalParticles;
-    const Vector3 scale = { transform.scale.x / referenceModelScale,
+    const ReepEngine::Vector3 scale = { transform.scale.x / referenceModelScale,
         transform.scale.y / referenceModelScale, transform.scale.z / referenceModelScale };
     UpdateVisualPose(deltaTime, transform.translate, transform.rotate, { 0.0f, 0.0f, 1.0f }, scale, displayBoost);
 }
@@ -87,7 +87,7 @@ void PlayerJetExhaustController::ResetDisplayState() {
 
 PlayerJetExhaustController::DisplayBounds PlayerJetExhaustController::GetUnboostedDisplayBounds() const {
     const float nozzle = std::fabs(nozzleBackOffset_) + std::fabs(nozzleUpOffset_) + std::fabs(nozzleSideOffset_);
-    const auto beam = beamCore_ ? beamCore_->GetUnboostedDisplayBounds() : Vector2{};
+    const auto beam = beamCore_ ? beamCore_->GetUnboostedDisplayBounds() : ReepEngine::Vector2{};
     // Conservative reach of the existing unboosted outer-flame cone, including
     // maximum lifetime/speed and every billboard corner; no preset is modified.
     const bool outer = !beamCore_ || beamCore_->IsOuterParticlesEnabled();
@@ -98,8 +98,8 @@ PlayerJetExhaustController::DisplayBounds PlayerJetExhaustController::GetUnboost
     return {nozzle + (std::max)(beam.x, travel + billboard), nozzle + (std::max)(beam.y, radial)};
 }
 
-void PlayerJetExhaustController::UpdateVisualPose(float deltaTime, const Vector3& position,
-    const Vector3& rotation, const Vector3& forward, const Vector3& nozzleScale, float boostPower) {
+void PlayerJetExhaustController::UpdateVisualPose(float deltaTime, const ReepEngine::Vector3& position,
+    const ReepEngine::Vector3& rotation, const ReepEngine::Vector3& forward, const ReepEngine::Vector3& nozzleScale, float boostPower) {
     ++updateCount_;
     if (!particleSystem_ || !camera_) {
         return;
@@ -157,7 +157,7 @@ void PlayerJetExhaustController::UpdateVisualPose(float deltaTime, const Vector3
             emitter.direction = { 0.0f, 0.0f, invertExhaustDirection_ ? 1.0f : -1.0f };
             particleSystem_->SetEmitterRuntime(i, emitter);
         }
-        const auto particleToWorld = MatrixMath::MakeAffine({ 1, 1, 1 }, rotation, currentNozzlePosition_);
+        const auto particleToWorld = ReepEngine::matrixMath::MakeAffine({ 1, 1, 1 }, rotation, currentNozzlePosition_);
         particleSystem_->Update(camera_, &particleToWorld);
     } else {
         particleSystem_->Update(camera_);

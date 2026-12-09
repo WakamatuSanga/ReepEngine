@@ -11,6 +11,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     constexpr size_t kJsonPreviewMaxLength = 2048;
 }
@@ -59,8 +61,8 @@ void BlenderLiveSync::DrawImGui() {
 
     const BlenderUdpReceiverStatus& status = receiver_->GetStatus();
     ImGui::SetNextWindowSize(ImVec2(680.0f, 720.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("ブレンダーライブ同期 (Blender Live Sync)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!debugUiWorkspace::BeginPanel("ブレンダーライブ同期 (Blender Live Sync)")) {
+        debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -171,7 +173,7 @@ void BlenderLiveSync::DrawImGui() {
     ImGui::TextUnformatted(lastJsonPreview_.empty() ? "(none)" : lastJsonPreview_.c_str());
     ImGui::EndChild();
 
-    DebugUiWorkspace::EndPanel();
+    debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -190,7 +192,7 @@ void BlenderLiveSync::OpenBlender() {
         return;
     }
 
-    if (!launcher_->Launch(BlenderLaunchMode::BlendWithStartupScript)) {
+    if (!launcher_->Launch(BlenderLaunchMode::kBlendWithStartupScript)) {
         lastError_ = launcher_->GetLastError();
         lastApplyStatus_ = "BlenderOpenに失敗しました。 (BlenderOpen failed.)";
         return;
@@ -207,7 +209,7 @@ void BlenderLiveSync::TestOpenBlenderOnly() {
     }
 
     SyncLauncherPathsFromBuffers();
-    if (!launcher_->Launch(BlenderLaunchMode::BlenderOnly)) {
+    if (!launcher_->Launch(BlenderLaunchMode::kBlenderOnly)) {
         lastError_ = launcher_->GetLastError();
         lastApplyStatus_ = "Blender単体起動テストに失敗しました。 (Test Open Blender Only failed.)";
         return;
@@ -224,7 +226,7 @@ void BlenderLiveSync::TestOpenBlendOnly() {
     }
 
     SyncLauncherPathsFromBuffers();
-    if (!launcher_->Launch(BlenderLaunchMode::BlendOnly)) {
+    if (!launcher_->Launch(BlenderLaunchMode::kBlendOnly)) {
         lastError_ = launcher_->GetLastError();
         lastApplyStatus_ = "Blendファイル起動テストに失敗しました。 (Test Open Blend Only failed.)";
         return;
@@ -339,3 +341,4 @@ void BlenderLiveSync::CopyPathToBuffer(
     std::copy_n(text.c_str(), copyLength, buffer.data());
 }
 
+} // namespace ReepEngine

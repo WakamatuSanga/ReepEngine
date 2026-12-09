@@ -7,7 +7,7 @@
 #include <memory>
 #include <vector>
 
-struct Skeleton;
+namespace ReepEngine { struct Skeleton; }
 
 class SkinningEditorKrakenBoneColliderPreviewCollection {
 public:
@@ -19,10 +19,10 @@ public:
         const std::vector<std::vector<int>>& chainJoints,
         int skeletonRootJointIndex,
         std::size_t skeletonJointCount,
-        const std::vector<Vector3>& bindTipSkeletonPositions);
+        const std::vector<ReepEngine::Vector3>& bindTipSkeletonPositions);
     void Update(
-        const Skeleton& skeleton,
-        const Matrix4x4& previewWorldMatrix);
+        const ReepEngine::Skeleton& skeleton,
+        const ReepEngine::Matrix4x4& previewWorldMatrix);
     bool MatchesChains(
         const std::vector<std::vector<int>>& chainJoints) const;
 
@@ -48,7 +48,7 @@ public:
 
     void ResetRecommendedRadii();
     void SetAllEnabled(bool enabled);
-    void RunDiagnostics(const Skeleton& skeleton);
+    void RunDiagnostics(const ReepEngine::Skeleton& skeleton);
     void ResetDiagnostics();
     void RecordDebugDraw(std::uint32_t shapeCount) const;
 

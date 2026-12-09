@@ -12,6 +12,8 @@
 #include "externals/imgui/imgui_impl_dx12.h"
 #include "externals/imgui/imgui_impl_win32.h"
 
+namespace ReepEngine {
+
 namespace {
 	void AllocateImGuiSrvDescriptor(
 		[[maybe_unused]] ImGui_ImplDX12_InitInfo* info,
@@ -30,7 +32,11 @@ namespace {
 		// SrvManager currently owns a linear descriptor allocator, so descriptors are kept for the app lifetime.
 	}
 }
+
+} // namespace ReepEngine
 #endif
+
+namespace ReepEngine {
 
 void ImGuiManager::Initialize([[maybe_unused]] WinApp* winApp, [[maybe_unused]] DirectXCommon* dxCommon) {
 #ifdef USE_IMGUI
@@ -38,14 +44,14 @@ void ImGuiManager::Initialize([[maybe_unused]] WinApp* winApp, [[maybe_unused]] 
 
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
-	DebugUiWorkspace::Initialize();
+	debugUiWorkspace::Initialize();
 
 	ImGuiIO& io = ImGui::GetIO();
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
 #ifdef IMGUI_HAS_DOCK
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 #endif
-	ApplyStyle_();
+	ApplyStyle();
 
 	ImGui_ImplWin32_Init(winApp->GetHwnd());
 
@@ -93,7 +99,7 @@ void ImGuiManager::Begin() {
 	ImGui_ImplDX12_NewFrame();
 	ImGui_ImplWin32_NewFrame();
 	ImGui::NewFrame();
-	BeginDockSpace_();
+	BeginDockSpace();
 #endif
 }
 
@@ -135,12 +141,12 @@ void ImGuiManager::Finalize() {
 	ImGui_ImplDX12_Shutdown();
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
-	DebugUiWorkspace::Shutdown();
+	debugUiWorkspace::Shutdown();
 #endif
 }
 
 #ifdef USE_IMGUI
-void ImGuiManager::ApplyStyle_() {
+void ImGuiManager::ApplyStyle() {
 	ImGui::StyleColorsDark();
 
 	ImGuiStyle& style = ImGui::GetStyle();
@@ -158,7 +164,7 @@ void ImGuiManager::ApplyStyle_() {
 	style.ItemSpacing = ImVec2(8.0f, 6.0f);
 }
 
-void ImGuiManager::BeginDockSpace_() {
+void ImGuiManager::BeginDockSpace() {
 	const RuntimeModeController* runtimeModeController = RuntimeModeController::GetActiveController();
 	const bool drawDebugUi = !runtimeModeController || runtimeModeController->ShouldDrawDebugUi();
 
@@ -206,7 +212,7 @@ void ImGuiManager::BeginDockSpace_() {
 	}
 
 	if (!cinematic && ImGui::BeginMenuBar()) {
-		DebugUiWorkspace::DrawMenu(drawDebugUi);
+		debugUiWorkspace::DrawMenu(drawDebugUi);
 		if (ImGui::BeginMenu("表示")) {
 			if (drawDebugUi) {
 				ImGui::MenuItem("ImGuiデモ", nullptr, &showDemoWindow_);
@@ -226,7 +232,7 @@ void ImGuiManager::BeginDockSpace_() {
 	ImGui::End();
 #else
 	if (!cinematic && ImGui::BeginMainMenuBar()) {
-		DebugUiWorkspace::DrawMenu(drawDebugUi);
+		debugUiWorkspace::DrawMenu(drawDebugUi);
 		if (ImGui::BeginMenu("表示")) {
 			if (drawDebugUi) {
 				ImGui::MenuItem("ImGuiデモ", nullptr, &showDemoWindow_);
@@ -246,3 +252,5 @@ void ImGuiManager::BeginDockSpace_() {
 	}
 }
 #endif
+
+} // namespace ReepEngine

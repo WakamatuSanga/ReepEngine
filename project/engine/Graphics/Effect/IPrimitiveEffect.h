@@ -1,5 +1,7 @@
 #pragma once
 
+namespace ReepEngine {
+
 class Camera;
 class Object3dCommon;
 struct Vector3;
@@ -19,3 +21,5 @@ public:
     virtual void Draw() = 0;
     virtual void DrawImGui() = 0;
 };
+
+} // namespace ReepEngine

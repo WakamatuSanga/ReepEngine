@@ -26,12 +26,12 @@ namespace {
         return t * t * (3.0f - 2.0f * t);
     }
 
-    void InitializeOverlaySprite(std::unique_ptr<Sprite>& sprite, SpriteCommon* spriteCommon) {
-        sprite = std::make_unique<Sprite>();
+    void InitializeOverlaySprite(std::unique_ptr<ReepEngine::Sprite>& sprite, ReepEngine::SpriteCommon* spriteCommon) {
+        sprite = std::make_unique<ReepEngine::Sprite>();
         sprite->Initialize(spriteCommon);
         sprite->SetTexture("resources/human/white.png");
         sprite->SetPosition({ 0.0f, 0.0f });
-        sprite->SetSize({ static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight) });
+        sprite->SetSize({ static_cast<float>(ReepEngine::WinApp::kClientWidth), static_cast<float>(ReepEngine::WinApp::kClientHeight) });
         sprite->SetColor({ 1.0f, 1.0f, 1.0f, 0.0f });
         sprite->Update();
     }
@@ -41,7 +41,7 @@ PostEffectController::PostEffectController() = default;
 
 PostEffectController::~PostEffectController() = default;
 
-void PostEffectController::Initialize(DirectXCommon* dxCommon, SpriteCommon* spriteCommon) {
+void PostEffectController::Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::SpriteCommon* spriteCommon) {
     dxCommon_ = dxCommon;
     spriteCommon_ = spriteCommon;
     if (spriteCommon_) {
@@ -108,13 +108,13 @@ void PostEffectController::Draw() {
     spriteCommon_->CommonDrawSetting();
     if (fadeSprite_ && fadeAlpha > 0.001f) {
         fadeSprite_->SetColor({ 0.0f, 0.0f, 0.0f, fadeAlpha });
-        fadeSprite_->SetSize({ static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight) });
+        fadeSprite_->SetSize({ static_cast<float>(ReepEngine::WinApp::kClientWidth), static_cast<float>(ReepEngine::WinApp::kClientHeight) });
         fadeSprite_->Update();
         fadeSprite_->Draw();
     }
     if (flashSprite_ && flashAlpha > 0.001f) {
         flashSprite_->SetColor({ 1.0f, 1.0f, 1.0f, flashAlpha });
-        flashSprite_->SetSize({ static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight) });
+        flashSprite_->SetSize({ static_cast<float>(ReepEngine::WinApp::kClientWidth), static_cast<float>(ReepEngine::WinApp::kClientHeight) });
         flashSprite_->Update();
         flashSprite_->Draw();
     }
@@ -123,8 +123,8 @@ void PostEffectController::Draw() {
 void PostEffectController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(380.0f, 340.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("ポストエフェクト確認 (PostEffect Controller Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("ポストエフェクト確認 (PostEffect Controller Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -207,7 +207,7 @@ void PostEffectController::DrawImGui() {
     ImGui::Text("Current Boost Effect Intensity: %.3f", currentBoostEffectIntensity_);
     ImGui::Text("Current Boost Effect Center: %.2f, %.2f", currentBoostCenterX_, currentBoostCenterY_);
     ImGui::TextWrapped("Boost PostEffect Reason: %s", boostPostEffectReason_.c_str());
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -254,7 +254,7 @@ void PostEffectController::PlayFlash() {
 
 void PostEffectController::PlayGrayscale() {
     if (dxCommon_ && !grayscaleSaved_) {
-        const DirectXCommon::PostEffectParameters& params = dxCommon_->GetPostEffectParameters();
+        const ReepEngine::DirectXCommon::PostEffectParameters& params = dxCommon_->GetPostEffectParameters();
         previousGrayscaleEnabled_ = params.grayscaleEnabled;
         previousGrayscaleIntensity_ = params.grayscaleIntensity;
         grayscaleSaved_ = true;

@@ -47,7 +47,7 @@ bool KrakenTentacleWaveEncounterController::PublishCompletion() {
     completionPublished_ = true;
     ++completionPublishCount_;
     waitingForWave5Timer_ = 0.0f;
-    state_ = KrakenTentacleWaveEncounterState::CompletionPublished;
+    state_ = KrakenTentacleWaveEncounterState::kCompletionPublished;
     return true;
 }
 
@@ -75,5 +75,5 @@ void KrakenTentacleWaveEncounterController::CompleteWave5Transition() {
 
     nextWaveRevision_ = revision;
     ++wave5TransitionCount_;
-    state_ = KrakenTentacleWaveEncounterState::Completed;
+    state_ = KrakenTentacleWaveEncounterState::kCompleted;
 }

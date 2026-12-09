@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <memory>
 
+namespace ReepEngine {
+
 class Model;
 class Object3d;
 class Object3dCommon;
@@ -42,3 +44,5 @@ private:
     float playAlphaMultiplier_ = 1.0f;
     float elapsedTime_ = 0.0f;
 };
+
+} // namespace ReepEngine

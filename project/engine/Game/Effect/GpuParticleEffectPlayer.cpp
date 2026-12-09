@@ -20,8 +20,8 @@
 
 struct GpuParticleEffectPlayer::EffectInstance {
     std::string path;
-    GpuParticle::ParticleEffectData data;
-    std::unique_ptr<GpuParticleSystem> system;
+    ReepEngine::gpuParticle::ParticleEffectData data;
+    std::unique_ptr<ReepEngine::GpuParticleSystem> system;
     std::string status = "Not loaded";
     bool loaded = false;
     bool playing = false;
@@ -32,7 +32,7 @@ GpuParticleEffectPlayer::GpuParticleEffectPlayer() = default;
 
 GpuParticleEffectPlayer::~GpuParticleEffectPlayer() = default;
 
-bool GpuParticleEffectPlayer::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager) {
+bool GpuParticleEffectPlayer::Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::SrvManager* srvManager) {
     if (isInitialized_ && dxCommon_ == dxCommon && srvManager_ == srvManager
         && srvManager && descriptorGeneration_ == srvManager->GetGeneration()) return true;
     Finalize();
@@ -54,7 +54,7 @@ void GpuParticleEffectPlayer::Finalize() {
     isInitialized_ = false;
 }
 
-void GpuParticleEffectPlayer::Update(float deltaTime, const Camera* camera) {
+void GpuParticleEffectPlayer::Update(float deltaTime, const ReepEngine::Camera* camera) {
     activeParticleEstimate_ = 0;
     for (const std::unique_ptr<EffectInstance>& instance : effects_) {
         if (!instance || !instance->system || !instance->loaded || !instance->playing) {
@@ -102,7 +102,7 @@ bool GpuParticleEffectPlayer::PrepareBurstEffect(const std::string& jsonPath) {
     return instance->loaded || LoadInstance(*instance);
 }
 
-bool GpuParticleEffectPlayer::QueueBurst(const std::string& jsonPath, const Vector3& position) {
+bool GpuParticleEffectPlayer::QueueBurst(const std::string& jsonPath, const ReepEngine::Vector3& position) {
     if (PrepareBurstEffect(jsonPath)) {
         EffectInstance& instance = *FindInstance(jsonPath);
         if (instance.system->QueueBurst(instance.data, position)) {
@@ -117,7 +117,7 @@ bool GpuParticleEffectPlayer::QueueBurst(const std::string& jsonPath, const Vect
     return false;
 }
 
-void GpuParticleEffectPlayer::SetBurstRailWind(bool enabled, const Vector3& direction) {
+void GpuParticleEffectPlayer::SetBurstRailWind(bool enabled, const ReepEngine::Vector3& direction) {
     constexpr float kRailAcceleration = 10.0f;
     for (const auto& instance : effects_) {
         if (instance->burst && instance->system) {
@@ -126,7 +126,7 @@ void GpuParticleEffectPlayer::SetBurstRailWind(bool enabled, const Vector3& dire
     }
 }
 
-bool GpuParticleEffectPlayer::PlayGpuParticleEffectAt(const std::string& jsonPath, const Vector3& position) {
+bool GpuParticleEffectPlayer::PlayGpuParticleEffectAt(const std::string& jsonPath, const ReepEngine::Vector3& position) {
     if (!isInitialized_) {
         ++failedPlayCount_;
         RecordResult(jsonPath, position, "GpuParticleEffectPlayer is not initialized");
@@ -161,7 +161,7 @@ bool GpuParticleEffectPlayer::PlayGpuParticleEffectAt(const std::string& jsonPat
     return true;
 }
 
-bool GpuParticleEffectPlayer::PlayGpuParticleEffectAt(const std::string& path, const Vector3& position,
+bool GpuParticleEffectPlayer::PlayGpuParticleEffectAt(const std::string& path, const ReepEngine::Vector3& position,
     float scale, float brightness, float amount, float lifetime) {
     auto* instance=FindOrCreateInstance(path);
     if(!instance||instance->burst||(!instance->loaded&&!LoadInstance(*instance)))return false;
@@ -251,15 +251,15 @@ bool GpuParticleEffectPlayer::LoadInstance(EffectInstance& instance) {
         ++missingJsonCount_;
         return false;
     }
-    if (!GpuParticle::GpuParticleEffectSerializer::Load(instance.path, instance.data)) {
+    if (!ReepEngine::gpuParticle::GpuParticleEffectSerializer::Load(instance.path, instance.data)) {
         instance.loaded = false;
         instance.status = "Failed to load GPU Particle JSON: " + instance.path;
         return false;
     }
 
-    std::unique_ptr<GpuParticleSystem> pendingSystem;
+    std::unique_ptr<ReepEngine::GpuParticleSystem> pendingSystem;
     if (!instance.system) {
-        pendingSystem = std::make_unique<GpuParticleSystem>();
+        pendingSystem = std::make_unique<ReepEngine::GpuParticleSystem>();
         if (!pendingSystem->Initialize(dxCommon_, srvManager_) ||
             (instance.burst && !pendingSystem->SetAfterCloudRendering())) {
             instance.loaded = false;
@@ -268,7 +268,7 @@ bool GpuParticleEffectPlayer::LoadInstance(EffectInstance& instance) {
         }
     }
 
-    auto* textures = TextureManager::GetInstance();
+    auto* textures = ReepEngine::TextureManager::GetInstance();
     std::unordered_set<std::string_view> missingTextures;
     for (const auto& type : instance.data.particleTypes) {
         if (!type.texturePath.empty() && !textures->IsLoaded(type.texturePath)) missingTextures.insert(type.texturePath);
@@ -305,7 +305,7 @@ bool GpuParticleEffectPlayer::LoadInstance(EffectInstance& instance) {
     return true;
 }
 
-void GpuParticleEffectPlayer::RecordResult(const std::string& path, const Vector3& position, const std::string& result) {
+void GpuParticleEffectPlayer::RecordResult(const std::string& path, const ReepEngine::Vector3& position, const std::string& result) {
     lastEffectPath_ = path.empty() ? "None" : path;
     lastPosition_ = position;
     lastResult_ = result;

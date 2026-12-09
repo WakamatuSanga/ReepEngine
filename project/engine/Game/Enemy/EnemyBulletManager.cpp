@@ -18,7 +18,7 @@
 namespace {
     constexpr float kPi = 3.14159265358979323846f;
 
-    float DistanceSquared(const Vector3& lhs, const Vector3& rhs) {
+    float DistanceSquared(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         const float x = lhs.x - rhs.x;
         const float y = lhs.y - rhs.y;
         const float z = lhs.z - rhs.z;
@@ -30,16 +30,16 @@ EnemyBulletManager::EnemyBulletManager() = default;
 
 EnemyBulletManager::~EnemyBulletManager() = default;
 
-void EnemyBulletManager::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
+void EnemyBulletManager::Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera) {
     object3dCommon_ = object3dCommon;
     camera_ = camera;
     normalBeamVisual_=std::make_unique<ProjectileBeamVisual>();
     normalBeamVisual_->Initialize(object3dCommon_,camera_);
     if (!object3dCommon_) {
-        Logger::Log("[EnemyBulletManager] Initialize warning: Object3dCommon is null");
+        ReepEngine::logger::Log("[EnemyBulletManager] Initialize warning: Object3dCommon is null");
     }
     if (!camera_) {
-        Logger::Log("[EnemyBulletManager] Initialize warning: Camera is null");
+        ReepEngine::logger::Log("[EnemyBulletManager] Initialize warning: Camera is null");
     }
 }
 
@@ -56,13 +56,13 @@ void EnemyBulletManager::Finalize() {
 }
 
 void EnemyBulletManager::Update(float deltaTime) {
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::EnemyUpdateMs);
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kEnemyUpdateMs);
     for (std::unique_ptr<EnemyBullet>& bullet : bullets_) {
         if (bullet) {
             bullet->Update(deltaTime);
             if (projectileRailMotionAdapter_ && bullet->IsDead()) {
                 projectileRailMotionAdapter_->RecordDespawn(
-                    ProjectileRailMotionAdapter::ProjectileKind::Enemy, bullet->GetDeathReason());
+                    ProjectileRailMotionAdapter::ProjectileKind::kEnemy, bullet->GetDeathReason());
             }
         }
     }
@@ -73,12 +73,12 @@ void EnemyBulletManager::Update(float deltaTime) {
 }
 
 bool EnemyBulletManager::UsesNormalBeamVisual() const {
-    return normalBeamVisual_ && normalBeamVisual_->IsReady() && RenderStyleComparison::IsTargetPresentation()
-        && RenderStyleComparison::GetSettings().presentation.stage >= 2;
+    return normalBeamVisual_ && normalBeamVisual_->IsReady() && renderStyleComparison::IsTargetPresentation()
+        && renderStyleComparison::GetSettings().presentation.stage >= 2;
 }
 
 void EnemyBulletManager::Draw() {
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::EnemyDrawMs);
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kEnemyDrawMs);
     const bool beams = UsesNormalBeamVisual();
     if(beams)normalBeamVisual_->Begin();
     for (std::unique_ptr<EnemyBullet>& bullet : bullets_) {
@@ -98,15 +98,15 @@ void EnemyBulletManager::Draw() {
 }
 
 void EnemyBulletManager::DrawAfterCloud() {
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::EnemyDrawMs);
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kEnemyDrawMs);
     if (UsesNormalBeamVisual()) normalBeamVisual_->Draw(false);
 }
 
 void EnemyBulletManager::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(380.0f, 360.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("敵弾確認 (Enemy Bullet Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("敵弾確認 (Enemy Bullet Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -201,20 +201,20 @@ void EnemyBulletManager::DrawImGui() {
         }
     }
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
-EnemyBullet* EnemyBulletManager::SpawnBullet(const Vector3& position, const Vector3& velocity, HitShape shape) {
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::EnemySpawnMs);
+EnemyBullet* EnemyBulletManager::SpawnBullet(const ReepEngine::Vector3& position, const ReepEngine::Vector3& velocity, HitShape shape) {
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kEnemySpawnMs);
     if (!object3dCommon_ || !camera_) {
-        Logger::Log("[EnemyBulletManager] SpawnBullet skipped: Object3dCommon or Camera is null");
+        ReepEngine::logger::Log("[EnemyBulletManager] SpawnBullet skipped: Object3dCommon or Camera is null");
         return nullptr;
     }
 
     auto bullet = std::make_unique<EnemyBullet>();
     if (!bullet->Initialize(object3dCommon_, camera_)) {
-        Logger::Log("[EnemyBulletManager] SpawnBullet failed: EnemyBullet initialize failed");
+        ReepEngine::logger::Log("[EnemyBulletManager] SpawnBullet failed: EnemyBullet initialize failed");
         return nullptr;
     }
     bullet->SetPosition(position);
@@ -223,24 +223,24 @@ EnemyBullet* EnemyBulletManager::SpawnBullet(const Vector3& position, const Vect
     bullet->SetRotation(defaultRotation_);
     bullet->SetModelRotationOffset(defaultModelRotationOffset_);
     bullet->SetRadius(defaultRadius_);
-    bullet->SetUsesBodyHitBox(shape == HitShape::BodyBox);
+    bullet->SetUsesBodyHitBox(shape == HitShape::kBodyBox);
     bullet->SetUseLightweightVisual(useLightweightBulletVisual_);
 
     bullet->SetCombatLifetimeId(++nextCombatLifetimeId_);
     EnemyBullet* bulletPtr = bullet.get();
     bullets_.push_back(std::move(bullet));
-    FrameTimer::GetInstance().AddBulletMetric(FrameTimer::BulletMetric::EnemySpawnCount);
+    ReepEngine::FrameTimer::GetInstance().AddBulletMetric(ReepEngine::FrameTimer::BulletMetric::kEnemySpawnCount);
     return bulletPtr;
 }
 
 void EnemyBulletManager::RecordProjectileShot(
-    const Vector3& muzzle,
-    const Vector3& target,
-    const Vector3& direction,
-    const Vector3& relativeVelocity) {
+    const ReepEngine::Vector3& muzzle,
+    const ReepEngine::Vector3& target,
+    const ReepEngine::Vector3& direction,
+    const ReepEngine::Vector3& relativeVelocity) {
     if (projectileRailMotionAdapter_) {
         projectileRailMotionAdapter_->RecordShot(
-            ProjectileRailMotionAdapter::ProjectileKind::Enemy,
+            ProjectileRailMotionAdapter::ProjectileKind::kEnemy,
             muzzle, target, direction, relativeVelocity);
     }
 }
@@ -272,16 +272,16 @@ void EnemyBulletManager::ApplyModelRotationOffsetToAllBullets() {
     }
 }
 
-size_t EnemyBulletManager::ClearBulletsInRadius(const Vector3& center, float radius) {
+size_t EnemyBulletManager::ClearBulletsInRadius(const ReepEngine::Vector3& center, float radius) {
     return ClearBulletsInRadius(center, radius, nullptr, 0);
 }
 
 size_t EnemyBulletManager::ClearBulletsInRadius(
-    const Vector3& center,
+    const ReepEngine::Vector3& center,
     float radius,
-    std::vector<Vector3>* clearedPositions,
+    std::vector<ReepEngine::Vector3>* clearedPositions,
     size_t maxRecordedPositions) {
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::CancelHitMs);
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kCancelHitMs);
     const float safeRadius = (std::max)(0.0f, radius);
     size_t clearedCount = 0;
     for (std::unique_ptr<EnemyBullet>& bullet : bullets_) {
@@ -302,17 +302,17 @@ size_t EnemyBulletManager::ClearBulletsInRadius(
     return clearedCount;
 }
 
-bool EnemyBulletManager::CheckHitAndKillFirstSphere(const Vector3& center, float radius, Vector3* hitPosition) {
+bool EnemyBulletManager::CheckHitAndKillFirstSphere(const ReepEngine::Vector3& center, float radius, ReepEngine::Vector3* hitPosition) {
     return CheckHitAndKillFirstSweptSphere(center, center, radius, hitPosition, nullptr, nullptr, nullptr, false, 1.0f);
 }
 
 
-ProjectileHitBox EnemyBulletManager::GetNormalBulletHitBox(const EnemyBullet& bullet, float fraction, bool beamBody) const {
+ReepEngine::ProjectileHitBox EnemyBulletManager::GetNormalBulletHitBox(const EnemyBullet& bullet, float fraction, bool beamBody) const {
     return beamBody ? ProjectileBeamVisual::GetEnemyBodyHitBox(bullet, fraction) : bullet.GetModelHitBox(fraction);
 }
 
 #ifdef USE_IMGUI
-void EnemyBulletManager::CollectNormalBulletHitBoxes(std::vector<ProjectileHitBox>& boxes) const {
+void EnemyBulletManager::CollectNormalBulletHitBoxes(std::vector<ReepEngine::ProjectileHitBox>& boxes) const {
     const bool beamBody = UsesNormalBeamVisual();
     for (const auto& bullet : bullets_) {
         if (bullet && bullet->UsesBodyHitBox() && bullet->IsActive() && !bullet->IsDead()) {
@@ -334,11 +334,11 @@ bool EnemyBulletManager::FindNormalBulletContact(const EnemyBullet& bullet, cons
 
         hit = {};
         hit.playerPart = static_cast<int>(contact->part);
-        const auto contactBox = InterpolateProjectileHitBox(bulletStart, bulletEnd, contact->fraction);
+        const auto contactBox = ReepEngine::InterpolateProjectileHitBox(bulletStart, bulletEnd, contact->fraction);
         hit.position = contactBox.center;
 #ifdef USE_IMGUI
         hit.bulletId = bullet.GetCombatLifetimeId();
-        hit.playerBox = InterpolateProjectileHitBox(
+        hit.playerBox = ReepEngine::InterpolateProjectileHitBox(
             fromBoxes.parts[contact->part], toBoxes.parts[contact->part], contact->fraction);
         hit.bulletBox = contactBox;
 #endif
@@ -351,7 +351,7 @@ bool EnemyBulletManager::FindNormalBulletContact(const EnemyBullet& bullet, cons
         PlayerProjectileHitBoxes middle;
         const float t = (cap - startFraction) / (1.0f - startFraction);
         for (size_t i = 0; i < middle.parts.size(); ++i) {
-            middle.parts[i] = InterpolateProjectileHitBox(playerBoxes.start.parts[i], playerBoxes.end.parts[i], t);
+            middle.parts[i] = ReepEngine::InterpolateProjectileHitBox(playerBoxes.start.parts[i], playerBoxes.end.parts[i], t);
         }
         if (sweepSegment(startFraction, cap, playerBoxes.start, middle)) return true;
         return sweepSegment(cap, 1.0f, middle, playerBoxes.end);
@@ -360,7 +360,7 @@ bool EnemyBulletManager::FindNormalBulletContact(const EnemyBullet& bullet, cons
 }
 
 bool EnemyBulletManager::CheckHitAndKillFirstSweptSphere(
-    const Vector3& startCenter, const Vector3& center, float radius, Vector3* hitPosition,
+    const ReepEngine::Vector3& startCenter, const ReepEngine::Vector3& center, float radius, ReepEngine::Vector3* hitPosition,
     float* lastDistance, float* lastRadiusSum, float* lastBulletRadius, bool playerCanceled, float startFraction) {
     PlayerProjectileHit hit;
     const bool contacted = CheckPlayerHitAndConsumeBullet(startCenter, center, radius, nullptr, hit, playerCanceled, startFraction);
@@ -371,7 +371,7 @@ bool EnemyBulletManager::CheckHitAndKillFirstSweptSphere(
     return contacted;
 }
 
-bool EnemyBulletManager::CheckPlayerHitAndConsumeBullet(const Vector3& startCenter, const Vector3& center,
+bool EnemyBulletManager::CheckPlayerHitAndConsumeBullet(const ReepEngine::Vector3& startCenter, const ReepEngine::Vector3& center,
     float radius, const PlayerProjectileBoxSweep* playerBoxes, PlayerProjectileHit& hit,
     bool playerCanceled, float startFraction) {
     const float safeRadius = (std::max)(0.0f, radius);
@@ -386,9 +386,9 @@ bool EnemyBulletManager::CheckPlayerHitAndConsumeBullet(const Vector3& startCent
             const float combinedRadius = safeRadius + bullet->GetRadius();
             const float closestFraction = bullet->GetClosestStepFraction(startCenter, center, {1.0f, 1.0f, 1.0f}, startFraction);
             const float playerFraction = startFraction < 1.0f ? (closestFraction - startFraction) / (1.0f - startFraction) : 1.0f;
-            const Vector3 closestCenter{std::lerp(startCenter.x, center.x, playerFraction),
+            const ReepEngine::Vector3 closestCenter{std::lerp(startCenter.x, center.x, playerFraction),
                 std::lerp(startCenter.y, center.y, playerFraction), std::lerp(startCenter.z, center.z, playerFraction)};
-            const Vector3 closestBullet = bullet->GetStepPosition(closestFraction);
+            const ReepEngine::Vector3 closestBullet = bullet->GetStepPosition(closestFraction);
             const float distanceSquared = DistanceSquared(closestCenter, closestBullet);
             hit.distance = std::sqrt(distanceSquared);
             hit.radiusSum = combinedRadius;
@@ -437,7 +437,7 @@ void EnemyBulletManager::RemoveDeadBullets() {
 }
 
 
-void EnemyBulletManager::EvaluateEvade(const Vector3& previousPlayer, const Vector3& player, float radius, bool active,
+void EnemyBulletManager::EvaluateEvade(const ReepEngine::Vector3& previousPlayer, const ReepEngine::Vector3& player, float radius, bool active,
     float bulletStepFraction) {
     const float outerScale = StageCombatState::GetNearMissScale();
     for (auto& bullet : bullets_) {
@@ -445,13 +445,13 @@ void EnemyBulletManager::EvaluateEvade(const Vector3& previousPlayer, const Vect
         if (!active) { bullet->SetNearMissArmed(false); continue; }
         const auto& a = bullet->GetPreviousPosition();
         const auto& b = bullet->GetPosition();
-        const Vector3 start{a.x-previousPlayer.x, a.y-previousPlayer.y, a.z-previousPlayer.z};
-        const Vector3 end{std::lerp(a.x, b.x, bulletStepFraction)-player.x,
+        const ReepEngine::Vector3 start{a.x-previousPlayer.x, a.y-previousPlayer.y, a.z-previousPlayer.z};
+        const ReepEngine::Vector3 end{std::lerp(a.x, b.x, bulletStepFraction)-player.x,
             std::lerp(a.y, b.y, bulletStepFraction)-player.y, std::lerp(a.z, b.z, bulletStepFraction)-player.z};
-        const Vector3 step{end.x-start.x, end.y-start.y, end.z-start.z};
+        const ReepEngine::Vector3 step{end.x-start.x, end.y-start.y, end.z-start.z};
         const float length2 = step.x*step.x + step.y*step.y + step.z*step.z;
         const float t = length2 > .0000001f ? std::clamp(-(start.x*step.x+start.y*step.y+start.z*step.z)/length2, 0.0f, 1.0f) : 0;
-        const Vector3 closest{start.x+step.x*t,start.y+step.y*t,start.z+step.z*t};
+        const ReepEngine::Vector3 closest{start.x+step.x*t,start.y+step.y*t,start.z+step.z*t};
         const float minimum2 = closest.x*closest.x+closest.y*closest.y+closest.z*closest.z;
         const float inner = (std::max)(0.0f, radius) + bullet->GetRadius();
         const float outer = inner * outerScale;

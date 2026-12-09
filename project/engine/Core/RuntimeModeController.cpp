@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace ReepEngine {
+
 class RuntimeModeController::ModeState {
 public:
     virtual ~ModeState() = default;
@@ -32,8 +34,8 @@ private:
 
 class RuntimeModeController::ModeState::DebugModeState final : public ModeState {
 public:
-    RuntimeMode GetMode() const override { return RuntimeMode::Debug; }
-    const ModeState& GetToggleTarget() const override { return For(RuntimeMode::Game); }
+    RuntimeMode GetMode() const override { return RuntimeMode::kDebug; }
+    const ModeState& GetToggleTarget() const override { return For(RuntimeMode::kGame); }
     bool ShouldDrawDebugUi() const override { return true; }
     bool ShouldUseWindowFullscreen() const override { return false; }
     void DrawImGui(RuntimeModeController& controller) const override { controller.DrawDebugImGui(); }
@@ -41,8 +43,8 @@ public:
 
 class RuntimeModeController::ModeState::GameModeState final : public ModeState {
 public:
-    RuntimeMode GetMode() const override { return RuntimeMode::Game; }
-    const ModeState& GetToggleTarget() const override { return For(RuntimeMode::Debug); }
+    RuntimeMode GetMode() const override { return RuntimeMode::kGame; }
+    const ModeState& GetToggleTarget() const override { return For(RuntimeMode::kDebug); }
     bool ShouldDrawDebugUi() const override { return false; }
     bool ShouldUseWindowFullscreen() const override { return true; }
 
@@ -55,35 +57,35 @@ public:
 };
 
 const RuntimeModeController::ModeState& RuntimeModeController::ModeState::For(RuntimeMode mode) {
-    static const DebugModeState debug;
-    static const GameModeState game;
-    if (mode == RuntimeMode::Debug) {
-        return debug;
+    static const DebugModeState kDebug;
+    static const GameModeState kGame;
+    if (mode == RuntimeMode::kDebug) {
+        return kDebug;
     }
-    return game;
+    return kGame;
 }
 
-RuntimeModeController* RuntimeModeController::activeController_ = nullptr;
+RuntimeModeController* RuntimeModeController::sActiveController = nullptr;
 
-RuntimeModeController::RuntimeModeController() : modeState_(&ModeState::For(RuntimeMode::Game)) {}
+RuntimeModeController::RuntimeModeController() : modeState_(&ModeState::For(RuntimeMode::kGame)) {}
 
 RuntimeModeController::~RuntimeModeController() {
 #ifdef USE_IMGUI
     RequestWindowFullscreen(false);
 #endif
-    if (activeController_ == this) {
-        activeController_ = nullptr;
+    if (sActiveController == this) {
+        sActiveController = nullptr;
     }
 }
 
 void RuntimeModeController::Initialize(WinApp* winApp, [[maybe_unused]] bool startInGameMode) {
     winApp_ = winApp;
-    activeController_ = this;
+    sActiveController = this;
 #ifdef USE_IMGUI
-    modeState_ = &ModeState::For(startInGameMode ? RuntimeMode::Game : RuntimeMode::Debug);
+    modeState_ = &ModeState::For(startInGameMode ? RuntimeMode::kGame : RuntimeMode::kDebug);
     RequestWindowFullscreen(false);
 #else
-    modeState_ = &ModeState::For(RuntimeMode::Game);
+    modeState_ = &ModeState::For(RuntimeMode::kGame);
     RequestWindowFullscreen(true);
 #endif
     FrameTimer::GetInstance().SetBulletMeasurementGameMode(IsGameMode());
@@ -128,8 +130,8 @@ void RuntimeModeController::DrawImGui() {
 void RuntimeModeController::DrawDebugImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(440.0f, 560.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("実行モード / 性能確認 (Runtime Mode / Performance Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!debugUiWorkspace::BeginPanel("実行モード / 性能確認 (Runtime Mode / Performance Debug)")) {
+        debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -256,7 +258,7 @@ void RuntimeModeController::DrawDebugImGui() {
             IsGameMode() ? "Game" : "Debug", report.seconds,
             static_cast<unsigned long long>(report.frames));
         ImGui::TextWrapped("前フレームの値と、約1秒ごとに更新する1フレームあたりの平均・最大です。モード切り替え時は未完了区間と切り替えフレームを除外し、新しい区間を開始します。区間確定前は平均・最大が0です。");
-        constexpr const char* labels[] = {
+        constexpr const char* kLabels[] = {
             "フレーム時間 (ms)", "生存プレイヤー弾 (発)", "生存敵弾 (発)",
             "プレイヤー弾生成 (発/フレーム)", "敵弾生成 (発/フレーム)",
             "プレイヤー弾生成CPU (ms)", "敵弾生成CPU (ms)",
@@ -271,7 +273,7 @@ void RuntimeModeController::DrawDebugImGui() {
             "コマンド再設定CPU (ms)", "OSメッセージ処理CPU (ms)",
             "計測外・差分 (ms)"
         };
-        static_assert(IM_ARRAYSIZE(labels) == static_cast<int>(FrameTimer::BulletMetric::Count));
+        static_assert(IM_ARRAYSIZE(kLabels) == static_cast<int>(FrameTimer::BulletMetric::kCount));
         const auto drawReport = [&](const char* id, const FrameTimer::BulletReport& values, const char* lastLabel) {
             if (!ImGui::BeginTable(id, 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
                 return;
@@ -283,7 +285,7 @@ void RuntimeModeController::DrawDebugImGui() {
             ImGui::TableHeadersRow();
             for (size_t i = 0; i < values.last.size(); ++i) {
                 ImGui::TableNextRow();
-                ImGui::TableNextColumn(); ImGui::TextWrapped("%s", labels[i]);
+                ImGui::TableNextColumn(); ImGui::TextWrapped("%s", kLabels[i]);
                 ImGui::TableNextColumn(); ImGui::Text("%.3f", values.last[i]);
                 ImGui::TableNextColumn(); ImGui::Text("%.3f", values.average[i]);
                 ImGui::TableNextColumn(); ImGui::Text("%.3f", values.maximum[i]);
@@ -333,7 +335,7 @@ void RuntimeModeController::DrawDebugImGui() {
     ImGui::Checkbox("GPU Particleを無効化 (Disable GPU Particle)", &shadowLikeDebugSettings_.disableGpuParticle);
     ImGui::Checkbox("PBRライティングを無効化 (Disable PBR Lighting)", &shadowLikeDebugSettings_.disablePbrLighting);
     ImGui::TextWrapped("Current Suspected Source: %s", GetCurrentSuspectedShadowSource());
-    DebugUiWorkspace::EndPanel();
+    debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -344,11 +346,11 @@ void RuntimeModeController::DrawMenuBarImGui() {
     ImGui::TextDisabled("Runtime: %s", IsDebugMode() ? "Debug" : "Game");
     ImGui::SameLine();
     if (ImGui::SmallButton("Debugへ")) {
-        ChangeMode(ModeState::For(RuntimeMode::Debug));
+        ChangeMode(ModeState::For(RuntimeMode::kDebug));
     }
     ImGui::SameLine();
     if (ImGui::SmallButton("Gameへ")) {
-        ChangeMode(ModeState::For(RuntimeMode::Game));
+        ChangeMode(ModeState::For(RuntimeMode::kGame));
     }
     ImGui::SameLine();
     ImGui::TextDisabled("F1で切替");
@@ -361,11 +363,11 @@ RuntimeMode RuntimeModeController::GetMode() const {
 }
 
 bool RuntimeModeController::IsDebugMode() const {
-    return GetMode() == RuntimeMode::Debug;
+    return GetMode() == RuntimeMode::kDebug;
 }
 
 bool RuntimeModeController::IsGameMode() const {
-    return GetMode() == RuntimeMode::Game;
+    return GetMode() == RuntimeMode::kGame;
 }
 
 bool RuntimeModeController::ShouldDrawDebugUi() const {
@@ -503,12 +505,12 @@ const char* RuntimeModeController::GetCurrentSuspectedShadowSource() const {
 }
 
 RuntimeModeController* RuntimeModeController::GetActiveController() {
-    return activeController_;
+    return sActiveController;
 }
 
 void RuntimeModeController::DrawActiveMenuBarImGui() {
-    if (activeController_) {
-        activeController_->DrawMenuBarImGui();
+    if (sActiveController) {
+        sActiveController->DrawMenuBarImGui();
     }
 }
 
@@ -517,3 +519,5 @@ void RuntimeModeController::ChangeMode(const ModeState& state) {
     RequestWindowFullscreen(ShouldUseWindowFullscreen());
     FrameTimer::GetInstance().SetBulletMeasurementGameMode(IsGameMode());
 }
+
+} // namespace ReepEngine

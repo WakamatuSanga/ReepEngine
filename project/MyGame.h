@@ -2,6 +2,7 @@
 
 #include <memory>
 
+namespace ReepEngine {
 class Audio;
 class DirectXCommon;
 class ImGuiManager;
@@ -15,6 +16,7 @@ class SrvManager;
 class TextureManager;
 class VolumetricCloudPass;
 class WinApp;
+}
 
 // ゲームエンジン全体を管理するクラス（シングルトン化）
 class MyGame {
@@ -35,13 +37,13 @@ public:
     void Run();
 
     // 各シーンから基盤システムへアクセスするためのゲッター
-    Input* GetInput() const { return input_.get(); } // .get()で生ポインタを返す
-    WinApp* GetWinApp() const { return winApp_.get(); }
-    DirectXCommon* GetDxCommon() const { return dxCommon_.get(); }
-    Object3dCommon* GetObject3dCommon() const { return object3dCommon_.get(); }
-    SkyboxCommon* GetSkyboxCommon() const { return skyboxCommon_.get(); }
-    SpriteCommon* GetSpriteCommon() const { return spriteCommon_.get(); }
-    VolumetricCloudPass* GetVolumetricCloudPass() const { return volumetricCloudPass_.get(); }
+    ReepEngine::Input* GetInput() const { return input_.get(); } // .get()で生ポインタを返す
+    ReepEngine::WinApp* GetWinApp() const { return winApp_.get(); }
+    ReepEngine::DirectXCommon* GetDxCommon() const { return dxCommon_.get(); }
+    ReepEngine::Object3dCommon* GetObject3dCommon() const { return object3dCommon_.get(); }
+    ReepEngine::SkyboxCommon* GetSkyboxCommon() const { return skyboxCommon_.get(); }
+    ReepEngine::SpriteCommon* GetSpriteCommon() const { return spriteCommon_.get(); }
+    ReepEngine::VolumetricCloudPass* GetVolumetricCloudPass() const { return volumetricCloudPass_.get(); }
 
 private:
     ~MyGame();
@@ -49,7 +51,7 @@ private:
     MyGame& operator=(const MyGame&) = delete;
 
     // シングルトンインスタンスも unique_ptr で管理して自動解放
-    static std::unique_ptr<MyGame> instance_;
+    static std::unique_ptr<MyGame> sInstance;
 
     // 毎フレームの更新と描画
     void Update();
@@ -57,19 +59,19 @@ private:
 
 private:
     // --- 基盤システム (所有権を持つため unique_ptr) ---
-    std::unique_ptr<WinApp> winApp_;
-    std::unique_ptr<DirectXCommon> dxCommon_;
-    std::unique_ptr<ImGuiManager> imguiManager_;
-    std::unique_ptr<SpriteCommon> spriteCommon_;
-    std::unique_ptr<Object3dCommon> object3dCommon_;
-    std::unique_ptr<SkyboxCommon> skyboxCommon_;
-    std::unique_ptr<VolumetricCloudPass> volumetricCloudPass_;
-    std::unique_ptr<Input> input_;
+    std::unique_ptr<ReepEngine::WinApp> winApp_;
+    std::unique_ptr<ReepEngine::DirectXCommon> dxCommon_;
+    std::unique_ptr<ReepEngine::ImGuiManager> imguiManager_;
+    std::unique_ptr<ReepEngine::SpriteCommon> spriteCommon_;
+    std::unique_ptr<ReepEngine::Object3dCommon> object3dCommon_;
+    std::unique_ptr<ReepEngine::SkyboxCommon> skyboxCommon_;
+    std::unique_ptr<ReepEngine::VolumetricCloudPass> volumetricCloudPass_;
+    std::unique_ptr<ReepEngine::Input> input_;
 
     // --- マネージャーへの参照 (所有権を持たないため 生ポインタ でOK) ---
-    SrvManager* srvManager_ = nullptr;
-    TextureManager* texManager_ = nullptr;
-    ModelManager* modelManager_ = nullptr;
-    ParticleManager* particleManager_ = nullptr;
-    Audio* audio_ = nullptr;
+    ReepEngine::SrvManager* srvManager_ = nullptr;
+    ReepEngine::TextureManager* texManager_ = nullptr;
+    ReepEngine::ModelManager* modelManager_ = nullptr;
+    ReepEngine::ParticleManager* particleManager_ = nullptr;
+    ReepEngine::Audio* audio_ = nullptr;
 };

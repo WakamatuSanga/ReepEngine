@@ -4,9 +4,11 @@
 #include <functional>
 #include <span>
 
+namespace ReepEngine {
+
 // Presentation state only. Controllers continue to own settings and actions.
-namespace DebugUiWorkspace {
-    enum class Category { Game, Player, Enemy, Rendering, Stage, Diagnostics, Count };
+namespace debugUiWorkspace {
+    enum class Category { kGame, kPlayer, kEnemy, kRendering, kStage, kDiagnostics, kCount };
     struct Panel {
         const char* id;
         const char* label;
@@ -26,4 +28,6 @@ namespace DebugUiWorkspace {
     bool BeginPanel(const char* name, bool* open = nullptr, int flags = 0);
     void EndPanel();
 }
+
+} // namespace ReepEngine
 #endif

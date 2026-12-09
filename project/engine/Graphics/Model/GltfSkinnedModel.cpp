@@ -1,5 +1,5 @@
 #include "GltfSkinnedModel.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "GltfBinaryLayoutReader.h"
 #include "Engine/Graphics/Model/GltfFileIO.h"
 #include "GltfSkinnedModelMaterialLoader.h"
@@ -22,6 +22,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+namespace ReepEngine {
 
 namespace {
     using GltfBufferData = GltfBinaryLayoutReader::GltfBufferData;
@@ -759,11 +761,11 @@ namespace {
 
     void LogBounds(const std::string& label, const GltfSkinnedModel::Bounds& bounds) {
         if (!bounds.isValid) {
-            Logger::Log("[GltfSkinnedModel] " + label + ": invalid");
+            logger::Log("[GltfSkinnedModel] " + label + ": invalid");
             return;
         }
 
-        Logger::Log(
+        logger::Log(
             "[GltfSkinnedModel] " + label +
             " min=" + FormatVector3(bounds.min) +
             " max=" + FormatVector3(bounds.max) +
@@ -1069,7 +1071,7 @@ bool GltfSkinnedModel::InitializeStatic(ModelCommon* modelCommon, const std::str
     textureDebugInfo_ = {};
 
     std::string gltfText;
-    if (!GltfFileIO::LoadFileToString(gltfPath, gltfText)) {
+    if (!gltfFileIo::LoadFileToString(gltfPath, gltfText)) {
         return false;
     }
 
@@ -1087,7 +1089,7 @@ bool GltfSkinnedModel::InitializeStatic(ModelCommon* modelCommon, const std::str
     }
 
     std::vector<uint8_t> binary;
-    if (!GltfFileIO::LoadBinaryFile(ResolveRelativePath(gltfPath, buffers.front().uri), binary)) {
+    if (!gltfFileIo::LoadBinaryFile(ResolveRelativePath(gltfPath, buffers.front().uri), binary)) {
         return false;
     }
 
@@ -1161,7 +1163,7 @@ bool GltfSkinnedModel::Initialize(
     }
 
     std::string gltfText;
-    if (!GltfFileIO::LoadFileToString(gltfPath, gltfText)) {
+    if (!gltfFileIo::LoadFileToString(gltfPath, gltfText)) {
         return FailPrimitiveLoad("glTF\u30d5\u30a1\u30a4\u30eb\u306e\u8aad\u8fbc\u306b\u5931\u6557\u3057\u307e\u3057\u305f\u3002");
     }
 
@@ -1196,7 +1198,7 @@ bool GltfSkinnedModel::Initialize(
     std::vector<std::uint8_t> binary;
     const std::string binaryPath =
         ResolveRelativePath(gltfPath, buffers.front().uri);
-    if (!GltfFileIO::LoadBinaryFile(binaryPath, binary)) {
+    if (!gltfFileIo::LoadBinaryFile(binaryPath, binary)) {
         return FailPrimitiveLoad("glTF\u306eBIN\u30d5\u30a1\u30a4\u30eb\u8aad\u8fbc\u306b\u5931\u6557\u3057\u307e\u3057\u305f\u3002");
     }
 
@@ -1431,7 +1433,7 @@ bool GltfSkinnedModel::Initialize(
         (std::max)(
             inverseBindMatrices_.size(),
             skeleton_->GetJoints().size()),
-        MatrixMath::MakeIdentity4x4());
+        matrixMath::MakeIdentity4x4());
     if (!InitializeComputeSkinningResources(modelCommon)) {
         return FailPrimitiveLoad(
             "\u5171\u6709Compute Skinning Resource\u306e\u521d\u671f\u5316\u306b\u5931\u6557\u3057\u307e\u3057\u305f\u3002");
@@ -1449,12 +1451,12 @@ void GltfSkinnedModel::UpdateSkinning() {
 
     const size_t paletteSize = (std::min)(inverseBindMatrices_.size(), skeleton_->GetJoints().size());
     for (size_t jointIndex = 0; jointIndex < paletteSize; ++jointIndex) {
-        jointPalette_[jointIndex] = MatrixMath::Multipty(
+        jointPalette_[jointIndex] = matrixMath::Multipty(
             inverseBindMatrices_[jointIndex],
             skeleton_->GetJoints()[jointIndex].worldMatrix);
     }
     for (size_t jointIndex = paletteSize; jointIndex < jointPalette_.size(); ++jointIndex) {
-        jointPalette_[jointIndex] = MatrixMath::MakeIdentity4x4();
+        jointPalette_[jointIndex] = matrixMath::MakeIdentity4x4();
     }
     if (matrixPaletteData_ && !jointPalette_.empty()) {
         std::memcpy(
@@ -1481,7 +1483,7 @@ void GltfSkinnedModel::UpdateSkinning() {
             }
 
             const Matrix4x4& jointMatrix = jointPalette_[jointIndex];
-            Vector3 transformedPosition = MatrixMath::TransformPosition(sourceVertex.position, jointMatrix);
+            Vector3 transformedPosition = matrixMath::TransformPosition(sourceVertex.position, jointMatrix);
             Vector3 transformedNormal = TransformDirection(sourceVertex.normal, jointMatrix);
 
             skinnedPosition.x += transformedPosition.x * weight;
@@ -1597,7 +1599,7 @@ bool GltfSkinnedModel::CreateComputeRootSignature(DirectXCommon* dxCommon) {
         errorBlob.GetAddressOf());
     if (FAILED(hr)) {
         if (errorBlob) {
-            Logger::Log(static_cast<const char*>(errorBlob->GetBufferPointer()));
+            logger::Log(static_cast<const char*>(errorBlob->GetBufferPointer()));
         }
         return false;
     }
@@ -1822,3 +1824,5 @@ void GltfSkinnedModel::SetUseComputeOutputVertices(bool enabled) {
         model_->ClearVertexBufferViewOverride();
     }
 }
+
+} // namespace ReepEngine

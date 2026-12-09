@@ -14,6 +14,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     constexpr float kMinSegmentLength = 0.0001f;
 
@@ -317,3 +319,4 @@ bool LevelRailDebugVisualizer::DrawImGui() {
 #endif
 }
 
+} // namespace ReepEngine

@@ -22,11 +22,11 @@ namespace {
     const char* MotionModeLabel(
         SkinningEditorKrakenMotionPreview::Mode mode) {
         switch (mode) {
-        case SkinningEditorKrakenMotionPreview::Mode::Manual:
+        case SkinningEditorKrakenMotionPreview::Mode::kManual:
             return "手動ポーズ";
-        case SkinningEditorKrakenMotionPreview::Mode::IdleSway:
+        case SkinningEditorKrakenMotionPreview::Mode::kIdleSway:
             return "アイドルスウェイ";
-        case SkinningEditorKrakenMotionPreview::Mode::AttackSlamPreview:
+        case SkinningEditorKrakenMotionPreview::Mode::kAttackSlamPreview:
             return "触手攻撃";
         default:
             return "不明";
@@ -67,8 +67,8 @@ void SkinningEditorKrakenMotionPreview::DrawAttackMotionImGui() {
         (std::min)(selectedChainBoneCount,
             static_cast<std::size_t>(currentSettings.fixedLeadingBoneCount));
 
-    const Joint* chainRoot = nullptr;
-    const Joint* chainTip = nullptr;
+    const ReepEngine::Joint* chainRoot = nullptr;
+    const ReepEngine::Joint* chainTip = nullptr;
     if (selectedChain) {
         const int rootIndex = selectedChain->joints.front();
         const int tipIndex = selectedChain->joints.back();
@@ -85,7 +85,7 @@ void SkinningEditorKrakenMotionPreview::DrawAttackMotionImGui() {
     }
     const char* previewAssetPath = "取得できません";
     if (model_) {
-        const GltfSkinnedPrimitiveDiagnostics& primitiveDiagnostics =
+        const ReepEngine::GltfSkinnedPrimitiveDiagnostics& primitiveDiagnostics =
             model_->GetPrimitiveDiagnostics();
         if (!primitiveDiagnostics.sourcePath.empty()) {
             previewAssetPath = primitiveDiagnostics.sourcePath.c_str();
@@ -167,7 +167,7 @@ void SkinningEditorKrakenMotionPreview::DrawAttackMotionImGui() {
     ImGui::BeginDisabled(!hierarchyValid_ || chainCount == 0);
     if (ImGui::Button("1回再生##AttackPlayOnce")) {
         if (attack.PlayOnce(chainCount)) {
-            mode_ = Mode::AttackSlamPreview;
+            mode_ = Mode::kAttackSlamPreview;
             isPaused_ = true;
             motionTime_ = 0.0f;
         }
@@ -175,7 +175,7 @@ void SkinningEditorKrakenMotionPreview::DrawAttackMotionImGui() {
     ImGui::SameLine();
     if (ImGui::Button("ループ再生##AttackPlayLoop")) {
         if (attack.PlayLoop(chainCount)) {
-            mode_ = Mode::AttackSlamPreview;
+            mode_ = Mode::kAttackSlamPreview;
             isPaused_ = true;
             motionTime_ = 0.0f;
         }
@@ -195,14 +195,14 @@ void SkinningEditorKrakenMotionPreview::DrawAttackMotionImGui() {
     ImGui::SameLine();
     if (ImGui::Button("停止##AttackStop")) {
         attack.Stop();
-        mode_ = Mode::AttackSlamPreview;
+        mode_ = Mode::kAttackSlamPreview;
         isPaused_ = true;
         motionTime_ = 0.0f;
     }
     ImGui::SameLine();
     if (ImGui::Button("最初から再生##AttackRestart")) {
         if (attack.Restart(chainCount)) {
-            mode_ = Mode::AttackSlamPreview;
+            mode_ = Mode::kAttackSlamPreview;
             isPaused_ = true;
             motionTime_ = 0.0f;
         }
@@ -220,8 +220,8 @@ void SkinningEditorKrakenMotionPreview::DrawAttackMotionImGui() {
         std::fill(
             manualRotationDegrees_.begin(),
             manualRotationDegrees_.end(),
-            Vector3{});
-        mode_ = Mode::Manual;
+            ReepEngine::Vector3{});
+        mode_ = Mode::kManual;
         isPaused_ = true;
         motionTime_ = 0.0f;
         runtimeError_.clear();
@@ -230,7 +230,7 @@ void SkinningEditorKrakenMotionPreview::DrawAttackMotionImGui() {
     ImGui::BeginDisabled(!hierarchyValid_);
     if (ImGui::Button("アイドルスウェイへ戻す##AttackReturnIdle")) {
         attack.Stop();
-        mode_ = Mode::IdleSway;
+        mode_ = Mode::kIdleSway;
         isPaused_ = false;
         motionTime_ = 0.0f;
     }
@@ -240,28 +240,28 @@ void SkinningEditorKrakenMotionPreview::DrawAttackMotionImGui() {
     ImGui::BeginDisabled(!hierarchyValid_ || chainCount == 0);
     const auto jumpToPhase = [&](KrakenTentacleAttackPreviewPhase phase) {
         if (attack.JumpToPhase(phase, chainCount)) {
-            mode_ = Mode::AttackSlamPreview;
+            mode_ = Mode::kAttackSlamPreview;
             isPaused_ = true;
             motionTime_ = 0.0f;
         }
     };
     if (ImGui::Button("振りかぶり開始##SeekAttackWindup")) {
-        jumpToPhase(KrakenTentacleAttackPreviewPhase::Windup);
+        jumpToPhase(KrakenTentacleAttackPreviewPhase::kWindup);
     }
     ImGui::SameLine();
     if (ImGui::Button("振りかぶり停止##SeekAttackWindupHold")) {
-        jumpToPhase(KrakenTentacleAttackPreviewPhase::WindupHold);
+        jumpToPhase(KrakenTentacleAttackPreviewPhase::kWindupHold);
     }
     ImGui::SameLine();
     if (ImGui::Button("振り下ろし開始##SeekAttackSlam")) {
-        jumpToPhase(KrakenTentacleAttackPreviewPhase::Slam);
+        jumpToPhase(KrakenTentacleAttackPreviewPhase::kSlam);
     }
     if (ImGui::Button("打撃位置停止##SeekAttackImpactHold")) {
-        jumpToPhase(KrakenTentacleAttackPreviewPhase::ImpactHold);
+        jumpToPhase(KrakenTentacleAttackPreviewPhase::kImpactHold);
     }
     ImGui::SameLine();
     if (ImGui::Button("復帰開始##SeekAttackRecovery")) {
-        jumpToPhase(KrakenTentacleAttackPreviewPhase::Recovery);
+        jumpToPhase(KrakenTentacleAttackPreviewPhase::kRecovery);
     }
     ImGui::EndDisabled();
 
@@ -350,7 +350,7 @@ void SkinningEditorKrakenMotionPreview::DrawAttackMotionImGui() {
         chainTip ? chainTip->name.c_str() : "なし");
     ImGui::Text("先端ジョイント番号: %d", attackTipDiagnostics_.jointIndex);
     if (attackTipDiagnostics_.valid) {
-        const Vector3 worldDifference{
+        const ReepEngine::Vector3 worldDifference{
             attackTipDiagnostics_.worldPosition.x -
                 attackTipDiagnostics_.bindWorldPosition.x,
             attackTipDiagnostics_.worldPosition.y -
@@ -384,7 +384,7 @@ void SkinningEditorKrakenMotionPreview::DrawAttackMotionImGui() {
         "打撃位置停止フェーズ中: %s",
         YesNo(
             attack.GetPhase() ==
-            KrakenTentacleAttackPreviewPhase::ImpactHold));
+            KrakenTentacleAttackPreviewPhase::kImpactHold));
     ImGui::Text("打撃位置停止の開始回数: %u", attack.GetImpactStartCount());
     ImGui::Text("打撃位置停止の開始時刻: %.3f 秒", attack.GetLastImpactStartTime());
 

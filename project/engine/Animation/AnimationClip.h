@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
+
 struct Skeleton;
 
 template <typename TValue>
@@ -53,3 +55,5 @@ AnimationClip CaptureSkeletonPoseAsClip(const Skeleton& skeleton, const std::str
 void ApplyAnimationClipAtTime(const AnimationClip& clip, Skeleton& skeleton, float time);
 bool SaveAnimationClipToJson(const AnimationClip& clip, const std::string& filePath);
 bool LoadAnimationClipFromJson(const std::string& filePath, AnimationClip& clip);
+
+} // namespace ReepEngine

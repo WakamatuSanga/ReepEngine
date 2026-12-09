@@ -76,22 +76,22 @@ namespace {
     };
 
 }
-void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, VolumetricCloudPass* volumetricCloudPass, SceneTool tool) {
+void GameSceneDebugGui::DrawSceneToolContents(ReepEngine::DirectXCommon* dxCommon, ReepEngine::VolumetricCloudPass* volumetricCloudPass, SceneTool tool) {
 #ifdef USE_IMGUI
     if (!scene_ || !dxCommon) return;
-    if (tool == SceneTool::Camera) {
-        Vector3 camTrans = scene_->camera_->GetTranslate();
+    if (tool == SceneTool::kCamera) {
+        ReepEngine::Vector3 camTrans = scene_->camera_->GetTranslate();
         if (ImGui::DragFloat3("位置###CamPos", &camTrans.x, 0.1f)) scene_->camera_->SetTranslate(camTrans);
         return;
     }
-    if (tool == SceneTool::Sprite) {
+    if (tool == SceneTool::kSprite) {
         if (!scene_->debugSprite_) return;
-        Vector2 spritePos = scene_->debugSprite_->GetPosition();
+        ReepEngine::Vector2 spritePos = scene_->debugSprite_->GetPosition();
         ImGui::DragFloat2("スプライト位置", &spritePos.x, 1.0f, -9999.0f, 9999.0f, "%4.1f");
         scene_->debugSprite_->SetPosition(spritePos);
         return;
     }
-    if (tool == SceneTool::Scene) {
+    if (tool == SceneTool::kScene) {
         ImGui::SeparatorText("スカイボックス");
         ImGui::Checkbox("カメラへ追従", &scene_->isSkyboxFollowCamera_);
         ImGui::DragFloat3("Skybox Scale", &scene_->skyboxScale_.x, 1.0f, 1.0f, 1000.0f, "%.1f");
@@ -99,7 +99,7 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
         ImGui::Text("TextureIndex: %u", scene_->skyboxTextureIndex_);
         return;
     }
-    if (tool == SceneTool::Cloud) {
+    if (tool == SceneTool::kCloud) {
         if (volumetricCloudPass && volumetricCloudPass->IsResolutionComparisonActive()) {
             volumetricCloudPass->DrawImGui();
             return;
@@ -129,12 +129,12 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
                 };
                 int cloudForceMode = static_cast<int>(volumetricCloudPass->GetForceMode());
                 if (ImGui::Combo("雲の強制モード (Cloud Force Mode)", &cloudForceMode, cloudForceModeNames, IM_ARRAYSIZE(cloudForceModeNames))) {
-                    volumetricCloudPass->SetForceMode(static_cast<VolumetricCloudPass::ForceMode>(cloudForceMode));
+                    volumetricCloudPass->SetForceMode(static_cast<ReepEngine::VolumetricCloudPass::ForceMode>(cloudForceMode));
                     scene_->cloudProjectedBounds_ = volumetricCloudPass->BuildProjectedBounds(scene_->camera_.get(), scene_->cloudVolume_.get());
                 }
             }
             if (ImGui::Button("雲プリセットを初期化 (Reset Cloud Preset)")) {
-                cloudParams = CloudVolume::RecommendedDefaults();
+                cloudParams = ReepEngine::CloudVolume::RecommendedDefaults();
                 cloudParamsChanged = true;
                 if (volumetricCloudPass) {
                     volumetricCloudPass->ResetCloudDefaults();
@@ -169,17 +169,17 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
             }
             if (cloudParamsChanged) scene_->cloudVolume_->SetParameters(cloudParams);
             ImGui::SeparatorText("雲の最適化診断 (Cloud Optimization Debug)");
-            auto DrawCloudFlag = [](const char* label, bool value, const ImVec4& trueColor, const ImVec4& falseColor) {
+            auto drawCloudFlag = [](const char* label, bool value, const ImVec4& trueColor, const ImVec4& falseColor) {
                 ImGui::TextUnformatted(label);
                 ImGui::SameLine(220.0f);
                 ImGui::TextColored(value ? trueColor : falseColor, value ? "true" : "false");
             };
-            DrawCloudFlag("雲が表示範囲内 (Cloud Visible)", scene_->cloudProjectedBounds_.isVisible, ImVec4(0.30f, 1.00f, 0.35f, 1.0f), ImVec4(1.00f, 0.35f, 0.35f, 1.0f));
-            DrawCloudFlag("雲描画をスキップ (Cloud Pass Skipped)", scene_->cloudProjectedBounds_.isPassSkipped, ImVec4(1.00f, 0.35f, 0.35f, 1.0f), ImVec4(0.30f, 1.00f, 0.35f, 1.0f));
-            DrawCloudFlag("全画面へフォールバック (Fullscreen Fallback)", scene_->cloudProjectedBounds_.isFullScreenFallback, ImVec4(1.00f, 0.80f, 0.25f, 1.0f), ImVec4(0.45f, 0.85f, 1.00f, 1.0f));
-            DrawCloudFlag("全画面シザー使用 (Use Fullscreen Scissor)", scene_->cloudProjectedBounds_.useFullScreenScissor, ImVec4(1.00f, 0.80f, 0.25f, 1.0f), ImVec4(0.30f, 1.00f, 0.35f, 1.0f));
-            DrawCloudFlag("カメラが雲の中 (Camera Inside Cloud)", scene_->cloudProjectedBounds_.isCameraInsideCloud, ImVec4(1.00f, 0.80f, 0.25f, 1.0f), ImVec4(0.45f, 0.85f, 1.00f, 1.0f));
-            DrawCloudFlag("Near Planeと交差 (Near Plane Crossing)", scene_->cloudProjectedBounds_.isNearPlaneCrossing, ImVec4(1.00f, 0.80f, 0.25f, 1.0f), ImVec4(0.45f, 0.85f, 1.00f, 1.0f));
+            drawCloudFlag("雲が表示範囲内 (Cloud Visible)", scene_->cloudProjectedBounds_.isVisible, ImVec4(0.30f, 1.00f, 0.35f, 1.0f), ImVec4(1.00f, 0.35f, 0.35f, 1.0f));
+            drawCloudFlag("雲描画をスキップ (Cloud Pass Skipped)", scene_->cloudProjectedBounds_.isPassSkipped, ImVec4(1.00f, 0.35f, 0.35f, 1.0f), ImVec4(0.30f, 1.00f, 0.35f, 1.0f));
+            drawCloudFlag("全画面へフォールバック (Fullscreen Fallback)", scene_->cloudProjectedBounds_.isFullScreenFallback, ImVec4(1.00f, 0.80f, 0.25f, 1.0f), ImVec4(0.45f, 0.85f, 1.00f, 1.0f));
+            drawCloudFlag("全画面シザー使用 (Use Fullscreen Scissor)", scene_->cloudProjectedBounds_.useFullScreenScissor, ImVec4(1.00f, 0.80f, 0.25f, 1.0f), ImVec4(0.30f, 1.00f, 0.35f, 1.0f));
+            drawCloudFlag("カメラが雲の中 (Camera Inside Cloud)", scene_->cloudProjectedBounds_.isCameraInsideCloud, ImVec4(1.00f, 0.80f, 0.25f, 1.0f), ImVec4(0.45f, 0.85f, 1.00f, 1.0f));
+            drawCloudFlag("Near Planeと交差 (Near Plane Crossing)", scene_->cloudProjectedBounds_.isNearPlaneCrossing, ImVec4(1.00f, 0.80f, 0.25f, 1.0f), ImVec4(0.45f, 0.85f, 1.00f, 1.0f));
             const LONG scissorWidth = scene_->cloudProjectedBounds_.scissorRect.right - scene_->cloudProjectedBounds_.scissorRect.left;
             const LONG scissorHeight = scene_->cloudProjectedBounds_.scissorRect.bottom - scene_->cloudProjectedBounds_.scissorRect.top;
             ImGui::Text("シザー矩形 (Scissor Rect): L=%ld T=%ld R=%ld B=%ld", scene_->cloudProjectedBounds_.scissorRect.left, scene_->cloudProjectedBounds_.scissorRect.top, scene_->cloudProjectedBounds_.scissorRect.right, scene_->cloudProjectedBounds_.scissorRect.bottom);
@@ -196,12 +196,12 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
         }
         return;
     }
-    if (tool == SceneTool::Post) {
-        auto* texManager = TextureManager::GetInstance();
+    if (tool == SceneTool::kPost) {
+        auto* texManager = ReepEngine::TextureManager::GetInstance();
         auto postEffectParams = dxCommon->GetPostEffectParameters();
         bool postEffectChanged = false;
         ImGui::SeparatorText("Post Effects");
-        auto DrawPostEffectUI = [&](const char* label, uint32_t& enabled, float& intensity) {
+        auto drawPostEffectUi = [&](const char* label, uint32_t& enabled, float& intensity) {
             bool isEnabled = enabled != 0;
             if (ImGui::Checkbox(label, &isEnabled)) {
                 enabled = isEnabled ? 1u : 0u;
@@ -210,19 +210,19 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
             std::string sliderLabel = std::string(label) + " Strength";
             postEffectChanged |= ImGui::SliderFloat(sliderLabel.c_str(), &intensity, 0.0f, 1.0f, "%.2f");
             };
-        auto ApplyRadialBlurPreset = [&](const RadialBlurPreset& preset) {
+        auto applyRadialBlurPreset = [&](const RadialBlurPreset& preset) {
             postEffectParams.radialBlurEnabled = preset.enabled;
             postEffectParams.radialBlurStrength = preset.strength;
             postEffectParams.radialBlurCenter = preset.center;
             postEffectParams.radialBlurSampleCount = preset.sampleCount;
         };
-        auto ApplyDissolvePreset = [&](const DissolvePreset& preset) {
+        auto applyDissolvePreset = [&](const DissolvePreset& preset) {
             postEffectParams.dissolveEnabled = preset.enabled;
             postEffectParams.dissolveThreshold = preset.threshold;
             postEffectParams.dissolveEdgeWidth = preset.edgeWidth;
             postEffectParams.dissolveEdgeColor = preset.edgeColor;
         };
-        auto ApplyOutlinePreset = [&](const OutlinePreset& preset) {
+        auto applyOutlinePreset = [&](const OutlinePreset& preset) {
             postEffectParams.outlineMode = preset.outlineMode;
             postEffectParams.hybridColorSource = preset.hybridColorSource;
             postEffectParams.hybridColorWeight = preset.hybridColorWeight;
@@ -249,10 +249,10 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
             postEffectParams.radialBlurEnabled = radialBlurEnabled ? 1u : 0u;
             postEffectChanged = true;
         }
-        static int radialBlurPresetIndex = 1;
+        static int sRadialBlurPresetIndex = 1;
         const char* radialBlurPresetNames[] = { "Weak", "Medium", "Strong", "Dramatic" };
-        if (ImGui::Combo("RadialBlur Preset", &radialBlurPresetIndex, radialBlurPresetNames, IM_ARRAYSIZE(radialBlurPresetNames))) {
-            ApplyRadialBlurPreset(kRadialBlurPresets[radialBlurPresetIndex]);
+        if (ImGui::Combo("RadialBlur Preset", &sRadialBlurPresetIndex, radialBlurPresetNames, IM_ARRAYSIZE(radialBlurPresetNames))) {
+            applyRadialBlurPreset(kRadialBlurPresets[sRadialBlurPresetIndex]);
             postEffectChanged = true;
         }
         postEffectChanged |= ImGui::SliderFloat("RadialBlur Strength", &postEffectParams.radialBlurStrength, 0.0f, 0.2f, "%.3f");
@@ -277,10 +277,10 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
             postEffectParams.dissolveEnabled = dissolveEnabled ? 1u : 0u;
             postEffectChanged = true;
         }
-        static int dissolvePresetIndex = 1;
+        static int sDissolvePresetIndex = 1;
         const char* dissolvePresetNames[] = { "Weak", "Medium", "Strong", "Dramatic" };
-        if (ImGui::Combo("Dissolve Preset", &dissolvePresetIndex, dissolvePresetNames, IM_ARRAYSIZE(dissolvePresetNames))) {
-            ApplyDissolvePreset(kDissolvePresets[dissolvePresetIndex]);
+        if (ImGui::Combo("Dissolve Preset", &sDissolvePresetIndex, dissolvePresetNames, IM_ARRAYSIZE(dissolvePresetNames))) {
+            applyDissolvePreset(kDissolvePresets[sDissolvePresetIndex]);
             postEffectChanged = true;
         }
         postEffectChanged |= ImGui::SliderFloat("Dissolve Threshold", &postEffectParams.dissolveThreshold, 0.0f, 1.0f, "%.3f");
@@ -301,7 +301,7 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
             postEffectParams.outlineMode = static_cast<uint32_t>(outlineMode);
             postEffectChanged = true;
         }
-        static int outlinePresetIndex = 0;
+        static int sOutlinePresetIndex = 0;
         const char* outlinePresetNames[] = {
             "Balanced",
             "Color Emphasis",
@@ -312,8 +312,8 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
             "FinalHybrid Depth Emphasis",
             "FinalHybrid Normal Emphasis"
         };
-        if (ImGui::Combo("Outline Preset", &outlinePresetIndex, outlinePresetNames, IM_ARRAYSIZE(outlinePresetNames))) {
-            ApplyOutlinePreset(kOutlinePresets[outlinePresetIndex]);
+        if (ImGui::Combo("Outline Preset", &sOutlinePresetIndex, outlinePresetNames, IM_ARRAYSIZE(outlinePresetNames))) {
+            applyOutlinePreset(kOutlinePresets[sOutlinePresetIndex]);
             postEffectChanged = true;
         }
         postEffectChanged |= ImGui::SliderFloat("Outline Strength", &postEffectParams.outlineIntensity, 0.0f, 10.0f, "%.2f");
@@ -338,17 +338,17 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
             }
         }
         postEffectChanged |= ImGui::ColorEdit4("Outline Color", postEffectParams.outlineColor.data());
-        DrawPostEffectUI("Grayscale", postEffectParams.grayscaleEnabled, postEffectParams.grayscaleIntensity);
-        DrawPostEffectUI("Sepia", postEffectParams.sepiaEnabled, postEffectParams.sepiaIntensity);
-        DrawPostEffectUI("Invert", postEffectParams.invertEnabled, postEffectParams.invertIntensity);
-        DrawPostEffectUI("Vignette", postEffectParams.vignetteEnabled, postEffectParams.vignetteIntensity);
-        DrawPostEffectUI("Smoothing", postEffectParams.smoothingEnabled, postEffectParams.smoothingIntensity);
+        drawPostEffectUi("Grayscale", postEffectParams.grayscaleEnabled, postEffectParams.grayscaleIntensity);
+        drawPostEffectUi("Sepia", postEffectParams.sepiaEnabled, postEffectParams.sepiaIntensity);
+        drawPostEffectUi("Invert", postEffectParams.invertEnabled, postEffectParams.invertIntensity);
+        drawPostEffectUi("Vignette", postEffectParams.vignetteEnabled, postEffectParams.vignetteIntensity);
+        drawPostEffectUi("Smoothing", postEffectParams.smoothingEnabled, postEffectParams.smoothingIntensity);
         if (postEffectChanged) dxCommon->ApplyPostEffectSettings(postEffectParams);
         return;
     }
-    if (tool == SceneTool::Particles) {
-        auto* particleManager = ParticleManager::GetInstance();
-        auto DrawEffectParamsUI = [](const char* label, ParticleManager::EffectParams& params) {
+    if (tool == SceneTool::kParticles) {
+        auto* particleManager = ReepEngine::ParticleManager::GetInstance();
+        auto drawEffectParamsUi = [](const char* label, ReepEngine::ParticleManager::EffectParams& params) {
             std::string prefix = label;
             int spawnCount = static_cast<int>(params.spawnCount);
             bool changed = ImGui::DragInt((prefix + " Spawn Count").c_str(), &spawnCount, 1.0f, 1, 100);
@@ -360,8 +360,8 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
             changed |= ImGui::DragFloat2((prefix + " Lifetime").c_str(), &params.lifeTimeRange.x, 0.01f, 0.01f, 3.0f, "%.2f");
             changed |= ImGui::DragFloat2((prefix + " Speed").c_str(), &params.speedRange.x, 0.01f, 0.0f, 1.0f, "%.2f");
             changed |= ImGui::DragFloat2((prefix + " Rotate Z").c_str(), &params.rotateZRange.x, 0.01f, -6.29f, 6.29f, "%.2f");
-            Vector3 colorMin = { params.colorRRange.x, params.colorGRange.x, params.colorBRange.x };
-            Vector3 colorMax = { params.colorRRange.y, params.colorGRange.y, params.colorBRange.y };
+            ReepEngine::Vector3 colorMin = { params.colorRRange.x, params.colorGRange.x, params.colorBRange.x };
+            ReepEngine::Vector3 colorMax = { params.colorRRange.y, params.colorGRange.y, params.colorBRange.y };
             if (ImGui::ColorEdit3((prefix + " Color Min").c_str(), &colorMin.x)) {
                 params.colorRRange.x = colorMin.x;
                 params.colorGRange.x = colorMin.y;
@@ -400,7 +400,7 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
         ImGui::Text("Hit Trigger: [Space] / [H]");
         ImGui::SeparatorText("Hit Params");
         auto hitEffectParams = particleManager->GetHitEffectParams();
-        if (DrawEffectParamsUI("Hit", hitEffectParams)) {
+        if (drawEffectParamsUi("Hit", hitEffectParams)) {
             particleManager->SetHitEffectParams(hitEffectParams);
         }
         if (ImGui::CollapsingHeader("Other Effects (Optional)")) {
@@ -413,12 +413,12 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
             }
             ImGui::SeparatorText("Fireball Params");
             auto fireballEffectParams = particleManager->GetFireballEffectParams();
-            if (DrawEffectParamsUI("Fireball", fireballEffectParams)) {
+            if (drawEffectParamsUi("Fireball", fireballEffectParams)) {
                 particleManager->SetFireballEffectParams(fireballEffectParams);
             }
             ImGui::SeparatorText("Wind Params");
             auto windEffectParams = particleManager->GetWindEffectParams();
-            if (DrawEffectParamsUI("Wind", windEffectParams)) {
+            if (drawEffectParamsUi("Wind", windEffectParams)) {
                 particleManager->SetWindEffectParams(windEffectParams);
             }
         }
@@ -429,7 +429,7 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
         ImGui::Text("Trigger: [P]");
         return;
     }
-    if (tool == SceneTool::Object) {
+    if (tool == SceneTool::kObject) {
         ImGui::SeparatorText("Environment Map");
         ImGui::Checkbox("Reflect Sphere", &scene_->isSphereEnvironmentMapEnabled_);
         ImGui::SliderFloat("Reflect Strength", &scene_->sphereEnvironmentMapIntensity_, 0.0f, 1.0f, "%.2f");
@@ -461,9 +461,9 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
         ImGui::SliderFloat("Object Random Time", &scene_->objectRandomTime_, 0.0f, 100.0f, "%.2f");
         ImGui::SeparatorText("Target Object Selection");
         ImGui::Combo("Target", &scene_->targetObjectIndex_, "Fence\0Sphere\0");
-        Object3d* targetObj = (scene_->targetObjectIndex_ == 0) ? scene_->object3d_.get() : scene_->object3dSphere_.get();
+        ReepEngine::Object3d* targetObj = (scene_->targetObjectIndex_ == 0) ? scene_->object3d_.get() : scene_->object3dSphere_.get();
         ImGui::SeparatorText("Model Transform");
-        Transform tf = targetObj->GetTransform();
+        ReepEngine::Transform tf = targetObj->GetTransform();
         bool transformEdited = ImGui::DragFloat3("Pos", &tf.translate.x, 0.1f);
         transformEdited |= ImGui::DragFloat3("Rot", &tf.rotate.x, 0.01f);
         transformEdited |= ImGui::DragFloat3("Scl", &tf.scale.x, 0.1f);
@@ -473,7 +473,7 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
         ImGui::SeparatorText("Model Texture");
         const char* modelTextureNames[] = { "uvChecker", "FenceTexture", "MonsterBall" };
         if (ImGui::Combo("Texture", &scene_->currentModelTexture_, modelTextureNames, IM_ARRAYSIZE(modelTextureNames))) {
-            Model* targetModel = (scene_->targetObjectIndex_ == 0) ? scene_->modelFence_ : scene_->modelSphere_;
+            ReepEngine::Model* targetModel = (scene_->targetObjectIndex_ == 0) ? scene_->modelFence_ : scene_->modelSphere_;
             if (targetModel) {
                 if (scene_->currentModelTexture_ == 0) targetModel->SetTextureIndex(scene_->texIndexUvChecker_);
                 else if (scene_->currentModelTexture_ == 1) targetModel->SetTextureIndex(scene_->texIndexFence_);
@@ -481,7 +481,7 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
             }
         }
         ImGui::SeparatorText("Lighting & Material");
-        Object3d::DirectionalLightSettings light{};
+        ReepEngine::Object3d::DirectionalLightSettings light{};
         if (targetObj->TryGetDirectionalLightSettings(light)) {
             bool lightEdited = ImGui::SliderFloat3("LightDir", &light.direction.x, -1.0f, 1.0f);
             lightEdited |= ImGui::ColorEdit3("LightColor", &light.color.x);
@@ -495,7 +495,7 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
         ImGui::Combo("Blend", &scene_->currentBlendMode_, scene_->blendModeNames_, IM_ARRAYSIZE(scene_->blendModeNames_));
         return;
     }
-    if (tool == SceneTool::Visibility) {
+    if (tool == SceneTool::kVisibility) {
         auto setAllVisibility = [this](bool isVisible) {
             scene_->isSkyboxVisible_ = isVisible;
             scene_->isFenceVisible_ = isVisible;
@@ -534,9 +534,9 @@ void GameSceneDebugGui::DrawSceneToolContents(DirectXCommon* dxCommon, Volumetri
         ImGui::Checkbox("Debug Sprite", &scene_->isDebugSpriteVisible_);
         return;
     }
-    if (tool == SceneTool::Skinning) {
-        const Skeleton* visibleSkinningTarget = scene_->skinningEditor_ ? scene_->skinningEditor_->GetTargetSkeleton() : nullptr;
-        GltfSkinnedModel* activeSkinnedModel = nullptr;
+    if (tool == SceneTool::kSkinning) {
+        const ReepEngine::Skeleton* visibleSkinningTarget = scene_->skinningEditor_ ? scene_->skinningEditor_->GetTargetSkeleton() : nullptr;
+        ReepEngine::GltfSkinnedModel* activeSkinnedModel = nullptr;
         const char* activeSkinnedModelName = "\U0000306A\U00003057";
         if (scene_->skinningPreviewSkeleton_ &&
             visibleSkinningTarget == scene_->skinningPreviewSkeleton_.get()) {

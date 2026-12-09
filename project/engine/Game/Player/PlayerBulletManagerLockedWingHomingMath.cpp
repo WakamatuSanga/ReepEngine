@@ -7,19 +7,19 @@ namespace {
 constexpr float kMinimumVectorLength = 0.00001f;
 constexpr float kMinimumAngle = 0.000001f;
 
-Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
 }
 
-Vector3 Scale(const Vector3& value, float scale) {
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
     return { value.x * scale, value.y * scale, value.z * scale };
 }
 
-float Dot(const Vector3& lhs, const Vector3& rhs) {
+float Dot(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
 }
 
-Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 Cross(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return {
         lhs.y * rhs.z - lhs.z * rhs.y,
         lhs.z * rhs.x - lhs.x * rhs.z,
@@ -27,13 +27,13 @@ Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
     };
 }
 
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x)
         && std::isfinite(value.y)
         && std::isfinite(value.z);
 }
 
-bool TryNormalize(const Vector3& value, Vector3& normalized) {
+bool TryNormalize(const ReepEngine::Vector3& value, ReepEngine::Vector3& normalized) {
     if (!IsFinite(value)) {
         return false;
     }
@@ -47,16 +47,16 @@ bool TryNormalize(const Vector3& value, Vector3& normalized) {
 }
 
 bool TryMakeRotationAxis(
-    const Vector3& currentDirection,
-    const Vector3& referenceDirection,
-    Vector3& axis) {
+    const ReepEngine::Vector3& currentDirection,
+    const ReepEngine::Vector3& referenceDirection,
+    ReepEngine::Vector3& axis) {
     return TryNormalize(Cross(currentDirection, referenceDirection), axis);
 }
 
 bool TryMakeStableOppositeAxis(
-    const Vector3& currentDirection,
-    const Vector3& preferredUp,
-    Vector3& axis) {
+    const ReepEngine::Vector3& currentDirection,
+    const ReepEngine::Vector3& preferredUp,
+    ReepEngine::Vector3& axis) {
     if (TryMakeRotationAxis(currentDirection, preferredUp, axis)) {
         return true;
     }
@@ -72,9 +72,9 @@ bool TryMakeStableOppositeAxis(
         currentDirection, { 0.0f, 0.0f, 1.0f }, axis);
 }
 
-Vector3 RotateAroundAxis(
-    const Vector3& direction,
-    const Vector3& axis,
+ReepEngine::Vector3 RotateAroundAxis(
+    const ReepEngine::Vector3& direction,
+    const ReepEngine::Vector3& axis,
     float angleRadians) {
     const float cosine = std::cos(angleRadians);
     const float sine = std::sin(angleRadians);
@@ -86,28 +86,28 @@ Vector3 RotateAroundAxis(
 }
 } // namespace
 
-namespace PlayerLockedWingHomingMath {
+namespace playerLockedWingHomingMath {
 
 RotateDirectionResult RotateDirectionTowards(
-    const Vector3& currentDirection,
-    const Vector3& desiredDirection,
+    const ReepEngine::Vector3& currentDirection,
+    const ReepEngine::Vector3& desiredDirection,
     float maximumTurnRadians,
-    const Vector3& preferredUp) {
+    const ReepEngine::Vector3& preferredUp) {
     RotateDirectionResult result;
-    Vector3 current{};
+    ReepEngine::Vector3 current{};
     if (!TryNormalize(currentDirection, current)) {
-        result.status = RotateDirectionStatus::InvalidCurrentDirection;
+        result.status = RotateDirectionStatus::kInvalidCurrentDirection;
         return result;
     }
     result.direction = current;
 
-    Vector3 desired{};
+    ReepEngine::Vector3 desired{};
     if (!TryNormalize(desiredDirection, desired)) {
-        result.status = RotateDirectionStatus::InvalidDesiredDirection;
+        result.status = RotateDirectionStatus::kInvalidDesiredDirection;
         return result;
     }
     if (!std::isfinite(maximumTurnRadians) || maximumTurnRadians < 0.0f) {
-        result.status = RotateDirectionStatus::InvalidMaximumTurn;
+        result.status = RotateDirectionStatus::kInvalidMaximumTurn;
         return result;
     }
 
@@ -131,23 +131,23 @@ RotateDirectionResult RotateDirectionTowards(
         return result;
     }
 
-    Vector3 axis{};
+    ReepEngine::Vector3 axis{};
     if (!TryMakeRotationAxis(current, desired, axis)) {
         result.usedOppositeFallback = true;
         if (!TryMakeStableOppositeAxis(current, preferredUp, axis)) {
-            result.status = RotateDirectionStatus::InvalidCurrentDirection;
+            result.status = RotateDirectionStatus::kInvalidCurrentDirection;
             return result;
         }
     }
 
-    Vector3 rotated{};
+    ReepEngine::Vector3 rotated{};
     if (!TryNormalize(
             RotateAroundAxis(current, axis, appliedTurn), rotated)) {
-        result.status = RotateDirectionStatus::InvalidCurrentDirection;
+        result.status = RotateDirectionStatus::kInvalidCurrentDirection;
         return result;
     }
     result.direction = rotated;
     return result;
 }
 
-} // namespace PlayerLockedWingHomingMath
+} // namespace playerLockedWingHomingMath

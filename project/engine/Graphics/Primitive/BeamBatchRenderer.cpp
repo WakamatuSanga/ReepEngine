@@ -11,6 +11,8 @@
 #include <numbers>
 #include <d3dcompiler.h>
 
+namespace ReepEngine {
+
 struct BeamBatchRenderer::PipelineBundle {
     ID3D12Device* device=nullptr;
     bool preserveAlpha=false,projectiles=false;
@@ -40,11 +42,11 @@ void BeamBatchRenderer::AppendRingVertices(std::vector<Vertex>& vertices, const 
     };
 
     const Vector3 safeNormal = normalize(normal, { 0.0f, 0.0f, 1.0f });
-    Vector3 right = normalize(MatrixMath::Cross(preferredUp, safeNormal), { 1.0f, 0.0f, 0.0f });
-    Vector3 up = normalize(MatrixMath::Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
+    Vector3 right = normalize(matrixMath::Cross(preferredUp, safeNormal), { 1.0f, 0.0f, 0.0f });
+    Vector3 up = normalize(matrixMath::Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
     if (length(right) <= kMinVectorLength || length(up) <= kMinVectorLength) {
-        right = normalize(MatrixMath::Cross({ 0.0f, 1.0f, 0.0f }, safeNormal), { 1.0f, 0.0f, 0.0f });
-        up = normalize(MatrixMath::Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
+        right = normalize(matrixMath::Cross({ 0.0f, 1.0f, 0.0f }, safeNormal), { 1.0f, 0.0f, 0.0f });
+        up = normalize(matrixMath::Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
     }
 
     const float halfThickness = (std::max)(thickness * 0.5f, 0.001f);
@@ -87,11 +89,11 @@ bool BeamBatchRenderer::Initialize(DirectXCommon* dxCommon, bool preserveDestina
         return false;
     }
 
-    static std::vector<std::weak_ptr<PipelineBundle>> cache;
+    static std::vector<std::weak_ptr<PipelineBundle>> sCache;
     pipelines_.reset();
-    for(auto it=cache.begin();it!=cache.end();) {
+    for(auto it=sCache.begin();it!=sCache.end();) {
         auto shared=it->lock();
-        if(!shared){it=cache.erase(it);continue;}
+        if(!shared){it=sCache.erase(it);continue;}
         if(shared->device==dxCommon_->GetDevice()&&shared->preserveAlpha==preserveDestinationAlpha&&shared->projectiles==normalProjectileBlend)pipelines_=shared;
         ++it;
     }
@@ -99,7 +101,7 @@ bool BeamBatchRenderer::Initialize(DirectXCommon* dxCommon, bool preserveDestina
     else {
         if(!CreateRootSignature()||!CreatePipelineState(preserveDestinationAlpha,normalProjectileBlend))return false;
         pipelines_=std::make_shared<PipelineBundle>();pipelines_->device=dxCommon_->GetDevice();pipelines_->preserveAlpha=preserveDestinationAlpha;pipelines_->projectiles=normalProjectileBlend;
-        pipelines_->root=rootSignature_;pipelines_->additive=pipelineState_;pipelines_->alpha=normalProjectilePipeline_;pipelines_->solid=solidProjectilePipeline_;pipelines_->energyShell=energyShellPipeline_;cache.push_back(pipelines_);
+        pipelines_->root=rootSignature_;pipelines_->additive=pipelineState_;pipelines_->alpha=normalProjectilePipeline_;pipelines_->solid=solidProjectilePipeline_;pipelines_->energyShell=energyShellPipeline_;sCache.push_back(pipelines_);
     }
     initialized_ = EnsureVertexCapacity(initialVertexCapacity?initialVertexCapacity:normalProjectileBlend?4096*72:kInitialVertexCapacity);
     return initialized_;
@@ -220,7 +222,7 @@ bool BeamBatchRenderer::CreateRootSignature() {
     HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
     if (FAILED(hr)) {
         if (errorBlob) {
-            Logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
+            logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
         }
         assert(false);
         return false;
@@ -335,3 +337,5 @@ bool BeamBatchRenderer::EnsureVertexCapacity(size_t vertexCount) {
     vertexBufferView_.StrideInBytes = sizeof(Vertex);
     return vertexData_ != nullptr;
 }
+
+} // namespace ReepEngine

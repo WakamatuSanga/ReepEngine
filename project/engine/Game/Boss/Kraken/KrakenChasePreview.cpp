@@ -44,7 +44,7 @@ constexpr int kExitEnd = 13;
 constexpr int kRailSamplesPerSecond = 8;
 constexpr float kGlide = 6.25f;
 constexpr float kModelScale = 0.82f;
-constexpr Vector3 kHeadCenter{0.0f, 5.1f, 0.0f};
+constexpr ReepEngine::Vector3 kHeadCenter{0.0f, 5.1f, 0.0f};
 constexpr float kRefinedModelScale = 0.68f;
 constexpr float kRadians = std::numbers::pi_v<float> / 180.0f;
 constexpr float kTau = 2.0f * std::numbers::pi_v<float>;
@@ -105,24 +105,24 @@ float Ease(float from, float to, float time) {
     return u * u * (3.0f - 2.0f * u);
 }
 
-Vector3 FrameAxis(const Matrix4x4& frame, int axis) {
+ReepEngine::Vector3 FrameAxis(const ReepEngine::Matrix4x4& frame, int axis) {
     return { frame.m[axis][0], frame.m[axis][1], frame.m[axis][2] };
 }
 
-Vector3 RouteDisplacement(const Vector3& a, const Vector3& b) {
+ReepEngine::Vector3 RouteDisplacement(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return { a.x - b.x, a.y - b.y, a.z - b.z };
 }
 
-Vector3 LerpPosition(const Vector3& from, const Vector3& to, float weight) {
+ReepEngine::Vector3 LerpPosition(const ReepEngine::Vector3& from, const ReepEngine::Vector3& to, float weight) {
     return { std::lerp(from.x, to.x, weight), std::lerp(from.y, to.y, weight),
         std::lerp(from.z, to.z, weight) };
 }
 
-float Dot(const Vector3& a, const Vector3& b) {
+float Dot(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
-Vector3 TransformPoint(const Vector3& p, const Matrix4x4& frame) {
+ReepEngine::Vector3 TransformPoint(const ReepEngine::Vector3& p, const ReepEngine::Matrix4x4& frame) {
     return {
         frame.m[3][0] + p.x * frame.m[0][0] + p.y * frame.m[1][0] + p.z * frame.m[2][0],
         frame.m[3][1] + p.x * frame.m[0][1] + p.y * frame.m[1][1] + p.z * frame.m[2][1],
@@ -131,14 +131,14 @@ Vector3 TransformPoint(const Vector3& p, const Matrix4x4& frame) {
 }
 
 struct CloudReturnRoute {
-    Matrix4x4 bankFrame{};
-    Vector3 radius{};
+    ReepEngine::Matrix4x4 bankFrame{};
+    ReepEngine::Vector3 radius{};
     float entryTime = 0.0f;
     float side = -1.0f;
 
     bool IsValid() const { return entryTime > 0.0f; }
 
-    Vector3 Position(float time, float railSpeed, float finAdvance) const {
+    ReepEngine::Vector3 Position(float time, float railSpeed, float finAdvance) const {
         const float sinceEntry = time - entryTime;
         const float emerge = Ease(1.0f, 2.85f, sinceEntry);
         const float exit = Ease(4.25f, 7.2f, sinceEntry);
@@ -147,7 +147,7 @@ struct CloudReturnRoute {
         return TransformPoint({ lateral, height, railSpeed * sinceEntry + 0.05f * radius.z + finAdvance }, bankFrame);
     }
 
-    Vector3 DivePosition(float time, float railSpeed, float strokeAdvance) const {
+    ReepEngine::Vector3 DivePosition(float time, float railSpeed, float strokeAdvance) const {
         const float elapsed = time - entryTime;
         const float rise = Ease(0.90f, 3.10f, elapsed);
         const float inward = -side * radius.x * (0.06f + 1.29f * rise);
@@ -157,11 +157,11 @@ struct CloudReturnRoute {
     }
 };
 
-CloudReturnRoute FindCloudReturnRoute(const Camera& camera, const RailShooterCameraRig& rail,
+CloudReturnRoute FindCloudReturnRoute(const ReepEngine::Camera& camera, const RailShooterCameraRig& rail,
     float railDistance, float railSpeed, float sideBankTravel, float nominalEntry = kNominalCloudEntry, size_t lane = 0) {
-    const auto& settings = RenderStyleComparison::GetCloudSettings();
-    if (!rail.IsCameraRigActive() || !RenderStyleComparison::IsTargetBackground()
-        || RenderStyleComparison::GetSettings().presentation.stage < 3
+    const auto& settings = renderStyleComparison::GetCloudSettings();
+    if (!rail.IsCameraRigActive() || !renderStyleComparison::IsTargetBackground()
+        || renderStyleComparison::GetSettings().presentation.stage < 3
         || !settings.depthLayout || !settings.volumetricBanks || !settings.enableCumulus) return {};
 
     const float lookAhead = railSpeed * (std::max)(0.0f, nominalEntry - kNominalCloudEntry);
@@ -172,7 +172,7 @@ CloudReturnRoute FindCloudReturnRoute(const Camera& camera, const RailShooterCam
     const auto origin = FrameAxis(entryFrame, 3);
     const auto forward = FrameAxis(entryFrame, 2);
     const auto right = FrameAxis(entryFrame, 0);
-    constexpr float targetGap = 63.0f;
+    constexpr float kTargetGap = 63.0f;
     float bestError = 35.0f;
     CloudReturnRoute route;
     // The layout stores a left and a right bank at each rail station.
@@ -180,10 +180,10 @@ CloudReturnRoute FindCloudReturnRoute(const Camera& camera, const RailShooterCam
     for (size_t i = lane; i < layout.centers.size(); i += 2) {
         const auto& center = layout.centers[i];
         const auto& radius = layout.radii[i];
-        const Vector3 bankPosition{ center.x, center.y, center.z };
+        const ReepEngine::Vector3 bankPosition{ center.x, center.y, center.z };
         const auto offset = RouteDisplacement(bankPosition, origin);
         const float gap = Dot(offset, forward);
-        const float error = std::abs(gap - targetGap);
+        const float error = std::abs(gap - kTargetGap);
         if (radius.w <= 0.25f || side * Dot(offset, right) <= 11.0f || error >= bestError) continue;
 
         bestError = error;
@@ -192,7 +192,7 @@ CloudReturnRoute FindCloudReturnRoute(const Camera& camera, const RailShooterCam
         route.bankFrame.m[3][1] = center.y;
         route.bankFrame.m[3][2] = center.z;
         route.radius = { radius.x, radius.y, radius.z };
-        route.entryTime = nominalEntry + std::clamp((gap - targetGap) / railSpeed, -1.0f, 1.1f);
+        route.entryTime = nominalEntry + std::clamp((gap - kTargetGap) / railSpeed, -1.0f, 1.1f);
         route.side = side;
     }
     return route;
@@ -209,10 +209,10 @@ float FinThrustOffset(float time) {
 
 float SwimLead(float time) {
     // Integrate a short symmetric speed ramp, then cruise at the preview's rate.
-    constexpr float rampTime = 0.45f;
+    constexpr float kRampTime = 0.45f;
     const auto distance = [](float elapsed) {
-        const float u = std::clamp(elapsed / rampTime, 0.0f, 1.0f);
-        return rampTime * u * u * u * (1.0f - 0.5f * u) + (std::max)(0.0f, elapsed - rampTime);
+        const float u = std::clamp(elapsed / kRampTime, 0.0f, 1.0f);
+        return kRampTime * u * u * u * (1.0f - 0.5f * u) + (std::max)(0.0f, elapsed - kRampTime);
     };
     const float elapsed = time - kParallelSwimStart;
     return kFinCruiseSpeed * (distance(elapsed) - distance(elapsed - kChaseLeadGain / kFinCruiseSpeed));
@@ -220,23 +220,23 @@ float SwimLead(float time) {
 
 // Integrated speed reduction while the player closes the approach gap by 15.5 units.
 float ApproachGap(float time) {
-    constexpr float start = 2.28f, end = 5.30f;
-    constexpr float maxSlowdown = 6.10f, totalLoss = 15.5f;
-    constexpr float closeTime = end - start;
-    constexpr float rampTime = closeTime - totalLoss / maxSlowdown;
+    constexpr float kStart = 2.28f, kEnd = 5.30f;
+    constexpr float kMaxSlowdown = 6.10f, kTotalLoss = 15.5f;
+    constexpr float kCloseTime = kEnd - kStart;
+    constexpr float kRampTime = kCloseTime - kTotalLoss / kMaxSlowdown;
     const auto integral = [](float x) {
-        if (x >= rampTime) return maxSlowdown * (x - 0.5f * rampTime);
-        const float u = x / rampTime;
-        return maxSlowdown * rampTime * u * u * u * (1.0f - 0.5f * u);
+        if (x >= kRampTime) return kMaxSlowdown * (x - 0.5f * kRampTime);
+        const float u = x / kRampTime;
+        return kMaxSlowdown * kRampTime * u * u * u * (1.0f - 0.5f * u);
     };
-    if (time <= start) return 47.0f;
-    if (time >= end) return 31.5f;
-    const float u = time - start;
-    const float loss = u <= 0.5f * closeTime ? integral(u) : totalLoss - integral(closeTime - u);
+    if (time <= kStart) return 47.0f;
+    if (time >= kEnd) return 31.5f;
+    const float u = time - kStart;
+    const float loss = u <= 0.5f * kCloseTime ? integral(u) : kTotalLoss - integral(kCloseTime - u);
     return 47.0f - loss;
 }
 
-Vector3 RouteRotation(float time) {
+ReepEngine::Vector3 RouteRotation(float time) {
     const float yaw = -9.0f - 42.0f * Ease(0.6f, 2.15f, time) + 33.0f * Ease(2.95f, 4.4f, time)
         - 24.0f * Ease(4.63f, 5.65f, time) + 24.0f * Ease(6.25f, 7.4f, time);
     const float pitch = 11.0f * (1.0f - Ease(0.7f, 2.3f, time)) + 4.0f * Ease(6.3f, 7.5f, time);
@@ -244,32 +244,32 @@ Vector3 RouteRotation(float time) {
     return { -pitch * kRadians, -yaw * kRadians, roll * kRadians };
 }
 
-void ApplyWorldTransform(Object3d& object, const Matrix4x4& world, float scale) {
-    Matrix4x4 rotation = MatrixMath::MakeIdentity4x4();
+void ApplyWorldTransform(ReepEngine::Object3d& object, const ReepEngine::Matrix4x4& world, float scale) {
+    ReepEngine::Matrix4x4 rotation = ReepEngine::matrixMath::MakeIdentity4x4();
     for (int row = 0; row < 3; ++row) {
         for (int column = 0; column < 3; ++column) {
             rotation.m[row][column] = world.m[row][column] / scale;
         }
     }
     object.SetScale({ scale, scale, scale });
-    object.SetRotate(MatrixMath::ExtractEulerXYZ(rotation));
+    object.SetRotate(ReepEngine::matrixMath::ExtractEulerXYZ(rotation));
     object.SetTranslate({ world.m[3][0], world.m[3][1], world.m[3][2] });
     object.Update();
 }
 
 struct SkinnedPart {
-    std::unique_ptr<Skeleton> skeleton;
-    std::unique_ptr<GltfSkinnedModel> model;
-    std::unique_ptr<Object3d> object;
+    std::unique_ptr<ReepEngine::Skeleton> skeleton;
+    std::unique_ptr<ReepEngine::GltfSkinnedModel> model;
+    std::unique_ptr<ReepEngine::Object3d> object;
 
-    bool Load(ModelCommon& modelCommon, Object3dCommon& objectCommon, Camera& camera, const char* path) {
-        skeleton = GltfSkeletonLoader::LoadFromFile(path);
+    bool Load(ReepEngine::ModelCommon& modelCommon, ReepEngine::Object3dCommon& objectCommon, ReepEngine::Camera& camera, const char* path) {
+        skeleton = ReepEngine::GltfSkeletonLoader::LoadFromFile(path);
         if (!skeleton) return false;
         skeleton->UpdateWorldTransforms();
-        model = std::make_unique<GltfSkinnedModel>();
+        model = std::make_unique<ReepEngine::GltfSkinnedModel>();
         if (!model->Initialize(&modelCommon, skeleton.get(), path)) return false;
         model->SetUseComputeOutputVertices(true);
-        object = std::make_unique<Object3d>();
+        object = std::make_unique<ReepEngine::Object3d>();
         object->Initialize(&objectCommon);
         if (!object->IsValid()) return false;
         object->SetModel(model->GetModel());
@@ -278,7 +278,7 @@ struct SkinnedPart {
         return true;
     }
 
-    void Draw(Object3dCommon& common, bool cloudOccludable) const {
+    void Draw(ReepEngine::Object3dCommon& common, bool cloudOccludable) const {
         model->DispatchComputeSkinning(common.GetDxCommon()->GetCommandList());
         if (cloudOccludable) common.CommonDrawCloudOccludableSetting();
         else common.CommonDrawSetting();
@@ -289,7 +289,7 @@ struct SkinnedPart {
 struct SquidSwimRig {
     struct PoseJoint {
         size_t index{};
-        Matrix4x4 bind{};
+        ReepEngine::Matrix4x4 bind{};
     };
 
     struct Arm {
@@ -300,7 +300,7 @@ struct SquidSwimRig {
     std::array<std::array<PoseJoint, kFinRows>, 2> fins;
     std::array<Arm, kArmCount> arms;
 
-    bool Bind(const Skeleton& skeleton) {
+    bool Bind(const ReepEngine::Skeleton& skeleton) {
         const auto find = [&](const std::string& name, PoseJoint& joint) {
             const int index = skeleton.FindJointIndex(name);
             if (index < 0) return false;
@@ -329,9 +329,9 @@ struct SquidSwimRig {
         return true;
     }
 
-    Vector3 GetMouthCenter(const Skeleton& skeleton) const {
+    ReepEngine::Vector3 GetMouthCenter(const ReepEngine::Skeleton& skeleton) const {
         // The mouth has no joint. Use the center of the eight animated sockets.
-        Vector3 center{};
+        ReepEngine::Vector3 center{};
         for (const auto& arm : arms) {
             const auto root = FrameAxis(skeleton.GetJoints()[arm.joints.front().index].skeletonSpaceMatrix, 3);
             center.x += root.x;
@@ -342,7 +342,7 @@ struct SquidSwimRig {
         return {center.x / count, center.y / count, center.z / count};
     }
 
-    void Apply(Skeleton& skeleton, float time, float tentacleLength, float stagger = 0.0f, float spread = 0.0f) const {
+    void Apply(ReepEngine::Skeleton& skeleton, float time, float tentacleLength, float stagger = 0.0f, float spread = 0.0f) const {
         const float phase = FinPhase(time);
         for (size_t side = 0; side < fins.size(); ++side) {
             const float sign = side == 0 ? -1.0f : 1.0f;
@@ -352,10 +352,10 @@ struct SquidSwimRig {
                 const float wave = phase - 2.60f * (1.0f - axial);
                 const float pitch = 0.77f * std::sin(wave + sign * 0.11f)
                     * (0.83f + 0.17f * std::sin(std::numbers::pi_v<float> * axial));
-                Matrix4x4 bend = MatrixMath::MakeRotateY(sign * pitch);
+                ReepEngine::Matrix4x4 bend = ReepEngine::matrixMath::MakeRotateY(sign * pitch);
                 // Match the preview's small sweep along the mantle as the fin bends.
                 bend.m[0][1] = sign * 0.13f * std::sin(wave - 0.7f);
-                skeleton.SetJointSkeletonSpaceMatrix(joint.index, MatrixMath::Multipty(bend, joint.bind));
+                skeleton.SetJointSkeletonSpaceMatrix(joint.index, ReepEngine::matrixMath::Multipty(bend, joint.bind));
             }
         }
         for (size_t arm = 0; arm < arms.size(); ++arm) {
@@ -364,12 +364,12 @@ struct SquidSwimRig {
     }
 
 private:
-    static Vector3 Unit(const Vector3& v) {
+    static ReepEngine::Vector3 Unit(const ReepEngine::Vector3& v) {
         const float inverseLength = 1.0f / std::sqrt(Dot(v, v));
         return { v.x * inverseLength, v.y * inverseLength, v.z * inverseLength };
     }
 
-    static void ApplyArm(Skeleton& skeleton, const Arm& arm, float phase, float lengthScale,
+    static void ApplyArm(ReepEngine::Skeleton& skeleton, const Arm& arm, float phase, float lengthScale,
         float stagger, float spread) {
         const float step = arm.sectionLength * lengthScale;
         float spreadX = 0.0f;
@@ -381,7 +381,7 @@ private:
             const auto socket = FrameAxis(root, 3);
             const float radius = std::hypot(socket.x, socket.z);
             if (radius > 0.001f) {
-                const Vector3 radial{socket.x / radius, 0.0f, socket.z / radius};
+                const ReepEngine::Vector3 radial{socket.x / radius, 0.0f, socket.z / radius};
                 spreadX = Dot(radial, FrameAxis(root, 0));
                 spreadY = Dot(radial, FrameAxis(root, 1));
                 // 左右の触手が時間差で開き、咆哮の向きに沿って流れる。
@@ -389,8 +389,8 @@ private:
                 fanWidth = 0.78f - 0.32f * radial.x;
             }
         }
-        Vector3 previousTangent{ 0.0f, 0.0f, 1.0f };
-        Vector3 arc{};
+        ReepEngine::Vector3 previousTangent{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 arc{};
         for (size_t segment = 0; segment < arm.joints.size(); ++segment) {
             const auto& joint = arm.joints[segment];
             const float along = static_cast<float>(segment) / static_cast<float>(kArmSegments);
@@ -412,14 +412,14 @@ private:
             previousTangent = tangent;
             const auto localX = Unit({ 1.0f - tangent.x * tangent.x,
                 -tangent.x * tangent.y, -tangent.x * tangent.z });
-            const auto localY = MatrixMath::Cross(tangent, localX);
-            const Matrix4x4 motion{ {
+            const auto localY = ReepEngine::matrixMath::Cross(tangent, localX);
+            const ReepEngine::Matrix4x4 motion{ {
                 { localX.x, localX.y, localX.z, 0.0f },
                 { localY.x, localY.y, localY.z, 0.0f },
                 { tangent.x, tangent.y, tangent.z, 0.0f },
                 { arc.x, arc.y, arc.z - distance, 1.0f },
             } };
-            skeleton.SetJointSkeletonSpaceMatrix(joint.index, MatrixMath::Multipty(motion, joint.bind));
+            skeleton.SetJointSkeletonSpaceMatrix(joint.index, ReepEngine::matrixMath::Multipty(motion, joint.bind));
         }
     }
 };
@@ -428,26 +428,26 @@ private:
 struct KrakenChasePreview::Impl {
     SkinnedPart body;
     SquidSwimRig swimRig;
-    Object3dCommon* objectCommon = nullptr;
+    ReepEngine::Object3dCommon* objectCommon = nullptr;
     const char* loadError = nullptr;
     bool loadAttempted = false;
     bool active = false;
     bool hasBattlePose = false;
     bool damageTrial = false;
     KrakenChaseTrialReaction reaction;
-    std::unique_ptr<GpuParticleSystem> roarWind;
+    std::unique_ptr<ReepEngine::GpuParticleSystem> roarWind;
     bool roarWindActive = false;
     int roarBurstCount = 0;
-    Vector3 trialMouth{};
-    Matrix4x4 trialPoseWorld{};
+    ReepEngine::Vector3 trialMouth{};
+    ReepEngine::Matrix4x4 trialPoseWorld{};
     float trialRetreatStartedAt = 0.0f;
     float time = 0.0f;
     float opacity = 0.0f;
     float speed = 0.0f;
     float playerForwardAtStart = 0.0f;
     bool fromCarrierCapture = false;
-    Vector3 emergenceOrigin{};
-    Vector3 emergenceOffset{};
+    ReepEngine::Vector3 emergenceOrigin{};
+    ReepEngine::Vector3 emergenceOffset{};
     float emergenceLead = 0.0f;
     size_t emergenceWisps = 0;
     bool cloudRouteRequested = false;
@@ -458,14 +458,14 @@ struct KrakenChasePreview::Impl {
     CloudReturnRoute secondCloudRoute;
     float secondDeparture = 0.0f;
     struct CloudCrossing {
-        Vector3 position{};
-        Vector3 direction{};
+        ReepEngine::Vector3 position{};
+        ReepEngine::Vector3 direction{};
         float entryTime = 0.0f;
         size_t emittedWisps = 0;
     };
     std::array<CloudCrossing, 2> crossings{};
-    std::unique_ptr<LockedWingSmokePass> cloudWake;
-    std::array<Matrix4x4, kRailSampleEnd * kRailSamplesPerSecond + 1> nominalRailFrames{};
+    std::unique_ptr<ReepEngine::LockedWingSmokePass> cloudWake;
+    std::array<ReepEngine::Matrix4x4, kRailSampleEnd * kRailSamplesPerSecond + 1> nominalRailFrames{};
 
     bool HasTwoCycles() const { return secondCloudRoute.IsValid(); }
     bool UsesTrialChaseRoute() const { return damageTrial && !cloudRoute.IsValid(); }
@@ -488,12 +488,12 @@ struct KrakenChasePreview::Impl {
 
     void PrepareTrialWind() {
         if (roarWind) return;
-        auto wind = std::make_unique<GpuParticleSystem>();
-        if (!wind->Initialize(objectCommon->GetDxCommon(), SrvManager::GetInstance())
+        auto wind = std::make_unique<ReepEngine::GpuParticleSystem>();
+        if (!wind->Initialize(objectCommon->GetDxCommon(), ReepEngine::SrvManager::GetInstance())
             || !wind->SetAfterCloudRendering()) return;
 
-        GpuParticle::ParticleEffectData effect;
-        auto type = GpuParticle::MakeDefaultParticleEffectType(0);
+        ReepEngine::gpuParticle::ParticleEffectData effect;
+        auto type = ReepEngine::gpuParticle::MakeDefaultParticleEffectType(0);
         type.name = "Kraken trial roar";
         type.texturePath = "resources/particle/gradationLine.png";
         type.baseColor = type.startColor = {0.78f, 0.91f, 1.0f, 0.83f};
@@ -522,7 +522,7 @@ struct KrakenChasePreview::Impl {
         outerWind.streakLength = 1.08f;
         effect.particleTypes.push_back(outerWind);
 
-        GpuParticle::Emitter idle;
+        ReepEngine::gpuParticle::Emitter idle;
         idle.enabled = false;
         idle.emitCount = 0;
         effect.emitters.push_back(idle);
@@ -551,17 +551,17 @@ struct KrakenChasePreview::Impl {
         constexpr float kBaseFanSpread = 0.66f;
         constexpr float kPeakFanSpreadGain = 0.08f;
         const bool opening = roarBurstCount == 0;
-        GpuParticle::ParticleEffectData burst;
+        ReepEngine::gpuParticle::ParticleEffectData burst;
         // 実際の口の向きから、芯の風と扇状に広がる薄い風を出す。
         const auto axis = FrameAxis(trialPoseWorld, 1);
         const auto right = FrameAxis(trialPoseWorld, 0);
         const auto up = FrameAxis(trialPoseWorld, 2);
         const auto direction = [&](float aside, float rise) {
-            return Vector3{-axis.x + aside * right.x + rise * up.x,
+            return ReepEngine::Vector3{-axis.x + aside * right.x + rise * up.x,
                 -axis.y + aside * right.y + rise * up.y, -axis.z + aside * right.z + rise * up.z};
         };
-        GpuParticle::Emitter core;
-        core.shape = GpuParticle::EmitterShape::Cone;
+        ReepEngine::gpuParticle::Emitter core;
+        core.shape = ReepEngine::gpuParticle::EmitterShape::kCone;
         core.direction = direction(0.14f, -0.03f);
         core.radius = 0.11f;
         core.coneHeight = 0.72f;
@@ -585,7 +585,7 @@ struct KrakenChasePreview::Impl {
         }
     }
 
-    void UpdateTrialWind(float dt, const Camera& camera) {
+    void UpdateTrialWind(float dt, const ReepEngine::Camera& camera) {
         if (!roarWindActive) return;
         const float peakTime = reaction.GetPeakProgress() * KrakenChaseTrialReaction::kPeakDuration;
         if (roarBurstCount < kTrialRoarBurstCount && peakTime >= kTrialRoarBurstInterval * roarBurstCount) {
@@ -600,7 +600,7 @@ struct KrakenChasePreview::Impl {
         if (active && time < EndTime()) ApplyPose();
     }
 
-    bool Load(ModelCommon& modelCommon, Object3dCommon& common, Camera& camera) {
+    bool Load(ReepEngine::ModelCommon& modelCommon, ReepEngine::Object3dCommon& common, ReepEngine::Camera& camera) {
         loadAttempted = true;
         if (!body.Load(modelCommon, common, camera, kSquidPath)) {
             loadError = kSquidPath;
@@ -614,31 +614,31 @@ struct KrakenChasePreview::Impl {
         return true;
     }
 
-    Matrix4x4 SampleNominalRailFrame(float at) const {
+    ReepEngine::Matrix4x4 SampleNominalRailFrame(float at) const {
         const float sample = at * kRailSamplesPerSecond;
         const size_t before = (std::min)(static_cast<size_t>(sample), nominalRailFrames.size() - 2);
         const float fraction = sample - static_cast<float>(before);
         const auto& a = nominalRailFrames[before].m;
         const auto& b = nominalRailFrames[before + 1].m;
-        const Vector3 forward{
+        const ReepEngine::Vector3 forward{
             std::lerp(a[2][0], b[2][0], fraction), std::lerp(a[2][1], b[2][1], fraction),
             std::lerp(a[2][2], b[2][2], fraction),
         };
-        const Vector3 rotation{
+        const ReepEngine::Vector3 rotation{
             std::atan2(-forward.y, std::hypot(forward.x, forward.z)), std::atan2(forward.x, forward.z), 0.0f,
         };
-        const Vector3 position{
+        const ReepEngine::Vector3 position{
             std::lerp(a[3][0], b[3][0], fraction), std::lerp(a[3][1], b[3][1], fraction),
             std::lerp(a[3][2], b[3][2], fraction),
         };
-        return MatrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, rotation, position);
+        return ReepEngine::matrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, rotation, position);
     }
 
     float ClosePass(float at) const {
         return Ease(kClosePassApproach.startSeconds, kClosePassApproach.endSeconds, at) * (1.0f - Ease(kClosePassRelease.startSeconds, kClosePassRelease.endSeconds, at));
     }
 
-    Vector3 ParallelPosition(float at, const Matrix4x4& nominal, float side, float finAdvance) const {
+    ReepEngine::Vector3 ParallelPosition(float at, const ReepEngine::Matrix4x4& nominal, float side, float finAdvance) const {
         const float secondStroke = at - secondDeparture;
         const float surge = side == cloudRoute.side
             ? kSecondPassSurgeDistance * Ease(kSecondPassSurge.startSeconds, kSecondPassSurge.endSeconds, secondStroke) : 0.0f;
@@ -646,8 +646,8 @@ struct KrakenChasePreview::Impl {
         return TransformPoint({ side * 4.8f, 3.1f, gap }, nominal);
     }
 
-    Vector3 SampleCloudCycle(float at, const CloudReturnRoute& route, float departure, float finAdvance,
-        const Vector3& approach, const Vector3& parallel) const {
+    ReepEngine::Vector3 SampleCloudCycle(float at, const CloudReturnRoute& route, float departure, float finAdvance,
+        const ReepEngine::Vector3& approach, const ReepEngine::Vector3& parallel) const {
         const auto aroundBank = route.DivePosition(at, speed, finAdvance);
         if (at <= route.entryTime) {
             return LerpPosition(approach, aroundBank, Ease(departure, route.entryTime, at));
@@ -656,7 +656,7 @@ struct KrakenChasePreview::Impl {
         return LerpPosition(aroundBank, parallel, rejoin);
     }
 
-    Vector3 FlightPosition(float at, const Matrix4x4& nominal, float finAdvance) const {
+    ReepEngine::Vector3 FlightPosition(float at, const ReepEngine::Matrix4x4& nominal, float finAdvance) const {
         const float departureTime = RouteDepartureTime();
         const float exitTime = cloudRoute.IsValid() ? 0.0f : (std::max)(0.0f, at - departureTime);
         const float gapScale = (std::min)(kMaximumApproachGapScale, speed / kGlide * 0.85f);
@@ -670,7 +670,7 @@ struct KrakenChasePreview::Impl {
         const float forward = playerForwardAtStart + 24.0f + separation
             + (ApproachGap(at) - 31.5f) * gapScale + SwimLead(at) + finAdvance + 1.8f * exitTime * exitTime;
         const float captureLead = fromCarrierCapture ? emergenceLead * (1.0f - Ease(6.1f, 9.8f, at)) : 0.0f;
-        Vector3 railPosition{kApproachLateralScale * lateral, height, forward + captureLead};
+        ReepEngine::Vector3 railPosition{kApproachLateralScale * lateral, height, forward + captureLead};
         if (UsesTrialChaseRoute()) {
             // 遠方を左から回り込み、咆哮後は自機との間隔を広げる。
             railPosition.x += kTrialSweepLeft.distance * Ease(kTrialSweepLeft.window.startSeconds, kTrialSweepLeft.window.endSeconds, at)
@@ -707,11 +707,11 @@ struct KrakenChasePreview::Impl {
         return LerpPosition(approach, cloudRoute.Position(at, speed, finAdvance), Ease(kCloudTurnStart, cloudRoute.entryTime, at));
     }
 
-    Vector3 FlightPosition(float at, const Matrix4x4& nominal) const {
+    ReepEngine::Vector3 FlightPosition(float at, const ReepEngine::Matrix4x4& nominal) const {
         return FlightPosition(at, nominal, FinThrustOffset(at));
     }
 
-    Vector3 FlightPosition(float at) const {
+    ReepEngine::Vector3 FlightPosition(float at) const {
         return FlightPosition(at, SampleNominalRailFrame(at));
     }
 
@@ -731,7 +731,7 @@ struct KrakenChasePreview::Impl {
         }
     }
 
-    bool CloudOpening(Vector4& centerRadius, Vector4& directionStrength) const {
+    bool CloudOpening(ReepEngine::Vector4& centerRadius, ReepEngine::Vector4& directionStrength) const {
         if (!active || time >= EndTime()) return false;
         if (fromCarrierCapture && time < kCarrierOpeningFade.endSeconds) {
             const float strength = Ease(kCarrierOpeningRise.startSeconds, kCarrierOpeningRise.endSeconds, time) * (1.0f - Ease(kCarrierOpeningFade.startSeconds, kCarrierOpeningFade.endSeconds, time));
@@ -790,11 +790,11 @@ struct KrakenChasePreview::Impl {
         }
     }
 
-    Vector3 CloudHeading(float at, const Matrix4x4& nominal) const {
-        constexpr float step = 0.025f;
+    ReepEngine::Vector3 CloudHeading(float at, const ReepEngine::Matrix4x4& nominal) const {
+        constexpr float kStep = 0.025f;
         // Steer along the route independently of the short pulses of forward speed.
-        const auto after = FlightPosition(at + step, SampleNominalRailFrame(at + step), 0.0f);
-        const auto before = FlightPosition(at - step, SampleNominalRailFrame(at - step), 0.0f);
+        const auto after = FlightPosition(at + kStep, SampleNominalRailFrame(at + kStep), 0.0f);
+        const auto before = FlightPosition(at - kStep, SampleNominalRailFrame(at - kStep), 0.0f);
         const auto travel = RouteDisplacement(after, before);
         const float x = Dot(travel, FrameAxis(nominal, 0));
         const float y = Dot(travel, FrameAxis(nominal, 1));
@@ -803,7 +803,7 @@ struct KrakenChasePreview::Impl {
     }
 
     struct BodyPose {
-        Matrix4x4 world;
+        ReepEngine::Matrix4x4 world;
         float scale;
     };
 
@@ -845,20 +845,20 @@ struct KrakenChasePreview::Impl {
         orientation.z += 0.07f * stagger;
         // The exported model's mantle points along +Y. Rotate it into the
         // engine's +Z flight axis around the center of the head.
-        const auto centerModel = MatrixMath::MakeTranslate({0.0f, -kHeadCenter.y, 0.0f});
-        const auto bankTowardPlayer = MatrixMath::MakeRotateY(36.0f * flank * kRadians);
+        const auto centerModel = ReepEngine::matrixMath::MakeTranslate({0.0f, -kHeadCenter.y, 0.0f});
+        const auto bankTowardPlayer = ReepEngine::matrixMath::MakeRotateY(36.0f * flank * kRadians);
         const float departure = cloudRoute.IsValid() ? Ease(kCloudTurnStart, 7.15f, at) : 0.0f;
         const float scale = HasTwoCycles() ? kRefinedModelScale :
             kModelScale * (1.0f - (1.0f - departure) * 0.22f * ClosePass(at));
-        const auto modelAxis = MatrixMath::MakeAffine({ scale, scale, scale },
+        const auto modelAxis = ReepEngine::matrixMath::MakeAffine({ scale, scale, scale },
             { (90.0f + 8.0f * flank) * kRadians, 0.0f, 0.0f }, {});
-        const auto modelToFlight = MatrixMath::Multipty(MatrixMath::Multipty(centerModel, bankTowardPlayer), modelAxis);
-        auto flightWorld = MatrixMath::Multipty(
-            MatrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, orientation, {}), nominal);
+        const auto modelToFlight = ReepEngine::matrixMath::Multipty(ReepEngine::matrixMath::Multipty(centerModel, bankTowardPlayer), modelAxis);
+        auto flightWorld = ReepEngine::matrixMath::Multipty(
+            ReepEngine::matrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, orientation, {}), nominal);
         flightWorld.m[3][0] = position.x;
         flightWorld.m[3][1] = position.y;
         flightWorld.m[3][2] = position.z;
-        return { MatrixMath::Multipty(modelToFlight, flightWorld), scale };
+        return { ReepEngine::matrixMath::Multipty(modelToFlight, flightWorld), scale };
     }
 
     void ApplyPose() {
@@ -882,15 +882,15 @@ struct KrakenChasePreview::Impl {
 KrakenChasePreview::KrakenChasePreview() : impl_(std::make_unique<Impl>()) {}
 KrakenChasePreview::~KrakenChasePreview() = default;
 
-bool KrakenChasePreview::Prepare(ModelCommon& modelCommon, Object3dCommon& objectCommon, Camera& camera) {
+bool KrakenChasePreview::Prepare(ReepEngine::ModelCommon& modelCommon, ReepEngine::Object3dCommon& objectCommon, ReepEngine::Camera& camera) {
     auto& state = *impl_;
     if (!state.loadAttempted) state.Load(modelCommon, objectCommon, camera);
     return state.objectCommon != nullptr;
 }
 
-bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectCommon,
-    Camera& camera, const RailShooterCameraRig& rail, const Vector3& playerPosition,
-    float sideBankTravel, const Vector3* carrierEmergence, bool damageTrial) {
+bool KrakenChasePreview::Start(ReepEngine::ModelCommon& modelCommon, ReepEngine::Object3dCommon& objectCommon,
+    ReepEngine::Camera& camera, const RailShooterCameraRig& rail, const ReepEngine::Vector3& playerPosition,
+    float sideBankTravel, const ReepEngine::Vector3* carrierEmergence, bool damageTrial) {
     auto& state = *impl_;
     const auto frame = rail.GetProjectileRailFrame();
     const float railSpeed = rail.GetBaseRailSpeed() * rail.GetExistingRailSpeedScale();
@@ -936,8 +936,8 @@ bool KrakenChasePreview::Start(ModelCommon& modelCommon, Object3dCommon& objectC
     state.trialRetreatStartedAt = 0.0f;
     state.PrepareCloudCrossings();
     if ((state.fromCarrierCapture || state.cloudRoute.IsValid()) && !state.cloudWake) {
-        state.cloudWake = std::make_unique<LockedWingSmokePass>(
-            *objectCommon.GetDxCommon(), *SrvManager::GetInstance(), LockedWingSmokePass::Style::CloudWake);
+        state.cloudWake = std::make_unique<ReepEngine::LockedWingSmokePass>(
+            *objectCommon.GetDxCommon(), *ReepEngine::SrvManager::GetInstance(), ReepEngine::LockedWingSmokePass::Style::kCloudWake);
     }
     if (state.cloudWake) state.cloudWake->Reset();
     state.time = 0.0f;
@@ -962,7 +962,7 @@ bool KrakenChasePreview::IsDamageTrialActive() const {
     return impl_->active && impl_->damageTrial;
 }
 
-void KrakenChasePreview::UpdateDamageTrial(float deltaTime, PlayerBulletManager& shots, Camera& camera) {
+void KrakenChasePreview::UpdateDamageTrial(float deltaTime, PlayerBulletManager& shots, ReepEngine::Camera& camera) {
     if (!IsDamageTrialActive()) return;
     auto& state = *impl_;
     const bool exposed = state.TrialTargetExposed();
@@ -976,7 +976,7 @@ void KrakenChasePreview::UpdateDamageTrial(float deltaTime, PlayerBulletManager&
         // The existing swept hit test consumes each normal shot once.
         while (state.reaction.CanAcceptDamage(exposed) &&
             shots.CheckHitAndKillFirstSphere(center, radius, nullptr, &damage, nullptr, nullptr, nullptr,
-                nullptr, nullptr, PlayerBulletManager::PlayerProjectileType::NormalShot)) {
+                nullptr, nullptr, PlayerBulletManager::PlayerProjectileType::kNormalShot)) {
             state.reaction.Hit(damage, exposed);
         }
     }
@@ -984,12 +984,12 @@ void KrakenChasePreview::UpdateDamageTrial(float deltaTime, PlayerBulletManager&
     const auto phase = state.reaction.GetPhase();
     // 攻撃が間に合えば咆哮の放出後に離れる。撃たない試走でも奥へ進む。
     if (state.UsesTrialChaseRoute() && state.trialRetreatStartedAt == 0.0f &&
-        state.time >= kTrialRetreatStart && phase != Phase::Windup && phase != Phase::Peak) {
+        state.time >= kTrialRetreatStart && phase != Phase::kWindup && phase != Phase::kPeak) {
         state.trialRetreatStartedAt = state.time;
     }
     if (state.time < state.EndTime()) state.ApplyPose();
     if (enteredPeak && state.reaction.ConfirmRoar()) state.QueueTrialRoarWind();
-    if (!state.reaction.CanAcceptDamage(exposed) || phase == Phase::Idle) {
+    if (!state.reaction.CanAcceptDamage(exposed) || phase == Phase::kIdle) {
         state.StopTrialWind();
     } else {
         state.UpdateTrialWind(dt, camera);
@@ -1006,7 +1006,7 @@ void KrakenChasePreview::DrawTrialRoarWind() const {
     state.roarWind->Draw();
 }
 
-void KrakenChasePreview::DrawTrialFocusLines(const Camera& camera, const GameViewport& viewport) const {
+void KrakenChasePreview::DrawTrialFocusLines(const ReepEngine::Camera& camera, const ReepEngine::GameViewport& viewport) const {
 #ifdef USE_IMGUI
     if (!IsDamageTrialActive() || !ImGui::GetCurrentContext()) return;
     const float progress = impl_->reaction.GetWindupProgress();
@@ -1045,26 +1045,26 @@ void KrakenChasePreview::DrawTrialFocusLines(const Camera& camera, const GameVie
 #endif
 }
 
-void KrakenChasePreview::SetBattlePose(const Matrix4x4& railFrame, const Vector3& center,
+void KrakenChasePreview::SetBattlePose(const ReepEngine::Matrix4x4& railFrame, const ReepEngine::Vector3& center,
     float swimTime, float windup, float opacity) {
     auto& state = *impl_;
     if (!state.objectCommon) return;
     state.hasBattlePose = true;
     state.opacity = std::clamp(opacity, 0.0f, 1.0f);
     // 追撃と同じひれ・触手を使い、溜めの間は機首を起こして発射を予告する。
-    const auto modelCenter = MatrixMath::MakeTranslate({0.0f, -5.1f, 0.0f});
+    const auto modelCenter = ReepEngine::matrixMath::MakeTranslate({0.0f, -5.1f, 0.0f});
     const float size = kModelScale;
-    const auto modelAxis = MatrixMath::MakeAffine({size, size, size}, {90.0f * kRadians, 0.0f, 0.0f}, {});
-    const Vector3 angles{-0.24f * windup, 0.72f + 0.27f * std::sin(swimTime * 0.73f),
+    const auto modelAxis = ReepEngine::matrixMath::MakeAffine({size, size, size}, {90.0f * kRadians, 0.0f, 0.0f}, {});
+    const ReepEngine::Vector3 angles{-0.24f * windup, 0.72f + 0.27f * std::sin(swimTime * 0.73f),
         0.09f * std::sin(swimTime * 0.73f)};
-    auto flightWorld = MatrixMath::Multipty(MatrixMath::MakeAffine({1.0f, 1.0f, 1.0f}, angles, {}), railFrame);
+    auto flightWorld = ReepEngine::matrixMath::Multipty(ReepEngine::matrixMath::MakeAffine({1.0f, 1.0f, 1.0f}, angles, {}), railFrame);
     flightWorld.m[3][0] = center.x;
     flightWorld.m[3][1] = center.y;
     flightWorld.m[3][2] = center.z;
     state.swimRig.Apply(*state.body.skeleton, swimTime, state.tentacleLength);
     state.body.model->UpdateSkinning();
     state.body.model->SetOpacity(state.opacity);
-    ApplyWorldTransform(*state.body.object, MatrixMath::Multipty(MatrixMath::Multipty(modelCenter, modelAxis), flightWorld), size);
+    ApplyWorldTransform(*state.body.object, ReepEngine::matrixMath::Multipty(ReepEngine::matrixMath::Multipty(modelCenter, modelAxis), flightWorld), size);
 }
 
 void KrakenChasePreview::Draw() const {
@@ -1078,11 +1078,11 @@ void KrakenChasePreview::Draw() const {
     state.body.Draw(*state.objectCommon, cloudOccludable);
 }
 
-bool KrakenChasePreview::GetCloudOpening(Vector4& centerRadius, Vector4& directionStrength) const {
+bool KrakenChasePreview::GetCloudOpening(ReepEngine::Vector4& centerRadius, ReepEngine::Vector4& directionStrength) const {
     return impl_->CloudOpening(centerRadius, directionStrength);
 }
 
-void KrakenChasePreview::DrawCloudWake(const Camera& camera) const {
+void KrakenChasePreview::DrawCloudWake(const ReepEngine::Camera& camera) const {
     const auto& state = *impl_;
     if (state.active && state.time < state.EndTime() && state.cloudWake) {
         state.cloudWake->Draw(camera);
@@ -1113,9 +1113,9 @@ void KrakenChasePreview::DrawImGui() {
         const bool exposed = state.TrialTargetExposed();
         const char* status = reaction.GetHp() == 0 ? "HP 0"
             : state.time >= state.EndTime() ? "試走終了" : exposed ? "受付中" : "受付外";
-        const char* roarPhase = reaction.GetPhase() == Phase::Windup ? "溜め"
-            : reaction.GetPhase() == Phase::Peak ? "放出"
-            : reaction.GetPhase() == Phase::Recovery ? "復帰" : "待機";
+        const char* roarPhase = reaction.GetPhase() == Phase::kWindup ? "溜め"
+            : reaction.GetPhase() == Phase::kPeak ? "放出"
+            : reaction.GetPhase() == Phase::kRecovery ? "復帰" : "待機";
         ImGui::Separator();
         ImGui::Text("F7 通常弾試走  HP %d / %d  確定ダメージ %d  %s",
             reaction.GetHp(), KrakenChaseTrialReaction::kMaxHp, reaction.GetTotalDamage(), status);

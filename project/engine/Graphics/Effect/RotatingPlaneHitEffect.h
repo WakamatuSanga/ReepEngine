@@ -5,6 +5,8 @@
 #include <memory>
 #include <vector>
 
+namespace ReepEngine {
+
 class Model;
 class Object3d;
 class Object3dCommon;
@@ -38,3 +40,5 @@ private:
     bool isPlaying_ = true;
     float elapsedTime_ = 0.0f;
 };
+
+} // namespace ReepEngine

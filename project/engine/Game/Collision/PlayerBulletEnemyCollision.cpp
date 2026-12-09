@@ -43,7 +43,7 @@ void PlayerBulletEnemyCollision::Finalize() {
 }
 
 void PlayerBulletEnemyCollision::Update(ParticleContestDemo* demo) {
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::EnemyHitMs);
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kEnemyHitMs);
     lastHitResult_ = false;
     lastDamage_ = 0;
     lastDistance_ = -1.0f;
@@ -60,15 +60,15 @@ void PlayerBulletEnemyCollision::Update(ParticleContestDemo* demo) {
             continue;
         }
 
-        Vector3 hitPosition{};
+        ReepEngine::Vector3 hitPosition{};
         int damage = 0;
-        auto projectileType = PlayerBulletManager::PlayerProjectileType::NormalShot;
+        auto projectileType = PlayerBulletManager::PlayerProjectileType::kNormalShot;
         std::uint64_t projectileId = 0;
         float lastBulletRadius = 0.0f;
         float lastDistance = -1.0f;
         float lastRadiusSum = 0.0f;
         const float enemyRadius = enemy->GetHitRadius();
-        const Vector3 enemyPosition = enemy->GetPosition();
+        const ReepEngine::Vector3 enemyPosition = enemy->GetPosition();
         const bool hit = enemy->IsUsingEllipsoidHitShape()
             ? bulletManager_->CheckHitAndKillFirstEllipsoid(
                 enemyPosition,
@@ -98,7 +98,7 @@ void PlayerBulletEnemyCollision::Update(ParticleContestDemo* demo) {
         }
 
         // Only ordinary enemies use this collision path; Kraken keeps its damage settings.
-        if (projectileType == PlayerBulletManager::PlayerProjectileType::LockedWingShot) {
+        if (projectileType == PlayerBulletManager::PlayerProjectileType::kLockedWingShot) {
             damage = (std::max)(damage, enemy->GetHp());
         }
         const int appliedDamage = (std::max)(1, damage);
@@ -119,13 +119,13 @@ void PlayerBulletEnemyCollision::Update(ParticleContestDemo* demo) {
         const bool isLethalHit = !wasDeadBeforeDamage && enemy->IsDead();
         if (isLethalHit && combatState_) combatState_->RecordEnemyDefeat(*enemy);
         if (isLethalHit && cameraShakeController_) {
-            cameraShakeController_->RequestGameplayShake(CameraShakeController::GameplayEvent::EnemyDefeat);
+            cameraShakeController_->RequestGameplayShake(CameraShakeController::GameplayEvent::kEnemyDefeat);
         }
         if (combatEffectController_ && playCombatEffect_) {
             combatEffectController_->PlayStage1EnemyHit(hitPosition, isLethalHit ? &defeatPose : nullptr);
         }
         if (demo) {
-            const bool missile = projectileType == PlayerBulletManager::PlayerProjectileType::LockedWingShot;
+            const bool missile = projectileType == PlayerBulletManager::PlayerProjectileType::kLockedWingShot;
             demo->RecordHit(enemy->GetEnemyId(), projectileId, missile, isLethalHit);
         }
     }
@@ -134,8 +134,8 @@ void PlayerBulletEnemyCollision::Update(ParticleContestDemo* demo) {
 void PlayerBulletEnemyCollision::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(360.0f, 310.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("敵ヒット判定確認 (Enemy Hit Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("敵ヒット判定確認 (Enemy Hit Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -171,7 +171,7 @@ void PlayerBulletEnemyCollision::DrawImGui() {
     ImGui::Text("Last Enemy Radius: %.3f", lastEnemyRadius_);
     ImGui::Text("Last Damage: %d", lastDamage_);
     ImGui::Text("Hit Count: %zu", hitCount_);
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 

@@ -10,23 +10,23 @@ namespace {
     constexpr float kMaximumDeltaTime = 0.1f;
     constexpr float kMinimumScale = 0.0001f;
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
     }
 
     bool IsFiniteTransform(
-        const Vector3& position,
-        const Vector3& rotation,
-        const Vector3& scale) {
+        const ReepEngine::Vector3& position,
+        const ReepEngine::Vector3& rotation,
+        const ReepEngine::Vector3& scale) {
         return IsFinite(position) && IsFinite(rotation) && IsFinite(scale) &&
             std::fabs(scale.x) > kMinimumScale &&
             std::fabs(scale.y) > kMinimumScale &&
             std::fabs(scale.z) > kMinimumScale;
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = std::sqrt(
             value.x * value.x + value.y * value.y + value.z * value.z);
         if (!std::isfinite(length) || length <= 0.00001f) {
@@ -35,40 +35,40 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 Scale(const Vector3& value, float scalar) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scalar) {
         return { value.x * scalar, value.y * scalar, value.z * scalar };
     }
 }
 
 bool KrakenTentacleMidbossController::Impl::IsVisible() const {
     return initialized && modelLoaded && skeletonValid && object && model &&
-        skeleton && state != KrakenTentacleMidbossState::Hidden &&
-        state != KrakenTentacleMidbossState::RetreatCompleted;
+        skeleton && state != KrakenTentacleMidbossState::kHidden &&
+        state != KrakenTentacleMidbossState::kRetreatCompleted;
 }
 
 bool KrakenTentacleMidbossController::Impl::IsAttackState() const {
     switch (state) {
-    case KrakenTentacleMidbossState::Windup:
-    case KrakenTentacleMidbossState::WindupHold:
-    case KrakenTentacleMidbossState::Slam:
-    case KrakenTentacleMidbossState::ImpactHold:
-    case KrakenTentacleMidbossState::Recovery:
-    case KrakenTentacleMidbossState::SweepPull:
-    case KrakenTentacleMidbossState::SweepWarning:
-    case KrakenTentacleMidbossState::SweepStrike:
-    case KrakenTentacleMidbossState::SweepWithdraw:
-    case KrakenTentacleMidbossState::SweepCounter:
-    case KrakenTentacleMidbossState::SweepReturn:
+    case KrakenTentacleMidbossState::kWindup:
+    case KrakenTentacleMidbossState::kWindupHold:
+    case KrakenTentacleMidbossState::kSlam:
+    case KrakenTentacleMidbossState::kImpactHold:
+    case KrakenTentacleMidbossState::kRecovery:
+    case KrakenTentacleMidbossState::kSweepPull:
+    case KrakenTentacleMidbossState::kSweepWarning:
+    case KrakenTentacleMidbossState::kSweepStrike:
+    case KrakenTentacleMidbossState::kSweepWithdraw:
+    case KrakenTentacleMidbossState::kSweepCounter:
+    case KrakenTentacleMidbossState::kSweepReturn:
         return true;
-    case KrakenTentacleMidbossState::Hidden:
-    case KrakenTentacleMidbossState::Idle:
-    case KrakenTentacleMidbossState::Defeated:
-    case KrakenTentacleMidbossState::Retreating:
-    case KrakenTentacleMidbossState::RetreatCompleted:
+    case KrakenTentacleMidbossState::kHidden:
+    case KrakenTentacleMidbossState::kIdle:
+    case KrakenTentacleMidbossState::kDefeated:
+    case KrakenTentacleMidbossState::kRetreating:
+    case KrakenTentacleMidbossState::kRetreatCompleted:
     default:
         return false;
     }
@@ -77,64 +77,64 @@ bool KrakenTentacleMidbossController::Impl::IsAttackState() const {
 KrakenTentacleAttackPreviewPhase
 KrakenTentacleMidbossController::Impl::GetAttackPhase() const {
     switch (state) {
-    case KrakenTentacleMidbossState::Windup:
-        return KrakenTentacleAttackPreviewPhase::Windup;
-    case KrakenTentacleMidbossState::WindupHold:
-        return KrakenTentacleAttackPreviewPhase::WindupHold;
-    case KrakenTentacleMidbossState::Slam:
-        return KrakenTentacleAttackPreviewPhase::Slam;
-    case KrakenTentacleMidbossState::ImpactHold:
-        return KrakenTentacleAttackPreviewPhase::ImpactHold;
-    case KrakenTentacleMidbossState::Recovery:
-        return KrakenTentacleAttackPreviewPhase::Recovery;
-    case KrakenTentacleMidbossState::Hidden:
-    case KrakenTentacleMidbossState::Idle:
-    case KrakenTentacleMidbossState::Defeated:
-    case KrakenTentacleMidbossState::Retreating:
-    case KrakenTentacleMidbossState::RetreatCompleted:
+    case KrakenTentacleMidbossState::kWindup:
+        return KrakenTentacleAttackPreviewPhase::kWindup;
+    case KrakenTentacleMidbossState::kWindupHold:
+        return KrakenTentacleAttackPreviewPhase::kWindupHold;
+    case KrakenTentacleMidbossState::kSlam:
+        return KrakenTentacleAttackPreviewPhase::kSlam;
+    case KrakenTentacleMidbossState::kImpactHold:
+        return KrakenTentacleAttackPreviewPhase::kImpactHold;
+    case KrakenTentacleMidbossState::kRecovery:
+        return KrakenTentacleAttackPreviewPhase::kRecovery;
+    case KrakenTentacleMidbossState::kHidden:
+    case KrakenTentacleMidbossState::kIdle:
+    case KrakenTentacleMidbossState::kDefeated:
+    case KrakenTentacleMidbossState::kRetreating:
+    case KrakenTentacleMidbossState::kRetreatCompleted:
     default:
-        return KrakenTentacleAttackPreviewPhase::Completed;
+        return KrakenTentacleAttackPreviewPhase::kCompleted;
     }
 }
 
 KrakenTentacleColliderAttackPhase
 KrakenTentacleMidbossController::Impl::GetColliderAttackPhase() const {
     switch (state) {
-    case KrakenTentacleMidbossState::Windup:
-    case KrakenTentacleMidbossState::SweepPull:
-    case KrakenTentacleMidbossState::SweepWarning:
-        return KrakenTentacleColliderAttackPhase::Windup;
-    case KrakenTentacleMidbossState::WindupHold:
-        return KrakenTentacleColliderAttackPhase::WindupHold;
-    case KrakenTentacleMidbossState::Slam:
-    case KrakenTentacleMidbossState::SweepStrike:
-        return KrakenTentacleColliderAttackPhase::Slam;
-    case KrakenTentacleMidbossState::ImpactHold:
-        return KrakenTentacleColliderAttackPhase::ImpactHold;
-    case KrakenTentacleMidbossState::Recovery:
-    case KrakenTentacleMidbossState::SweepWithdraw:
-    case KrakenTentacleMidbossState::SweepCounter:
-    case KrakenTentacleMidbossState::SweepReturn:
-        return KrakenTentacleColliderAttackPhase::Recovery;
-    case KrakenTentacleMidbossState::Idle:
-        return KrakenTentacleColliderAttackPhase::Completed;
-    case KrakenTentacleMidbossState::Hidden:
-    case KrakenTentacleMidbossState::Defeated:
-    case KrakenTentacleMidbossState::Retreating:
-    case KrakenTentacleMidbossState::RetreatCompleted:
+    case KrakenTentacleMidbossState::kWindup:
+    case KrakenTentacleMidbossState::kSweepPull:
+    case KrakenTentacleMidbossState::kSweepWarning:
+        return KrakenTentacleColliderAttackPhase::kWindup;
+    case KrakenTentacleMidbossState::kWindupHold:
+        return KrakenTentacleColliderAttackPhase::kWindupHold;
+    case KrakenTentacleMidbossState::kSlam:
+    case KrakenTentacleMidbossState::kSweepStrike:
+        return KrakenTentacleColliderAttackPhase::kSlam;
+    case KrakenTentacleMidbossState::kImpactHold:
+        return KrakenTentacleColliderAttackPhase::kImpactHold;
+    case KrakenTentacleMidbossState::kRecovery:
+    case KrakenTentacleMidbossState::kSweepWithdraw:
+    case KrakenTentacleMidbossState::kSweepCounter:
+    case KrakenTentacleMidbossState::kSweepReturn:
+        return KrakenTentacleColliderAttackPhase::kRecovery;
+    case KrakenTentacleMidbossState::kIdle:
+        return KrakenTentacleColliderAttackPhase::kCompleted;
+    case KrakenTentacleMidbossState::kHidden:
+    case KrakenTentacleMidbossState::kDefeated:
+    case KrakenTentacleMidbossState::kRetreating:
+    case KrakenTentacleMidbossState::kRetreatCompleted:
     default:
-        return KrakenTentacleColliderAttackPhase::Invalid;
+        return KrakenTentacleColliderAttackPhase::kInvalid;
     }
 }
 
 float KrakenTentacleMidbossController::Impl::GetCurrentStateDuration() const {
     switch (state) {
-    case KrakenTentacleMidbossState::SweepPull: return sweep.settings.pull;
-    case KrakenTentacleMidbossState::SweepWarning: return sweep.settings.warning;
-    case KrakenTentacleMidbossState::SweepStrike: return sweep.settings.strike;
-    case KrakenTentacleMidbossState::SweepWithdraw: return sweep.settings.withdraw;
-    case KrakenTentacleMidbossState::SweepCounter: return sweep.settings.counter;
-    case KrakenTentacleMidbossState::SweepReturn: return sweep.settings.restore;
+    case KrakenTentacleMidbossState::kSweepPull: return sweep.settings.pull;
+    case KrakenTentacleMidbossState::kSweepWarning: return sweep.settings.warning;
+    case KrakenTentacleMidbossState::kSweepStrike: return sweep.settings.strike;
+    case KrakenTentacleMidbossState::kSweepWithdraw: return sweep.settings.withdraw;
+    case KrakenTentacleMidbossState::kSweepCounter: return sweep.settings.counter;
+    case KrakenTentacleMidbossState::kSweepReturn: return sweep.settings.restore;
     default: break;
     }
     if (!IsAttackState()) {
@@ -145,11 +145,11 @@ float KrakenTentacleMidbossController::Impl::GetCurrentStateDuration() const {
 }
 
 float KrakenTentacleMidbossController::Impl::GetSlamProgress() const {
-    if (state != KrakenTentacleMidbossState::Slam) {
-        return state == KrakenTentacleMidbossState::ImpactHold ? 1.0f : 0.0f;
+    if (state != KrakenTentacleMidbossState::kSlam) {
+        return state == KrakenTentacleMidbossState::kImpactHold ? 1.0f : 0.0f;
     }
     const float duration = GetKrakenTentacleAttackPhaseDuration(
-        attackSettings, KrakenTentacleAttackPreviewPhase::Slam);
+        attackSettings, KrakenTentacleAttackPreviewPhase::kSlam);
     return std::isfinite(duration) && duration > 0.001f
         ? std::clamp(stateElapsedTime / duration, 0.0f, 1.0f)
         : 0.0f;
@@ -157,18 +157,18 @@ float KrakenTentacleMidbossController::Impl::GetSlamProgress() const {
 
 void KrakenTentacleMidbossController::Impl::EnterState(
     KrakenTentacleMidbossState nextState) {
-    if (IsSweepState() && (nextState == KrakenTentacleMidbossState::Idle ||
-        nextState == KrakenTentacleMidbossState::Defeated)) {
+    if (IsSweepState() && (nextState == KrakenTentacleMidbossState::kIdle ||
+        nextState == KrakenTentacleMidbossState::kDefeated)) {
         InvalidateAttackDamageSequence();
         sweep = {};
     }
     state = nextState;
     stateElapsedTime = 0.0f;
-    if (state == KrakenTentacleMidbossState::Idle) {
+    if (state == KrakenTentacleMidbossState::kIdle) {
         ClearAttackTargetSnapshot();
         attackElapsedTime = 0.0f;
-    } else if (state == KrakenTentacleMidbossState::Windup ||
-        state == KrakenTentacleMidbossState::SweepPull) {
+    } else if (state == KrakenTentacleMidbossState::kWindup ||
+        state == KrakenTentacleMidbossState::kSweepPull) {
         attackElapsedTime = 0.0f;
     }
 }
@@ -182,7 +182,7 @@ void KrakenTentacleMidbossController::Impl::EnterHidden(
 #ifdef USE_IMGUI
     health.SetDebugHpOne(false, !IsDefeatState() && !defeatStarted && !defeatCompleted);
 #endif
-    state = KrakenTentacleMidbossState::Hidden;
+    state = KrakenTentacleMidbossState::kHidden;
     sweep = {};
     ClearAttackTargetSnapshot();
     InvalidateAttackDamageSequence();
@@ -192,7 +192,7 @@ void KrakenTentacleMidbossController::Impl::EnterHidden(
     diagnostics.computeDispatchCount = 0;
     diagnostics.drawCallCount = 0;
     diagnostics.materialBindingCount = 0;
-    pendingCommand = KrakenTentacleMidbossPendingCommand::None;
+    pendingCommand = KrakenTentacleMidbossPendingCommand::kNone;
     safetyStopped = safetyRecovery;
     if (safetyRecovery) {
         ++diagnostics.safetyRecoveryCount;
@@ -227,7 +227,7 @@ bool KrakenTentacleMidbossController::Impl::Show() {
     safetyStopped = false;
     lastError.clear();
     idleSwayEnabled = true;
-    EnterState(KrakenTentacleMidbossState::Idle);
+    EnterState(KrakenTentacleMidbossState::kIdle);
 #ifdef USE_IMGUI
     health.SetDebugHpOne(debugHpOneEnabled, true);
 #endif
@@ -245,7 +245,7 @@ bool KrakenTentacleMidbossController::Impl::StartAttack(KrakenTentacleMidbossSta
             "撃破待ちのため、新しい攻撃を開始できません。";
         return false;
     }
-    if (!IsVisible() || entranceActive || state != KrakenTentacleMidbossState::Idle ||
+    if (!IsVisible() || entranceActive || state != KrakenTentacleMidbossState::kIdle ||
         selectedAttackChainIndex >= chains.size()) {
         ++diagnostics.attackStartRejectedCount;
         if (selectedAttackChainIndex >= chains.size()) {
@@ -280,7 +280,7 @@ void KrakenTentacleMidbossController::Impl::StopAttack() {
         return;
     }
     InvalidateAttackDamageSequence();
-    EnterState(KrakenTentacleMidbossState::Idle);
+    EnterState(KrakenTentacleMidbossState::kIdle);
 }
 
 void KrakenTentacleMidbossController::Impl::ReturnToIdle() {
@@ -288,13 +288,13 @@ void KrakenTentacleMidbossController::Impl::ReturnToIdle() {
         lastWarning = "撃破状態を解除して全回復してください。";
         return;
     }
-    if (state == KrakenTentacleMidbossState::Hidden) {
+    if (state == KrakenTentacleMidbossState::kHidden) {
         Show();
         return;
     }
     idleSwayEnabled = true;
     InvalidateAttackDamageSequence();
-    EnterState(KrakenTentacleMidbossState::Idle);
+    EnterState(KrakenTentacleMidbossState::kIdle);
 }
 
 void KrakenTentacleMidbossController::Impl::ReturnToBindPose() {
@@ -308,7 +308,7 @@ void KrakenTentacleMidbossController::Impl::ReturnToBindPose() {
     attackElapsedTime = 0.0f;
     InvalidateAttackDamageSequence();
     if (IsVisible()) {
-        EnterState(KrakenTentacleMidbossState::Idle);
+        EnterState(KrakenTentacleMidbossState::kIdle);
     }
 }
 
@@ -325,79 +325,79 @@ void KrakenTentacleMidbossController::Impl::ResetStateOnly() {
 
 void KrakenTentacleMidbossController::Impl::ProcessPendingCommand() {
     const KrakenTentacleMidbossPendingCommand command = pendingCommand;
-    pendingCommand = KrakenTentacleMidbossPendingCommand::None;
+    pendingCommand = KrakenTentacleMidbossPendingCommand::kNone;
     switch (command) {
-    case KrakenTentacleMidbossPendingCommand::Show:
+    case KrakenTentacleMidbossPendingCommand::kShow:
         Show();
         break;
-    case KrakenTentacleMidbossPendingCommand::Hide:
+    case KrakenTentacleMidbossPendingCommand::kHide:
         Hide();
         break;
-    case KrakenTentacleMidbossPendingCommand::ReturnToIdle:
+    case KrakenTentacleMidbossPendingCommand::kReturnToIdle:
         ReturnToIdle();
         break;
-    case KrakenTentacleMidbossPendingCommand::StartAttack:
+    case KrakenTentacleMidbossPendingCommand::kStartAttack:
         StartAttack();
         break;
-    case KrakenTentacleMidbossPendingCommand::StopAttack:
+    case KrakenTentacleMidbossPendingCommand::kStopAttack:
         StopAttack();
         break;
-    case KrakenTentacleMidbossPendingCommand::ReturnToBindPose:
+    case KrakenTentacleMidbossPendingCommand::kReturnToBindPose:
         ReturnToBindPose();
         break;
-    case KrakenTentacleMidbossPendingCommand::ResetState:
+    case KrakenTentacleMidbossPendingCommand::kResetState:
         ResetStateOnly();
         break;
-    case KrakenTentacleMidbossPendingCommand::ResetRuntime:
+    case KrakenTentacleMidbossPendingCommand::kResetRuntime:
         Reset();
         break;
-    case KrakenTentacleMidbossPendingCommand::ForceDefeat:
+    case KrakenTentacleMidbossPendingCommand::kForceDefeat:
         ForceDefeatForDebug();
         break;
-    case KrakenTentacleMidbossPendingCommand::RecoverDefeat:
+    case KrakenTentacleMidbossPendingCommand::kRecoverDefeat:
         RecoverFromDefeat();
         break;
-    case KrakenTentacleMidbossPendingCommand::RestoreDefeatPosition:
+    case KrakenTentacleMidbossPendingCommand::kRestoreDefeatPosition:
         RestoreDefeatStartPosition();
         break;
-    case KrakenTentacleMidbossPendingCommand::TestBodyHitEffect:
+    case KrakenTentacleMidbossPendingCommand::kTestBodyHitEffect:
         ProcessDefeatEffectTest(false, false);
         break;
-    case KrakenTentacleMidbossPendingCommand::TestWeakPointHitEffect:
+    case KrakenTentacleMidbossPendingCommand::kTestWeakPointHitEffect:
         ProcessDefeatEffectTest(true, false);
         break;
-    case KrakenTentacleMidbossPendingCommand::TestDefeatEffect:
+    case KrakenTentacleMidbossPendingCommand::kTestDefeatEffect:
         ProcessDefeatEffectTest(false, true);
         break;
-    case KrakenTentacleMidbossPendingCommand::FacePlayer:
+    case KrakenTentacleMidbossPendingCommand::kFacePlayer:
         FacePlayer();
         break;
-    case KrakenTentacleMidbossPendingCommand::PlaceInFrontOfCamera:
+    case KrakenTentacleMidbossPendingCommand::kPlaceInFrontOfCamera:
         PlaceInFrontOfCamera();
         break;
-    case KrakenTentacleMidbossPendingCommand::ResetAttackReachDiagnostics:
+    case KrakenTentacleMidbossPendingCommand::kResetAttackReachDiagnostics:
         ResetAttackReachDiagnostics();
         break;
-    case KrakenTentacleMidbossPendingCommand::ApplyRecommendedAttackPose:
+    case KrakenTentacleMidbossPendingCommand::kApplyRecommendedAttackPose:
         ApplyRecommendedAttackPoseSettings();
         ResetAttackReachDiagnostics();
         break;
-    case KrakenTentacleMidbossPendingCommand::ResetDefeatVisibilityDiagnostics:
+    case KrakenTentacleMidbossPendingCommand::kResetDefeatVisibilityDiagnostics:
         ResetDefeatVisibilityDiagnostics();
         break;
-    case KrakenTentacleMidbossPendingCommand::None:
+    case KrakenTentacleMidbossPendingCommand::kNone:
     default:
         break;
     }
 }
 
 void KrakenTentacleMidbossController::Impl::AdvanceState(float deltaTime) {
-    if (state == KrakenTentacleMidbossState::Idle || IsAttackState()) {
+    if (state == KrakenTentacleMidbossState::kIdle || IsAttackState()) {
         idleTime += deltaTime;
     }
     float remaining = deltaTime;
     for (int transitionGuard = 0; transitionGuard < 8; ++transitionGuard) {
-        if (state == KrakenTentacleMidbossState::Idle) {
+        if (state == KrakenTentacleMidbossState::kIdle) {
             stateElapsedTime += remaining;
             return;
         }
@@ -412,7 +412,7 @@ void KrakenTentacleMidbossController::Impl::AdvanceState(float deltaTime) {
         }
         const float available = (std::max)(duration - stateElapsedTime, 0.0f);
         const float consumed = (std::min)(remaining, available);
-        if (state == KrakenTentacleMidbossState::SweepStrike && consumed > 0.0f) {
+        if (state == KrakenTentacleMidbossState::kSweepStrike && consumed > 0.0f) {
             sweep.damageStart = (deltaTime - remaining) / deltaTime;
             sweep.damageEnd = (deltaTime - remaining + consumed) / deltaTime;
         }
@@ -425,39 +425,39 @@ void KrakenTentacleMidbossController::Impl::AdvanceState(float deltaTime) {
         }
 
         switch (state) {
-        case KrakenTentacleMidbossState::Windup:
-            EnterState(KrakenTentacleMidbossState::WindupHold);
+        case KrakenTentacleMidbossState::kWindup:
+            EnterState(KrakenTentacleMidbossState::kWindupHold);
             break;
-        case KrakenTentacleMidbossState::WindupHold:
-            EnterState(KrakenTentacleMidbossState::Slam);
+        case KrakenTentacleMidbossState::kWindupHold:
+            EnterState(KrakenTentacleMidbossState::kSlam);
             break;
-        case KrakenTentacleMidbossState::Slam:
-            EnterState(KrakenTentacleMidbossState::ImpactHold);
+        case KrakenTentacleMidbossState::kSlam:
+            EnterState(KrakenTentacleMidbossState::kImpactHold);
             break;
-        case KrakenTentacleMidbossState::ImpactHold:
-            EnterState(KrakenTentacleMidbossState::Recovery);
+        case KrakenTentacleMidbossState::kImpactHold:
+            EnterState(KrakenTentacleMidbossState::kRecovery);
             break;
-        case KrakenTentacleMidbossState::Recovery:
-            EnterState(KrakenTentacleMidbossState::Idle);
+        case KrakenTentacleMidbossState::kRecovery:
+            EnterState(KrakenTentacleMidbossState::kIdle);
             break;
-        case KrakenTentacleMidbossState::SweepPull:
-            EnterState(CaptureSweepBand() ? KrakenTentacleMidbossState::SweepWarning
-                : KrakenTentacleMidbossState::Idle);
+        case KrakenTentacleMidbossState::kSweepPull:
+            EnterState(CaptureSweepBand() ? KrakenTentacleMidbossState::kSweepWarning
+                : KrakenTentacleMidbossState::kIdle);
             break;
-        case KrakenTentacleMidbossState::SweepWarning:
-            EnterState(KrakenTentacleMidbossState::SweepStrike);
+        case KrakenTentacleMidbossState::kSweepWarning:
+            EnterState(KrakenTentacleMidbossState::kSweepStrike);
             break;
-        case KrakenTentacleMidbossState::SweepStrike:
-            EnterState(KrakenTentacleMidbossState::SweepWithdraw);
+        case KrakenTentacleMidbossState::kSweepStrike:
+            EnterState(KrakenTentacleMidbossState::kSweepWithdraw);
             break;
-        case KrakenTentacleMidbossState::SweepWithdraw:
-            EnterState(KrakenTentacleMidbossState::SweepCounter);
+        case KrakenTentacleMidbossState::kSweepWithdraw:
+            EnterState(KrakenTentacleMidbossState::kSweepCounter);
             break;
-        case KrakenTentacleMidbossState::SweepCounter:
-            EnterState(KrakenTentacleMidbossState::SweepReturn);
+        case KrakenTentacleMidbossState::kSweepCounter:
+            EnterState(KrakenTentacleMidbossState::kSweepReturn);
             break;
-        case KrakenTentacleMidbossState::SweepReturn:
-            EnterState(KrakenTentacleMidbossState::Idle);
+        case KrakenTentacleMidbossState::kSweepReturn:
+            EnterState(KrakenTentacleMidbossState::kIdle);
             break;
         default:
             return;
@@ -476,51 +476,51 @@ bool KrakenTentacleMidbossController::Impl::PlaceInFrontOfCamera(bool captureBas
     }
     if (captureBase) {
         placementBaseCameraWorld = camera->GetWorldMatrix();
-        const Vector3 position = camera->GetTranslate();
+        const ReepEngine::Vector3 position = camera->GetTranslate();
         placementBaseCameraWorld.m[3][0] = position.x;
         placementBaseCameraWorld.m[3][1] = position.y;
         placementBaseCameraWorld.m[3][2] = position.z;
         placementBaseValid = true;
     }
-    const Matrix4x4& cameraWorld = placementBaseCameraWorld;
-    const Vector3 cameraPosition = {
+    const ReepEngine::Matrix4x4& cameraWorld = placementBaseCameraWorld;
+    const ReepEngine::Vector3 cameraPosition = {
         cameraWorld.m[3][0], cameraWorld.m[3][1], cameraWorld.m[3][2] };
-    const Vector3 cameraRight = {
+    const ReepEngine::Vector3 cameraRight = {
         cameraWorld.m[0][0], cameraWorld.m[0][1], cameraWorld.m[0][2] };
-    const Vector3 cameraUp = {
+    const ReepEngine::Vector3 cameraUp = {
         cameraWorld.m[1][0], cameraWorld.m[1][1], cameraWorld.m[1][2] };
-    const Vector3 cameraForward = {
+    const ReepEngine::Vector3 cameraForward = {
         cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2] };
     if (!IsFinite(cameraPosition) || !IsFinite(cameraRight) ||
         !IsFinite(cameraUp) || !IsFinite(cameraForward) ||
-        !std::isfinite(placementSettings.forwardOffset) ||
-        !std::isfinite(placementSettings.rightOffset) ||
-        !std::isfinite(placementSettings.upOffset) ||
-        !std::isfinite(placementSettings.uniformScale) ||
-        placementSettings.uniformScale <= kMinimumScale) {
+        !std::isfinite(sPlacementSettings.forwardOffset) ||
+        !std::isfinite(sPlacementSettings.rightOffset) ||
+        !std::isfinite(sPlacementSettings.upOffset) ||
+        !std::isfinite(sPlacementSettings.uniformScale) ||
+        sPlacementSettings.uniformScale <= kMinimumScale) {
         lastError = "Gameplay Cameraの行列または配置距離が無効です。";
         return false;
     }
-    const Vector3 right = Normalize(
+    const ReepEngine::Vector3 right = Normalize(
         cameraRight,
         { 1.0f, 0.0f, 0.0f });
-    const Vector3 up = Normalize(
+    const ReepEngine::Vector3 up = Normalize(
         cameraUp,
         { 0.0f, 1.0f, 0.0f });
-    const Vector3 forward = Normalize(
+    const ReepEngine::Vector3 forward = Normalize(
         cameraForward,
         { 0.0f, 0.0f, 1.0f });
     worldPosition = Add(
         Add(
-            Add(cameraPosition, Scale(right, placementSettings.rightOffset)),
-            Scale(up, placementSettings.upOffset)),
-        Scale(forward, placementSettings.forwardOffset));
+            Add(cameraPosition, Scale(right, sPlacementSettings.rightOffset)),
+            Scale(up, sPlacementSettings.upOffset)),
+        Scale(forward, sPlacementSettings.forwardOffset));
     if (!IsFinite(worldPosition)) {
         lastError = "カメラ前方の配置座標が有限値ではありません。";
         return false;
     }
-    worldScale = { placementSettings.uniformScale,
-        placementSettings.uniformScale, placementSettings.uniformScale };
+    worldScale = { sPlacementSettings.uniformScale,
+        sPlacementSettings.uniformScale, sPlacementSettings.uniformScale };
     if (captureBase && !FacePlayer()) {
         return false;
     }
@@ -546,7 +546,7 @@ void KrakenTentacleMidbossController::Impl::Update(float scaledDeltaTime) {
     lastScaledDeltaTime = std::clamp(
         scaledDeltaTime, 0.0f, kMaximumDeltaTime);
     ProcessPendingCommand();
-    if (state == KrakenTentacleMidbossState::Hidden) {
+    if (state == KrakenTentacleMidbossState::kHidden) {
         return;
     }
     if (!camera) {

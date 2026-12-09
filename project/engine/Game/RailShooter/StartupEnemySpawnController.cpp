@@ -17,23 +17,23 @@
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 SubtractVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -41,18 +41,18 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector3 GetCameraForward(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraForward(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
     }
 
-    Vector3 GetCameraUp(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraUp(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[1][0], matrix.m[1][1], matrix.m[1][2] }, { 0.0f, 1.0f, 0.0f });
     }
 
-    Vector3 GetCameraRight(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraRight(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[0][0], matrix.m[0][1], matrix.m[0][2] }, { 1.0f, 0.0f, 0.0f });
     }
 
@@ -73,8 +73,8 @@ StartupEnemySpawnController::~StartupEnemySpawnController() = default;
 
 void StartupEnemySpawnController::Initialize(
     EnemyManager* enemyManager,
-    LevelSceneRuntime* levelSceneRuntime,
-    const Camera* camera) {
+    ReepEngine::LevelSceneRuntime* levelSceneRuntime,
+    const ReepEngine::Camera* camera) {
     enemyManager_ = enemyManager;
     levelSceneRuntime_ = levelSceneRuntime;
     camera_ = camera;
@@ -105,8 +105,8 @@ void StartupEnemySpawnController::Update(float deltaTime) {
 void StartupEnemySpawnController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 320.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("開幕敵出現確認 (Startup Enemy Spawn Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("開幕敵出現確認 (Startup Enemy Spawn Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -149,7 +149,7 @@ void StartupEnemySpawnController::DrawImGui() {
     ImGui::TextWrapped("Last Spawn Result: %s", lastSpawnResult_.c_str());
     ImGui::Text("Spawn Count: %zu", spawnCount_);
     ImGui::Text("Failed Spawn Count: %zu", failedSpawnCount_);
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -160,7 +160,7 @@ bool StartupEnemySpawnController::SpawnNow() {
         return false;
     }
 
-    Vector3 spawnPosition{};
+    ReepEngine::Vector3 spawnPosition{};
     std::string spawnSource;
     if (!TryFindSpawnPosition(spawnPosition, spawnSource)) {
         spawnPosition = BuildFallbackPosition();
@@ -168,7 +168,7 @@ bool StartupEnemySpawnController::SpawnNow() {
         lastRawSpawnPosition_ = spawnPosition;
         lastSpawnPosition_ = spawnPosition;
         if (camera_) {
-            const Vector3 cameraPosition = camera_->GetTranslate();
+            const ReepEngine::Vector3 cameraPosition = camera_->GetTranslate();
             lastRawCameraDistance_ = Length(SubtractVector3(spawnPosition, cameraPosition));
             lastAdjustedCameraDistance_ = lastRawCameraDistance_;
         } else {
@@ -197,7 +197,7 @@ bool StartupEnemySpawnController::SpawnNow() {
     return true;
 }
 
-bool StartupEnemySpawnController::TryFindSpawnPosition(Vector3& outPosition, std::string& outSource) const {
+bool StartupEnemySpawnController::TryFindSpawnPosition(ReepEngine::Vector3& outPosition, std::string& outSource) const {
     if (!startupSpawnTargetName_.empty() &&
         TryFindNamedSpawnPosition(startupSpawnTargetName_, outPosition, outSource)) {
         return true;
@@ -211,7 +211,7 @@ bool StartupEnemySpawnController::TryFindSpawnPosition(Vector3& outPosition, std
 
 bool StartupEnemySpawnController::TryFindNamedSpawnPosition(
     const std::string& targetName,
-    Vector3& outPosition,
+    ReepEngine::Vector3& outPosition,
     std::string& outSource) const {
     if (!levelSceneRuntime_ || targetName.empty()) {
         return false;
@@ -228,7 +228,7 @@ bool StartupEnemySpawnController::TryFindNamedSpawnPosition(
     return false;
 }
 
-Vector3 StartupEnemySpawnController::AdjustStartupSpawnPosition(const Vector3& basePosition) {
+ReepEngine::Vector3 StartupEnemySpawnController::AdjustStartupSpawnPosition(const ReepEngine::Vector3& basePosition) {
     lastRawSpawnPosition_ = basePosition;
     lastUsedStartupAdjustment_ = false;
 
@@ -238,13 +238,13 @@ Vector3 StartupEnemySpawnController::AdjustStartupSpawnPosition(const Vector3& b
         return basePosition;
     }
 
-    const Vector3 cameraPosition = camera_->GetTranslate();
-    const Vector3 cameraForward = GetCameraForward(*camera_);
-    const Vector3 cameraUp = GetCameraUp(*camera_);
-    const Vector3 cameraRight = GetCameraRight(*camera_);
-    const Vector3 toSpawn = SubtractVector3(basePosition, cameraPosition);
+    const ReepEngine::Vector3 cameraPosition = camera_->GetTranslate();
+    const ReepEngine::Vector3 cameraForward = GetCameraForward(*camera_);
+    const ReepEngine::Vector3 cameraUp = GetCameraUp(*camera_);
+    const ReepEngine::Vector3 cameraRight = GetCameraRight(*camera_);
+    const ReepEngine::Vector3 toSpawn = SubtractVector3(basePosition, cameraPosition);
     const float rawDistance = Length(toSpawn);
-    Vector3 direction = Normalize(toSpawn, cameraForward);
+    ReepEngine::Vector3 direction = Normalize(toSpawn, cameraForward);
 
     float desiredDistance = rawDistance;
     if (pullSpawnPointTowardCamera_ > 0.0f) {
@@ -254,7 +254,7 @@ Vector3 StartupEnemySpawnController::AdjustStartupSpawnPosition(const Vector3& b
         desiredDistance = (std::min)(desiredDistance, (std::max)(1.0f, startupSpawnDistance_));
     }
 
-    Vector3 adjustedPosition = AddVector3(cameraPosition, ScaleVector3(direction, desiredDistance));
+    ReepEngine::Vector3 adjustedPosition = AddVector3(cameraPosition, ScaleVector3(direction, desiredDistance));
     if (useCameraRelativeStartupSpawn_) {
         adjustedPosition = AddVector3(adjustedPosition, ScaleVector3(cameraUp, startupSpawnHeight_));
         adjustedPosition = AddVector3(adjustedPosition, ScaleVector3(cameraRight, startupSpawnSideOffset_));
@@ -266,15 +266,15 @@ Vector3 StartupEnemySpawnController::AdjustStartupSpawnPosition(const Vector3& b
     return adjustedPosition;
 }
 
-Vector3 StartupEnemySpawnController::BuildFallbackPosition() const {
+ReepEngine::Vector3 StartupEnemySpawnController::BuildFallbackPosition() const {
     if (!camera_) {
         return { 0.0f, 2.0f, 25.0f };
     }
 
-    const Vector3 cameraPosition = camera_->GetTranslate();
-    const Vector3 cameraForward = GetCameraForward(*camera_);
-    const Vector3 cameraUp = GetCameraUp(*camera_);
-    const Vector3 cameraRight = GetCameraRight(*camera_);
+    const ReepEngine::Vector3 cameraPosition = camera_->GetTranslate();
+    const ReepEngine::Vector3 cameraForward = GetCameraForward(*camera_);
+    const ReepEngine::Vector3 cameraUp = GetCameraUp(*camera_);
+    const ReepEngine::Vector3 cameraRight = GetCameraRight(*camera_);
     return AddVector3(
         AddVector3(
             AddVector3(cameraPosition, ScaleVector3(cameraForward, (std::max)(1.0f, startupSpawnDistance_))),

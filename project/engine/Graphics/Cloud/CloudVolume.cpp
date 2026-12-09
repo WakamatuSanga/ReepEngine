@@ -4,6 +4,8 @@
 #include <cmath>
 #include <limits>
 
+namespace ReepEngine {
+
 namespace {
 bool IsFinite(const Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
@@ -28,10 +30,10 @@ bool CloudVolume::SetParameters(const Parameters& parameters) {
     }
 
     // Preserve the finite values accepted by the existing editor, including typed input.
-    constexpr auto maxEditableSteps = static_cast<uint32_t>((std::numeric_limits<int>::max)());
+    constexpr auto kMaxEditableSteps = static_cast<uint32_t>((std::numeric_limits<int>::max)());
     parameters_ = parameters;
-    parameters_.viewStepCount = std::clamp(parameters.viewStepCount, 1u, maxEditableSteps);
-    parameters_.lightStepCount = std::clamp(parameters.lightStepCount, 1u, maxEditableSteps);
+    parameters_.viewStepCount = std::clamp(parameters.viewStepCount, 1u, kMaxEditableSteps);
+    parameters_.lightStepCount = std::clamp(parameters.lightStepCount, 1u, kMaxEditableSteps);
     return true;
 }
 
@@ -43,8 +45,7 @@ void CloudVolume::SetOpacity(float opacity) {
     if (std::isfinite(opacity)) parameters_.color.w = opacity;
 }
 
-void CloudVolume::Update(float deltaTime)
-{
+void CloudVolume::Update(float deltaTime) {
     if (deltaTime <= 0.0f) {
         return;
     }
@@ -58,8 +59,7 @@ void CloudVolume::Update(float deltaTime)
     elapsedTime_ += deltaTime;
 }
 
-Vector3 CloudVolume::GetMin() const
-{
+Vector3 CloudVolume::GetMin() const {
     return {
         parameters_.center.x - parameters_.halfExtents.x,
         parameters_.center.y - parameters_.halfExtents.y,
@@ -67,8 +67,7 @@ Vector3 CloudVolume::GetMin() const
     };
 }
 
-Vector3 CloudVolume::GetMax() const
-{
+Vector3 CloudVolume::GetMax() const {
     return {
         parameters_.center.x + parameters_.halfExtents.x,
         parameters_.center.y + parameters_.halfExtents.y,
@@ -76,8 +75,7 @@ Vector3 CloudVolume::GetMax() const
     };
 }
 
-bool CloudVolume::ContainsPoint(const Vector3& point) const
-{
+bool CloudVolume::ContainsPoint(const Vector3& point) const {
     const Vector3 min = GetMin();
     const Vector3 max = GetMax();
 
@@ -87,8 +85,7 @@ bool CloudVolume::ContainsPoint(const Vector3& point) const
         point.z >= min.z && point.z <= max.z;
 }
 
-std::array<Vector3, 8> CloudVolume::GetCorners() const
-{
+std::array<Vector3, 8> CloudVolume::GetCorners() const {
     const Vector3 min = GetMin();
     const Vector3 max = GetMax();
 
@@ -104,8 +101,7 @@ std::array<Vector3, 8> CloudVolume::GetCorners() const
     };
 }
 
-Vector3 CloudVolume::Normalize(const Vector3& value)
-{
+Vector3 CloudVolume::Normalize(const Vector3& value) {
     float lengthSquared =
         value.x * value.x +
         value.y * value.y +
@@ -159,3 +155,5 @@ CloudVolume::Parameters CloudVolume::RecommendedDefaults() {
     parameters.lightStepCount = 8;
     return parameters;
 }
+
+} // namespace ReepEngine

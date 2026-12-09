@@ -4,7 +4,7 @@
 #include <cmath>
 
 namespace {
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) &&
         std::isfinite(value.z);
 }
@@ -35,7 +35,7 @@ KrakenTentacleDefeatSettings SanitizeKrakenTentacleDefeatSettings(
 }
 
 KrakenTentacleDefeatMotionSample EvaluateKrakenTentacleDefeatMotion(
-    const Vector3& startWorldPosition,
+    const ReepEngine::Vector3& startWorldPosition,
     float elapsedTime,
     const KrakenTentacleDefeatSettings& settings) {
     KrakenTentacleDefeatMotionSample result{};
@@ -61,7 +61,7 @@ KrakenTentacleDefeatAdvanceResult AdvanceKrakenTentacleDefeatMotion(
     KrakenTentacleDefeatMotionPhase phase,
     float stateElapsedTime,
     float deltaTime,
-    const Vector3& startWorldPosition,
+    const ReepEngine::Vector3& startWorldPosition,
     const KrakenTentacleDefeatSettings& settings) {
     KrakenTentacleDefeatAdvanceResult result{};
     result.phase = phase;
@@ -74,7 +74,7 @@ KrakenTentacleDefeatAdvanceResult AdvanceKrakenTentacleDefeatMotion(
     }
 
     float remaining = deltaTime;
-    if (phase == KrakenTentacleDefeatMotionPhase::Defeated) {
+    if (phase == KrakenTentacleDefeatMotionPhase::kDefeated) {
         const float available = (std::max)(
             settings.holdTime - stateElapsedTime, 0.0f);
         const float consumed = (std::min)(remaining, available);
@@ -86,15 +86,15 @@ KrakenTentacleDefeatAdvanceResult AdvanceKrakenTentacleDefeatMotion(
             result.valid = true;
             return result;
         }
-        result.phase = KrakenTentacleDefeatMotionPhase::Retreating;
+        result.phase = KrakenTentacleDefeatMotionPhase::kRetreating;
         result.stateElapsedTime = 0.0f;
         result.beganRetreat = true;
-    } else if (phase == KrakenTentacleDefeatMotionPhase::Completed) {
+    } else if (phase == KrakenTentacleDefeatMotionPhase::kCompleted) {
         result.motion = EvaluateKrakenTentacleDefeatMotion(
             startWorldPosition, settings.retreatDuration, settings);
         result.valid = result.motion.valid;
         return result;
-    } else if (phase != KrakenTentacleDefeatMotionPhase::Retreating) {
+    } else if (phase != KrakenTentacleDefeatMotionPhase::kRetreating) {
         return result;
     }
 
@@ -105,7 +105,7 @@ KrakenTentacleDefeatAdvanceResult AdvanceKrakenTentacleDefeatMotion(
         return result;
     }
     if (result.motion.completed) {
-        result.phase = KrakenTentacleDefeatMotionPhase::Completed;
+        result.phase = KrakenTentacleDefeatMotionPhase::kCompleted;
         result.stateElapsedTime = 0.0f;
         result.completedNow = true;
     }

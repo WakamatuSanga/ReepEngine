@@ -24,7 +24,7 @@ struct KrakenTentacleIdleJointPose {
     std::size_t chainIndex = 0;
     std::size_t chainBoneIndex = 0;
     float normalizedChainPosition = 0.0f;
-    Vector3 localEulerOffsetRadians{};
+    ReepEngine::Vector3 localEulerOffsetRadians{};
     bool finite = false;
 };
 
@@ -45,18 +45,18 @@ bool BuildKrakenTentacleIdlePose(
     KrakenTentacleIdlePoseResult& outResult);
 
 enum class KrakenTentacleAttackPreviewPhase : std::uint8_t {
-    Windup,
-    WindupHold,
-    Slam,
-    ImpactHold,
-    Recovery,
-    Completed,
+    kWindup,
+    kWindupHold,
+    kSlam,
+    kImpactHold,
+    kRecovery,
+    kCompleted,
 };
 
 enum class KrakenTentacleAttackLocalAxis : std::uint8_t {
-    X,
-    Y,
-    Z,
+    kX,
+    kY,
+    kZ,
 };
 
 struct KrakenTentacleAttackPreviewSettings {
@@ -76,9 +76,9 @@ struct KrakenTentacleAttackPreviewSettings {
 
     // Idle Sway bends on local X and curls on local Z.
     KrakenTentacleAttackLocalAxis primaryAxis =
-        KrakenTentacleAttackLocalAxis::X;
+        KrakenTentacleAttackLocalAxis::kX;
     KrakenTentacleAttackLocalAxis secondaryAxis =
-        KrakenTentacleAttackLocalAxis::Z;
+        KrakenTentacleAttackLocalAxis::kZ;
     float primarySign = 1.0f;
     float secondarySign = 1.0f;
 };
@@ -95,9 +95,9 @@ struct KrakenTentacleAttackJointPose {
     float normalizedWeight = 0.0f;
     float primaryDegrees = 0.0f;
     float secondaryDegrees = 0.0f;
-    Quaternion attackOffset{};
-    Quaternion absoluteLocalRotation{};
-    Vector3 absoluteLocalEulerRadians{};
+    ReepEngine::Quaternion attackOffset{};
+    ReepEngine::Quaternion absoluteLocalRotation{};
+    ReepEngine::Vector3 absoluteLocalEulerRadians{};
     bool fixed = false;
     bool finite = false;
 };
@@ -137,6 +137,6 @@ bool BuildKrakenTentacleAttackPose(
     const KrakenTentacleAttackPreviewSettings& settings,
     const KrakenTentacleAttackPoseTotals& totals,
     const std::vector<int>& chainJoints,
-    const std::vector<Vector3>& bindLocalEulerRadians,
+    const std::vector<ReepEngine::Vector3>& bindLocalEulerRadians,
     int skeletonRootJointIndex,
     KrakenTentacleAttackPoseResult& outResult);

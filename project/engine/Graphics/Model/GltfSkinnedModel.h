@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
+
 class Model;
 class ModelCommon;
 class DirectXCommon;
@@ -149,3 +151,5 @@ private:
     D3D12_RESOURCE_STATES outputVerticesState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
     bool useComputeOutputVertices_ = false;
 };
+
+} // namespace ReepEngine

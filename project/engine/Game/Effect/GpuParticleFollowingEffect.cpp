@@ -6,9 +6,9 @@
 namespace {
 constexpr size_t kMaxFollowingSources = 4;
 constexpr float kTailSeconds = 1.25f;
-GpuParticle::ParticleEffectData DamageData() {
-    GpuParticle::ParticleEffectData data;
-    auto smoke = GpuParticle::MakeDefaultParticleEffectType(0);
+ReepEngine::gpuParticle::ParticleEffectData DamageData() {
+    ReepEngine::gpuParticle::ParticleEffectData data;
+    auto smoke = ReepEngine::gpuParticle::MakeDefaultParticleEffectType(0);
     smoke.name = "Damage dark flame / smoke";
     smoke.texturePath = "resources/particle/circle2.png";
     smoke.baseColor = {1,1,1,1};
@@ -28,8 +28,8 @@ GpuParticle::ParticleEffectData DamageData() {
     flame.speedMin = 1.4f; flame.speedMax = 3.2f;
     flame.streakLength = 3.5f; flame.streakWidth = 1.1f;
     data.particleTypes = {smoke,flame};
-    GpuParticle::Emitter emitter;
-    emitter.shape = GpuParticle::EmitterShape::Cone; emitter.radius = .16f;
+    ReepEngine::gpuParticle::Emitter emitter;
+    emitter.shape = ReepEngine::gpuParticle::EmitterShape::kCone; emitter.radius = .16f;
     emitter.coneHeight = .6f; emitter.emitInterval = 0; emitter.emitCount = 0;
     emitter.emissionRate = 95; emitter.particleTypeIndex = 0;
     data.emitters.push_back(emitter);
@@ -47,7 +47,7 @@ bool GpuParticleEffectPlayer::PrepareDamageEffect() {
     if (!followingEffects_.empty()) return true;
     auto effect = std::make_unique<FollowingEffect>();
     effect->data = DamageData();
-    effect->system = std::make_unique<GpuParticleSystem>();
+    effect->system = std::make_unique<ReepEngine::GpuParticleSystem>();
     if (!effect->system->Initialize(dxCommon_, srvManager_)) return false;
     effect->system->ApplyEffectData(effect->data);
     followingEffects_.push_back(std::move(effect));
@@ -61,7 +61,7 @@ GpuParticleEffectPlayer::FollowHandle GpuParticleEffectPlayer::StartDamageEffect
     if (!effect) {
         if (followingEffects_.size() >= kMaxFollowingSources) return 0;
         auto slot = std::make_unique<FollowingEffect>();
-        slot->data = DamageData(); slot->system = std::make_unique<GpuParticleSystem>();
+        slot->data = DamageData(); slot->system = std::make_unique<ReepEngine::GpuParticleSystem>();
         if (!slot->system->Initialize(dxCommon_, srvManager_)) return 0;
         slot->system->ApplyEffectData(slot->data);
         effect = slot.get(); followingEffects_.push_back(std::move(slot));
@@ -113,7 +113,7 @@ bool GpuParticleEffectPlayer::IsDamageEffectAlive(FollowHandle handle) const {
     for (const auto& effect : followingEffects_) if (handle && effect->handle == handle) return true;
     return false;
 }
-void GpuParticleEffectPlayer::UpdateFollowingEffects(float dt, const Camera* camera) {
+void GpuParticleEffectPlayer::UpdateFollowingEffects(float dt, const ReepEngine::Camera* camera) {
     for (auto& effect : followingEffects_) if (effect->handle) {
         const float step = std::clamp(dt, 0.0f, .1f);
         effect->age += step;

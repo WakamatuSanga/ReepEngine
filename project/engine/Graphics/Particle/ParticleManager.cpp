@@ -13,7 +13,9 @@
 #include <cmath>
 #include <limits>
 
-using namespace MatrixMath;
+namespace ReepEngine {
+
+using namespace matrixMath;
 using namespace Microsoft::WRL;
 
 namespace {
@@ -31,20 +33,20 @@ bool ApplyEffectParams(ParticleManager::EffectParams& current, const ParticleMan
 
     // Preserve typed ImGui values and the endpoint order shown in the editor.
     // Emit orders each pair when it samples it.
-    constexpr auto maxEditableSpawnCount = static_cast<uint32_t>((std::numeric_limits<int>::max)());
+    constexpr auto kMaxEditableSpawnCount = static_cast<uint32_t>((std::numeric_limits<int>::max)());
     current = next;
-    current.spawnCount = std::clamp(current.spawnCount, 1u, maxEditableSpawnCount);
+    current.spawnCount = std::clamp(current.spawnCount, 1u, kMaxEditableSpawnCount);
     return true;
 }
 }
 
-std::unique_ptr<ParticleManager> ParticleManager::instance_ = nullptr;
+std::unique_ptr<ParticleManager> ParticleManager::sInstance = nullptr;
 
 ParticleManager* ParticleManager::GetInstance() {
-    if (!instance_) {
-        instance_ = std::make_unique<ParticleManager>(ConstructionKey{});
+    if (!sInstance) {
+        sInstance = std::make_unique<ParticleManager>(ConstructionKey{});
     }
-    return instance_.get();
+    return sInstance.get();
 }
 
 void ParticleManager::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager) {
@@ -125,8 +127,8 @@ void ParticleManager::Update(Camera* camera, float gameDeltaTime) {
             Matrix4x4 transMat = MakeTranslate(it->transform.translate);
             Matrix4x4 worldMat = Multipty(Multipty(Multipty(scaleMat, rotateMat), billboardMatrix), transMat);
 
-            instancingData_[numInstance].World = worldMat;
-            instancingData_[numInstance].WVP = Multipty(worldMat, viewProj);
+            instancingData_[numInstance].world = worldMat;
+            instancingData_[numInstance].wvp = Multipty(worldMat, viewProj);
             instancingData_[numInstance].color = it->color;
             numInstance++;
         }
@@ -161,14 +163,14 @@ void ParticleManager::Emit(const std::string& name, const Vector3& pos, uint32_t
 
     std::random_device rd;
     std::mt19937 gen(rd()); // C++標準の正しい乱数エンジン
-    auto RandomRange = [&gen](float minValue, float maxValue) {
+    auto randomRange = [&gen](float minValue, float maxValue) {
         if (minValue > maxValue) {
             std::swap(minValue, maxValue);
         }
         std::uniform_real_distribution<float> dist(minValue, maxValue);
         return dist(gen);
         };
-    auto Normalize = [](const Vector3& value) {
+    auto normalize = [](const Vector3& value) {
         float lengthSq = value.x * value.x + value.y * value.y + value.z * value.z;
         if (lengthSq <= 0.0001f) {
             return Vector3{ 0.0f, 0.0f, 1.0f };
@@ -176,22 +178,22 @@ void ParticleManager::Emit(const std::string& name, const Vector3& pos, uint32_t
         float invLength = 1.0f / std::sqrt(lengthSq);
         return Vector3{ value.x * invLength, value.y * invLength, value.z * invLength };
         };
-    auto RandomUnitDirection = [&]() {
-        return Normalize({
-            RandomRange(-1.0f, 1.0f),
-            RandomRange(-1.0f, 1.0f),
-            RandomRange(-1.0f, 1.0f)
+    auto randomUnitDirection = [&]() {
+        return normalize({
+            randomRange(-1.0f, 1.0f),
+            randomRange(-1.0f, 1.0f),
+            randomRange(-1.0f, 1.0f)
             });
         };
-    auto RandomColor = [&](const EffectParams& params) {
+    auto randomColor = [&](const EffectParams& params) {
         return Vector4{
-            RandomRange(params.colorRRange.x, params.colorRRange.y),
-            RandomRange(params.colorGRange.x, params.colorGRange.y),
-            RandomRange(params.colorBRange.x, params.colorBRange.y),
+            randomRange(params.colorRRange.x, params.colorRRange.y),
+            randomRange(params.colorGRange.x, params.colorGRange.y),
+            randomRange(params.colorBRange.x, params.colorBRange.y),
             1.0f
         };
         };
-    auto PushParticle = [&](const EffectParams& params, const Vector3& spawnPos, const Vector3& velocity, float scaleX, float scaleY, float rotateZ, const Vector4& color) {
+    auto pushParticle = [&](const EffectParams& params, const Vector3& spawnPos, const Vector3& velocity, float scaleX, float scaleY, float rotateZ, const Vector4& color) {
         Particle particle;
         particle.transform = {
             { scaleX, scaleY, 1.0f },
@@ -200,7 +202,7 @@ void ParticleManager::Emit(const std::string& name, const Vector3& pos, uint32_t
         };
         particle.velocity = velocity;
         particle.color = color;
-        particle.lifeTime = RandomRange(params.lifeTimeRange.x, params.lifeTimeRange.y);
+        particle.lifeTime = randomRange(params.lifeTimeRange.x, params.lifeTimeRange.y);
         particle.currentTime = 0.0f;
         particles_.push_back(particle);
         };
@@ -210,16 +212,16 @@ void ParticleManager::Emit(const std::string& name, const Vector3& pos, uint32_t
         for (uint32_t i = 0; i < emitCount; ++i) {
             // Plane billboard particles are stretched into short-lived streaks
             // and emitted radially to form the assignment-style hit effect.
-            Vector3 direction = RandomUnitDirection();
-            float speed = RandomRange(hitEffectParams_.speedRange.x, hitEffectParams_.speedRange.y);
-            PushParticle(
+            Vector3 direction = randomUnitDirection();
+            float speed = randomRange(hitEffectParams_.speedRange.x, hitEffectParams_.speedRange.y);
+            pushParticle(
                 hitEffectParams_,
                 pos,
                 { direction.x * speed, direction.y * speed, direction.z * speed },
-                RandomRange(hitEffectParams_.scaleXRange.x, hitEffectParams_.scaleXRange.y),
-                RandomRange(hitEffectParams_.scaleYRange.x, hitEffectParams_.scaleYRange.y),
-                RandomRange(hitEffectParams_.rotateZRange.x, hitEffectParams_.rotateZRange.y),
-                RandomColor(hitEffectParams_));
+                randomRange(hitEffectParams_.scaleXRange.x, hitEffectParams_.scaleXRange.y),
+                randomRange(hitEffectParams_.scaleYRange.x, hitEffectParams_.scaleYRange.y),
+                randomRange(hitEffectParams_.rotateZRange.x, hitEffectParams_.rotateZRange.y),
+                randomColor(hitEffectParams_));
         }
         return;
     }
@@ -229,16 +231,16 @@ void ParticleManager::Emit(const std::string& name, const Vector3& pos, uint32_t
         for (uint32_t i = 0; i < emitCount; ++i) {
             bool isCore = i < (emitCount * 2 / 3);
             Vector3 offset = {
-                RandomRange(-0.12f, 0.12f),
-                RandomRange(-0.12f, 0.12f),
-                RandomRange(-0.08f, 0.08f)
+                randomRange(-0.12f, 0.12f),
+                randomRange(-0.12f, 0.12f),
+                randomRange(-0.08f, 0.08f)
             };
-            Vector3 direction = Normalize({
-                RandomRange(-0.28f, 0.28f),
-                RandomRange(-0.18f, 0.28f),
-                1.0f + RandomRange(0.0f, 0.35f)
+            Vector3 direction = normalize({
+                randomRange(-0.28f, 0.28f),
+                randomRange(-0.18f, 0.28f),
+                1.0f + randomRange(0.0f, 0.35f)
                 });
-            float speed = RandomRange(fireballEffectParams_.speedRange.x, fireballEffectParams_.speedRange.y);
+            float speed = randomRange(fireballEffectParams_.speedRange.x, fireballEffectParams_.speedRange.y);
             if (isCore) {
                 speed *= 0.45f;
                 offset.x *= 0.35f;
@@ -246,26 +248,26 @@ void ParticleManager::Emit(const std::string& name, const Vector3& pos, uint32_t
                 offset.z *= 0.35f;
             }
 
-            Vector4 color = RandomColor(fireballEffectParams_);
+            Vector4 color = randomColor(fireballEffectParams_);
             if (isCore) {
                 color.x = 1.0f;
                 color.y = (std::min)(1.0f, color.y + 0.2f);
             }
 
-            float scaleX = RandomRange(fireballEffectParams_.scaleXRange.x, fireballEffectParams_.scaleXRange.y);
-            float scaleY = RandomRange(fireballEffectParams_.scaleYRange.x, fireballEffectParams_.scaleYRange.y);
+            float scaleX = randomRange(fireballEffectParams_.scaleXRange.x, fireballEffectParams_.scaleXRange.y);
+            float scaleY = randomRange(fireballEffectParams_.scaleYRange.x, fireballEffectParams_.scaleYRange.y);
             if (!isCore) {
                 scaleX *= 0.55f;
                 scaleY *= 0.75f;
             }
 
-            PushParticle(
+            pushParticle(
                 fireballEffectParams_,
                 { pos.x + offset.x, pos.y + offset.y, pos.z + offset.z },
                 { direction.x * speed, direction.y * speed, direction.z * speed },
                 scaleX,
                 scaleY,
-                RandomRange(fireballEffectParams_.rotateZRange.x, fireballEffectParams_.rotateZRange.y),
+                randomRange(fireballEffectParams_.rotateZRange.x, fireballEffectParams_.rotateZRange.y),
                 color);
         }
         return;
@@ -275,24 +277,24 @@ void ParticleManager::Emit(const std::string& name, const Vector3& pos, uint32_t
         uint32_t emitCount = count > 0 ? count : windEffectParams_.spawnCount;
         for (uint32_t i = 0; i < emitCount; ++i) {
             Vector3 spawnPos = {
-                pos.x + RandomRange(-0.25f, 0.25f),
-                pos.y + RandomRange(-0.35f, 0.35f),
-                pos.z + RandomRange(-0.25f, 0.25f)
+                pos.x + randomRange(-0.25f, 0.25f),
+                pos.y + randomRange(-0.35f, 0.35f),
+                pos.z + randomRange(-0.25f, 0.25f)
             };
-            Vector3 direction = Normalize({
+            Vector3 direction = normalize({
                 1.0f,
-                RandomRange(-0.15f, 0.15f),
-                RandomRange(-0.10f, 0.10f)
+                randomRange(-0.15f, 0.15f),
+                randomRange(-0.10f, 0.10f)
                 });
-            float speed = RandomRange(windEffectParams_.speedRange.x, windEffectParams_.speedRange.y);
-            PushParticle(
+            float speed = randomRange(windEffectParams_.speedRange.x, windEffectParams_.speedRange.y);
+            pushParticle(
                 windEffectParams_,
                 spawnPos,
                 { direction.x * speed, direction.y * speed, direction.z * speed },
-                RandomRange(windEffectParams_.scaleXRange.x, windEffectParams_.scaleXRange.y),
-                RandomRange(windEffectParams_.scaleYRange.x, windEffectParams_.scaleYRange.y),
-                RandomRange(windEffectParams_.rotateZRange.x, windEffectParams_.rotateZRange.y),
-                RandomColor(windEffectParams_));
+                randomRange(windEffectParams_.scaleXRange.x, windEffectParams_.scaleXRange.y),
+                randomRange(windEffectParams_.scaleYRange.x, windEffectParams_.scaleYRange.y),
+                randomRange(windEffectParams_.rotateZRange.x, windEffectParams_.rotateZRange.y),
+                randomColor(windEffectParams_));
         }
         return;
     }
@@ -418,3 +420,5 @@ void ParticleManager::CreateModel() {
     vertexData[2] = { { 0.5f, -0.5f, 0.0f, 1.0f}, {1.0f, 1.0f}, {0,0,-1} };
     vertexData[3] = { { 0.5f,  0.5f, 0.0f, 1.0f}, {1.0f, 0.0f}, {0,0,-1} };
 }
+
+} // namespace ReepEngine

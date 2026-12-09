@@ -1,5 +1,5 @@
 #include "GltfSkeletonLoader.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "Engine/Graphics/Model/GltfFileIO.h"
 #include "GltfNodeMatrixDiagnostics.h"
 #include "GltfNodeTransformParser.h"
@@ -20,6 +20,8 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+namespace ReepEngine {
 
 namespace {
     struct GltfNodeData {
@@ -764,18 +766,18 @@ namespace {
             w = 1.0f;
         }
 
-        return MatrixMath::MakeRotationFromUnitQuaternion({ x, y, z, w });
+        return matrixMath::MakeRotationFromUnitQuaternion({ x, y, z, w });
     }
 
     Matrix4x4 MakeNodeLocalMatrix(const GltfNodeData& node) {
-        Matrix4x4 scaleMatrix = MatrixMath::MakeScale(node.scale);
+        Matrix4x4 scaleMatrix = matrixMath::MakeScale(node.scale);
         Matrix4x4 rotationMatrix = MakeQuaternionRotationMatrix(node.rotation);
-        Matrix4x4 translationMatrix = MatrixMath::MakeTranslate(node.translation);
-        return MatrixMath::Multipty(MatrixMath::Multipty(scaleMatrix, rotationMatrix), translationMatrix);
+        Matrix4x4 translationMatrix = matrixMath::MakeTranslate(node.translation);
+        return matrixMath::Multipty(matrixMath::Multipty(scaleMatrix, rotationMatrix), translationMatrix);
     }
 
     Matrix4x4 NormalizeRotationRows(const Matrix4x4& matrix, const Vector3& scale) {
-        Matrix4x4 result = MatrixMath::MakeIdentity4x4();
+        Matrix4x4 result = matrixMath::MakeIdentity4x4();
 
         float scaleX = (std::fabs(scale.x) > 0.000001f) ? scale.x : 1.0f;
         float scaleY = (std::fabs(scale.y) > 0.000001f) ? scale.y : 1.0f;
@@ -796,7 +798,7 @@ namespace {
     }
 
     Vector3 ExtractScale(const Matrix4x4& matrix) {
-        auto RowLength = [&](int row) {
+        auto rowLength = [&](int row) {
             return std::sqrt(
                 (matrix.m[row][0] * matrix.m[row][0]) +
                 (matrix.m[row][1] * matrix.m[row][1]) +
@@ -804,9 +806,9 @@ namespace {
         };
 
         return {
-            RowLength(0),
-            RowLength(1),
-            RowLength(2)
+            rowLength(0),
+            rowLength(1),
+            rowLength(2)
         };
     }
 
@@ -850,14 +852,14 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
     loadDiagnostics = {};
     loadDiagnostics.sourcePath = filePath;
     try {
-        Logger::Log("[GltfSkeletonLoader] Begin: " + filePath);
-        Logger::Log(
+        logger::Log("[GltfSkeletonLoader] Begin: " + filePath);
+        logger::Log(
             "[GltfSkeletonLoader] glTF exists: " +
             std::string(std::filesystem::exists(std::filesystem::path(filePath)) ? "yes" : "no"));
 
         std::ifstream stream{ std::filesystem::path(filePath) };
         if (!stream.is_open()) {
-            Logger::Log("[GltfSkeletonLoader] Failed: could not open glTF file.");
+            logger::Log("[GltfSkeletonLoader] Failed: could not open glTF file.");
             loadDiagnostics.errorMessage =
                 "glTF\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F\u3002";
             return nullptr;
@@ -866,7 +868,7 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
         std::ostringstream buffer;
         buffer << stream.rdbuf();
         const std::string gltfText = buffer.str();
-        Logger::Log("[GltfSkeletonLoader] glTF bytes: " + std::to_string(gltfText.size()));
+        logger::Log("[GltfSkeletonLoader] glTF bytes: " + std::to_string(gltfText.size()));
 
         std::vector<GltfNodeData> nodes;
         std::vector<GltfSkinData> skins;
@@ -878,7 +880,7 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
         size_t accessorCount = 0;
         JsonReader reader(gltfText);
         if (!reader.Parse(nodes, skins, scenes, buffers, meshCount, animationCount, bufferViewCount, accessorCount)) {
-            Logger::Log(
+            logger::Log(
                 "[GltfSkeletonLoader] Failed: could not parse JSON. cursor=" +
                 std::to_string(reader.GetCursor()) +
                 " context=" + reader.MakeErrorContext());
@@ -887,7 +889,7 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
             return nullptr;
         }
 
-        Logger::Log(
+        logger::Log(
             "[GltfSkeletonLoader] counts scenes=" + std::to_string(scenes.size()) +
             " nodes=" + std::to_string(nodes.size()) +
             " skins=" + std::to_string(skins.size()) +
@@ -905,15 +907,15 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
                 }
                 sceneNodes += std::to_string(nodeIndex);
             }
-            Logger::Log(
+            logger::Log(
                 "[GltfSkeletonLoader] scene[" + std::to_string(sceneIndex) +
                 "] name=" + scenes[sceneIndex].name +
                 " nodes=[" + sceneNodes + "]");
         }
 
         for (size_t bufferIndex = 0; bufferIndex < buffers.size(); ++bufferIndex) {
-            const std::string binaryPath = GltfFileIO::ResolveRelativePath(filePath, buffers[bufferIndex].uri);
-            Logger::Log(
+            const std::string binaryPath = gltfFileIo::ResolveRelativePath(filePath, buffers[bufferIndex].uri);
+            logger::Log(
                 "[GltfSkeletonLoader] buffer[" + std::to_string(bufferIndex) +
                 "] uri=" + buffers[bufferIndex].uri +
                 " byteLength=" + std::to_string(buffers[bufferIndex].byteLength) +
@@ -922,28 +924,28 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
         }
 
         if (nodes.empty()) {
-            Logger::Log("[GltfSkeletonLoader] Failed: nodes is empty.");
+            logger::Log("[GltfSkeletonLoader] Failed: nodes is empty.");
             return nullptr;
         }
         if (skins.empty()) {
-            Logger::Log("[GltfSkeletonLoader] Failed: skins is empty.");
+            logger::Log("[GltfSkeletonLoader] Failed: skins is empty.");
             return nullptr;
         }
 
         const GltfSkinData& skin = skins.front();
-        Logger::Log(
+        logger::Log(
             "[GltfSkeletonLoader] skin[0] name=" + skin.name +
             " joints=" + std::to_string(skin.joints.size()) +
             " skeleton=" + std::to_string(skin.skeletonIndex) +
             " inverseBindMatrices=" + std::to_string(skin.inverseBindMatricesAccessor));
         if (skin.skeletonIndex < 0) {
-            Logger::Log("[GltfSkeletonLoader] Warning: skin.skeleton is not specified. Root will be inferred from joint parents.");
+            logger::Log("[GltfSkeletonLoader] Warning: skin.skeleton is not specified. Root will be inferred from joint parents.");
         }
         if (skin.inverseBindMatricesAccessor < 0) {
-            Logger::Log("[GltfSkeletonLoader] Warning: inverseBindMatrices is not specified. Skeleton load continues with transform hierarchy only.");
+            logger::Log("[GltfSkeletonLoader] Warning: inverseBindMatrices is not specified. Skeleton load continues with transform hierarchy only.");
         }
         if (skin.joints.empty()) {
-            Logger::Log("[GltfSkeletonLoader] Failed: skin.joints is empty.");
+            logger::Log("[GltfSkeletonLoader] Failed: skin.joints is empty.");
             return nullptr;
         }
 
@@ -967,7 +969,7 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
 
         bool nodeTransformsValid = true;
         std::vector<Matrix4x4> nodeLocalMatrices(
-            nodes.size(), MatrixMath::MakeIdentity4x4());
+            nodes.size(), matrixMath::MakeIdentity4x4());
         for (std::size_t nodeIndex = 0; nodeIndex < nodes.size(); ++nodeIndex) {
             GltfNodeData& node = nodes[nodeIndex];
             node.transformResult = ParseGltfNodeLocalTransform(node.transformInput);
@@ -982,12 +984,12 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
             nodeLocalMatrices[nodeIndex] = node.transformResult.localMatrix;
         }
         if (!nodeTransformsValid) {
-            Logger::Log(
+            logger::Log(
                 "[GltfSkeletonLoader] Node transform failed: " +
                 loadDiagnostics.errorMessage);
             return nullptr;
         }
-        Logger::Log(
+        logger::Log(
             "[GltfSkeletonLoader] node transforms matrix=" +
             std::to_string(loadDiagnostics.matrixNodeCount) +
             " trs=" + std::to_string(loadDiagnostics.trsNodeCount) +
@@ -998,10 +1000,10 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
             std::to_string(loadDiagnostics.maxReconstructionError));
 
         std::vector<Matrix4x4> nodeWorldMatrices(
-            nodes.size(), MatrixMath::MakeIdentity4x4());
+            nodes.size(), matrixMath::MakeIdentity4x4());
         std::vector<bool> worldComputed(nodes.size(), false);
 
-        std::function<const Matrix4x4&(int)> ComputeWorldMatrix = [&](int nodeIndex) -> const Matrix4x4& {
+        std::function<const Matrix4x4&(int)> computeWorldMatrix = [&](int nodeIndex) -> const Matrix4x4& {
             size_t safeIndex = static_cast<size_t>(nodeIndex);
             if (worldComputed[safeIndex]) {
                 return nodeWorldMatrices[safeIndex];
@@ -1011,9 +1013,9 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
             if (node.parentIndex < 0 || node.parentIndex >= static_cast<int>(nodes.size())) {
                 nodeWorldMatrices[safeIndex] = nodeLocalMatrices[safeIndex];
             } else {
-                nodeWorldMatrices[safeIndex] = MatrixMath::Multipty(
+                nodeWorldMatrices[safeIndex] = matrixMath::Multipty(
                     nodeLocalMatrices[safeIndex],
-                    ComputeWorldMatrix(node.parentIndex));
+                    computeWorldMatrix(node.parentIndex));
             }
 
             worldComputed[safeIndex] = true;
@@ -1022,9 +1024,9 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
 
         for (int jointNodeIndex : skin.joints) {
             if (jointNodeIndex >= 0 && jointNodeIndex < static_cast<int>(nodes.size())) {
-                ComputeWorldMatrix(jointNodeIndex);
+                computeWorldMatrix(jointNodeIndex);
             } else {
-                Logger::Log("[GltfSkeletonLoader] Warning: invalid joint node index " + std::to_string(jointNodeIndex));
+                logger::Log("[GltfSkeletonLoader] Warning: invalid joint node index " + std::to_string(jointNodeIndex));
             }
         }
 
@@ -1076,9 +1078,9 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
             if (!usesDirectNodeLocal) {
                 localMatrix = nodeWorldMatrices[static_cast<std::size_t>(nodeIndex)];
                 if (parentJointIndex >= 0) {
-                    localMatrix = MatrixMath::Multipty(
+                    localMatrix = matrixMath::Multipty(
                         nodeWorldMatrices[static_cast<std::size_t>(nodeIndex)],
-                        MatrixMath::Inverse(nodeWorldMatrices[static_cast<std::size_t>(
+                        matrixMath::Inverse(nodeWorldMatrices[static_cast<std::size_t>(
                             skin.joints[static_cast<std::size_t>(parentJointIndex)])]));
                 }
             }
@@ -1101,19 +1103,19 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
             [](const Joint& joint) { return joint.parentIndex < 0; });
         auto skeleton = std::make_unique<Skeleton>(std::move(skeletonName), std::move(joints));
         if (hasRoot) {
-            Logger::Log(
+            logger::Log(
                 "[GltfSkeletonLoader] root joint index=" + std::to_string(skeleton->GetRootIndex()) +
                 " name=" + skeleton->GetJoints()[static_cast<size_t>(skeleton->GetRootIndex())].name);
         } else {
-            Logger::Log("[GltfSkeletonLoader] Warning: root joint could not be inferred. Using joint 0 as fallback.");
+            logger::Log("[GltfSkeletonLoader] Warning: root joint could not be inferred. Using joint 0 as fallback.");
         }
-        Logger::Log(
+        logger::Log(
             "[GltfSkeletonLoader] Success: joints=" + std::to_string(skeleton->GetJoints().size()) +
             " jointMap=" + std::to_string(skeleton->GetNamedJointCount()));
         loadDiagnostics.loadSucceeded = true;
         return skeleton;
     } catch (const std::exception& exception) {
-        Logger::Log(std::string("[GltfSkeletonLoader] Exception: ") + exception.what());
+        logger::Log(std::string("[GltfSkeletonLoader] Exception: ") + exception.what());
         if (loadDiagnostics.errorMessage.empty()) {
             loadDiagnostics.errorMessage =
                 "Node\u5909\u63DB\u8AAD\u8FBC\u4E2D\u306B\u4F8B\u5916\u304C\u767A\u751F\u3057\u307E\u3057\u305F: " +
@@ -1121,7 +1123,7 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
         }
         return nullptr;
     } catch (...) {
-        Logger::Log("[GltfSkeletonLoader] Unknown exception.");
+        logger::Log("[GltfSkeletonLoader] Unknown exception.");
         if (loadDiagnostics.errorMessage.empty()) {
             loadDiagnostics.errorMessage =
                 "Node\u5909\u63DB\u8AAD\u8FBC\u4E2D\u306B\u4E0D\u660E\u306A\u4F8B\u5916\u304C\u767A\u751F\u3057\u307E\u3057\u305F\u3002";
@@ -1129,3 +1131,5 @@ std::unique_ptr<Skeleton> GltfSkeletonLoader::LoadFromFile(
         return nullptr;
     }
 }
+
+} // namespace ReepEngine

@@ -9,6 +9,8 @@
 #include <system_error>
 #include <vector>
 
+namespace ReepEngine {
+
 namespace {
     std::wstring ToWideString(const std::string& text) {
         if (text.empty()) {
@@ -268,11 +270,11 @@ namespace {
     }
 
     bool RequiresBlendFile(BlenderLaunchMode mode) {
-        return mode == BlenderLaunchMode::BlendOnly || mode == BlenderLaunchMode::BlendWithStartupScript;
+        return mode == BlenderLaunchMode::kBlendOnly || mode == BlenderLaunchMode::kBlendWithStartupScript;
     }
 
     bool RequiresStartupScript(BlenderLaunchMode mode) {
-        return mode == BlenderLaunchMode::BlendWithStartupScript;
+        return mode == BlenderLaunchMode::kBlendWithStartupScript;
     }
 
     std::string BuildCommandLine(const BlenderLaunchDiagnostics& diagnostics, BlenderLaunchMode mode) {
@@ -441,3 +443,5 @@ void BlenderLauncher::CloseProcessHandle() {
         processHandle_ = kInvalidProcessHandle;
     }
 }
+
+} // namespace ReepEngine

@@ -1,5 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleAttackWholeSlam.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include "Engine/Animation/AnimationClip.h"
 #include "Engine/Animation/Skeleton.h"
@@ -21,33 +21,33 @@ constexpr float kDegreesToRadians =
 constexpr float kRadiansToDegrees =
     180.0f / std::numbers::pi_v<float>;
 
-Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
 }
 
-Vector3 Scale(const Vector3& value, float scale) {
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
     return { value.x * scale, value.y * scale, value.z * scale };
 }
 
-float Dot(const Vector3& lhs, const Vector3& rhs) {
+float Dot(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
 }
 
-float Length(const Vector3& value) {
+float Length(const ReepEngine::Vector3& value) {
     return std::sqrt(Dot(value, value));
 }
 
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) &&
         std::isfinite(value.z);
 }
 
-bool IsFinite(const Quaternion& value) {
+bool IsFinite(const ReepEngine::Quaternion& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) &&
         std::isfinite(value.z) && std::isfinite(value.w);
 }
 
-bool IsFinite(const Matrix4x4& value) {
+bool IsFinite(const ReepEngine::Matrix4x4& value) {
     for (int row = 0; row < 4; ++row) {
         for (int column = 0; column < 4; ++column) {
             if (!std::isfinite(value.m[row][column])) {
@@ -58,13 +58,13 @@ bool IsFinite(const Matrix4x4& value) {
     return true;
 }
 
-Vector3 Normalize(const Vector3& value, const Vector3& fallback = {}) {
+ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback = {}) {
     const float length = Length(value);
     return std::isfinite(length) && length > kEpsilon
         ? Scale(value, 1.0f / length) : fallback;
 }
 
-Vector3 TransformDirection(const Vector3& value, const Matrix4x4& matrix) {
+ReepEngine::Vector3 TransformDirection(const ReepEngine::Vector3& value, const ReepEngine::Matrix4x4& matrix) {
     return {
         value.x * matrix.m[0][0] + value.y * matrix.m[1][0] +
             value.z * matrix.m[2][0],
@@ -75,7 +75,7 @@ Vector3 TransformDirection(const Vector3& value, const Matrix4x4& matrix) {
     };
 }
 
-Quaternion Normalize(const Quaternion& value) {
+ReepEngine::Quaternion Normalize(const ReepEngine::Quaternion& value) {
     const float length = std::sqrt(
         value.x * value.x + value.y * value.y +
         value.z * value.z + value.w * value.w);
@@ -87,7 +87,7 @@ Quaternion Normalize(const Quaternion& value) {
         value.z * inverse, value.w * inverse };
 }
 
-Quaternion Multiply(const Quaternion& lhs, const Quaternion& rhs) {
+ReepEngine::Quaternion Multiply(const ReepEngine::Quaternion& lhs, const ReepEngine::Quaternion& rhs) {
     return Normalize({
         lhs.w * rhs.x + lhs.x * rhs.w + lhs.y * rhs.z - lhs.z * rhs.y,
         lhs.w * rhs.y - lhs.x * rhs.z + lhs.y * rhs.w + lhs.z * rhs.x,
@@ -96,29 +96,29 @@ Quaternion Multiply(const Quaternion& lhs, const Quaternion& rhs) {
     });
 }
 
-Quaternion EulerXyzToQuaternion(const Vector3& radians) {
-    const Quaternion x{ std::sin(radians.x * 0.5f), 0.0f, 0.0f,
+ReepEngine::Quaternion EulerXyzToQuaternion(const ReepEngine::Vector3& radians) {
+    const ReepEngine::Quaternion x{ std::sin(radians.x * 0.5f), 0.0f, 0.0f,
         std::cos(radians.x * 0.5f) };
-    const Quaternion y{ 0.0f, std::sin(radians.y * 0.5f), 0.0f,
+    const ReepEngine::Quaternion y{ 0.0f, std::sin(radians.y * 0.5f), 0.0f,
         std::cos(radians.y * 0.5f) };
-    const Quaternion z{ 0.0f, 0.0f, std::sin(radians.z * 0.5f),
+    const ReepEngine::Quaternion z{ 0.0f, 0.0f, std::sin(radians.z * 0.5f),
         std::cos(radians.z * 0.5f) };
     return Multiply(Multiply(x, y), z);
 }
 
-Quaternion AxisRotation(const Vector3& axis, float degrees) {
+ReepEngine::Quaternion AxisRotation(const ReepEngine::Vector3& axis, float degrees) {
     const float half = degrees * kDegreesToRadians * 0.5f;
     const float sine = std::sin(half);
     return Normalize({ axis.x * sine, axis.y * sine, axis.z * sine,
         std::cos(half) });
 }
 
-Vector3 ResolveHingeAxis(
-    const Vector3& tentacleDirection,
-    const Vector3& targetDirection,
-    const Matrix4x4& modelWorldMatrix) {
-    Vector3 axis = MatrixMath::Cross(tentacleDirection, targetDirection);
-    const Vector3 fallbacks[] = {
+ReepEngine::Vector3 ResolveHingeAxis(
+    const ReepEngine::Vector3& tentacleDirection,
+    const ReepEngine::Vector3& targetDirection,
+    const ReepEngine::Matrix4x4& modelWorldMatrix) {
+    ReepEngine::Vector3 axis = ReepEngine::matrixMath::Cross(tentacleDirection, targetDirection);
+    const ReepEngine::Vector3 fallbacks[] = {
         { modelWorldMatrix.m[1][0], modelWorldMatrix.m[1][1],
             modelWorldMatrix.m[1][2] },
         { modelWorldMatrix.m[0][0], modelWorldMatrix.m[0][1],
@@ -127,26 +127,26 @@ Vector3 ResolveHingeAxis(
         { 1.0f, 0.0f, 0.0f },
         { 0.0f, 0.0f, 1.0f },
     };
-    for (const Vector3& fallback : fallbacks) {
+    for (const ReepEngine::Vector3& fallback : fallbacks) {
         if (Length(axis) > kEpsilon) {
             break;
         }
-        axis = MatrixMath::Cross(tentacleDirection, fallback);
+        axis = ReepEngine::matrixMath::Cross(tentacleDirection, fallback);
     }
     return Normalize(axis);
 }
 
-Vector3 WorldAxisToParentLocal(
-    const Vector3& worldAxis,
-    const Joint& parent,
-    const Matrix4x4& modelWorldMatrix) {
-    const Matrix4x4 parentWorld = MatrixMath::Multipty(
+ReepEngine::Vector3 WorldAxisToParentLocal(
+    const ReepEngine::Vector3& worldAxis,
+    const ReepEngine::Joint& parent,
+    const ReepEngine::Matrix4x4& modelWorldMatrix) {
+    const ReepEngine::Matrix4x4 parentWorld = ReepEngine::matrixMath::Multipty(
         parent.skeletonSpaceMatrix, modelWorldMatrix);
     if (!IsFinite(parentWorld)) {
         return {};
     }
     return Normalize(TransformDirection(
-        worldAxis, MatrixMath::Inverse(parentWorld)));
+        worldAxis, ReepEngine::matrixMath::Inverse(parentWorld)));
 }
 
 KrakenTentacleWholeSlamTargetSettings SanitizeTargetSettings(
@@ -173,10 +173,10 @@ float RemapMainHingeDegrees(
     float& outSlamProgress) {
     outSlamProgress = 0.0f;
     switch (phase) {
-    case KrakenTentacleAttackPreviewPhase::Windup:
-    case KrakenTentacleAttackPreviewPhase::WindupHold:
+    case KrakenTentacleAttackPreviewPhase::kWindup:
+    case KrakenTentacleAttackPreviewPhase::kWindupHold:
         return totals.primaryDegrees;
-    case KrakenTentacleAttackPreviewPhase::Slam: {
+    case KrakenTentacleAttackPreviewPhase::kSlam: {
         const float range = settings.slamPrimaryTotalDegrees -
             settings.windupPrimaryTotalDegrees;
         outSlamProgress = std::fabs(range) > kEpsilon
@@ -187,10 +187,10 @@ float RemapMainHingeDegrees(
             (targetHingeDegrees - settings.windupPrimaryTotalDegrees) *
                 outSlamProgress;
     }
-    case KrakenTentacleAttackPreviewPhase::ImpactHold:
+    case KrakenTentacleAttackPreviewPhase::kImpactHold:
         outSlamProgress = 1.0f;
         return targetHingeDegrees;
-    case KrakenTentacleAttackPreviewPhase::Recovery: {
+    case KrakenTentacleAttackPreviewPhase::kRecovery: {
         const float retained = std::fabs(settings.slamPrimaryTotalDegrees) >
             kEpsilon
             ? std::clamp(totals.primaryDegrees /
@@ -199,7 +199,7 @@ float RemapMainHingeDegrees(
         outSlamProgress = retained;
         return targetHingeDegrees * retained;
     }
-    case KrakenTentacleAttackPreviewPhase::Completed:
+    case KrakenTentacleAttackPreviewPhase::kCompleted:
     default:
         return 0.0f;
     }
@@ -222,10 +222,10 @@ bool BuildKrakenTentacleWholeSlamPose(
     KrakenTentacleAttackPreviewPhase phase,
     const KrakenTentacleAttackPoseTotals& totals,
     const std::vector<int>& chainJoints,
-    const std::vector<Vector3>& bindLocalEulerRadians,
-    const Skeleton& bindSkeleton,
-    const Matrix4x4& modelWorldMatrix,
-    const Vector3& attackTargetWorldPosition,
+    const std::vector<ReepEngine::Vector3>& bindLocalEulerRadians,
+    const ReepEngine::Skeleton& bindSkeleton,
+    const ReepEngine::Matrix4x4& modelWorldMatrix,
+    const ReepEngine::Vector3& attackTargetWorldPosition,
     KrakenTentacleAttackPoseResult& outPose,
     KrakenTentacleWholeSlamPoseDiagnostics& outDiagnostics) {
     outPose = {};
@@ -266,7 +266,7 @@ bool BuildKrakenTentacleWholeSlamPose(
         return Fail(outPose, outDiagnostics,
             "触手全体叩きつけの支点または先端ジョイントが範囲外です。");
     }
-    const Joint& hingeJoint = bindSkeleton.GetJoints()[
+    const ReepEngine::Joint& hingeJoint = bindSkeleton.GetJoints()[
         static_cast<std::size_t>(hingeJointIndex)];
     if (hingeJoint.parentIndex < 0 ||
         static_cast<std::size_t>(hingeJoint.parentIndex) >=
@@ -277,9 +277,9 @@ bool BuildKrakenTentacleWholeSlamPose(
 
     outDiagnostics.pivotJointIndex = hingeJointIndex;
     outDiagnostics.pivotParentJointIndex = hingeJoint.parentIndex;
-    outDiagnostics.pivotWorldPosition = MatrixMath::TransformPosition(
+    outDiagnostics.pivotWorldPosition = ReepEngine::matrixMath::TransformPosition(
         hingeJoint.worldTranslate, modelWorldMatrix);
-    outDiagnostics.bindTipWorldPosition = MatrixMath::TransformPosition(
+    outDiagnostics.bindTipWorldPosition = ReepEngine::matrixMath::TransformPosition(
         bindSkeleton.GetJoints()[static_cast<std::size_t>(tipJointIndex)].worldTranslate,
         modelWorldMatrix);
     outDiagnostics.tipWorldPosition = outDiagnostics.bindTipWorldPosition;
@@ -353,7 +353,7 @@ bool BuildKrakenTentacleWholeSlamPose(
             return Fail(outPose, outDiagnostics,
                 "触手全体叩きつけに範囲外のジョイントがあります。");
         }
-        const Vector3 bindEuler = bindLocalEulerRadians[
+        const ReepEngine::Vector3 bindEuler = bindLocalEulerRadians[
             static_cast<std::size_t>(jointIndex)];
         KrakenTentacleAttackJointPose pose{};
         pose.jointIndex = jointIndex;
@@ -370,7 +370,7 @@ bool BuildKrakenTentacleWholeSlamPose(
                 pose.primaryDegrees);
             pose.absoluteLocalRotation = Multiply(
                 pose.attackOffset, pose.absoluteLocalRotation);
-            pose.absoluteLocalEulerRadians = ConvertQuaternionToEulerXYZ(
+            pose.absoluteLocalEulerRadians = ReepEngine::ConvertQuaternionToEulerXYZ(
                 pose.absoluteLocalRotation);
         } else if (chainBone > hingeBone && upperWeightSum > kEpsilon) {
             const std::size_t upperIndex = chainBone - hingeBone - 1;
@@ -380,14 +380,14 @@ bool BuildKrakenTentacleWholeSlamPose(
                 upperWeightSum;
             pose.secondaryDegrees = (outDiagnostics.appliedUpperBendDegrees +
                 EvaluateKrakenTentacleSlamFlex(phase, outDiagnostics.slamProgress, t)) * weight;
-            const Joint& joint = bindSkeleton.GetJoints()[
+            const ReepEngine::Joint& joint = bindSkeleton.GetJoints()[
                 static_cast<std::size_t>(jointIndex)];
             if (joint.parentIndex < 0 || static_cast<std::size_t>(
                 joint.parentIndex) >= bindSkeleton.GetJoints().size()) {
                 return Fail(outPose, outDiagnostics,
                     "上側しなりの親ジョイントが不正です。");
             }
-            const Vector3 localAxis = WorldAxisToParentLocal(
+            const ReepEngine::Vector3 localAxis = WorldAxisToParentLocal(
                 outDiagnostics.hingeWorldAxis,
                 bindSkeleton.GetJoints()[static_cast<std::size_t>(joint.parentIndex)],
                 modelWorldMatrix);
@@ -395,7 +395,7 @@ bool BuildKrakenTentacleWholeSlamPose(
             pose.absoluteLocalRotation = Multiply(
                 pose.attackOffset, pose.absoluteLocalRotation);
             pose.absoluteLocalEulerRadians = std::fabs(pose.secondaryDegrees) > kEpsilon
-                ? ConvertQuaternionToEulerXYZ(pose.absoluteLocalRotation) : bindEuler;
+                ? ReepEngine::ConvertQuaternionToEulerXYZ(pose.absoluteLocalRotation) : bindEuler;
         }
         pose.finite = IsFinite(pose.attackOffset) &&
             IsFinite(pose.absoluteLocalRotation) &&
@@ -433,7 +433,7 @@ bool KrakenTentacleMidbossController::Impl::CaptureAttackTargetSnapshot() {
             "プレイヤー判定が未接続のため攻撃対象を保存できません。";
         return false;
     }
-    const Vector3 target = collisionPlayer->GetWorldPosition();
+    const ReepEngine::Vector3 target = collisionPlayer->GetWorldPosition();
     if (!IsFinite(target)) {
         lastWarning =
             "プレイヤー判定中心が有限値ではないため攻撃を開始できません。";
@@ -466,7 +466,7 @@ void KrakenTentacleMidbossController::Impl::DrawWholeSlamDiagnosticsImGui() {
             ImGuiTreeNodeFlags_DefaultOpen)) {
         return;
     }
-    const auto drawVector = [](const char* label, const Vector3& value) {
+    const auto drawVector = [](const char* label, const ReepEngine::Vector3& value) {
         ImGui::Text("%s: (%.3f, %.3f, %.3f)",
             label, value.x, value.y, value.z);
     };

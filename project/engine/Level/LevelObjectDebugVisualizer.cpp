@@ -15,6 +15,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 struct LevelObjectDebugVisualizer::DebugObject {
     std::unique_ptr<Object3d> object;
     std::unique_ptr<Object3d> colliderObject;
@@ -352,3 +354,4 @@ bool LevelObjectDebugVisualizer::IsBlenderHelper(const LevelObject& object) cons
     return IsBlenderHelperType(object.type);
 }
 
+} // namespace ReepEngine

@@ -19,39 +19,39 @@ namespace {
     constexpr float kDefaultNearDistance = 28.0f;
     constexpr float kDefaultFarDistance = 70.0f;
 
-    Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 Scale(const Vector3& value, float scale) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    float Dot(const Vector3& lhs, const Vector3& rhs) {
+    float Dot(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
     }
 
-    float LengthSquared(const Vector3& value) {
+    float LengthSquared(const ReepEngine::Vector3& value) {
         return Dot(value, value);
     }
 
-    float LengthSquared(const Vector2& value) {
+    float LengthSquared(const ReepEngine::Vector2& value) {
         return value.x * value.x + value.y * value.y;
     }
 
-    bool IsFinite(const Vector2& value) {
+    bool IsFinite(const ReepEngine::Vector2& value) {
         return std::isfinite(value.x) && std::isfinite(value.y);
     }
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
     }
 
-    Vector2 ClampLength(const Vector2& value, float maxLength) {
+    ReepEngine::Vector2 ClampLength(const ReepEngine::Vector2& value, float maxLength) {
         if (!IsFinite(value)) {
             return {};
         }
@@ -63,7 +63,7 @@ namespace {
         return { value.x * scale, value.y * scale };
     }
 
-    Vector2 Lerp(const Vector2& current, const Vector2& target, float alpha) {
+    ReepEngine::Vector2 Lerp(const ReepEngine::Vector2& current, const ReepEngine::Vector2& target, float alpha) {
         return {
             current.x + (target.x - current.x) * alpha,
             current.y + (target.y - current.y) * alpha,
@@ -82,7 +82,7 @@ namespace {
         return std::clamp(value, minimum, maximum);
     }
 
-    Vector3 NormalizeOr(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 NormalizeOr(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float lengthSquared = LengthSquared(value);
         if (lengthSquared <= 0.000001f || !std::isfinite(lengthSquared)) {
             return fallback;
@@ -91,8 +91,8 @@ namespace {
         return Scale(value, inverseLength);
     }
 
-    Vector3 GetCameraAxis(const Camera& camera, uint32_t row, const Vector3& fallback) {
-        const Matrix4x4& world = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraAxis(const ReepEngine::Camera& camera, uint32_t row, const ReepEngine::Vector3& fallback) {
+        const ReepEngine::Matrix4x4& world = camera.GetWorldMatrix();
         return NormalizeOr({ world.m[row][0], world.m[row][1], world.m[row][2] }, fallback);
     }
 
@@ -117,20 +117,20 @@ bool AimCorridorVisualController::IsMainReticlePresentationValid() const {
     const bool overlapsViewport = screenRectFinite
         && mainReticleScreenRect_.maxUV.x >= 0.0f && mainReticleScreenRect_.minUV.x <= 1.0f
         && mainReticleScreenRect_.maxUV.y >= 0.0f && mainReticleScreenRect_.minUV.y <= 1.0f;
-    return initialized_ && isVisible_ && displayMode_ == DisplayMode::MainReticleOnly
+    return initialized_ && isVisible_ && displayMode_ == DisplayMode::kMainReticleOnly
         && worldPlacementValid_ && mainReticleProjectionValid_ && mainReticleSizeValid_
         && mainReticleScreenRect_.valid && overlapsViewport && std::isfinite(presentationAlpha)
         && presentationAlpha > 0.001f && renderer_ && renderer_->IsInitialized()
         && renderer_->IsFarTextureLoaded() && camera_;
 }
 
-bool AimCorridorVisualController::Initialize(SpriteCommon* spriteCommon, Player* player, Camera* camera) {
+bool AimCorridorVisualController::Initialize(ReepEngine::SpriteCommon* spriteCommon, Player* player, ReepEngine::Camera* camera) {
     Finalize();
     spriteCommon_ = spriteCommon;
     dxCommon_ = spriteCommon_ ? spriteCommon_->GetDxCommon() : nullptr;
     player_ = player;
     camera_ = camera;
-    axisMode_ = AxisMode::CameraThroughAimOrigin;
+    axisMode_ = AxisMode::kCameraThroughAimOrigin;
     freezePlayerPositionForDebug_ = false;
     freezeCameraForDebug_ = false;
     ResetVisualParameters();
@@ -143,7 +143,7 @@ bool AimCorridorVisualController::Initialize(SpriteCommon* spriteCommon, Player*
     if (initialized_) {
         for (size_t i = 0; i < mouseReticleRings_.size(); ++i) {
             auto& ring = mouseReticleRings_[i];
-            ring = std::make_unique<Sprite>();
+            ring = std::make_unique<ReepEngine::Sprite>();
             ring->Initialize(spriteCommon_);
             ring->SetTexture("resources/ui/aim_corridor/Lock_On_UI.png");
             // Match the selection diameter to the artwork rather than its transparent border.
@@ -188,9 +188,9 @@ void AimCorridorVisualController::Reset() {
     isVisible_ = false;
     lastDrawCount_ = 0;
     ResetLeadState();
-    displayMode_ = DisplayMode::MainReticleOnly;
+    displayMode_ = DisplayMode::kMainReticleOnly;
     debugDiamondPreview_ = false;
-    reticleVisualState_ = AimReticleVisualState::Normal;
+    reticleVisualState_ = AimReticleVisualState::kNormal;
     targetingLockProgress_ = 0.0f;
     reticleTintAmount_ = 0.0f;
     ResetPresentationRuntimeState();
@@ -205,11 +205,11 @@ void AimCorridorVisualController::SetGameModeActive(bool active) {
     pulsePhase_ = 0.0f;
     ResetLeadState();
     debugDiamondPreview_ = false;
-    reticleVisualState_ = AimReticleVisualState::Normal;
+    reticleVisualState_ = AimReticleVisualState::kNormal;
     targetingLockProgress_ = 0.0f;
     reticleTintAmount_ = 0.0f;
     if (active) {
-        displayMode_ = DisplayMode::MainReticleOnly;
+        displayMode_ = DisplayMode::kMainReticleOnly;
     }
     if (active) {
         currentAlpha_ = 0.0f;
@@ -229,7 +229,7 @@ void AimCorridorVisualController::SetPlayerAlive(bool alive) {
     playerAlive_ = alive;
     ResetLeadState();
     debugDiamondPreview_ = false;
-    reticleVisualState_ = AimReticleVisualState::Normal;
+    reticleVisualState_ = AimReticleVisualState::kNormal;
     targetingLockProgress_ = 0.0f;
     reticleTintAmount_ = 0.0f;
     if (alive) {
@@ -257,7 +257,7 @@ void AimCorridorVisualController::Update(float unscaledDeltaTime) {
     SyncWorldPlacement(deltaTime);
 
     if (!freezePulse_) {
-        const float activePulseRate = displayMode_ == DisplayMode::MainReticleOnly ? mainReticlePulseRate_ : pulseRate_;
+        const float activePulseRate = displayMode_ == DisplayMode::kMainReticleOnly ? mainReticlePulseRate_ : pulseRate_;
         pulsePhase_ = std::fmod(pulsePhase_ + deltaTime * activePulseRate * kTwoPi, kTwoPi);
     }
 
@@ -277,7 +277,7 @@ void AimCorridorVisualController::Draw(bool usesMouseAim) {
     if (!isVisible_ || !worldPlacementValid_ || !renderer_ || !camera_) {
         return;
     }
-    if (usesMouseAim && gameModeActive_ && displayMode_ == DisplayMode::MainReticleOnly && !debugDiamondPreview_) {
+    if (usesMouseAim && gameModeActive_ && displayMode_ == DisplayMode::kMainReticleOnly && !debugDiamondPreview_) {
         return;
     }
 
@@ -294,11 +294,11 @@ void AimCorridorVisualController::SyncWorldPlacement(float unscaledDeltaTime) {
         return;
     }
 
-    const Vector3 liveCameraPosition = camera_->GetTranslate();
-    const Vector3 liveCameraRight = GetCameraAxis(*camera_, 0, { 1.0f, 0.0f, 0.0f });
-    const Vector3 liveCameraUp = GetCameraAxis(*camera_, 1, { 0.0f, 1.0f, 0.0f });
-    const Vector3 liveCameraForward = GetCameraAxis(*camera_, 2, { 0.0f, 0.0f, 1.0f });
-    const Vector3 livePlayerRenderPosition = player_->GetWorldPosition();
+    const ReepEngine::Vector3 liveCameraPosition = camera_->GetTranslate();
+    const ReepEngine::Vector3 liveCameraRight = GetCameraAxis(*camera_, 0, { 1.0f, 0.0f, 0.0f });
+    const ReepEngine::Vector3 liveCameraUp = GetCameraAxis(*camera_, 1, { 0.0f, 1.0f, 0.0f });
+    const ReepEngine::Vector3 liveCameraForward = GetCameraAxis(*camera_, 2, { 0.0f, 0.0f, 1.0f });
+    const ReepEngine::Vector3 livePlayerRenderPosition = player_->GetWorldPosition();
 
     cameraPosition_ = freezeCameraForDebug_ ? frozenCameraPosition_ : liveCameraPosition;
     cameraRight_ = freezeCameraForDebug_ ? frozenCameraRight_ : liveCameraRight;
@@ -312,13 +312,13 @@ void AimCorridorVisualController::SyncWorldPlacement(float unscaledDeltaTime) {
             Scale(cameraUp_, originOffset_.y)),
         Scale(cameraForward_, originOffset_.z));
 
-    const Vector3 cameraThroughAimRay = Subtract(aimOrigin_, cameraPosition_);
+    const ReepEngine::Vector3 cameraThroughAimRay = Subtract(aimOrigin_, cameraPosition_);
     const float rayLengthSquared = LengthSquared(cameraThroughAimRay);
     aimRayLength_ = (rayLengthSquared > 0.000001f && std::isfinite(rayLengthSquared))
         ? std::sqrt(rayLengthSquared)
         : 0.0f;
-    const Vector3 cameraThroughAimForward = NormalizeOr(cameraThroughAimRay, cameraForward_);
-    aimForward_ = axisMode_ == AxisMode::CameraThroughAimOrigin ? cameraThroughAimForward : cameraForward_;
+    const ReepEngine::Vector3 cameraThroughAimForward = NormalizeOr(cameraThroughAimRay, cameraForward_);
+    aimForward_ = axisMode_ == AxisMode::kCameraThroughAimOrigin ? cameraThroughAimForward : cameraForward_;
     aimForwardDotCameraForward_ = std::clamp(Dot(aimForward_, cameraForward_), -1.0f, 1.0f);
 
     nearBaseCenter_ = Add(aimOrigin_, Scale(aimForward_, nearDistance_));
@@ -342,9 +342,9 @@ void AimCorridorVisualController::SyncWorldPlacement(float unscaledDeltaTime) {
     if (player_->UsesGameplayViewport() && !freezeCameraForDebug_ && !freezePlayerPositionForDebug_) {
         // Keep the original lead/base offsets in the interior, tapering them at
         // the four edges. The same unshaken ray drives reticle, bullets and locks.
-        const Vector2 control = player_->GetGameplayViewportNdc();
-        const auto offsetNdc = [](const Vector2& ndc, const Vector2& offset) {
-            return Vector2{ std::clamp(ndc.x + offset.x * (1 - std::fabs(ndc.x)), -1.0f, 1.0f),
+        const ReepEngine::Vector2 control = player_->GetGameplayViewportNdc();
+        const auto offsetNdc = [](const ReepEngine::Vector2& ndc, const ReepEngine::Vector2& offset) {
+            return ReepEngine::Vector2{ std::clamp(ndc.x + offset.x * (1 - std::fabs(ndc.x)), -1.0f, 1.0f),
                 std::clamp(ndc.y + offset.y * (1 - std::fabs(ndc.y)), -1.0f, 1.0f) };
         };
         nearCenter_ = player_->GetGameplayViewportPoint(offsetNdc(control, nearFinalScreenOffset_), nearLeadDepth_);
@@ -370,12 +370,12 @@ void AimCorridorVisualController::SyncWorldPlacement(float unscaledDeltaTime) {
 }
 
 void AimCorridorVisualController::UpdateLeadLag(float unscaledDeltaTime) {
-    rawPlayerMoveInput_ = player_ ? player_->GetMoveInput() : Vector2{};
+    rawPlayerMoveInput_ = player_ ? player_->GetMoveInput() : ReepEngine::Vector2{};
     if (!IsFinite(rawPlayerMoveInput_)) {
         rawPlayerMoveInput_ = {};
     }
 
-    Vector2 selectedMoveInput = forceMoveInputForDebug_ ? forcedMoveInputForDebug_ : rawPlayerMoveInput_;
+    ReepEngine::Vector2 selectedMoveInput = forceMoveInputForDebug_ ? forcedMoveInputForDebug_ : rawPlayerMoveInput_;
     if ((!gameModeActive_ && !forceShow_) || !playerAlive_) {
         selectedMoveInput = {};
     }
@@ -424,7 +424,7 @@ void AimCorridorVisualController::UpdateLeadLag(float unscaledDeltaTime) {
     farLeadCurrentScreen_.y = std::clamp(farLeadCurrentScreen_.y, -0.14f, 0.14f);
 }
 
-Vector3 AimCorridorVisualController::ConvertScreenOffsetToWorld(const Vector2& screenOffset, float depth) const {
+ReepEngine::Vector3 AimCorridorVisualController::ConvertScreenOffsetToWorld(const ReepEngine::Vector2& screenOffset, float depth) const {
     if (!IsFinite(screenOffset) || !std::isfinite(depth) || depth <= 0.0f
         || !std::isfinite(leadFovY_) || leadFovY_ <= 0.0f || leadFovY_ >= 3.14159265358979323846f
         || !std::isfinite(leadAspectRatio_) || leadAspectRatio_ <= 0.0f) {
@@ -437,10 +437,10 @@ Vector3 AimCorridorVisualController::ConvertScreenOffsetToWorld(const Vector2& s
         return {};
     }
 
-    const Vector3 worldOffset = Add(
+    const ReepEngine::Vector3 worldOffset = Add(
         Scale(cameraRight_, screenOffset.x * halfWidthAtDepth),
         Scale(cameraUp_, screenOffset.y * halfHeightAtDepth));
-    return IsFinite(worldOffset) ? worldOffset : Vector3{};
+    return IsFinite(worldOffset) ? worldOffset : ReepEngine::Vector3{};
 }
 
 void AimCorridorVisualController::UpdateDepthAppearance() {
@@ -481,21 +481,21 @@ void AimCorridorVisualController::UpdateProjectionDebug() {
     nearProjectionValid_ = ProjectWorldToScreenUv(nearCenter_, nearScreenUv_);
     farProjectionValid_ = ProjectWorldToScreenUv(farCenter_, farScreenUv_);
     nearScreenDelta_ = (aimOriginProjectionValid_ && nearProjectionValid_)
-        ? Vector2{ nearScreenUv_.x - aimOriginScreenUv_.x, nearScreenUv_.y - aimOriginScreenUv_.y }
-        : Vector2{};
+        ? ReepEngine::Vector2{ nearScreenUv_.x - aimOriginScreenUv_.x, nearScreenUv_.y - aimOriginScreenUv_.y }
+        : ReepEngine::Vector2{};
     farScreenDelta_ = (aimOriginProjectionValid_ && farProjectionValid_)
-        ? Vector2{ farScreenUv_.x - aimOriginScreenUv_.x, farScreenUv_.y - aimOriginScreenUv_.y }
-        : Vector2{};
+        ? ReepEngine::Vector2{ farScreenUv_.x - aimOriginScreenUv_.x, farScreenUv_.y - aimOriginScreenUv_.y }
+        : ReepEngine::Vector2{};
     UpdateBaseScreenOffsetDebug();
 }
 
-bool AimCorridorVisualController::ProjectWorldToScreenUv(const Vector3& worldPosition, Vector2& screenUv) const {
+bool AimCorridorVisualController::ProjectWorldToScreenUv(const ReepEngine::Vector3& worldPosition, ReepEngine::Vector2& screenUv) const {
     screenUv = {};
     if (!camera_) {
         return false;
     }
 
-    const Matrix4x4& viewProjection = camera_->GetViewProjectionMatrix();
+    const ReepEngine::Matrix4x4& viewProjection = camera_->GetViewProjectionMatrix();
     const float clipX = worldPosition.x * viewProjection.m[0][0] + worldPosition.y * viewProjection.m[1][0]
         + worldPosition.z * viewProjection.m[2][0] + viewProjection.m[3][0];
     const float clipY = worldPosition.x * viewProjection.m[0][1] + worldPosition.y * viewProjection.m[1][1]

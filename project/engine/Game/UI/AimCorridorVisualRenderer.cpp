@@ -17,11 +17,11 @@ namespace {
         return (size + kAlignmentMask) & ~kAlignmentMask;
     }
 
-    Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 Scale(const Vector3& value, float scale) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
@@ -36,7 +36,7 @@ AimCorridorVisualRenderer::~AimCorridorVisualRenderer() {
 }
 
 bool AimCorridorVisualRenderer::Initialize(
-    DirectXCommon* dxCommon,
+    ReepEngine::DirectXCommon* dxCommon,
     const std::string& nearTexturePath,
     const std::string& farTexturePath) {
     Finalize();
@@ -50,7 +50,7 @@ bool AimCorridorVisualRenderer::Initialize(
     LoadTexture(1, nearTexturePath);
     initialized_ = CreateBuffers() && CreateRootSignature() && CreatePipelineState();
     if (!initialized_) {
-        Logger::Log("[AimCorridor] Renderer initialization failed.\n");
+        ReepEngine::logger::Log("[AimCorridor] Renderer initialization failed.\n");
     }
     return initialized_;
 }
@@ -70,7 +70,7 @@ void AimCorridorVisualRenderer::Finalize() {
 }
 
 uint32_t AimCorridorVisualRenderer::Draw(
-    const Camera* camera,
+    const ReepEngine::Camera* camera,
     const FrameDraw& farFrame,
     const FrameDraw& nearFrame,
     bool drawFar,
@@ -118,16 +118,16 @@ uint32_t AimCorridorVisualRenderer::Draw(
 
 bool AimCorridorVisualRenderer::LoadTexture(uint32_t frameIndex, const std::string& texturePath) {
     if (frameIndex >= textures_.size() || texturePath.empty() || !std::filesystem::exists(texturePath)) {
-        Logger::Log("[AimCorridor] Texture not found: " + texturePath + "\n");
+        ReepEngine::logger::Log("[AimCorridor] Texture not found: " + texturePath + "\n");
         return false;
     }
 
-    TextureManager* textureManager = TextureManager::GetInstance();
+    ReepEngine::TextureManager* textureManager = ReepEngine::TextureManager::GetInstance();
     textureManager->LoadTexture(texturePath);
     const uint32_t textureIndex = textureManager->GetTextureIndexByFilePath(texturePath);
     const DirectX::TexMetadata& metadata = textureManager->GetMetaData(textureIndex);
     if (metadata.width == 0 || metadata.height == 0) {
-        Logger::Log("[AimCorridor] Texture has invalid dimensions: " + texturePath + "\n");
+        ReepEngine::logger::Log("[AimCorridor] Texture has invalid dimensions: " + texturePath + "\n");
         return false;
     }
 
@@ -182,7 +182,7 @@ bool AimCorridorVisualRenderer::CreateRootSignature() {
         &errorBlob);
     if (FAILED(hr)) {
         if (errorBlob) {
-            Logger::Log(static_cast<const char*>(errorBlob->GetBufferPointer()));
+            ReepEngine::logger::Log(static_cast<const char*>(errorBlob->GetBufferPointer()));
         }
         return false;
     }
@@ -199,7 +199,7 @@ bool AimCorridorVisualRenderer::CreatePipelineState() {
     constexpr wchar_t kVertexShaderPath[] = L"resources/shaders/AimCorridor.VS.hlsl";
     constexpr wchar_t kPixelShaderPath[] = L"resources/shaders/AimCorridor.PS.hlsl";
     if (!std::filesystem::exists(kVertexShaderPath) || !std::filesystem::exists(kPixelShaderPath)) {
-        Logger::Log("[AimCorridor] Shader file is missing.\n");
+        ReepEngine::logger::Log("[AimCorridor] Shader file is missing.\n");
         return false;
     }
 
@@ -267,12 +267,12 @@ bool AimCorridorVisualRenderer::CreateBuffers() {
 
 void AimCorridorVisualRenderer::BuildFrameVertices(uint32_t frameIndex, const FrameDraw& frame) {
     Vertex* vertices = vertexData_ + frameIndex * kVerticesPerFrame;
-    const Vector3 halfRight = Scale(frame.right, frame.width * 0.5f);
-    const Vector3 halfUp = Scale(frame.up, frame.height * 0.5f);
-    const Vector3 leftBottom = Add(Add(frame.center, Scale(halfRight, -1.0f)), Scale(halfUp, -1.0f));
-    const Vector3 leftTop = Add(Add(frame.center, Scale(halfRight, -1.0f)), halfUp);
-    const Vector3 rightTop = Add(Add(frame.center, halfRight), halfUp);
-    const Vector3 rightBottom = Add(Add(frame.center, halfRight), Scale(halfUp, -1.0f));
+    const ReepEngine::Vector3 halfRight = Scale(frame.right, frame.width * 0.5f);
+    const ReepEngine::Vector3 halfUp = Scale(frame.up, frame.height * 0.5f);
+    const ReepEngine::Vector3 leftBottom = Add(Add(frame.center, Scale(halfRight, -1.0f)), Scale(halfUp, -1.0f));
+    const ReepEngine::Vector3 leftTop = Add(Add(frame.center, Scale(halfRight, -1.0f)), halfUp);
+    const ReepEngine::Vector3 rightTop = Add(Add(frame.center, halfRight), halfUp);
+    const ReepEngine::Vector3 rightBottom = Add(Add(frame.center, halfRight), Scale(halfUp, -1.0f));
 
     vertices[0] = { leftBottom, { 0.0f, 1.0f } };
     vertices[1] = { leftTop, { 0.0f, 0.0f } };
@@ -284,7 +284,7 @@ void AimCorridorVisualRenderer::BuildFrameVertices(uint32_t frameIndex, const Fr
 
 void AimCorridorVisualRenderer::WriteConstants(
     uint32_t frameIndex,
-    const Camera& camera,
+    const ReepEngine::Camera& camera,
     const FrameDraw& frame,
     const TextureState& texture,
     bool disableGlow,

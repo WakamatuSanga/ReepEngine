@@ -4,6 +4,8 @@
 #include <d3d12.h>
 #include "Engine/Core/DirectXCommon.h"
 
+namespace ReepEngine {
+
 class SpriteCommon {
 public:
     void Initialize(DirectXCommon* dxCommon);
@@ -22,3 +24,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> compositeAlphaPipelineState_;
 };
+
+} // namespace ReepEngine

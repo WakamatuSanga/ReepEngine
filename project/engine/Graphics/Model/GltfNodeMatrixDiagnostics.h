@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <string>
 
+namespace ReepEngine {
+
 struct GltfNodeMatrixDiagnostics {
     std::string sourcePath;
     std::size_t totalNodeCount = 0;
@@ -31,3 +33,5 @@ struct GltfNodeMatrixDiagnostics {
     Vector3 failureScale{ 1.0f, 1.0f, 1.0f };
     bool loadSucceeded = false;
 };
+
+} // namespace ReepEngine

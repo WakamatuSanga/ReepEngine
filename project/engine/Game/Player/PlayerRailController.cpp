@@ -39,14 +39,14 @@ PlayerRailController::PlayerRailController() = default;
 
 PlayerRailController::~PlayerRailController() = default;
 
-void PlayerRailController::Initialize(Player* player, LevelRailRuntime* railRuntime) {
+void PlayerRailController::Initialize(Player* player, ReepEngine::LevelRailRuntime* railRuntime) {
     player_ = player;
     railRuntime_ = railRuntime;
 }
 
 void PlayerRailController::Finalize() {
     if (player_) {
-        player_->SetBaseMode(Player::BaseMode::CameraFront);
+        player_->SetBaseMode(Player::BaseMode::kCameraFront);
     }
     player_ = nullptr;
     railRuntime_ = nullptr;
@@ -57,7 +57,7 @@ void PlayerRailController::Update(float deltaTime) {
     if (!enableRailControl_ || !player_ || !railRuntime_ || railCount_ == 0) {
         currentEvaluationValid_ = false;
         if (player_) {
-            player_->SetBaseMode(Player::BaseMode::CameraFront);
+            player_->SetBaseMode(Player::BaseMode::kCameraFront);
         }
         return;
     }
@@ -65,7 +65,7 @@ void PlayerRailController::Update(float deltaTime) {
     selectedRailIndex_ = std::clamp(selectedRailIndex_, 0, (std::max)(0, static_cast<int>(railCount_) - 1));
     if (!FetchSelectedRailInfo()) {
         currentEvaluationValid_ = false;
-        player_->SetBaseMode(Player::BaseMode::CameraFront);
+        player_->SetBaseMode(Player::BaseMode::kCameraFront);
         return;
     }
 
@@ -77,8 +77,8 @@ void PlayerRailController::Update(float deltaTime) {
 void PlayerRailController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(420.0f, 430.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("プレイヤーレール確認 / Debug")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("プレイヤーレール確認 / Debug")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -91,19 +91,19 @@ void PlayerRailController::DrawImGui() {
     if (!railRuntime_ || railCount_ == 0) {
         ImGui::TextDisabled("レールがありません。 (No rails.)");
         ImGui::Text("Current Evaluation Valid: %s", currentEvaluationValid_ ? "true" : "false");
-        DebugUiWorkspace::EndPanel();
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
     selectedRailIndex_ = std::clamp(selectedRailIndex_, 0, (std::max)(0, static_cast<int>(railCount_) - 1));
-    LevelRailRuntimeRailInfo selectedInfo;
+    ReepEngine::LevelRailRuntimeRailInfo selectedInfo;
     const bool hasSelectedInfo = railRuntime_->GetRailInfo(static_cast<size_t>(selectedRailIndex_), selectedInfo);
     const std::string currentLabel = hasSelectedInfo
         ? ((selectedInfo.name.empty() ? selectedInfo.railId : selectedInfo.name) + "##player_rail_current")
         : "(none)";
     if (ImGui::BeginCombo("選択中レール (Selected Rail)", currentLabel.c_str())) {
         for (size_t index = 0; index < railCount_; ++index) {
-            LevelRailRuntimeRailInfo info;
+            ReepEngine::LevelRailRuntimeRailInfo info;
             if (!railRuntime_->GetRailInfo(index, info)) {
                 continue;
             }
@@ -168,15 +168,15 @@ void PlayerRailController::DrawImGui() {
     ImGui::Text("Current Evaluation Valid: %s", currentEvaluationValid_ ? "true" : "false");
 
     if (player_) {
-        const Vector3& basePosition = player_->GetBasePosition();
-        const Vector3& worldPosition = player_->GetWorldPosition();
+        const ReepEngine::Vector3& basePosition = player_->GetBasePosition();
+        const ReepEngine::Vector3& worldPosition = player_->GetWorldPosition();
         ImGui::SeparatorText("Player State");
         ImGui::Text("Player Base Position: %.3f, %.3f, %.3f", basePosition.x, basePosition.y, basePosition.z);
         ImGui::Text("Player Local Offset: %.3f, %.3f", player_->GetLocalOffsetX(), player_->GetLocalOffsetY());
         ImGui::Text("Player World Position: %.3f, %.3f, %.3f", worldPosition.x, worldPosition.y, worldPosition.z);
-        ImGui::Text("Player Base Mode: %s", player_->GetBaseMode() == Player::BaseMode::Rail ? "Rail" : "CameraFront");
+        ImGui::Text("Player Base Mode: %s", player_->GetBaseMode() == Player::BaseMode::kRail ? "Rail" : "CameraFront");
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -197,7 +197,7 @@ bool PlayerRailController::FetchSelectedRailInfo() {
         return false;
     }
 
-    LevelRailRuntimeRailInfo info;
+    ReepEngine::LevelRailRuntimeRailInfo info;
     if (!railRuntime_->GetRailInfo(static_cast<size_t>(selectedRailIndex_), info)) {
         return false;
     }
@@ -240,9 +240,9 @@ void PlayerRailController::UpdateEvaluation(float deltaTime) {
         railT_ = NormalizeT(railDistance_, selectedRailTotalLength_);
     }
 
-    const LevelRailEvaluation evaluation = railRuntime_
+    const ReepEngine::LevelRailEvaluation evaluation = railRuntime_
         ? railRuntime_->EvaluateByDistance(selectedRailId_, railDistance_, shouldLoop)
-        : LevelRailEvaluation{};
+        : ReepEngine::LevelRailEvaluation{};
     currentEvaluationValid_ = evaluation.valid;
     if (!evaluation.valid) {
         return;
@@ -261,11 +261,11 @@ void PlayerRailController::ApplyToPlayer() {
     }
 
     if (!enableRailControl_ || !currentEvaluationValid_) {
-        player_->SetBaseMode(Player::BaseMode::CameraFront);
+        player_->SetBaseMode(Player::BaseMode::kCameraFront);
         return;
     }
 
-    player_->SetBaseMode(Player::BaseMode::Rail);
+    player_->SetBaseMode(Player::BaseMode::kRail);
     player_->SetExternalBasePosition(currentRailPosition_);
     player_->SetExternalBaseForward(currentRailForward_);
     player_->SetExternalBaseUp({ 0.0f, 1.0f, 0.0f });

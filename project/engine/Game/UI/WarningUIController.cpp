@@ -30,9 +30,9 @@ namespace {
 
     const char* GlowModeName(WarningUIController::GlowMode mode) {
         switch (mode) {
-        case WarningUIController::GlowMode::None:
+        case WarningUIController::GlowMode::kNone:
             return "None";
-        case WarningUIController::GlowMode::SimpleSpriteGlow:
+        case WarningUIController::GlowMode::kSimpleSpriteGlow:
             return "Simple Sprite Glow";
         default:
             return "Unknown";
@@ -77,7 +77,7 @@ WarningUIController::WarningUIController() = default;
 
 WarningUIController::~WarningUIController() = default;
 
-void WarningUIController::Initialize(SpriteCommon* spriteCommon) {
+void WarningUIController::Initialize(ReepEngine::SpriteCommon* spriteCommon) {
     spriteCommon_ = spriteCommon;
     if (!spriteCommon_) {
         textureStatus_ = "SpriteCommon missing";
@@ -86,15 +86,15 @@ void WarningUIController::Initialize(SpriteCommon* spriteCommon) {
         return;
     }
 
-    textSprite_ = std::make_unique<Sprite>();
+    textSprite_ = std::make_unique<ReepEngine::Sprite>();
     textSprite_->Initialize(spriteCommon_);
 
-    for (std::unique_ptr<Sprite>& glowSprite : glowSprites_) {
-        glowSprite = std::make_unique<Sprite>();
+    for (std::unique_ptr<ReepEngine::Sprite>& glowSprite : glowSprites_) {
+        glowSprite = std::make_unique<ReepEngine::Sprite>();
         glowSprite->Initialize(spriteCommon_);
     }
 
-    debugSolidSprite_ = std::make_unique<Sprite>();
+    debugSolidSprite_ = std::make_unique<ReepEngine::Sprite>();
     debugSolidSprite_->Initialize(spriteCommon_);
 
     LoadWarningTexture();
@@ -103,7 +103,7 @@ void WarningUIController::Initialize(SpriteCommon* spriteCommon) {
 
 void WarningUIController::Finalize() {
     textSprite_.reset();
-    for (std::unique_ptr<Sprite>& glowSprite : glowSprites_) {
+    for (std::unique_ptr<ReepEngine::Sprite>& glowSprite : glowSprites_) {
         glowSprite.reset();
     }
     debugSolidSprite_.reset();
@@ -212,7 +212,7 @@ void WarningUIController::Draw() {
 
     ensureCommonDrawSetting();
 
-    if (!drawTextOnly_ && glowMode_ == GlowMode::SimpleSpriteGlow) {
+    if (!drawTextOnly_ && glowMode_ == GlowMode::kSimpleSpriteGlow) {
         const float glowPulse = CalculateGlowPulse();
         const std::array<float, 3> scaleSteps = {
             glowScale_,
@@ -226,7 +226,7 @@ void WarningUIController::Draw() {
         };
 
         for (size_t index = 0; index < glowSprites_.size(); ++index) {
-            Sprite* glowSprite = glowSprites_[index].get();
+            ReepEngine::Sprite* glowSprite = glowSprites_[index].get();
             if (!glowSprite) {
                 continue;
             }
@@ -253,8 +253,8 @@ void WarningUIController::Draw() {
 void WarningUIController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(470.0f, 700.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("WARNING UI?? (Warning UI Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("WARNING UI?? (Warning UI Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -339,7 +339,7 @@ void WarningUIController::DrawImGui() {
     ImGui::Text("Last Show Duration: %.2f", lastShowDuration_);
     ImGui::Text("Show Count: %llu", static_cast<unsigned long long>(showCount_));
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -367,7 +367,7 @@ void WarningUIController::HideWarning() {
     elapsedTime_ = duration_;
 }
 
-bool WarningUIController::HandleAction(const FiredEventAction& action, std::string& resultMessage) {
+bool WarningUIController::HandleAction(const ReepEngine::FiredEventAction& action, std::string& resultMessage) {
     const float duration = action.warningDuration > 0.0f ? action.warningDuration : debugDuration_;
     ShowWarning(action.warningText.empty() ? "WARNING" : action.warningText, duration, "EventAction");
     resultMessage =
@@ -398,12 +398,12 @@ void WarningUIController::LoadWarningTexture() {
     textSprite_->SetTexture(texturePath_);
     textureIndex_ = textSprite_->GetTextureIndex();
 
-    D3D12_GPU_DESCRIPTOR_HANDLE srvHandle = TextureManager::GetInstance()->GetSrvHandleGPU(textureIndex_);
+    D3D12_GPU_DESCRIPTOR_HANDLE srvHandle = ReepEngine::TextureManager::GetInstance()->GetSrvHandleGPU(textureIndex_);
     textureSrvHandlePtr_ = static_cast<unsigned long long>(srvHandle.ptr);
     textureHandleValid_ = srvHandle.ptr != 0;
     textureLoaded_ = textureHandleValid_;
 
-    for (std::unique_ptr<Sprite>& glowSprite : glowSprites_) {
+    for (std::unique_ptr<ReepEngine::Sprite>& glowSprite : glowSprites_) {
         if (glowSprite) {
             glowSprite->SetTexture(texturePath_);
         }
@@ -452,13 +452,13 @@ float WarningUIController::CalculateScalePulse() const {
 }
 
 void WarningUIController::ApplySpriteLayout(
-    Sprite& sprite,
+    ReepEngine::Sprite& sprite,
     float width,
     float height,
     float alpha,
     const std::array<float, 4>& color) {
-    const float screenWidth = static_cast<float>(WinApp::kClientWidth);
-    const float screenHeight = static_cast<float>(WinApp::kClientHeight);
+    const float screenWidth = static_cast<float>(ReepEngine::WinApp::kClientWidth);
+    const float screenHeight = static_cast<float>(ReepEngine::WinApp::kClientHeight);
     const float clampedWidth = (std::max)(1.0f, width);
     const float clampedHeight = (std::max)(1.0f, height);
     const float leftPx = screenWidth * centerX_ - clampedWidth * 0.5f;

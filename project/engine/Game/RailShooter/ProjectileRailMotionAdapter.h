@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -11,21 +11,21 @@ class RailShooterCameraRig;
 class ProjectileRailMotionAdapter {
 public:
     enum class ProjectileKind {
-        Player,
-        Enemy,
+        kPlayer,
+        kEnemy,
     };
 
     void Initialize(const RailShooterCameraRig* railCameraRig);
     void Finalize();
     void BeginFrame();
-    Vector3 GetLockedWingLaunchRailDisplacement(const Vector3& worldPosition) const;
+    ReepEngine::Vector3 GetLockedWingLaunchRailDisplacement(const ReepEngine::Vector3& worldPosition) const;
 
     void RecordShot(
         ProjectileKind kind,
-        const Vector3& muzzleWorldPosition,
-        const Vector3& targetWorldPosition,
-        const Vector3& shotDirection,
-        const Vector3& worldVelocity);
+        const ReepEngine::Vector3& muzzleWorldPosition,
+        const ReepEngine::Vector3& targetWorldPosition,
+        const ReepEngine::Vector3& shotDirection,
+        const ReepEngine::Vector3& worldVelocity);
     void RecordDespawn(ProjectileKind kind, const std::string& reason);
 
     void DrawImGui(size_t playerActiveCount, size_t enemyActiveCount);
@@ -33,10 +33,10 @@ public:
 
 private:
     struct FrameSnapshot {
-        Vector3 position{ 0.0f, 0.0f, 0.0f };
-        Vector3 right{ 1.0f, 0.0f, 0.0f };
-        Vector3 up{ 0.0f, 1.0f, 0.0f };
-        Vector3 forward{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 position{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 right{ 1.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 up{ 0.0f, 1.0f, 0.0f };
+        ReepEngine::Vector3 forward{ 0.0f, 0.0f, 1.0f };
         float railDistance = 0.0f;
         uint64_t revision = 0;
         uint64_t continuityRevision = 0;
@@ -49,10 +49,10 @@ private:
     };
 
     struct KindDiagnostics {
-        Vector3 lastMuzzleWorldPosition{ 0.0f, 0.0f, 0.0f };
-        Vector3 lastTargetWorldPosition{ 0.0f, 0.0f, 0.0f };
-        Vector3 lastShotDirection{ 0.0f, 0.0f, 1.0f };
-        Vector3 lastWorldVelocity{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 lastMuzzleWorldPosition{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 lastTargetWorldPosition{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 lastShotDirection{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 lastWorldVelocity{ 0.0f, 0.0f, 0.0f };
         uint64_t shotCount = 0;
         std::string lastDespawnReason = "未記録";
     };

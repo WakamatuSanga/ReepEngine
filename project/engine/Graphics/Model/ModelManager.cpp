@@ -2,33 +2,31 @@
 #include "ModelCommon.h"
 #include <filesystem>
 
-std::unique_ptr<ModelManager> ModelManager::instance_ = nullptr;
+namespace ReepEngine {
+
+std::unique_ptr<ModelManager> ModelManager::sInstance = nullptr;
 
 ModelManager::ModelManager(ConstructionKey) {}
 ModelManager::~ModelManager() = default;
 
-ModelManager* ModelManager::GetInstance()
-{
-    if (!instance_) {
-        instance_ = std::make_unique<ModelManager>(ConstructionKey{});
+ModelManager* ModelManager::GetInstance() {
+    if (!sInstance) {
+        sInstance = std::make_unique<ModelManager>(ConstructionKey{});
     }
-    return instance_.get();
+    return sInstance.get();
 }
 
-void ModelManager::Initialize(DirectXCommon* dxCommon)
-{
+void ModelManager::Initialize(DirectXCommon* dxCommon) {
     models_.clear(); // Device initialization starts a fresh cache, unlike scene re-entry.
     modelCommon_ = std::make_unique<ModelCommon>();
     modelCommon_->Initialize(dxCommon);
 }
 
-void ModelManager::Finalize()
-{
+void ModelManager::Finalize() {
     models_.clear();
 }
 
-void ModelManager::LoadModel(const std::string& filePath)
-{
+void ModelManager::LoadModel(const std::string& filePath) {
     if (models_.contains(filePath)) { return; }
 
     // ファイルが存在しない場合はクラッシュを防ぐためにスキップ
@@ -51,26 +49,22 @@ void ModelManager::LoadModel(const std::string& filePath)
     models_.insert(std::make_pair(filePath, std::move(model)));
 }
 
-Model* ModelManager::FindModel(const std::string& filePath)
-{
+Model* ModelManager::FindModel(const std::string& filePath) {
     if (models_.contains(filePath)) {
         return models_.at(filePath).get();
     }
     return nullptr;
 }
 
-Model* ModelManager::CreateSphere(const std::string& keyName, uint32_t subdivision)
-{
+Model* ModelManager::CreateSphere(const std::string& keyName, uint32_t subdivision) {
     return CreatePrimitive(keyName, Model::CreateSphereData(subdivision));
 }
 
-Model* ModelManager::CreatePlane(const std::string& keyName)
-{
+Model* ModelManager::CreatePlane(const std::string& keyName) {
     return CreatePrimitive(keyName, Model::CreatePlaneData());
 }
 
-Model* ModelManager::CreateCircle(const std::string& keyName, uint32_t subdivision)
-{
+Model* ModelManager::CreateCircle(const std::string& keyName, uint32_t subdivision) {
     return CreatePrimitive(keyName, Model::CreateCircleData(subdivision));
 }
 
@@ -82,43 +76,35 @@ Model* ModelManager::CreateRing(
     float startAngle,
     float endAngle,
     float startRadius,
-    float endRadius)
-{
+    float endRadius) {
     return CreatePrimitive(keyName, Model::CreateRingData(subdivision, innerRadius, outerRadius, startAngle, endAngle, startRadius, endRadius));
 }
 
-Model* ModelManager::CreateTorus(const std::string& keyName, uint32_t majorSubdivision, uint32_t minorSubdivision)
-{
+Model* ModelManager::CreateTorus(const std::string& keyName, uint32_t majorSubdivision, uint32_t minorSubdivision) {
     return CreatePrimitive(keyName, Model::CreateTorusData(majorSubdivision, minorSubdivision));
 }
 
-Model* ModelManager::CreateCylinder(const std::string& keyName, uint32_t subdivision)
-{
+Model* ModelManager::CreateCylinder(const std::string& keyName, uint32_t subdivision) {
     return CreatePrimitive(keyName, Model::CreateCylinderData(subdivision));
 }
 
-Model* ModelManager::CreateEffectCylinder(const std::string& keyName, uint32_t subdivision)
-{
+Model* ModelManager::CreateEffectCylinder(const std::string& keyName, uint32_t subdivision) {
     return CreatePrimitive(keyName, Model::CreateEffectCylinderData(subdivision));
 }
 
-Model* ModelManager::CreateCone(const std::string& keyName, uint32_t subdivision)
-{
+Model* ModelManager::CreateCone(const std::string& keyName, uint32_t subdivision) {
     return CreatePrimitive(keyName, Model::CreateConeData(subdivision));
 }
 
-Model* ModelManager::CreateTriangle(const std::string& keyName)
-{
+Model* ModelManager::CreateTriangle(const std::string& keyName) {
     return CreatePrimitive(keyName, Model::CreateTriangleData());
 }
 
-Model* ModelManager::CreateBox(const std::string& keyName)
-{
+Model* ModelManager::CreateBox(const std::string& keyName) {
     return CreatePrimitive(keyName, Model::CreateBoxData());
 }
 
-Model* ModelManager::CreatePrimitive(const std::string& keyName, const Model::ModelData& modelData)
-{
+Model* ModelManager::CreatePrimitive(const std::string& keyName, const Model::ModelData& modelData) {
     if (models_.contains(keyName)) {
         models_.at(keyName)->Initialize(modelCommon_.get(), modelData);
         return models_.at(keyName).get();
@@ -130,3 +116,5 @@ Model* ModelManager::CreatePrimitive(const std::string& keyName, const Model::Mo
     models_.insert(std::make_pair(keyName, std::move(model)));
     return models_.at(keyName).get();
 }
+
+} // namespace ReepEngine

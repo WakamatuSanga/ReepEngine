@@ -20,8 +20,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     try {
         game->Initialize(); // 全ての初期化
         game->Run();        // メインループ（更新と描画）
-    } catch (const SrvDescriptorUnavailable& error) {
-        Logger::Log(std::string("[Shared SRV] ") + error.what() + "\n");
+    } catch (const ReepEngine::SrvDescriptorUnavailable& error) {
+        ReepEngine::logger::Log(std::string("[Shared SRV] ") + error.what() + "\n");
         exitCode = 1;
     }
     game->Finalize();   // 全ての解放処理

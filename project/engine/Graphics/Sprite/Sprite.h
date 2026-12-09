@@ -4,6 +4,8 @@
 #include "SpriteCommon.h"
 #include <cstddef>
 
+namespace ReepEngine {
+
 // スプライト1枚分
 class Sprite {
 public:
@@ -122,8 +124,8 @@ private:
     Material* materialData_ = nullptr;
 
     struct TransformationMatrix {
-        Matrix4x4 WVP;
-        Matrix4x4 World;
+        Matrix4x4 wvp;
+        Matrix4x4 world;
     };
 
     Microsoft::WRL::ComPtr<ID3D12Resource> transformationMatrixResource_;
@@ -139,3 +141,5 @@ private:
 
     uint32_t textureIndex_ = 0;
 };
+
+} // namespace ReepEngine

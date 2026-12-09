@@ -7,7 +7,9 @@
 #include <string>
 #include <vector>
 
-namespace GltfFileIO {
+namespace ReepEngine {
+
+namespace gltfFileIo {
 inline std::string ResolveRelativePath(const std::string& baseFilePath, const std::string& relativePath) {
     return (std::filesystem::path(baseFilePath).parent_path() / std::filesystem::path(relativePath)).generic_string();
 }
@@ -43,3 +45,5 @@ inline bool LoadBinaryFile(const std::string& filePath, std::vector<uint8_t>& ou
     return stream.good() || stream.eof();
 }
 }
+
+} // namespace ReepEngine

@@ -12,13 +12,13 @@ namespace {
     constexpr const char* kExpectedRootName =
         "Kraken_Tentacle_Rig_Root";
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
     }
 
-    bool IsFinite(const Matrix4x4& matrix) {
+    bool IsFinite(const ReepEngine::Matrix4x4& matrix) {
         for (int row = 0; row < 4; ++row) {
             for (int column = 0; column < 4; ++column) {
                 if (!std::isfinite(matrix.m[row][column])) {
@@ -48,7 +48,7 @@ bool KrakenTentacleMidbossController::Impl::CaptureBindPoseAndChains() {
 
     bindPose.reserve(skeleton->GetJoints().size());
     bindLocalEulerRadians.reserve(skeleton->GetJoints().size());
-    for (const Joint& joint : skeleton->GetJoints()) {
+    for (const ReepEngine::Joint& joint : skeleton->GetJoints()) {
         if (!IsFinite(joint.localTranslate) ||
             !IsFinite(joint.localRotate) ||
             !IsFinite(joint.localScale)) {
@@ -103,8 +103,8 @@ bool KrakenTentacleMidbossController::Impl::ApplyCurrentPose() {
         lastError = "スケルトンがないため現在姿勢を生成できませんでした。";
         return false;
     }
-    if (state == KrakenTentacleMidbossState::Defeated ||
-        state == KrakenTentacleMidbossState::Retreating) {
+    if (state == KrakenTentacleMidbossState::kDefeated ||
+        state == KrakenTentacleMidbossState::kRetreating) {
         if (!ApplyDefeatFrozenPose()) {
             lastError = "撃破時の固定姿勢を現在姿勢へ適用できませんでした。";
             return false;
@@ -119,7 +119,7 @@ bool KrakenTentacleMidbossController::Impl::ApplyCurrentPose() {
         lastError = "触手の個別配置をCurrent Poseへ適用できませんでした。";
         return false;
     }
-    if (state == KrakenTentacleMidbossState::Idle) {
+    if (state == KrakenTentacleMidbossState::kIdle) {
         if (!idleSwayEnabled) {
             return true;
         }
@@ -156,7 +156,7 @@ bool KrakenTentacleMidbossController::Impl::ApplyCurrentPose() {
         return true;
     }
     if (!IsAttackState()) {
-        return state == KrakenTentacleMidbossState::Hidden;
+        return state == KrakenTentacleMidbossState::kHidden;
     }
     if (selectedAttackChainIndex >= chains.size()) {
         lastError = "攻撃Poseの対象Chainが範囲外です。";
@@ -193,7 +193,7 @@ bool KrakenTentacleMidbossController::Impl::ValidateCurrentPose() const {
             skeleton->GetJoints().size()) {
         return false;
     }
-    for (const Joint& joint : skeleton->GetJoints()) {
+    for (const ReepEngine::Joint& joint : skeleton->GetJoints()) {
         if (!IsFinite(joint.localTranslate) ||
             !IsFinite(joint.localRotate) ||
             !IsFinite(joint.localScale) ||

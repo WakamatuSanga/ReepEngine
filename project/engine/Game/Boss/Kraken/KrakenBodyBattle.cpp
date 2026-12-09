@@ -32,22 +32,22 @@ float Ease(float value) {
     return t * t * (3.0f - 2.0f * t);
 }
 
-Vector3 Offset(const Vector3& from, const Matrix4x4& frame, float x, float y, float z) {
+ReepEngine::Vector3 Offset(const ReepEngine::Vector3& from, const ReepEngine::Matrix4x4& frame, float x, float y, float z) {
     return {from.x + x * frame.m[0][0] + y * frame.m[1][0] + z * frame.m[2][0],
         from.y + x * frame.m[0][1] + y * frame.m[1][1] + z * frame.m[2][1],
         from.z + x * frame.m[0][2] + y * frame.m[1][2] + z * frame.m[2][2]};
 }
 
-void FireVolley(EnemyBulletManager& shots, const Matrix4x4& frame, const Vector3& muzzle, const Vector3& target) {
+void FireVolley(EnemyBulletManager& shots, const ReepEngine::Matrix4x4& frame, const ReepEngine::Vector3& muzzle, const ReepEngine::Vector3& target) {
     // 通常敵弾と同じ判定を使い、中央の狙いに左右の弾を加える。
     for (const float lane : kVolleyAimLaneOffsets) {
         const auto aim = Offset(target, frame, lane, 0.0f, 0.0f);
-        const Vector3 delta{aim.x - muzzle.x, aim.y - muzzle.y, aim.z - muzzle.z};
+        const ReepEngine::Vector3 delta{aim.x - muzzle.x, aim.y - muzzle.y, aim.z - muzzle.z};
         const float length = std::hypot(delta.x, delta.y, delta.z);
         if (length <= kMinimumAimDistance) continue;
-        const Vector3 direction{delta.x / length, delta.y / length, delta.z / length};
-        const Vector3 velocity{direction.x * kBulletSpeed, direction.y * kBulletSpeed, direction.z * kBulletSpeed};
-        if (auto* bullet = shots.SpawnBullet(muzzle, velocity, EnemyBulletManager::HitShape::BodyBox)) {
+        const ReepEngine::Vector3 direction{delta.x / length, delta.y / length, delta.z / length};
+        const ReepEngine::Vector3 velocity{direction.x * kBulletSpeed, direction.y * kBulletSpeed, direction.z * kBulletSpeed};
+        if (auto* bullet = shots.SpawnBullet(muzzle, velocity, EnemyBulletManager::HitShape::kBodyBox)) {
             bullet->SetLifeTime(kVolleyBulletLifetimeSeconds);
             shots.RecordProjectileShot(muzzle, aim, direction, velocity);
         }
@@ -57,7 +57,7 @@ void FireVolley(EnemyBulletManager& shots, const Matrix4x4& frame, const Vector3
 
 void KrakenBodyBattle::Start() {
     if (IsActive()) return;
-    phase_ = Phase::Emerging;
+    phase_ = Phase::kEmerging;
     hp_ = kMaxHp;
     phaseTime_ = swimTime_ = 0.0f;
     volleyTimer_ = kFirstVolleyDelay;
@@ -71,32 +71,32 @@ void KrakenBodyBattle::Update(float deltaTime, KrakenChasePreview& body, const R
     swimTime_ += deltaTime;
     const auto& frame = rail.GetGameplayReferenceFrame();
 
-    if (phase_ == Phase::Defeated) {
+    if (phase_ == Phase::kDefeated) {
         const float retreat = Ease(phaseTime_ / kRetreatSeconds);
         body.SetBattlePose(frame, Offset(defeatOrigin_, frame, 0.0f, -9.0f * retreat, 0.0f),
             swimTime_, 0.0f, 1.0f - retreat);
         return;
     }
 
-    const float rise = phase_ == Phase::Emerging ? Ease(phaseTime_ / kRiseSeconds) : 1.0f;
-    const Vector3 origin{frame.m[3][0], frame.m[3][1], frame.m[3][2]};
+    const float rise = phase_ == Phase::kEmerging ? Ease(phaseTime_ / kRiseSeconds) : 1.0f;
+    const ReepEngine::Vector3 origin{frame.m[3][0], frame.m[3][1], frame.m[3][2]};
     // 揺れを加える前のレール基準を使い、プレイヤーの操縦でボスの位置を動かさない。
     center_ = Offset(origin, frame, 6.0f * std::sin(swimTime_ * 0.73f),
         std::lerp(-11.0f, 1.8f, rise) + 0.60f * std::sin(swimTime_ * 1.55f),
         34.0f + 3.0f * std::sin(swimTime_ * 0.49f));
-    if (phase_ == Phase::Emerging) {
+    if (phase_ == Phase::kEmerging) {
         body.SetBattlePose(frame, center_, swimTime_, 0.0f, rise);
-        if (phaseTime_ >= kRiseSeconds) phase_ = Phase::Fighting;
+        if (phaseTime_ >= kRiseSeconds) phase_ = Phase::kFighting;
         return;
     }
 
-    Vector3 hit{};
+    ReepEngine::Vector3 hit{};
     int damage = 0;
     while (shots.CheckHitAndKillFirstSphere(center_, kBodyRadius, &hit, &damage, nullptr, nullptr, nullptr)) {
         hp_ = (std::max)(0, hp_ - (std::max)(1, damage));
         effects.PlayPlayerBulletHitEnemy(hit, false, 1.25f);
         if (hp_ > 0) continue;
-        phase_ = Phase::Defeated;
+        phase_ = Phase::kDefeated;
         phaseTime_ = 0.0f;
         defeatOrigin_ = center_;
         effects.PlayEnemyDeathExplosion(center_);
@@ -115,12 +115,12 @@ void KrakenBodyBattle::Update(float deltaTime, KrakenChasePreview& body, const R
     body.SetBattlePose(frame, center_, swimTime_, windup, 1.0f);
 }
 
-bool KrakenBodyBattle::IsActive() const { return phase_ != Phase::Waiting; }
-bool KrakenBodyBattle::IsComplete() const { return phase_ == Phase::Defeated && phaseTime_ >= kRetreatSeconds; }
+bool KrakenBodyBattle::IsActive() const { return phase_ != Phase::kWaiting; }
+bool KrakenBodyBattle::IsComplete() const { return phase_ == Phase::kDefeated && phaseTime_ >= kRetreatSeconds; }
 float KrakenBodyBattle::GetHealthRate() const { return static_cast<float>(hp_) / kMaxHp; }
 
-bool KrakenBodyBattle::TryGetTargetSphere(Vector3& center, float& radius) const {
-    if (phase_ != Phase::Fighting) return false;
+bool KrakenBodyBattle::TryGetTargetSphere(ReepEngine::Vector3& center, float& radius) const {
+    if (phase_ != Phase::kFighting) return false;
     center = center_;
     radius = kBodyRadius;
     return true;

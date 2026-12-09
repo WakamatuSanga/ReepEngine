@@ -6,6 +6,8 @@
 #include <wrl.h>
 #include <d3d12.h>
 
+namespace ReepEngine {
+
 class Model {
 public:
     struct IndexDrawRange {
@@ -163,5 +165,7 @@ private:
     mutable size_t lastMaterialBindingFailureCount_ = 0;
     mutable bool hasLastIndexDrawMaterialBindingResult_ = false;
 
-    static bool globalPbrLightingDisabled_;
+    static bool sGlobalPbrLightingDisabled;
 };
+
+} // namespace ReepEngine

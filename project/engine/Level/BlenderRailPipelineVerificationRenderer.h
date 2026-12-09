@@ -4,6 +4,8 @@
 #include <memory>
 #include <vector>
 
+namespace ReepEngine {
+
 class Camera;
 class Model;
 class Object3d;
@@ -78,3 +80,5 @@ private:
     BlenderRailVerificationRenderConfig config_{};
     BlenderRailVerificationRenderStats stats_{};
 };
+
+} // namespace ReepEngine

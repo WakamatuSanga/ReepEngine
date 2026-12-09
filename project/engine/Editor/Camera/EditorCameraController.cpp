@@ -9,6 +9,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
     constexpr float kMinPitch = -1.48f;
@@ -116,12 +118,12 @@ void EditorCameraController::Update(
         }
     }
 
-    if (middleMouseOrbitEnabled_ && input->MouseDown(Input::MouseMiddle) && !shiftDown) {
+    if (middleMouseOrbitEnabled_ && input->MouseDown(Input::kMouseMiddle) && !shiftDown) {
         ApplyRotationDelta(static_cast<float>(input->MouseDeltaX()), static_cast<float>(input->MouseDeltaY()));
         changedCamera = true;
     }
 
-    if (shiftMiddlePanEnabled_ && input->MouseDown(Input::MouseMiddle) && shiftDown) {
+    if (shiftMiddlePanEnabled_ && input->MouseDown(Input::kMouseMiddle) && shiftDown) {
         const Vector3 right = GetRight();
         const Vector3 up = GetUp();
         const Vector3 pan = AddVector3(
@@ -131,7 +133,7 @@ void EditorCameraController::Update(
         changedCamera = true;
     }
 
-    rightMouseFlyActive_ = rightMouseFlyEnabled_ && input->MouseDown(Input::MouseRight);
+    rightMouseFlyActive_ = rightMouseFlyEnabled_ && input->MouseDown(Input::kMouseRight);
     if (rightMouseFlyActive_) {
         ApplyRotationDelta(static_cast<float>(input->MouseDeltaX()), static_cast<float>(input->MouseDeltaY()));
         Vector3 move{ 0.0f, 0.0f, 0.0f };
@@ -159,8 +161,8 @@ void EditorCameraController::Update(
 void EditorCameraController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(380.0f, 430.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("エディタカメラ確認 (Editor Camera Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!debugUiWorkspace::BeginPanel("エディタカメラ確認 (Editor Camera Debug)")) {
+        debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -200,7 +202,7 @@ void EditorCameraController::DrawImGui() {
         ImGui::Text("Camera Position: %.3f, %.3f, %.3f", position.x, position.y, position.z);
         ImGui::Text("Camera Rotation: %.3f, %.3f, %.3f", rotation.x, rotation.y, rotation.z);
     }
-    DebugUiWorkspace::EndPanel();
+    debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -277,3 +279,4 @@ bool EditorCameraController::IsGameViewActive(bool isGameViewHovered, bool isGam
     return requireGameViewHover_ ? isGameViewHovered : (isGameViewHovered || isGameViewFocused);
 }
 
+} // namespace ReepEngine

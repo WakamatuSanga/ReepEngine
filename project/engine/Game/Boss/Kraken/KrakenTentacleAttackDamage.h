@@ -13,24 +13,24 @@ struct KrakenAttackPlayerEnterEvent {
     std::uint64_t krakenColliderId = 0;
     std::uint32_t chainIndex = 0;
     float penetrationDepth = 0.0f;
-    Vector3 closestPoint{};
+    ReepEngine::Vector3 closestPoint{};
     bool valid = false;
 };
 
 enum class KrakenAttackDamageResult : std::uint8_t {
-    None,
-    Disabled,
-    Applied,
-    BlockedByDamageInvincibility,
-    BlockedByBarrelRoll,
-    BlockedByDeath,
-    ContextUnavailable,
-    DamageApiRejected,
-    SequenceUnavailable,
-    HitAlreadyConsumed,
-    OldFrame,
-    ChainMismatch,
-    PhaseMismatch,
+    kNone,
+    kDisabled,
+    kApplied,
+    kBlockedByDamageInvincibility,
+    kBlockedByBarrelRoll,
+    kBlockedByDeath,
+    kContextUnavailable,
+    kDamageApiRejected,
+    kSequenceUnavailable,
+    kHitAlreadyConsumed,
+    kOldFrame,
+    kChainMismatch,
+    kPhaseMismatch,
 };
 
 struct KrakenAttackDamageEventSelection {
@@ -39,7 +39,7 @@ struct KrakenAttackDamageEventSelection {
     std::size_t oldFrameCount = 0;
     std::size_t chainMismatchCount = 0;
     std::size_t phaseMismatchCount = 0;
-    KrakenAttackDamageResult result = KrakenAttackDamageResult::None;
+    KrakenAttackDamageResult result = KrakenAttackDamageResult::kNone;
     bool ready = false;
 };
 

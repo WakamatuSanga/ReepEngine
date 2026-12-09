@@ -72,24 +72,24 @@ void SkinningEditorKrakenMotionPreview::DrawImGui(
             static_cast<std::size_t>(selectedJointIndex)].name.c_str()
         : "\u306A\u3057";
     const char* modeName =
-        mode_ == Mode::Manual
+        mode_ == Mode::kManual
         ? "\u624B\u52D5\u30DD\u30FC\u30BA"
-        : (mode_ == Mode::IdleSway
+        : (mode_ == Mode::kIdleSway
             ? "\u30A2\u30A4\u30C9\u30EB\u30B9\u30A6\u30A7\u30A4"
             : "\u89E6\u624B\u653B\u6483\u30D7\u30EC\u30D3\u30E5\u30FC");
     const bool isPlaying =
-        (mode_ == Mode::IdleSway && !isPaused_) ||
-        (mode_ == Mode::AttackSlamPreview &&
+        (mode_ == Mode::kIdleSway && !isPaused_) ||
+        (mode_ == Mode::kAttackSlamPreview &&
             attackMotion_ && attackMotion_->IsPlaying() &&
             !attackMotion_->IsPaused());
     const float displayedMotionTime =
-        mode_ == Mode::AttackSlamPreview && attackMotion_
+        mode_ == Mode::kAttackSlamPreview && attackMotion_
         ? attackMotion_->GetElapsedTime()
         : motionTime_;
     const bool manualOffsetActive = std::any_of(
         manualRotationDegrees_.begin(),
         manualRotationDegrees_.end(),
-        [](const Vector3& value) {
+        [](const ReepEngine::Vector3& value) {
             return std::fabs(value.x) > 0.0001f ||
                 std::fabs(value.y) > 0.0001f ||
                 std::fabs(value.z) > 0.0001f;
@@ -118,9 +118,9 @@ void SkinningEditorKrakenMotionPreview::DrawImGui(
 
         const Chain& selectedChain = chains_[
             static_cast<std::size_t>(selectedChainIndex_)];
-        const Joint& chainRoot = skeleton_->GetJoints()[
+        const ReepEngine::Joint& chainRoot = skeleton_->GetJoints()[
             static_cast<std::size_t>(selectedChain.joints.front())];
-        const Joint& chainTip = skeleton_->GetJoints()[
+        const ReepEngine::Joint& chainTip = skeleton_->GetJoints()[
             static_cast<std::size_t>(selectedChain.joints.back())];
         ImGui::Text("\u9078\u629E\u30C1\u30A7\u30FC\u30F3: \u89E6\u624B %d",
             selectedChainIndex_ + 1);
@@ -153,19 +153,19 @@ void SkinningEditorKrakenMotionPreview::DrawImGui(
     }
     ImGui::EndDisabled();
 
-    ImGui::BeginDisabled(mode_ != Mode::IdleSway || isPaused_);
+    ImGui::BeginDisabled(mode_ != Mode::kIdleSway || isPaused_);
     if (ImGui::Button("\u4E00\u6642\u505C\u6B62##PauseMotion")) {
         isPaused_ = true;
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::BeginDisabled(mode_ != Mode::IdleSway || !isPaused_);
+    ImGui::BeginDisabled(mode_ != Mode::kIdleSway || !isPaused_);
     if (ImGui::Button("\u518D\u958B##ResumeMotion")) {
         isPaused_ = false;
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::BeginDisabled(mode_ == Mode::AttackSlamPreview);
+    ImGui::BeginDisabled(mode_ == Mode::kAttackSlamPreview);
     if (ImGui::Button("\u6642\u9593\u30920\u3078\u623B\u3059##ResetMotionTime")) {
         motionTime_ = 0.0f;
         ApplyCurrentPose();
@@ -177,19 +177,19 @@ void SkinningEditorKrakenMotionPreview::DrawImGui(
     }
     DrawTooltip("\u5168\u624B\u52D5\u56DE\u8EE2\u3068\u81EA\u52D5\u52D5\u4F5C\u3092\u6D88\u53BB\u3057\u3001\u8AAD\u8FBC\u6642\u306E\u59FF\u52E2\u3078\u623B\u3057\u307E\u3059\u3002");
     ImGui::SameLine();
-    ImGui::BeginDisabled(mode_ != Mode::Manual);
+    ImGui::BeginDisabled(mode_ != Mode::kManual);
     if (ImGui::Button("\u5168\u624B\u52D5\u56DE\u8EE2\u3092\u6D88\u53BB##ClearAllManual")) {
         std::fill(
             manualRotationDegrees_.begin(),
             manualRotationDegrees_.end(),
-            Vector3{});
+            ReepEngine::Vector3{});
         ApplyCurrentPose();
     }
     ImGui::EndDisabled();
 
     ImGui::SeparatorText("\u624B\u52D5\u30DC\u30FC\u30F3\u56DE\u8EE2##ManualBoneRotation");
     bool allowRootRotation = rootRotationAllowed_;
-    ImGui::BeginDisabled(mode_ != Mode::Manual);
+    ImGui::BeginDisabled(mode_ != Mode::kManual);
     if (ImGui::Checkbox(
         "\u30EB\u30FC\u30C8\u56DE\u8EE2\u3092\u8A31\u53EF##AllowRootRotation",
         &allowRootRotation)) {
@@ -214,12 +214,12 @@ void SkinningEditorKrakenMotionPreview::DrawImGui(
         selectedJointIndex == rootIndex &&
         !rootRotationAllowed_;
     const bool disableManual =
-        mode_ != Mode::Manual ||
+        mode_ != Mode::kManual ||
         !hasSelectedBone ||
         rootLocked;
     ImGui::BeginDisabled(disableManual);
     if (hasSelectedBone) {
-        Vector3& degrees = manualRotationDegrees_[
+        ReepEngine::Vector3& degrees = manualRotationDegrees_[
             static_cast<std::size_t>(selectedJointIndex)];
         bool changed = false;
         changed |= ImGui::DragFloat(
@@ -257,7 +257,7 @@ void SkinningEditorKrakenMotionPreview::DrawImGui(
         }
     }
     ImGui::EndDisabled();
-    if (mode_ != Mode::Manual) {
+    if (mode_ != Mode::kManual) {
         ImGui::TextDisabled(
             "\u81EA\u52D5\u52D5\u4F5C\u4E2D\u306F\u624B\u52D5\u56DE\u8EE2\u3092\u7DE8\u96C6\u3067\u304D\u307E\u305B\u3093\u3002");
     } else if (rootLocked) {
@@ -265,13 +265,13 @@ void SkinningEditorKrakenMotionPreview::DrawImGui(
             "\u30EB\u30FC\u30C8\u56DE\u8EE2\u306F\u30ED\u30C3\u30AF\u3055\u308C\u3066\u3044\u307E\u3059\u3002");
     }
     ImGui::Text("\u624B\u52D5\u56DE\u8EE2\u9069\u7528\u4E2D: %s",
-        YesNo(mode_ == Mode::Manual && manualOffsetActive));
+        YesNo(mode_ == Mode::kManual && manualOffsetActive));
     ImGui::TextDisabled(
         "\u89E6\u624B\u30D7\u30EC\u30D3\u30E5\u30FC\u4E2D\u306F\u65E2\u5B58\u306E\u7D76\u5BFE\u5909\u63DB\u7DE8\u96C6\u3068\u30AE\u30BA\u30E2\u3092\u7121\u52B9\u306B\u3057\u307E\u3059\u3002");
 
     ImGui::SeparatorText(
         "\u30A2\u30A4\u30C9\u30EB\u30B9\u30A6\u30A7\u30A4\u8A2D\u5B9A##IdleSwaySettings");
-    ImGui::BeginDisabled(mode_ == Mode::IdleSway && !isPaused_);
+    ImGui::BeginDisabled(mode_ == Mode::kIdleSway && !isPaused_);
     ImGui::DragFloat(
         "\u518D\u751F\u5468\u6CE2\u6570\uFF08Hz\uFF09##IdleFrequency",
         &frequencyHz_,

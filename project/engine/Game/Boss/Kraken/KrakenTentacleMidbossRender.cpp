@@ -14,11 +14,11 @@ namespace {
             return 0.0f;
         }
         const float progress = std::clamp(elapsed / duration, 0.0f, 1.0f);
-        if (state == KrakenTentacleMidbossState::Windup) {
+        if (state == KrakenTentacleMidbossState::kWindup) {
             // Two smooth rises/falls, with visible red from the first frame.
             return 0.4f + 0.25f * (1.0f - std::cos(12.5663706f * progress));
         }
-        if (state == KrakenTentacleMidbossState::WindupHold) {
+        if (state == KrakenTentacleMidbossState::kWindupHold) {
             // Finish the final fade in the existing hold; reach normal color at Slam.
             return 0.4f * (1.0f - progress * progress * (3.0f - 2.0f * progress));
         }
@@ -27,7 +27,7 @@ namespace {
 }
 
 void KrakenTentacleMidbossController::Impl::UpdateObjectTransform() {
-    worldMatrix = MatrixMath::MakeAffine(
+    worldMatrix = ReepEngine::matrixMath::MakeAffine(
         worldScale, worldRotation, worldPosition);
     if (!object) {
         return;
@@ -47,7 +47,7 @@ void KrakenTentacleMidbossController::Impl::Draw() {
     if (!IsVisible() || !object3dCommon || !object || !model) {
         return;
     }
-    DirectXCommon* directXCommon = object3dCommon->GetDxCommon();
+    ReepEngine::DirectXCommon* directXCommon = object3dCommon->GetDxCommon();
     if (!directXCommon || !directXCommon->GetCommandList()) {
         EnterHidden(
             "描画Command Listが無効なため表示を停止しました。",
@@ -65,7 +65,7 @@ void KrakenTentacleMidbossController::Impl::Draw() {
     }
     model->DispatchComputeSkinning(directXCommon->GetCommandList());
     diagnostics.computeDispatchCount = 1;
-    object3dCommon->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
+    object3dCommon->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kNormal);
     object->Draw();
     RefreshDrawDiagnostics();
 }

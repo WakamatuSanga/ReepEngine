@@ -39,7 +39,7 @@ bool EnemyWaveManager::ConfigureExternalWaveObjective(
         AddLog(lastExternalObjectiveError_);
         return false;
     }
-    if (scope == ExternalObjectiveScope::StageRoute && !IsWaveReachableFromAutoStart(targetWaveId)) {
+    if (scope == ExternalObjectiveScope::kStageRoute && !IsWaveReachableFromAutoStart(targetWaveId)) {
         externalWaveObjective_ = {};
         lastExternalObjectiveError_ =
             "対象Wave IDが開始Waveからの進行経路にありません: " +

@@ -2,13 +2,15 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace ReepEngine {
+
 class Camera;
 class Input;
 class WinApp;
 
 enum class RuntimeMode {
-    Debug,
-    Game,
+    kDebug,
+    kGame,
 };
 
 class RuntimeModeController {
@@ -121,10 +123,12 @@ private:
     bool cameraModeSwitchChangedThisFrame_ = false;
     bool cameraProjectionUpdatedOnModeSwitch_ = false;
     bool cameraPoseRestoredOnModeSwitch_ = false;
-    RuntimeMode modeBeforeCameraDiagnostics_ = RuntimeMode::Debug;
+    RuntimeMode modeBeforeCameraDiagnostics_ = RuntimeMode::kDebug;
     CameraPoseSnapshot cameraPoseBeforeModeSwitch_{};
     CameraPoseSnapshot cameraPoseAfterModeSwitch_{};
     ShadowLikeDebugSettings shadowLikeDebugSettings_{};
 
-    static RuntimeModeController* activeController_;
+    static RuntimeModeController* sActiveController;
 };
+
+} // namespace ReepEngine

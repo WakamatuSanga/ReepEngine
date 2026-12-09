@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace ReepEngine {
+
 namespace {
     constexpr float kPi = 3.14159265358979323846f;
     constexpr float kDegToRad = kPi / 180.0f;
@@ -134,3 +136,5 @@ LevelCollider BlenderToEngineCollider(const LevelCollider& blenderCollider) {
     }
     return engineCollider;
 }
+
+} // namespace ReepEngine

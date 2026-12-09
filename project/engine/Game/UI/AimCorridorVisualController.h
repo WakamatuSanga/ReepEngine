@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstdint>
 #include <array>
@@ -9,57 +9,61 @@
 #include <string_view>
 
 class AimCorridorVisualRenderer;
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
 class GameViewport;
+}
 class Player;
+namespace ReepEngine {
 class Sprite;
 class SpriteCommon;
+}
 
 struct AimReticleScreenRect {
-    Vector2 centerUV{};
-    Vector2 halfSizeUV{};
-    Vector2 minUV{};
-    Vector2 maxUV{};
+    ReepEngine::Vector2 centerUV{};
+    ReepEngine::Vector2 halfSizeUV{};
+    ReepEngine::Vector2 minUV{};
+    ReepEngine::Vector2 maxUV{};
     bool valid = false;
 };
 
 class AimCorridorVisualController {
 public:
     enum class AimReticleVisualState : uint8_t {
-        Normal,
-        CandidatePreview,
-        AcquiringPreview,
-        LockedPreview,
+        kNormal,
+        kCandidatePreview,
+        kAcquiringPreview,
+        kLockedPreview,
     };
 
     AimCorridorVisualController();
     ~AimCorridorVisualController();
 
-    bool Initialize(SpriteCommon* spriteCommon, Player* player, Camera* camera);
+    bool Initialize(ReepEngine::SpriteCommon* spriteCommon, Player* player, ReepEngine::Camera* camera);
     void Finalize();
     void Reset();
     void SetGameModeActive(bool active);
     void SetPlayerAlive(bool alive);
     void Update(float unscaledDeltaTime);
     void Draw(bool usesMouseAim);
-    bool DrawMouseReticle(const GameViewport& gameViewport);
-    AimReticleScreenRect GetMouseReticleScreenRect(const GameViewport& gameViewport) const;
+    bool DrawMouseReticle(const ReepEngine::GameViewport& gameViewport);
+    AimReticleScreenRect GetMouseReticleScreenRect(const ReepEngine::GameViewport& gameViewport) const;
     void UpdateMouseLockRings(const std::string_view& targetId, bool locked, float lockElapsed, float deltaTime);
     void DrawImGui();
     void SetTargetingVisualState(AimReticleVisualState state, float lockProgress);
 
-    const Vector3& GetAimOrigin() const { return aimOrigin_; }
-    const Vector3& GetAimForward() const { return aimForward_; }
-    const Vector3& GetNearFrameCenter() const { return nearCenter_; }
-    const Vector3& GetFarFrameCenter() const { return farCenter_; }
+    const ReepEngine::Vector3& GetAimOrigin() const { return aimOrigin_; }
+    const ReepEngine::Vector3& GetAimForward() const { return aimForward_; }
+    const ReepEngine::Vector3& GetNearFrameCenter() const { return nearCenter_; }
+    const ReepEngine::Vector3& GetFarFrameCenter() const { return farCenter_; }
     float GetNearDistance() const { return nearDistance_; }
     float GetFarDistance() const { return farDistance_; }
     bool IsVisible() const { return isVisible_; }
     bool IsGameModeActive() const { return gameModeActive_; }
-    const Vector3& GetMainReticleWorldCenter() const { return mainReticleCenterWorld_; }
-    const Vector2& GetMainReticleScreenUv() const { return mainReticleCenterScreenUv_; }
-    Vector2 GetMainReticleScreenSize() const {
+    const ReepEngine::Vector3& GetMainReticleWorldCenter() const { return mainReticleCenterWorld_; }
+    const ReepEngine::Vector2& GetMainReticleScreenUv() const { return mainReticleCenterScreenUv_; }
+    ReepEngine::Vector2 GetMainReticleScreenSize() const {
         return { estimatedMainReticlePixelWidth_, estimatedMainReticlePixelHeight_ };
     }
     const AimReticleScreenRect& GetMainReticleScreenRect() const { return mainReticleScreenRect_; }
@@ -67,13 +71,13 @@ public:
 
 private:
     enum class AxisMode : uint8_t {
-        CameraForward,
-        CameraThroughAimOrigin,
+        kCameraForward,
+        kCameraThroughAimOrigin,
     };
 
     enum class DisplayMode : uint8_t {
-        MainReticleOnly,
-        WorldCorridorDebug,
+        kMainReticleOnly,
+        kWorldCorridorDebug,
     };
 
     struct AppearanceParameters {
@@ -87,7 +91,7 @@ private:
 
     void SyncWorldPlacement(float unscaledDeltaTime);
     void UpdateLeadLag(float unscaledDeltaTime);
-    Vector3 ConvertScreenOffsetToWorld(const Vector2& screenOffset, float depth) const;
+    ReepEngine::Vector3 ConvertScreenOffsetToWorld(const ReepEngine::Vector2& screenOffset, float depth) const;
     void UpdateBaseScreenOffsetLayout();
     void UpdateBaseScreenOffsetDebug();
     void UpdatePresentation();
@@ -98,7 +102,7 @@ private:
     void ClampBaseScreenOffsetParameters();
     void ClampPresentationParameters();
     void UpdateProjectionDebug();
-    bool ProjectWorldToScreenUv(const Vector3& worldPosition, Vector2& screenUv) const;
+    bool ProjectWorldToScreenUv(const ReepEngine::Vector3& worldPosition, ReepEngine::Vector2& screenUv) const;
     void ResetPresentationParameters();
     void ResetPresentationRuntimeState();
     void ResetVisualParameters();
@@ -110,12 +114,12 @@ private:
     void ResetDepthAppearanceParameters();
     bool HasDrawableTexture() const;
 
-    DirectXCommon* dxCommon_ = nullptr;
+    ReepEngine::DirectXCommon* dxCommon_ = nullptr;
     Player* player_ = nullptr;
-    Camera* camera_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     std::unique_ptr<AimCorridorVisualRenderer> renderer_;
-    SpriteCommon* spriteCommon_ = nullptr;
-    std::array<std::unique_ptr<Sprite>, 3> mouseReticleRings_;
+    ReepEngine::SpriteCommon* spriteCommon_ = nullptr;
+    std::array<std::unique_ptr<ReepEngine::Sprite>, 3> mouseReticleRings_;
     std::array<float, 3> mouseRingAngles_{};
     std::string mouseRingTargetId_;
     size_t mouseRingCount_ = 1;
@@ -123,46 +127,46 @@ private:
     std::string nearTexturePath_ = "resources/ui/aim_corridor/Aiming_2.png";
     std::string farTexturePath_ = "resources/ui/aim_corridor/Aiming_1.png";
 
-    Vector3 originOffset_{};
-    Vector3 aimOrigin_{};
-    Vector3 cameraPosition_{};
-    Vector3 playerRenderPosition_{};
-    Vector3 cameraForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 aimForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 cameraRight_{ 1.0f, 0.0f, 0.0f };
-    Vector3 cameraUp_{ 0.0f, 1.0f, 0.0f };
-    Vector3 nearCenter_{};
-    Vector3 farCenter_{};
-    Vector3 nearBaseCenter_{};
-    Vector3 mainReticleCenterWorld_{};
-    Vector3 farBaseCenter_{};
-    Vector3 nearBaseScreenWorldOffset_{};
-    Vector3 farBaseScreenWorldOffset_{};
-    Vector3 nearFinalScreenWorldOffset_{};
-    Vector3 farFinalScreenWorldOffset_{};
-    Vector3 nearLeadWorldOffset_{};
-    Vector3 farLeadWorldOffset_{};
-    Vector2 nearOffset_{};
-    Vector2 farOffset_{};
-    Vector2 nearBaseScreenOffset_{ 0.0f, 0.09f };
-    Vector2 farBaseScreenOffset_{ 0.0f, 0.16f };
-    Vector2 nearFinalScreenOffset_{};
-    Vector2 farFinalScreenOffset_{};
-    Vector2 rawPlayerMoveInput_{};
-    Vector2 normalizedMoveInput_{};
-    Vector2 nearLeadTargetScreen_{};
-    Vector2 nearLeadCurrentScreen_{};
-    Vector2 farLeadTargetScreen_{};
-    Vector2 farLeadCurrentScreen_{};
-    Vector2 forcedMoveInputForDebug_{};
-    Vector2 aimOriginScreenUv_{};
-    Vector2 mainReticleCenterScreenUv_{};
+    ReepEngine::Vector3 originOffset_{};
+    ReepEngine::Vector3 aimOrigin_{};
+    ReepEngine::Vector3 cameraPosition_{};
+    ReepEngine::Vector3 playerRenderPosition_{};
+    ReepEngine::Vector3 cameraForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 aimForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 cameraRight_{ 1.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 cameraUp_{ 0.0f, 1.0f, 0.0f };
+    ReepEngine::Vector3 nearCenter_{};
+    ReepEngine::Vector3 farCenter_{};
+    ReepEngine::Vector3 nearBaseCenter_{};
+    ReepEngine::Vector3 mainReticleCenterWorld_{};
+    ReepEngine::Vector3 farBaseCenter_{};
+    ReepEngine::Vector3 nearBaseScreenWorldOffset_{};
+    ReepEngine::Vector3 farBaseScreenWorldOffset_{};
+    ReepEngine::Vector3 nearFinalScreenWorldOffset_{};
+    ReepEngine::Vector3 farFinalScreenWorldOffset_{};
+    ReepEngine::Vector3 nearLeadWorldOffset_{};
+    ReepEngine::Vector3 farLeadWorldOffset_{};
+    ReepEngine::Vector2 nearOffset_{};
+    ReepEngine::Vector2 farOffset_{};
+    ReepEngine::Vector2 nearBaseScreenOffset_{ 0.0f, 0.09f };
+    ReepEngine::Vector2 farBaseScreenOffset_{ 0.0f, 0.16f };
+    ReepEngine::Vector2 nearFinalScreenOffset_{};
+    ReepEngine::Vector2 farFinalScreenOffset_{};
+    ReepEngine::Vector2 rawPlayerMoveInput_{};
+    ReepEngine::Vector2 normalizedMoveInput_{};
+    ReepEngine::Vector2 nearLeadTargetScreen_{};
+    ReepEngine::Vector2 nearLeadCurrentScreen_{};
+    ReepEngine::Vector2 farLeadTargetScreen_{};
+    ReepEngine::Vector2 farLeadCurrentScreen_{};
+    ReepEngine::Vector2 forcedMoveInputForDebug_{};
+    ReepEngine::Vector2 aimOriginScreenUv_{};
+    ReepEngine::Vector2 mainReticleCenterScreenUv_{};
     AimReticleScreenRect mainReticleScreenRect_{};
-    Vector2 playerScreenUv_{};
-    Vector2 nearScreenUv_{};
-    Vector2 farScreenUv_{};
-    Vector2 nearScreenDelta_{};
-    Vector2 farScreenDelta_{};
+    ReepEngine::Vector2 playerScreenUv_{};
+    ReepEngine::Vector2 nearScreenUv_{};
+    ReepEngine::Vector2 farScreenUv_{};
+    ReepEngine::Vector2 nearScreenDelta_{};
+    ReepEngine::Vector2 farScreenDelta_{};
     float nearLeadDepth_ = 0.0f;
     float farLeadDepth_ = 0.0f;
     float leadFovY_ = 0.0f;
@@ -183,16 +187,16 @@ private:
     float playerToNearScreenDistance_ = 0.0f;
     float playerToFarScreenDistance_ = 0.0f;
     float nearToFarScreenDistance_ = 0.0f;
-    Vector3 frozenPlayerRenderPosition_{};
-    Vector3 frozenCameraPosition_{};
-    Vector3 frozenCameraForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 frozenCameraRight_{ 1.0f, 0.0f, 0.0f };
-    Vector3 frozenCameraUp_{ 0.0f, 1.0f, 0.0f };
+    ReepEngine::Vector3 frozenPlayerRenderPosition_{};
+    ReepEngine::Vector3 frozenCameraPosition_{};
+    ReepEngine::Vector3 frozenCameraForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 frozenCameraRight_{ 1.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 frozenCameraUp_{ 0.0f, 1.0f, 0.0f };
 
-    AxisMode axisMode_ = AxisMode::CameraThroughAimOrigin;
-    DisplayMode displayMode_ = DisplayMode::MainReticleOnly;
-    AimReticleVisualState reticleVisualState_ = AimReticleVisualState::Normal;
-    Vector3 currentReticleTint_{ 1.0f, 0.85f, 0.29f };
+    AxisMode axisMode_ = AxisMode::kCameraThroughAimOrigin;
+    DisplayMode displayMode_ = DisplayMode::kMainReticleOnly;
+    AimReticleVisualState reticleVisualState_ = AimReticleVisualState::kNormal;
+    ReepEngine::Vector3 currentReticleTint_{ 1.0f, 0.85f, 0.29f };
     float reticleTintAmount_ = 0.0f;
     float targetingLockProgress_ = 0.0f;
     float aimRayLength_ = 0.0f;

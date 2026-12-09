@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+namespace ReepEngine {
+
 namespace {
     constexpr std::size_t AlignConstantBufferSize(
         std::size_t sizeInBytes) {
@@ -89,7 +91,7 @@ bool InitializeGltfSkinnedMaterialBindings(
             state.materials[materialIndex];
         Model::Material* mappedMaterial = nullptr;
         const auto& data = runtime.data;
-        const float alphaReference = data.alphaMode == GltfSkinnedAlphaMode::Mask ? data.alphaCutoff : -1.0f;
+        const float alphaReference = data.alphaMode == GltfSkinnedAlphaMode::kMask ? data.alphaCutoff : -1.0f;
 
         if (materialIndex == 0) {
             if (!model.InitializeSkinnedMaterial(data.baseColorFactor, alphaReference, data.metallicFactor, data.roughnessFactor)) {
@@ -315,3 +317,5 @@ bool Model::DrawIndexRangesWithMaterials(
     }
     return true;
 }
+
+} // namespace ReepEngine

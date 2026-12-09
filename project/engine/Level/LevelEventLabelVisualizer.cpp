@@ -1,5 +1,5 @@
 ﻿#include "LevelEventLabelVisualizer.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "LevelSceneData.h"
 #include "LevelTransformConverter.h"
 #include "Engine/Graphics/Camera/Camera.h"
@@ -14,6 +14,8 @@
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
 #endif
+
+namespace ReepEngine {
 
 struct LevelEventLabelItem {
     Vector3 position{ 0.0f, 0.0f, 0.0f };
@@ -53,9 +55,9 @@ namespace {
     };
 
     enum class LabelProjectionResult {
-        Visible,
-        Clipped,
-        Failed,
+        kVisible,
+        kClipped,
+        kFailed,
     };
 
     Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
@@ -194,12 +196,12 @@ namespace {
         const LabelViewportRect& viewportRect,
         LabelScreenPoint& outScreen) {
         if (!camera || viewportRect.width <= 1.0f || viewportRect.height <= 1.0f) {
-            return LabelProjectionResult::Failed;
+            return LabelProjectionResult::kFailed;
         }
 
-        const Vector4 clipPosition = MatrixMath::TransformPoint(worldPosition, camera->GetViewProjectionMatrix());
+        const Vector4 clipPosition = matrixMath::TransformPoint(worldPosition, camera->GetViewProjectionMatrix());
         if (clipPosition.w <= 0.0001f) {
-            return LabelProjectionResult::Failed;
+            return LabelProjectionResult::kFailed;
         }
 
         const float invW = 1.0f / clipPosition.w;
@@ -207,15 +209,15 @@ namespace {
         const float ndcY = clipPosition.y * invW;
         const float ndcZ = clipPosition.z * invW;
         if (ndcZ < 0.0f || ndcZ > 1.0f) {
-            return LabelProjectionResult::Failed;
+            return LabelProjectionResult::kFailed;
         }
         if (ndcX < -1.0f || ndcX > 1.0f || ndcY < -1.0f || ndcY > 1.0f) {
-            return LabelProjectionResult::Clipped;
+            return LabelProjectionResult::kClipped;
         }
 
         outScreen.x = viewportRect.x + ((ndcX * 0.5f) + 0.5f) * viewportRect.width;
         outScreen.y = viewportRect.y + ((-ndcY * 0.5f) + 0.5f) * viewportRect.height;
-        return LabelProjectionResult::Visible;
+        return LabelProjectionResult::kVisible;
     }
 }
 
@@ -350,11 +352,11 @@ void LevelEventLabelVisualizer::DrawOverlay() const {
         LabelScreenPoint projectedScreen{};
         const LabelProjectionResult projectionResult = ProjectToScreen(label->position, camera_, labelViewport, projectedScreen);
         ImVec2 screen(projectedScreen.x, projectedScreen.y);
-        if (projectionResult == LabelProjectionResult::Failed) {
+        if (projectionResult == LabelProjectionResult::kFailed) {
             ++lastProjectionFailedCount_;
             continue;
         }
-        if (projectionResult == LabelProjectionResult::Clipped) {
+        if (projectionResult == LabelProjectionResult::kClipped) {
             ++lastClippedCount_;
             continue;
         }
@@ -421,3 +423,4 @@ size_t LevelEventLabelVisualizer::GetLabelCount() const {
     return labels_.size();
 }
 
+} // namespace ReepEngine

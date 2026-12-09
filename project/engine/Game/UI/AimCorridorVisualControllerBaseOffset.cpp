@@ -4,19 +4,19 @@
 #include <cmath>
 
 namespace {
-    Vector2 Add(const Vector2& lhs, const Vector2& rhs) {
+    ReepEngine::Vector2 Add(const ReepEngine::Vector2& lhs, const ReepEngine::Vector2& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y };
     }
 
-    Vector2 Subtract(const Vector2& lhs, const Vector2& rhs) {
+    ReepEngine::Vector2 Subtract(const ReepEngine::Vector2& lhs, const ReepEngine::Vector2& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y };
     }
 
-    Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    float Length(const Vector2& value) {
+    float Length(const ReepEngine::Vector2& value) {
         const float lengthSquared = value.x * value.x + value.y * value.y;
         return std::isfinite(lengthSquared) ? std::sqrt(lengthSquared) : 0.0f;
     }
@@ -30,10 +30,10 @@ namespace {
 }
 
 void AimCorridorVisualController::UpdateBaseScreenOffsetLayout() {
-    const Vector2 nearBaseOffset = baseScreenOffsetEnabled_ ? nearBaseScreenOffset_ : Vector2{};
-    const Vector2 farBaseOffset = baseScreenOffsetEnabled_ ? farBaseScreenOffset_ : Vector2{};
-    const Vector2 nearLeadOffset = leadLagEnabled_ ? nearLeadCurrentScreen_ : Vector2{};
-    const Vector2 farLeadOffset = leadLagEnabled_ ? farLeadCurrentScreen_ : Vector2{};
+    const ReepEngine::Vector2 nearBaseOffset = baseScreenOffsetEnabled_ ? nearBaseScreenOffset_ : ReepEngine::Vector2{};
+    const ReepEngine::Vector2 farBaseOffset = baseScreenOffsetEnabled_ ? farBaseScreenOffset_ : ReepEngine::Vector2{};
+    const ReepEngine::Vector2 nearLeadOffset = leadLagEnabled_ ? nearLeadCurrentScreen_ : ReepEngine::Vector2{};
+    const ReepEngine::Vector2 farLeadOffset = leadLagEnabled_ ? farLeadCurrentScreen_ : ReepEngine::Vector2{};
 
     nearFinalScreenOffset_ = Add(nearBaseOffset, nearLeadOffset);
     farFinalScreenOffset_ = Add(farBaseOffset, farLeadOffset);
@@ -75,8 +75,8 @@ void AimCorridorVisualController::UpdateBaseScreenOffsetDebug() {
         && playerToNearScreenDistance_ > 0.0001f
         && nearToFarScreenDistance_ > 0.0001f;
 
-    Vector2 nearBaseScreenUv{};
-    Vector2 farBaseScreenUv{};
+    ReepEngine::Vector2 nearBaseScreenUv{};
+    ReepEngine::Vector2 farBaseScreenUv{};
     const bool nearBaseProjectionValid = ProjectWorldToScreenUv(
         Add(nearBaseCenter_, nearBaseScreenWorldOffset_), nearBaseScreenUv);
     const bool farBaseProjectionValid = ProjectWorldToScreenUv(

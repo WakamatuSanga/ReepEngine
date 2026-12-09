@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <memory>
 
+namespace ReepEngine {
+
 class Camera;
 class DirectXCommon;
 class GpuParticleCompute;
@@ -12,7 +14,7 @@ class GpuParticleEditor;
 class GpuParticleRenderer;
 class GpuParticleResources;
 class SrvManager;
-namespace GpuParticle {
+namespace gpuParticle {
 struct ParticleEffectData;
 }
 
@@ -22,11 +24,11 @@ public:
 	~GpuParticleSystem();
 
 	bool Initialize(DirectXCommon* dxCommon, SrvManager* srvManager);
-	void ApplyEffectData(const GpuParticle::ParticleEffectData& effectData);
-	bool PlayEffectDataAt(const GpuParticle::ParticleEffectData& effectData, const Vector3& position);
-	bool QueueBurst(const GpuParticle::ParticleEffectData& effectData, const Vector3& position);
-	bool SetEmitterRuntime(size_t index, const GpuParticle::Emitter& emitter);
-	bool SetParticleTypeRuntime(size_t index, const GpuParticle::ParticleType& type);
+	void ApplyEffectData(const gpuParticle::ParticleEffectData& effectData);
+	bool PlayEffectDataAt(const gpuParticle::ParticleEffectData& effectData, const Vector3& position);
+	bool QueueBurst(const gpuParticle::ParticleEffectData& effectData, const Vector3& position);
+	bool SetEmitterRuntime(size_t index, const gpuParticle::Emitter& emitter);
+	bool SetParticleTypeRuntime(size_t index, const gpuParticle::ParticleType& type);
 	void SetDeltaTime(float deltaTime);
     bool SetAfterCloudRendering();
 	void SetInfluenceFields(const Vector4* centersAndRadius, const Vector4* params, uint32_t count);
@@ -43,24 +45,25 @@ public:
 	void Draw();
 	void DrawImGui();
 	uint32_t GetActiveCountEstimate() const { return state_.activeCountEstimate; }
-	uint32_t GetPoolCapacity() const { return GpuParticle::kParticleCount; }
-	const GpuParticle::State& GetState() const { return state_; }
+	uint32_t GetPoolCapacity() const { return gpuParticle::kParticleCount; }
+	const gpuParticle::State& GetState() const { return state_; }
 	bool HasPendingBursts() const { return !state_.burstEmitters.empty(); }
     bool IsInitialized() const { return isInitialized_; }
-    static void SetSimulationPaused(bool paused) { simulationPaused_ = paused; }
+    static void SetSimulationPaused(bool paused) { sSimulationPaused = paused; }
 
 private:
-    inline static bool simulationPaused_ = false;
+    inline static bool sSimulationPaused = false;
 	uint32_t EstimateActiveParticleCount() const;
 
 	DirectXCommon* dxCommon_ = nullptr;
 	SrvManager* srvManager_ = nullptr;
 	bool isInitialized_ = false;
 	uint32_t burstSequence_ = 0;
-	GpuParticle::State state_;
+	gpuParticle::State state_;
 	std::unique_ptr<GpuParticleResources> resources_;
 	std::unique_ptr<GpuParticleCompute> compute_;
 	std::unique_ptr<GpuParticleRenderer> renderer_;
 	std::unique_ptr<GpuParticleEditor> editor_;
 };
 
+} // namespace ReepEngine

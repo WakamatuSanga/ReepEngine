@@ -4,13 +4,15 @@
 #include <array>
 #include <vector>
 
+namespace ReepEngine {
+
 // Transient diagnostic settings transaction; never changes Pause, input, timers,
 // JSON, presets, or RuntimeModeController's Auto Apply preference.
 class CloudResolutionComparison {
 public:
     bool Begin(VolumetricCloudSettings& settings, uint32_t width, uint32_t height);
     bool BeginTrial(VolumetricCloudSettings& settings, uint32_t width, uint32_t height,
-        VolumetricCloudSettings::AppearanceMode appearance = VolumetricCloudSettings::AppearanceMode::Legacy);
+        VolumetricCloudSettings::AppearanceMode appearance = VolumetricCloudSettings::AppearanceMode::kLegacy);
     bool IsTrial() const { return active_ && trial_; }
     bool Next(VolumetricCloudSettings& settings);
     void End(VolumetricCloudSettings& settings);
@@ -30,3 +32,5 @@ private:
     uint64_t lastFrame_ = 0;
     std::array<Timings, 4> timings_;
 };
+
+} // namespace ReepEngine

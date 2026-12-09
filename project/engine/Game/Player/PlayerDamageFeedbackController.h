@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstdint>
 #include <memory>
 
@@ -8,22 +8,24 @@ class CombatEffectController;
 class BoostController;
 class Player;
 class PlayerDeathSequenceController;
+namespace ReepEngine {
 class Sprite;
 class SpriteCommon;
+}
 
 class PlayerDamageFeedbackController {
 public:
     PlayerDamageFeedbackController();
     ~PlayerDamageFeedbackController();
 
-    void Initialize(SpriteCommon* spriteCommon, Player* player, CombatEffectController* combatEffectController);
+    void Initialize(ReepEngine::SpriteCommon* spriteCommon, Player* player, CombatEffectController* combatEffectController);
     void Finalize();
     void Update(float unscaledDeltaTime);
     void Draw();
     void DrawImGui();
     void DrawPlayerStatusImGui();
 
-    bool ApplyDamage(const Vector3& position, int damage = 1, bool ignoreInvincible = false);
+    bool ApplyDamage(const ReepEngine::Vector3& position, int damage = 1, bool ignoreInvincible = false);
     bool IsInvincible() const;
     bool IsDead() const { return hp_ <= 0; }
     int GetHp() const { return hp_; }
@@ -35,14 +37,14 @@ public:
 private:
     void ResetHp();
     void ApplyBlinkAlpha(float alpha);
-    void TriggerDamageVisuals(const Vector3& position);
+    void TriggerDamageVisuals(const ReepEngine::Vector3& position);
 
-    SpriteCommon* spriteCommon_ = nullptr;
+    ReepEngine::SpriteCommon* spriteCommon_ = nullptr;
     Player* player_ = nullptr;
     const BoostController* boost_ = nullptr;
     PlayerDeathSequenceController* deathSequence_ = nullptr;
     CombatEffectController* combatEffectController_ = nullptr;
-    std::unique_ptr<Sprite> flashSprite_;
+    std::unique_ptr<ReepEngine::Sprite> flashSprite_;
 
     bool enableDamageFeedback_ = true;
     bool damageSparkEnabled_ = true;
@@ -56,7 +58,7 @@ private:
     float damageFlashDuration_ = 0.25f;
     float damageFlashTimer_ = 0.0f;
     float damageFlashAlpha_ = 0.28f;
-    Vector3 lastDamagePosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastDamagePosition_{ 0.0f, 0.0f, 0.0f };
     uint64_t damageFeedbackCount_ = 0;
     const char* lastResult_ = "Not damaged";
 };

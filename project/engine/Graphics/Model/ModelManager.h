@@ -4,10 +4,11 @@
 #include <memory>
 #include "Model.h"
 
+namespace ReepEngine {
+
 class ModelCommon;
 
-class ModelManager
-{
+class ModelManager {
     friend struct std::default_delete<ModelManager>;
 
     class ConstructionKey {
@@ -16,7 +17,7 @@ class ModelManager
     };
 
 private:
-    static std::unique_ptr<ModelManager> instance_;
+    static std::unique_ptr<ModelManager> sInstance;
 
     ~ModelManager();
     ModelManager(const ModelManager&) = delete;
@@ -58,3 +59,5 @@ private:
     std::map<std::string, std::unique_ptr<Model>> models_;
     std::unique_ptr<ModelCommon> modelCommon_;
 };
+
+} // namespace ReepEngine

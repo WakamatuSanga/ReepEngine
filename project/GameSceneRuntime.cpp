@@ -80,14 +80,14 @@
 void GameScene::UpdateSceneRuntime() {
     auto input = MyGame::GetInstance()->GetInput();
     auto* contestDemo = particleContest_ ? &SceneManager::GetInstance()->GetParticleContestDemo() : nullptr;
-    auto particleManager = ParticleManager::GetInstance();
+    auto particleManager = ReepEngine::ParticleManager::GetInstance();
     auto volumetricCloudPass = MyGame::GetInstance()->GetVolumetricCloudPass();
     auto dxCommon = MyGame::GetInstance()->GetDxCommon();
-    auto audio = Audio::GetInstance();
-    const FrameTimer& frameTimer = FrameTimer::GetInstance();
+    auto audio = ReepEngine::Audio::GetInstance();
+    const ReepEngine::FrameTimer& frameTimer = ReepEngine::FrameTimer::GetInstance();
     const float unscaledDeltaTime = frameTimer.GetGameplayDeltaTime();
     float gameplayDeltaTime = unscaledDeltaTime;
-    RuntimeModeController::ShadowLikeDebugSettings shadowDebugSettings{};
+    ReepEngine::RuntimeModeController::ShadowLikeDebugSettings shadowDebugSettings{};
     bool cameraProjectionUpdated = false;
 
     if (input->PushKey(DIK_T)) {
@@ -141,7 +141,7 @@ void GameScene::UpdateSceneRuntime() {
     if (postEffectController_) {
         postEffectController_->SetDiagnosticSuppressed(shadowDebugSettings.disablePostEffects);
     }
-    Model::SetGlobalPbrLightingDisabled(shadowDebugSettings.disablePbrLighting);
+    ReepEngine::Model::SetGlobalPbrLightingDisabled(shadowDebugSettings.disablePbrLighting);
     const bool shouldDrawLevelDebug = runtimeModeController_ ? runtimeModeController_->ShouldDrawLevelDebug() : false;
     const bool shouldDrawEventDebug = runtimeModeController_ ? runtimeModeController_->ShouldDrawEventDebug() : false;
     const bool shouldDrawRailDebug = runtimeModeController_ ? runtimeModeController_->ShouldDrawRailDebug() : false;
@@ -151,7 +151,7 @@ void GameScene::UpdateSceneRuntime() {
             gameViewport_->SetRenderTargetSize(static_cast<float>(desc.Width), static_cast<float>(desc.Height));
         }
         gameViewport_->BeginFrame(isGameMode);
-        const GameViewport::Rect& viewportRect = gameViewport_->GetGameViewportRect();
+        const ReepEngine::GameViewport::Rect& viewportRect = gameViewport_->GetGameViewportRect();
         if (viewportRect.height > 1.0f) {
             camera_->SetAspectRatio(viewportRect.width / viewportRect.height);
             camera_->Update();
@@ -194,10 +194,11 @@ void GameScene::UpdateSceneRuntime() {
                 isGizmoInteracting || isDeathSequenceActive)
             : ((isGameMode || gameViewHovered || gameViewFocused) && !isGizmoInteracting && !isDeathSequenceActive);
 #else
-    constexpr bool shouldShowPlayerActionDebugVisuals = false;
+    constexpr bool kShowPlayerActionDebugVisualsWithoutImGui = false;
+    const bool shouldShowPlayerActionDebugVisuals = kShowPlayerActionDebugVisualsWithoutImGui;
     if (gameViewport_) {
         gameViewport_->BeginFrame(true);
-        const GameViewport::Rect& viewportRect = gameViewport_->GetGameViewportRect();
+        const ReepEngine::GameViewport::Rect& viewportRect = gameViewport_->GetGameViewportRect();
         if (viewportRect.height > 1.0f) {
             camera_->SetAspectRatio(viewportRect.width / viewportRect.height);
             camera_->Update();
@@ -238,7 +239,7 @@ void GameScene::UpdateSceneRuntime() {
 
     const bool chasePreviewActive = IsKrakenChasePreviewActive();
     const bool krakenCombatActive = krakenTentacleWaveEncounter_ &&
-        krakenTentacleWaveEncounter_->GetState() == KrakenTentacleWaveEncounterState::Active;
+        krakenTentacleWaveEncounter_->GetState() == KrakenTentacleWaveEncounterState::kActive;
     const bool presentationBeforeUpdate = isDeathSequenceActive
         || (krakenTentacleWaveEncounter_ && krakenTentacleWaveEncounter_->IsDedicatedCameraPresentationActive())
         || (!krakenCombatActive && railShooterCameraRig_ && railShooterCameraRig_->IsGameplayPresentationActive());
@@ -537,16 +538,16 @@ void GameScene::UpdateSceneRuntime() {
             animatedCubeAnimationTime_ = std::fmod(animatedCubeAnimationTime_, duration);
         }
 
-        if (const JointTrack* animatedCubeTrack = FindJointTrack(animatedCubeClip_, "AnimatedCube")) {
+        if (const ReepEngine::JointTrack* animatedCubeTrack = FindJointTrack(animatedCubeClip_, "AnimatedCube")) {
             if (!animatedCubeTrack->translate.keyframes.empty()) {
-                animatedCubeObject_->SetTranslate(CalculateValue(animatedCubeTrack->translate.keyframes, animatedCubeAnimationTime_));
+                animatedCubeObject_->SetTranslate(ReepEngine::CalculateValue(animatedCubeTrack->translate.keyframes, animatedCubeAnimationTime_));
             }
             if (!animatedCubeTrack->rotate.keyframes.empty()) {
-                Quaternion rotation = CalculateValue(animatedCubeTrack->rotate.keyframes, animatedCubeAnimationTime_);
-                animatedCubeObject_->SetRotate(ConvertQuaternionToEulerXYZ(rotation));
+                ReepEngine::Quaternion rotation = ReepEngine::CalculateValue(animatedCubeTrack->rotate.keyframes, animatedCubeAnimationTime_);
+                animatedCubeObject_->SetRotate(ReepEngine::ConvertQuaternionToEulerXYZ(rotation));
             }
             if (!animatedCubeTrack->scale.keyframes.empty()) {
-                animatedCubeObject_->SetScale(CalculateValue(animatedCubeTrack->scale.keyframes, animatedCubeAnimationTime_));
+                animatedCubeObject_->SetScale(ReepEngine::CalculateValue(animatedCubeTrack->scale.keyframes, animatedCubeAnimationTime_));
             }
         }
     }
@@ -574,10 +575,10 @@ void GameScene::UpdateSceneRuntime() {
         animatedCubeObject_->Update();
     }
 
-    const Skeleton* activeSkinningTarget = skinningEditor_ ? skinningEditor_->GetTargetSkeleton() : nullptr;
+    const ReepEngine::Skeleton* activeSkinningTarget = skinningEditor_ ? skinningEditor_->GetTargetSkeleton() : nullptr;
     const float activeSkinnedPreviewScale = skinningEditor_ ? skinningEditor_->GetActivePreviewScale() : 1.0f;
-    const Vector3 activeSkinnedPreviewRotation = skinningEditor_ ? skinningEditor_->GetActivePreviewRotation() : Vector3{ 0.0f, 0.0f, 0.0f };
-    auto applyActiveSkinnedPreviewTransform = [&](Object3d* object, const Skeleton* skeleton) {
+    const ReepEngine::Vector3 activeSkinnedPreviewRotation = skinningEditor_ ? skinningEditor_->GetActivePreviewRotation() : ReepEngine::Vector3{ 0.0f, 0.0f, 0.0f };
+    auto applyActiveSkinnedPreviewTransform = [&](ReepEngine::Object3d* object, const ReepEngine::Skeleton* skeleton) {
         if (object && activeSkinningTarget == skeleton) {
             object->SetScale({ activeSkinnedPreviewScale, activeSkinnedPreviewScale, activeSkinnedPreviewScale });
             object->SetRotate(activeSkinnedPreviewRotation);
@@ -621,7 +622,7 @@ void GameScene::UpdateSceneRuntime() {
     }
 
     if (runtimeModeController_) {
-        RuntimeModeController::PerformanceStats stats{};
+        ReepEngine::RuntimeModeController::PerformanceStats stats{};
         if (dxCommon) {
             stats.renderTextureWidth = dxCommon->GetRenderTextureWidth();
             stats.renderTextureHeight = dxCommon->GetRenderTextureHeight();
@@ -644,7 +645,7 @@ void GameScene::UpdateSceneRuntime() {
             stats.backBufferScissorHeight = static_cast<int>(backBufferScissor.bottom - backBufferScissor.top);
         }
         if (gameViewport_) {
-            const GameViewport::Rect& rect = gameViewport_->GetGameViewportRect();
+            const ReepEngine::GameViewport::Rect& rect = gameViewport_->GetGameViewportRect();
             stats.gameViewportWidth = rect.width;
             stats.gameViewportHeight = rect.height;
         }
@@ -655,7 +656,7 @@ void GameScene::UpdateSceneRuntime() {
             stats.cloudCompositeEnabled = volumetricCloudPass->IsCloudCompositeEnabled();
             stats.depthAwareCloudUpsampleEnabled = volumetricCloudPass->IsDepthAwareUpsampleEnabled();
         }
-        if (WinApp* winApp = MyGame::GetInstance()->GetWinApp()) {
+        if (ReepEngine::WinApp* winApp = MyGame::GetInstance()->GetWinApp()) {
             stats.windowWidth = winApp->GetClientWidth();
             stats.windowHeight = winApp->GetClientHeight();
         }
@@ -688,7 +689,7 @@ void GameScene::UpdateSceneScenery(float deltaTime) {
     if (cloudVolume_) cloudVolume_->Update(deltaTime);
     const auto* clouds = MyGame::GetInstance()->GetVolumetricCloudPass();
     cloudProjectedBounds_ = clouds && cloudVolume_ ? clouds->BuildProjectedBounds(camera_.get(), cloudVolume_.get())
-        : VolumetricCloudPass::ProjectedBounds{};
+        : ReepEngine::VolumetricCloudPass::ProjectedBounds{};
 
     if (isSkyboxFollowCamera_) skyboxTranslate_ = camera_->GetTranslate();
     skybox_->SetCamera(camera_.get());

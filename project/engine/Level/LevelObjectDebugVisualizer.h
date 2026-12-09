@@ -4,6 +4,8 @@
 #include <memory>
 #include <vector>
 
+namespace ReepEngine {
+
 class Camera;
 class Object3dCommon;
 struct LevelObject;
@@ -42,3 +44,5 @@ private:
     size_t missingModelCount_ = 0;
     uint64_t lastMatrixUpdateFrame_ = 0;
 };
+
+} // namespace ReepEngine

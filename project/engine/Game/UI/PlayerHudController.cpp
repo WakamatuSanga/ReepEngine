@@ -19,11 +19,11 @@ namespace {
 constexpr float kDesignWidthPixels = 1920.0f;
 constexpr float kDesignHeightPixels = 1080.0f;
 constexpr float kIncompleteStageProgressLimit = .99f;
-constexpr Vector2 kFirstAmmoSlotPosition{42.0f, 968.0f};
+constexpr ReepEngine::Vector2 kFirstAmmoSlotPosition{42.0f, 968.0f};
 constexpr float kAmmoSlotPitchPixels = 53.906087f;
 struct HudRect {
-    Vector2 position;
-    Vector2 size;
+    ReepEngine::Vector2 position;
+    ReepEngine::Vector2 size;
 };
 constexpr HudRect kHudFrames[]{
     {{0, 0}, {600, 160}}, {{600, 0}, {850, 160}},
@@ -35,21 +35,21 @@ constexpr float kTurretChargeMinHalfSizePixels = 4.0f;
 constexpr float kTurretChargeMaxHalfSizePixels = 11.0f;
 
 constexpr struct EntranceScanLayout {
-    Vector2 inset;
+    ReepEngine::Vector2 inset;
     float travelInsetPixels;
     float widthRatio;
     float heightPixels;
     float alpha;
 } kEntranceScan{{12, 15}, 30, .48f, 1.5f, .20f};
 constexpr struct SystemErrorLayout {
-    Vector2 inset;
+    ReepEngine::Vector2 inset;
     float rowPitchPixels;
     float heightPixels;
 } kSystemErrorLayout{{16, 12}, 20.0f, 22};
 constexpr int kMaxSystemErrors = 32;
 
 struct DigitLayout {
-    Vector2 cellSize;
+    ReepEngine::Vector2 cellSize;
     float advancePixels;
     float baselineOffsetPixels;
     const char* assetPrefix;
@@ -57,13 +57,13 @@ struct DigitLayout {
 constexpr DigitLayout kScoreDigits{{46.0f, 85.0f}, 31.846078f, 58.1133913f, "digits-score/"};
 constexpr DigitLayout kSmallDigits{{35.0f, 63.0f}, 21.9628125f, 41.6973913f, "digits-small/"};
 constexpr float kDigitLeftBearingPixels = 5.2173913f;
-constexpr Vector2 kScoreBaseline{44.347826f, 112.173913f};
-constexpr Vector2 kAmmoBaseline{355.61739f, 999.13043f};
-constexpr Vector2 kEvadeBaseline{865, 955};
-constexpr Vector2 kHealthBaseline{1875.65217f, 954.78261f};
+constexpr ReepEngine::Vector2 kScoreBaseline{44.347826f, 112.173913f};
+constexpr ReepEngine::Vector2 kAmmoBaseline{355.61739f, 999.13043f};
+constexpr ReepEngine::Vector2 kEvadeBaseline{865, 955};
+constexpr ReepEngine::Vector2 kHealthBaseline{1875.65217f, 954.78261f};
 
 
-Vector2 GetAmmoSlotPosition(int slot) {
+ReepEngine::Vector2 GetAmmoSlotPosition(int slot) {
     return {kFirstAmmoSlotPosition.x + slot * kAmmoSlotPitchPixels, kFirstAmmoSlotPosition.y};
 }
 
@@ -71,11 +71,11 @@ float Smooth(float t) { t=std::clamp(t,0.0f,1.0f); return t*t*(3-2*t); }
 }
 PlayerHudController::PlayerHudController() = default;
 PlayerHudController::~PlayerHudController() = default;
-void PlayerHudController::Initialize(SpriteCommon* s, PlayerDamageFeedbackController* d, PlayerBulletManager* b, BoostController* boost) {
+void PlayerHudController::Initialize(ReepEngine::SpriteCommon* s, PlayerDamageFeedbackController* d, PlayerBulletManager* b, BoostController* boost) {
     sprites_=s; damage_=d; bullets_=b; boost_=boost;
     const std::string root="resources/ui/hud/";
     // Positions and padded cell sizes copied from the supplied layout.json.
-    struct Asset { const char* name; const char* file; Vector2 position; Vector2 size; };
+    struct Asset { const char* name; const char* file; ReepEngine::Vector2 position; ReepEngine::Vector2 size; };
     const Asset assets[]{
         {"score-label","parts/score-label.png",{44.0f,38.0f},{94.0f,30.0f}},
         {"progress-label","parts/progress-label.png",{646.0f,35.0f},{147.0f,30.0f}},
@@ -118,7 +118,7 @@ void PlayerHudController::Initialize(SpriteCommon* s, PlayerDamageFeedbackContro
         {"digits-small/9","parts/digits-small/9.png",{0.0f,0.0f},kSmallDigits.cellSize},
         {"digits-small/slash","parts/digits-small/slash.png",{0.0f,0.0f},kSmallDigits.cellSize},
     };
-    auto* textures=TextureManager::GetInstance();
+    auto* textures=ReepEngine::TextureManager::GetInstance();
     for (const auto& asset:assets) {
         const std::string path=root+asset.file;
         textures->LoadTexture(path);
@@ -140,7 +140,7 @@ void PlayerHudController::Initialize(SpriteCommon* s, PlayerDamageFeedbackContro
     rearTurretChargeTexture_ = textures->GetTextureIndexByFilePath(kTurretChargePath);
     const auto& charge = textures->GetMetaData(rearTurretChargeTexture_);
     rearTurretChargeTextureSize_ = {static_cast<float>(charge.width), static_cast<float>(charge.height)};
-    for(auto& sprite:pool_) {sprite=std::make_unique<Sprite>();sprite->Initialize(sprites_);sprite->SetTextureSampling(true);}
+    for(auto& sprite:pool_) {sprite=std::make_unique<ReepEngine::Sprite>();sprite->Initialize(sprites_);sprite->SetTextureSampling(true);}
     Reset();
 }
 void PlayerHudController::BindState(StageCombatState* c,EnemyWaveManager* w,RailShooterCameraRig* r){combat_=c;waves_=w;rig_=r;}
@@ -171,14 +171,14 @@ void PlayerHudController::Update(float dt){
     const int ammo=bullets_?bullets_->GetLockAmmo():0;
     if(ammo!=previousAmmo_){previousAmmo_=ammo;ammoPulse_=.20f;}
 }
-Vector2 PlayerHudController::Map(Vector2 p,int group) const {
+ReepEngine::Vector2 PlayerHudController::Map(ReepEngine::Vector2 p,int group) const {
     float x=left_+p.x*scale_;
     if(group==1)x=left_+width_*.5f+(p.x-960)*scale_;
     if(group==3)x=left_+width_+(p.x-kDesignWidthPixels)*scale_;
     const float y=group>=2?top_+height_+(p.y-kDesignHeightPixels)*scale_:top_+p.y*scale_;
     return {x+jitter_*scale_,y};
 }
-void PlayerHudController::DrawItem(uint32_t texture,Vector2 position,Vector2 size,int group,float alpha,Vector2 origin,Vector2 uvSize,bool frame,float rotation,const Vector3& tint){
+void PlayerHudController::DrawItem(uint32_t texture,ReepEngine::Vector2 position,ReepEngine::Vector2 size,int group,float alpha,ReepEngine::Vector2 origin,ReepEngine::Vector2 uvSize,bool frame,float rotation,const ReepEngine::Vector3& tint){
     if(used_>=pool_.size() || alpha<=0 || size.x<=0 || size.y<=0)return;
     auto& sprite=*pool_[used_++];sprite.SetTextureIndex(texture);
     sprite.SetTextureLeftTop(origin);sprite.SetTextureSize(uvSize.x>0?uvSize:size);
@@ -196,11 +196,11 @@ void PlayerHudController::DrawPart(const std::string& name,int group,float alpha
     const auto& p=it->second;fill=std::clamp(fill,0.0f,1.0f);
     DrawItem(p.texture,p.position,{p.size.x*fill,p.size.y},group,alpha,{}, {p.size.x*fill,p.size.y});
 }
-void PlayerHudController::DrawNumber(const std::string& text,Vector2 baseline,bool smallDigits,int group,bool right){
+void PlayerHudController::DrawNumber(const std::string& text,ReepEngine::Vector2 baseline,bool smallDigits,int group,bool right){
     const auto& digits = smallDigits ? kSmallDigits : kScoreDigits;
     const float advance = digits.advancePixels;
     if(right)baseline.x-=advance*static_cast<float>(text.size());
-    Vector2 origin{baseline.x - kDigitLeftBearingPixels, baseline.y - digits.baselineOffsetPixels};
+    ReepEngine::Vector2 origin{baseline.x - kDigitLeftBearingPixels, baseline.y - digits.baselineOffsetPixels};
     for(char c:text){if(c!=' '){std::string name=digits.assetPrefix;name+=c=='/'?"slash":std::string(1,c);const auto& p=parts_.at(name);DrawItem(p.texture,origin,p.size,group,1);}origin.x+=advance;}
 }
 void PlayerHudController::DrawGroup(int group){
@@ -258,12 +258,12 @@ void PlayerHudController::DrawOvertakeCue() {
 
     using CueKind = EnemyWaveManager::OvertakeCue::Kind;
     const auto cue = waves_->GetOvertakeCue();
-    if (cue.kind == CueKind::None) return;
+    if (cue.kind == CueKind::kNone) return;
 
     groupAlpha_ = 1.0f;
     jitter_ = 0.0f;
-    const Vector2 center{cue.uv.x * width_ / scale_, cue.uv.y * height_ / scale_};
-    if (cue.kind == CueKind::RearTurret) {
+    const ReepEngine::Vector2 center{cue.uv.x * width_ / scale_, cue.uv.y * height_ / scale_};
+    if (cue.kind == CueKind::kRearTurret) {
         const float half = std::lerp(kTurretChargeMinHalfSizePixels, kTurretChargeMaxHalfSizePixels, cue.alpha);
         DrawItem(rearTurretChargeTexture_, {center.x - half, center.y - half}, {half * 2.0f, half * 2.0f},
             0, cue.alpha, {}, rearTurretChargeTextureSize_, false, 0.0f, {1.0f, 0.40f, 0.08f});
@@ -271,10 +271,10 @@ void PlayerHudController::DrawOvertakeCue() {
     }
 
     // 添付画像の透明な余白を除き、進入口の内側へ向けて表示する。
-    constexpr Vector2 kArrowOrigin{300.0f, 326.0f};
-    constexpr Vector2 kArrowSourceSize{642.0f, 618.0f};
-    constexpr Vector2 kArrowSize{104.0f, 100.0f};
-    const bool fromRight = cue.kind == CueKind::RightEntry;
+    constexpr ReepEngine::Vector2 kArrowOrigin{300.0f, 326.0f};
+    constexpr ReepEngine::Vector2 kArrowSourceSize{642.0f, 618.0f};
+    constexpr ReepEngine::Vector2 kArrowSize{104.0f, 100.0f};
+    const bool fromRight = cue.kind == CueKind::kRightEntry;
     const float pivot = fromRight ? 0.5f : -0.5f;
     DrawItem(cautionArrowTexture_, {center.x + kArrowSize.x * pivot, center.y + kArrowSize.y * pivot},
         kArrowSize, 0, cue.alpha, kArrowOrigin, kArrowSourceSize, false,

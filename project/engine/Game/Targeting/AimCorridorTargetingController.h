@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstdint>
 #include <memory>
@@ -9,9 +9,11 @@
 
 class AimCorridorTargetMarkerRenderer;
 class AimCorridorVisualController;
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
 class GameViewport;
+}
 class PlayerLockOnTargetProvider;
 enum class PlayerLockOnTargetKind : uint8_t;
 struct PlayerLockOnTargetSnapshot;
@@ -19,39 +21,39 @@ struct PlayerLockOnTargetSnapshot;
 class AimCorridorTargetingController {
 public:
     enum class AimLockState : uint8_t {
-        None,
-        Candidate,
-        Acquiring,
-        Locked,
+        kNone,
+        kCandidate,
+        kAcquiring,
+        kLocked,
     };
 
     AimCorridorTargetingController();
     ~AimCorridorTargetingController();
 
     bool Initialize(
-        DirectXCommon* dxCommon,
+        ReepEngine::DirectXCommon* dxCommon,
         const PlayerLockOnTargetProvider* targetProvider,
-        Camera* camera,
+        ReepEngine::Camera* camera,
         AimCorridorVisualController* visualController);
     void Finalize();
     void Reset();
     void SetGameModeActive(bool active);
     void SetPlayerAlive(bool alive);
     void SetLockAmmoAvailable(bool available);
-    void SetMouseAimViewport(const GameViewport* viewport, bool acquisitionActive);
+    void SetMouseAimViewport(const ReepEngine::GameViewport* viewport, bool acquisitionActive);
     void Update(float scaledDeltaTime, float unscaledDeltaTime);
     void Draw();
     void DrawImGui();
     void DrawKrakenNaturalLockDiagnosticsImGui() const;
 
     bool HasCandidate() const { return !candidateTargetId_.empty(); }
-    bool HasLockedTarget() const { return !lockedTargetId_.empty() && GetLockState() == AimLockState::Locked; }
+    bool HasLockedTarget() const { return !lockedTargetId_.empty() && GetLockState() == AimLockState::kLocked; }
     const std::string& GetCandidateTargetId() const { return candidateTargetId_; }
     const std::string& GetLockedTargetId() const { return lockedTargetId_; }
     float GetLockProgress() const { return lockProgress_; }
     AimLockState GetLockState() const;
-    const Vector3& GetLockedTargetWorldPosition() const { return lockedTargetWorldPosition_; }
-    const Vector3& GetLockedTargetAimPosition() const { return lockedTargetAimPosition_; }
+    const ReepEngine::Vector3& GetLockedTargetWorldPosition() const { return lockedTargetWorldPosition_; }
+    const ReepEngine::Vector3& GetLockedTargetAimPosition() const { return lockedTargetAimPosition_; }
     bool TryGetLockedTargetSnapshot(PlayerLockOnTargetSnapshot& outSnapshot) const;
     std::vector<PlayerLockOnTargetSnapshot> GetLockedTargetSnapshots() const;
     void ReleaseFiredTarget(const std::string& targetId);
@@ -59,7 +61,7 @@ public:
         const PlayerLockOnTargetProvider* provider) const {
         return provider != nullptr && targetProvider_ == provider;
     }
-    bool ProjectWorldToScreen(const Vector3& worldPosition, Vector2& screenUv, float& clipW) const;
+    bool ProjectWorldToScreen(const ReepEngine::Vector3& worldPosition, ReepEngine::Vector2& screenUv, float& clipW) const;
 
 private:
     static constexpr int kCandidateCountLowerBound = 1;
@@ -95,21 +97,21 @@ private:
     bool IsTargetHeld(const std::string& targetId) const;
     void UpdateHeldLocks();
     struct ScreenRect {
-        Vector2 center{};
-        Vector2 halfSize{};
-        Vector2 minimum{};
-        Vector2 maximum{};
+        ReepEngine::Vector2 center{};
+        ReepEngine::Vector2 halfSize{};
+        ReepEngine::Vector2 minimum{};
+        ReepEngine::Vector2 maximum{};
         bool valid = false;
     };
 
     struct ProjectedTarget {
         std::string runtimeId;
-        Vector3 worldPosition{};
-        Vector3 markerWorldPosition{};
-        Vector2 screenUv{};
-        Vector2 screenRadius{};
-        Vector2 boundsMinimum{};
-        Vector2 boundsMaximum{};
+        ReepEngine::Vector3 worldPosition{};
+        ReepEngine::Vector3 markerWorldPosition{};
+        ReepEngine::Vector2 screenUv{};
+        ReepEngine::Vector2 screenRadius{};
+        ReepEngine::Vector2 boundsMinimum{};
+        ReepEngine::Vector2 boundsMaximum{};
         float clipW = 0.0f;
         float cameraDepth = 0.0f;
         float score = 0.0f;
@@ -124,14 +126,14 @@ private:
         std::string targetId{};
         std::string projectionFailureReason = "未評価";
         std::string rejectionReason = "未評価";
-        Vector3 worldPosition{};
-        Vector3 cameraPosition{};
-        Vector3 cameraForward{};
-        Vector3 cameraSpacePosition{};
-        Vector3 clipPosition{};
-        Vector2 ndcPosition{};
-        Vector2 screenUv{};
-        Vector2 screenRadius{};
+        ReepEngine::Vector3 worldPosition{};
+        ReepEngine::Vector3 cameraPosition{};
+        ReepEngine::Vector3 cameraForward{};
+        ReepEngine::Vector3 cameraSpacePosition{};
+        ReepEngine::Vector3 clipPosition{};
+        ReepEngine::Vector2 ndcPosition{};
+        ReepEngine::Vector2 screenUv{};
+        ReepEngine::Vector2 screenRadius{};
         float worldRadius = 0.0f;
         float clipW = 0.0f;
         float viewDepth = 0.0f;
@@ -166,16 +168,16 @@ private:
     const ProjectedTarget* FindProjectedTarget(const std::string& runtimeId) const;
     const ProjectedTarget* FindBestCandidate() const;
     static bool RectsOverlap(
-        const Vector2& lhsMinimum,
-        const Vector2& lhsMaximum,
-        const Vector2& rhsMinimum,
-        const Vector2& rhsMaximum);
-    static bool CircleOverlapsBounds(const ScreenRect& circle, const Vector2& minimum, const Vector2& maximum);
+        const ReepEngine::Vector2& lhsMinimum,
+        const ReepEngine::Vector2& lhsMaximum,
+        const ReepEngine::Vector2& rhsMinimum,
+        const ReepEngine::Vector2& rhsMaximum);
+    static bool CircleOverlapsBounds(const ScreenRect& circle, const ReepEngine::Vector2& minimum, const ReepEngine::Vector2& maximum);
 
-    DirectXCommon* dxCommon_ = nullptr;
+    ReepEngine::DirectXCommon* dxCommon_ = nullptr;
     const PlayerLockOnTargetProvider* targetProvider_ = nullptr;
-    Camera* camera_ = nullptr;
-    const GameViewport* mouseAimViewport_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
+    const ReepEngine::GameViewport* mouseAimViewport_ = nullptr;
     bool mouseAcquisitionActive_ = false;
     AimCorridorVisualController* visualController_ = nullptr;
     std::unique_ptr<AimCorridorTargetMarkerRenderer> markerRenderer_;
@@ -194,8 +196,8 @@ private:
     std::string lockedTargetId_;
     std::string bestCandidateId_;
     std::string lastSwitchReason_ = "対象なし";
-    Vector3 lockedTargetWorldPosition_{};
-    Vector3 lockedTargetAimPosition_{};
+    ReepEngine::Vector3 lockedTargetWorldPosition_{};
+    ReepEngine::Vector3 lockedTargetAimPosition_{};
     const AcquisitionState* acquisitionState_;
     float currentCandidateScore_ = 0.0f;
     float bestCandidateScore_ = 0.0f;

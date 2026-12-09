@@ -1,5 +1,7 @@
 #include "LevelSceneData.h"
 
+namespace ReepEngine {
+
 namespace {
     size_t CountObjectRecursive(const LevelObject& object) {
         size_t count = 1;
@@ -33,3 +35,5 @@ size_t LevelSceneData::GetRailPointCount() const {
     }
     return count;
 }
+
+} // namespace ReepEngine

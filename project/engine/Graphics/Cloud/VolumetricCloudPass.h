@@ -11,11 +11,14 @@
 #include <cstdint>
 #include <wrl.h>
 
+class RailShooterCameraRig;
+
+namespace ReepEngine {
+
 class Camera;
 class CloudVolume;
 class DirectXCommon;
 class SrvManager;
-class RailShooterCameraRig;
 class VolumetricCloudPipelineResources;
 
 class VolumetricCloudPass {
@@ -56,18 +59,18 @@ public:
     void DrawImGui();
     // The scene only asks whether diagnostic presentation owns this update.
     bool UpdateResolutionComparison();
-    bool BeginResolutionComparison(bool trial = false, AppearanceMode appearance = AppearanceMode::Legacy);
+    bool BeginResolutionComparison(bool trial = false, AppearanceMode appearance = AppearanceMode::kLegacy);
     void EndResolutionComparison();
     bool IsResolutionComparisonActive() const { return comparison_.IsActive(); }
     void RecordGpuSkipped(bool disabled);
     void MarkGpuScene();
 
-    void SetDebugViewMode(DebugViewMode mode) { settings_.debugViewMode_ = mode; }
-    DebugViewMode GetDebugViewMode() const { return settings_.debugViewMode_; }
-    void SetEnabled(bool isEnabled) { settings_.isEnabled_ = isEnabled; }
-    bool IsEnabled() const { return settings_.isEnabled_; }
-    void SetForceMode(ForceMode mode) { settings_.forceMode_ = mode; }
-    ForceMode GetForceMode() const { return settings_.forceMode_; }
+    void SetDebugViewMode(DebugViewMode mode) { settings_.debugViewMode = mode; }
+    DebugViewMode GetDebugViewMode() const { return settings_.debugViewMode; }
+    void SetEnabled(bool isEnabled) { settings_.isEnabled = isEnabled; }
+    bool IsEnabled() const { return settings_.isEnabled; }
+    void SetForceMode(ForceMode mode) { settings_.forceMode = mode; }
+    ForceMode GetForceMode() const { return settings_.forceMode; }
     void SetExternalFlowMultiplier(float multiplier);
     void SetFlowReferenceRig(const RailShooterCameraRig* rig) {
         if (flowReferenceRig_ != rig) sideBankTravel_ = 0.0f;
@@ -89,9 +92,9 @@ public:
     float GetCurrentCloudFlowSpeed() const { return currentCloudFlowSpeed_; }
     float GetCloudFlowPhase() const { return cloudFlowPhase_; }
     float GetCloudResolutionScale() const;
-    bool IsLowResolutionCloudEnabled() const { return settings_.useLowResolutionCloud_; }
-    bool IsCloudCompositeEnabled() const { return settings_.enableCloudComposite_ && !diagnosticDisableCloudComposite_; }
-    bool IsDepthAwareUpsampleEnabled() const { return settings_.enableDepthAwareUpsample_ && !diagnosticDisableDepthAwareUpsample_; }
+    bool IsLowResolutionCloudEnabled() const { return settings_.useLowResolutionCloud; }
+    bool IsCloudCompositeEnabled() const { return settings_.enableCloudComposite && !diagnosticDisableCloudComposite_; }
+    bool IsDepthAwareUpsampleEnabled() const { return settings_.enableDepthAwareUpsample && !diagnosticDisableDepthAwareUpsample_; }
 
 private:
     struct CloudPassConstants {
@@ -224,10 +227,10 @@ private:
 
     std::shared_ptr<VolumetricCloudPipelineResources> pipelineResources_;
     VolumetricCloudSettings settings_;
-    enum class PassKind { Game, TitleBackground, TitleForeground };
-    PassKind passKind_ = PassKind::Game;
+    enum class PassKind { kGame, kTitleBackground, kTitleForeground };
+    PassKind passKind_ = PassKind::kGame;
     bool titleUsesGameplayAppearance_ = false;
-    bool UsesGameplayAppearance() const { return passKind_ == PassKind::Game || titleUsesGameplayAppearance_; }
+    bool UsesGameplayAppearance() const { return passKind_ == PassKind::kGame || titleUsesGameplayAppearance_; }
     uint64_t diagnosticInvocation_ = 0;
     bool diagnosticReallocated_ = false;
     bool comparisonSavedProfilerEnabled_ = false;
@@ -274,3 +277,5 @@ private:
     uint32_t renderedFrameCount_ = 0;
     uint32_t skippedFrameCount_ = 0;
 };
+
+} // namespace ReepEngine

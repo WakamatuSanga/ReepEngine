@@ -1,7 +1,7 @@
 #include "AnimationClip.h"
 #include <string_view>
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "Skeleton.h"
 #include <algorithm>
 #include <cctype>
@@ -22,6 +22,8 @@
 #else
 #define DIRECTXGAME_HAS_ASSIMP 0
 #endif
+
+namespace ReepEngine {
 
 namespace {
     Vector3 LerpVector3(const Vector3& a, const Vector3& b, float t) {
@@ -92,7 +94,7 @@ namespace {
 
     Matrix4x4 MakeQuaternionRotationMatrix(const Quaternion& q) {
         Quaternion quaternion = NormalizeQuaternion(q);
-        return MatrixMath::MakeRotationFromUnitQuaternion(quaternion);
+        return matrixMath::MakeRotationFromUnitQuaternion(quaternion);
     }
 
     void AddUniqueKeyTime(std::vector<float>& times, float time) {
@@ -799,3 +801,5 @@ bool LoadAnimationClipFromJson(const std::string& filePath, AnimationClip& clip)
         return false;
     }
 }
+
+} // namespace ReepEngine

@@ -4,7 +4,9 @@
 #include <filesystem>
 #include <string>
 
-namespace ResourcePath {
+namespace ReepEngine {
+
+namespace resourcePath {
 template <typename Exists>
 std::filesystem::path FindInProject(const std::string& path, Exists exists) {
     const std::array<std::filesystem::path, 6> basePaths = {
@@ -34,3 +36,5 @@ inline std::string ResolveModelPath(const std::string& path) {
     return candidate.lexically_normal().generic_string();
 }
 }
+
+} // namespace ReepEngine

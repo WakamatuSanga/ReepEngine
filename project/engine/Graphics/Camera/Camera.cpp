@@ -2,15 +2,16 @@
 #include "Engine/Core/WinApp.h"
 #include <cmath>
 
-using namespace MatrixMath;
+namespace ReepEngine {
+
+using namespace matrixMath;
 
 Camera::Camera()
 	: transform_({ {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, -10.0f} })
 	, fovY_(0.45f)
 	, aspectRatio_(float(WinApp::kClientWidth) / float(WinApp::kClientHeight))
 	, nearClip_(0.1f)
-	, farClip_(100.0f)
-{
+	, farClip_(100.0f) {
 	Update();
 }
 
@@ -44,3 +45,5 @@ void Camera::SetRenderCoordinateFrame(const Camera& source, const Matrix4x4& fra
 	viewTranslationOffset_ = {};
 	viewRotationOffset_ = {};
 }
+
+} // namespace ReepEngine

@@ -2,6 +2,8 @@
 #include <cassert>
 #include "Engine/Utility/Logger.h"
 
+namespace ReepEngine {
+
 using namespace Microsoft::WRL;
 
 void SkyboxCommon::Initialize(DirectXCommon* dxCommon) {
@@ -61,7 +63,7 @@ void SkyboxCommon::CreateRootSignature() {
     hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
     if (FAILED(hr)) {
         if (errorBlob) {
-            Logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
+            logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
         }
         assert(false);
     }
@@ -121,3 +123,5 @@ void SkyboxCommon::CreateGraphicsPipelineState() {
         IID_PPV_ARGS(&pipelineState_));
     assert(SUCCEEDED(hr));
 }
+
+} // namespace ReepEngine

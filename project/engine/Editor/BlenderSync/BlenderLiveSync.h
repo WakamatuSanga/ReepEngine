@@ -6,6 +6,8 @@
 #include <memory>
 #include <string>
 
+namespace ReepEngine {
+
 class BlenderLauncher;
 class BlenderUdpReceiver;
 class LevelSceneLoader;
@@ -53,3 +55,5 @@ private:
     std::string lastApplyStatus_;
     std::string lastError_;
 };
+
+} // namespace ReepEngine

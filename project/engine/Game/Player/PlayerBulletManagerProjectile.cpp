@@ -13,17 +13,17 @@ bool PlayerBulletManager::PrepareForPresentation() {
 }
 
 EnemyBullet* PlayerBulletManager::SpawnBullet(
-    const Vector3& position, const Vector3& velocity, int damage) {
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::PlayerSpawnMs);
+    const ReepEngine::Vector3& position, const ReepEngine::Vector3& velocity, int damage) {
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kPlayerSpawnMs);
     if (!object3dCommon_ || !camera_) {
-        Logger::Log("[PlayerBulletManager] SpawnBullet skipped: Object3dCommon or Camera is null");
+        ReepEngine::logger::Log("[PlayerBulletManager] SpawnBullet skipped: Object3dCommon or Camera is null");
         return nullptr;
     }
 
     PlayerBulletInstance instance;
     instance.bullet = std::make_unique<EnemyBullet>();
     if (!instance.bullet->Initialize(object3dCommon_, camera_)) {
-        Logger::Log("[PlayerBulletManager] SpawnBullet failed: EnemyBullet visual initialize failed");
+        ReepEngine::logger::Log("[PlayerBulletManager] SpawnBullet failed: EnemyBullet visual initialize failed");
         return nullptr;
     }
     instance.bullet->SetModelPath(modelPath_);
@@ -41,7 +41,7 @@ EnemyBullet* PlayerBulletManager::SpawnBullet(
     EnemyBullet* bulletPtr = instance.bullet.get();
     bullets_.push_back(std::move(instance));
     ++firedBulletCount_;
-    FrameTimer::GetInstance().AddBulletMetric(FrameTimer::BulletMetric::PlayerSpawnCount);
+    ReepEngine::FrameTimer::GetInstance().AddBulletMetric(ReepEngine::FrameTimer::BulletMetric::kPlayerSpawnCount);
     return bulletPtr;
 }
 

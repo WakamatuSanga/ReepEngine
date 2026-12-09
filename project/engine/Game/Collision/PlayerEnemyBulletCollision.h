@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #ifdef USE_IMGUI
-class Camera;
+namespace ReepEngine { class Camera; }
 struct ImDrawList;
 #endif
 class EnemyBulletManager;
@@ -35,17 +35,17 @@ public:
     void ResetPlayerSweep() { hasPreviousPlayerPosition_ = false; }
     void SetEvadeController(BoostController* controller) { evadeController_ = controller; }
     void DrawImGui();
-    bool TryDamageFromCarrierBeam(const ProjectileHitBox& first, const ProjectileHitBox& last,
+    bool TryDamageFromCarrierBeam(const ReepEngine::ProjectileHitBox& first, const ReepEngine::ProjectileHitBox& last,
         float liveStart, float liveEnd, bool damageAllowed);
 #ifdef USE_IMGUI
-    void DrawHitboxOverlay(const Camera& camera, ImDrawList& drawList,
-        const Vector2& viewOrigin, const Vector2& viewSize) const;
+    void DrawHitboxOverlay(const ReepEngine::Camera& camera, ImDrawList& drawList,
+        const ReepEngine::Vector2& viewOrigin, const ReepEngine::Vector2& viewSize) const;
 #endif
 
 private:
     Player* player_ = nullptr;
     BoostController* evadeController_ = nullptr;
-    Vector3 previousPlayerPosition_{};
+    ReepEngine::Vector3 previousPlayerPosition_{};
     PlayerProjectileHitBoxes previousPlayerBoxes_{};
     bool hasPreviousPlayerPosition_ = false;
     EnemyBulletManager* bulletManager_ = nullptr;
@@ -61,7 +61,7 @@ private:
     bool showPlayerHitBoxes_ = false;
     bool showEnemyHitBoxes_ = false;
     bool showCarrierBeamHitBox_ = false;
-    ProjectileHitBox carrierBeamBox_{};
+    ReepEngine::ProjectileHitBox carrierBeamBox_{};
     uint64_t carrierBeamFrame_ = 0;
     PlayerProjectileHit lastCarrierBeamContact_{};
     uint64_t lastCarrierBeamContactFrame_ = 0;
@@ -78,7 +78,7 @@ private:
     float lastPlayerHitRadius_ = 0.0f;
     float lastBulletRadius_ = 0.0f;
     float lastPlayerDamageReduction_ = 0.0f;
-    Vector3 lastPlayerPosition_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastHitPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastPlayerPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastHitPosition_{ 0.0f, 0.0f, 0.0f };
     const char* lastBlockedReason_ = "Not updated";
 };

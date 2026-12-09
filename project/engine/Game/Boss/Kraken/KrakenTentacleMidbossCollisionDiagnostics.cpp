@@ -8,7 +8,7 @@
 #include <vector>
 
 namespace {
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) &&
         std::isfinite(value.y) &&
         std::isfinite(value.z);
@@ -23,7 +23,7 @@ bool IsSnapshotValid(
         std::isfinite(snapshot.elapsedTime) && snapshot.elapsedTime >= 0.0f;
 }
 
-bool IsEqual(const Vector3& lhs, const Vector3& rhs) {
+bool IsEqual(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return lhs.x == rhs.x && lhs.y == rhs.y && lhs.z == rhs.z;
 }
 
@@ -95,9 +95,9 @@ void ResetKrakenCollisionRoles(KrakenTentacleMidbossDiagnostics& diagnostics) {
 
 KrakenTentacleCollisionProjectileType ToKrakenProjectileType(
     PlayerBulletManager::PlayerProjectileType type) {
-    return type == PlayerBulletManager::PlayerProjectileType::LockedWingShot
-        ? KrakenTentacleCollisionProjectileType::LockedWingShot
-        : KrakenTentacleCollisionProjectileType::NormalShot;
+    return type == PlayerBulletManager::PlayerProjectileType::kLockedWingShot
+        ? KrakenTentacleCollisionProjectileType::kLockedWingShot
+        : KrakenTentacleCollisionProjectileType::kNormalShot;
 }
 
 void RefreshKrakenBulletSnapshotDiagnostics(
@@ -129,7 +129,7 @@ void RefreshKrakenBulletSnapshotDiagnostics(
             ++diagnostics.nonFiniteSphereCount;
         }
         if (snapshot.projectileType ==
-            PlayerBulletManager::PlayerProjectileType::LockedWingShot) {
+            PlayerBulletManager::PlayerProjectileType::kLockedWingShot) {
             ++diagnostics.lockedWingShotSnapshotCount;
         } else {
             ++diagnostics.normalShotSnapshotCount;

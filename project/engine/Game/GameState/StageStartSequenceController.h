@@ -1,20 +1,22 @@
 ﻿#pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <array>
 #include <memory>
 
-class Camera;
+namespace ReepEngine { class Camera; }
 class Player;
 class PlayerJetExhaustController;
 class RailShooterCameraRig;
+namespace ReepEngine {
 class Sprite;
 class SpriteCommon;
+}
 
 // Owns display poses and clocks only. Simulation starts after the final Present.
 class StageStartSequenceController {
 public:
-    enum class Phase { AwaitingReveal, FadeIn, Title, FadeOut, Crossing, CrossingExit, Gap, Entry, Settle, Complete };
+    enum class Phase { kAwaitingReveal, kFadeIn, kTitle, kFadeOut, kCrossing, kCrossingExit, kGap, kEntry, kSettle, kComplete };
     struct Settings {
         float crossingSeconds = 1.28f;
         float gapSeconds = 0.12f;
@@ -31,7 +33,7 @@ public:
 
     StageStartSequenceController();
     ~StageStartSequenceController();
-    void Initialize(SpriteCommon* sprites, Camera* camera, Player* player,
+    void Initialize(ReepEngine::SpriteCommon* sprites, ReepEngine::Camera* camera, Player* player,
         RailShooterCameraRig* rig, PlayerJetExhaustController* exhaust);
     void OnPresentationRevealed();
     void OnFramePresented();
@@ -41,7 +43,7 @@ public:
     void Cancel();
     void SetPaused(bool paused) { paused_ = paused; }
     bool IsPaused() const { return paused_; }
-    bool IsActive() const { return GetPhase() != Phase::Complete; }
+    bool IsActive() const { return GetPhase() != Phase::kComplete; }
     bool IsAircraftVisible() const;
     Phase GetPhase() const;
     float GetTitleAlpha() const;
@@ -63,20 +65,20 @@ private:
     float elapsed_ = 0.0f;
     bool paused_ = false;
     Settings settings_{};
-    SpriteCommon* sprites_ = nullptr;
-    Camera* camera_ = nullptr;
+    ReepEngine::SpriteCommon* sprites_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     Player* player_ = nullptr;
     RailShooterCameraRig* rig_ = nullptr;
     PlayerJetExhaustController* exhaust_ = nullptr;
-    Vector3 cameraTranslationOffset_{};
-    Vector3 cameraRotationOffset_{};
+    ReepEngine::Vector3 cameraTranslationOffset_{};
+    ReepEngine::Vector3 cameraRotationOffset_{};
     float cameraFovY_ = 0.45f;
-    Matrix4x4 referenceFrame_{};
-    Transform normalPose_{};
-    Vector3 crossingRotation_{};
-    std::array<Vector3, 8> modelCorners_{}; // Scaled real-model bounds, never changes model Scale.
+    ReepEngine::Matrix4x4 referenceFrame_{};
+    ReepEngine::Transform normalPose_{};
+    ReepEngine::Vector3 crossingRotation_{};
+    std::array<ReepEngine::Vector3, 8> modelCorners_{}; // Scaled real-model bounds, never changes model Scale.
     float crossingDepth_ = 0.0f;
     float crossingExitX_ = 0.0f;
-    std::array<std::unique_ptr<Sprite>, 2> titles_;
-    std::unique_ptr<Sprite> shade_;
+    std::array<std::unique_ptr<ReepEngine::Sprite>, 2> titles_;
+    std::unique_ptr<ReepEngine::Sprite> shade_;
 };

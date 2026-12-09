@@ -7,6 +7,8 @@
 #include <memory>
 #include "externals/DirectXTex/DirectXTex.h"
 
+namespace ReepEngine {
+
 class DirectXCommon;
 class SrvManager;
 
@@ -48,9 +50,11 @@ private:
         uint32_t srvIndex = 0;
     };
 
-    std::vector<TextureData> textureDatas;
-    static std::unique_ptr<TextureManager> instance_;
+    std::vector<TextureData> textureDatas_;
+    static std::unique_ptr<TextureManager> sInstance;
 
     DirectXCommon* dxCommon_ = nullptr;
     SrvManager* srvManager_ = nullptr;
 };
+
+} // namespace ReepEngine

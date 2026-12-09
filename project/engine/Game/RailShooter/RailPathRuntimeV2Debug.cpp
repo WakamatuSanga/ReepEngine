@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace ReepEngine {
+
 namespace {
 constexpr float kMinimumLength = 0.000001f;
 
@@ -172,3 +174,5 @@ void RailPathRuntimeV2::DrawDebug() {
     lastDebugDrawCount_ = runtimeLineObjects_.size() + legacyLineObjects_.size() + nodeObjects_.size()
         + distanceMarkerObjects_.size() + (tangentObject_ ? 1 : 0);
 }
+
+} // namespace ReepEngine

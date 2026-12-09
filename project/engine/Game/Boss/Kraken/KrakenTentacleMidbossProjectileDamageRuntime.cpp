@@ -8,7 +8,7 @@
 namespace {
 constexpr std::size_t kInvalidEventSafetyLimit = 64;
 
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) &&
         std::isfinite(value.z);
 }
@@ -16,13 +16,13 @@ bool IsFinite(const Vector3& value) {
 KrakenProjectileSnapshotType ToPublicProjectileType(
     KrakenTentacleCollisionProjectileType type) {
     switch (type) {
-    case KrakenTentacleCollisionProjectileType::NormalShot:
-        return KrakenProjectileSnapshotType::NormalShot;
-    case KrakenTentacleCollisionProjectileType::LockedWingShot:
-        return KrakenProjectileSnapshotType::LockedWingShot;
-    case KrakenTentacleCollisionProjectileType::None:
+    case KrakenTentacleCollisionProjectileType::kNormalShot:
+        return KrakenProjectileSnapshotType::kNormalShot;
+    case KrakenTentacleCollisionProjectileType::kLockedWingShot:
+        return KrakenProjectileSnapshotType::kLockedWingShot;
+    case KrakenTentacleCollisionProjectileType::kNone:
     default:
-        return KrakenProjectileSnapshotType::Unknown;
+        return KrakenProjectileSnapshotType::kUnknown;
     }
 }
 
@@ -36,9 +36,9 @@ bool ContainsRuntimeId(
 bool IsProjectileCollisionEvent(
     const KrakenTentacleCollisionEventSnapshot& event) {
     return event.pair.key.targetKind ==
-            KrakenTentacleCollisionTargetKind::PlayerBullet &&
-        (event.pair.key.role == KrakenColliderPreviewRole::Damage ||
-            event.pair.key.role == KrakenColliderPreviewRole::WeakPoint);
+            KrakenTentacleCollisionTargetKind::kPlayerBullet &&
+        (event.pair.key.role == KrakenColliderPreviewRole::kDamage ||
+            event.pair.key.role == KrakenColliderPreviewRole::kWeakPoint);
 }
 }
 
@@ -63,7 +63,7 @@ GetProjectileEnterEventsThisFrame() const {
     for (const KrakenTentacleCollisionEventSnapshot& collisionEvent :
         collisionFrameEvents) {
         if (collisionEvent.transition !=
-                KrakenTentacleCollisionTransition::Enter ||
+                KrakenTentacleCollisionTransition::kEnter ||
             !IsProjectileCollisionEvent(collisionEvent)) {
             continue;
         }
@@ -76,9 +76,9 @@ GetProjectileEnterEventsThisFrame() const {
         event.chainIndex = pair.key.chainIndex;
         event.projectileRuntimeId = pair.key.targetRuntimeId;
         event.projectileType = ToPublicProjectileType(pair.projectileType);
-        event.role = pair.key.role == KrakenColliderPreviewRole::WeakPoint
-            ? KrakenProjectileHitRole::WeakPoint
-            : KrakenProjectileHitRole::Body;
+        event.role = pair.key.role == KrakenColliderPreviewRole::kWeakPoint
+            ? KrakenProjectileHitRole::kWeakPoint
+            : KrakenProjectileHitRole::kBody;
         event.projectileDamage = pair.projectileDamage;
         event.penetrationDepth =
             (std::max)(pair.radiusSum - pair.centerDistance, 0.0f);
@@ -145,10 +145,10 @@ void KrakenTentacleMidbossController::Impl::UpdateProjectileDamage() {
         if (!IsProjectileCollisionEvent(event)) {
             continue;
         }
-        if (event.transition == KrakenTentacleCollisionTransition::Stay) {
+        if (event.transition == KrakenTentacleCollisionTransition::kStay) {
             ++projectileDamageDiagnostics.stayDamageSuppressionCount;
         } else if (
-            event.transition == KrakenTentacleCollisionTransition::Exit) {
+            event.transition == KrakenTentacleCollisionTransition::kExit) {
             ++projectileDamageDiagnostics.exitDamageSuppressionCount;
         }
     }
@@ -259,7 +259,7 @@ void KrakenTentacleMidbossController::Impl::UpdateProjectileDamage() {
         }
 
         const bool weakPoint =
-            event.role == KrakenProjectileHitRole::WeakPoint;
+            event.role == KrakenProjectileHitRole::kWeakPoint;
         const float multiplier = weakPoint
             ? health.GetWeakPointMultiplier() : 1.0f;
         if (!std::isfinite(multiplier)) {
@@ -294,9 +294,9 @@ void KrakenTentacleMidbossController::Impl::UpdateProjectileDamage() {
                 event.projectileRuntimeId,
                 weakPoint
                     ? PlayerBulletManager::PlayerProjectileKillReason::
-                        KrakenWeakPointHit
+                        kKrakenWeakPointHit
                     : PlayerBulletManager::PlayerProjectileKillReason::
-                        KrakenBodyHit);
+                        kKrakenBodyHit);
         projectileKillInProgress = false;
         if (killSucceeded) {
             ++projectileDamageDiagnostics.bulletKillSuccessCount;
@@ -317,7 +317,7 @@ void KrakenTentacleMidbossController::Impl::UpdateProjectileDamage() {
         lastHit.valid = true;
 
         if (application.result ==
-            KrakenTentacleHealthDamageResult::DefeatStarted) {
+            KrakenTentacleHealthDamageResult::kDefeatStarted) {
             ++projectileDamageDiagnostics.hpZeroReachedCount;
             ++projectileDamageDiagnostics.defeatPendingStartCount;
             if (BeginDefeat() && projectileDamageBulletManager) projectileDamageBulletManager->NotifyKrakenDefeated(defeatSequenceId);

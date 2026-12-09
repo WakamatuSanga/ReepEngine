@@ -1,5 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include "Engine/Animation/Skeleton.h"
 #include "Engine/Game/Player/PlayerBulletManager.h"
@@ -19,12 +19,12 @@ float Smooth(float value) {
     return t * t * (3.0f - 2.0f * t);
 }
 
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) &&
         std::isfinite(value.z);
 }
 
-Vector3 InvalidPosition() {
+ReepEngine::Vector3 InvalidPosition() {
     const float invalid = std::numeric_limits<float>::quiet_NaN();
     return { invalid, invalid, invalid };
 }
@@ -36,7 +36,7 @@ bool IsFinitePose(const KrakenTentacleMidbossBindLocalPose& pose) {
 }
 
 void KrakenTentacleMidbossController::BeginStageClearRetreat() {
-    if (impl_ && impl_->state == KrakenTentacleMidbossState::Defeated) {
+    if (impl_ && impl_->state == KrakenTentacleMidbossState::kDefeated) {
         impl_->PrepareStageClearRetreat();
     }
 }
@@ -46,7 +46,7 @@ void KrakenTentacleMidbossController::Impl::PrepareStageClearRetreat() {
     clearRetreatArms.assign(chains.size(), {});
     clearRetreatElapsed = 0.0f;
     clearRetreatDuration = kClearHitHold;
-    const Matrix4x4& view = camera->GetViewMatrix();
+    const ReepEngine::Matrix4x4& view = camera->GetViewMatrix();
     const float tanY = std::tan(camera->GetFovY() * 0.5f);
     const float tanX = tanY * camera->GetAspectRatio();
     const float downPerUnit = (std::max)(0.30f, view.m[1][1] + view.m[1][2] * tanY);
@@ -64,7 +64,7 @@ void KrakenTentacleMidbossController::Impl::PrepareStageClearRetreat() {
         float sink = 14.0f;
         for (const auto& bone : boneSnapshots) {
             if (!bone.valid || bone.chainIndex != index) continue;
-            const auto point = MatrixMath::TransformPosition(bone.worldPosition, view);
+            const auto point = ReepEngine::matrixMath::TransformPosition(bone.worldPosition, view);
             sink = (std::max)(sink, (point.y + (std::max)(point.z, 0.0f) * tanY + 7.0f) / downPerUnit);
             if (point.z <= camera->GetNearClip()) continue;
             const float x = point.x / (point.z * tanX);
@@ -80,10 +80,10 @@ void KrakenTentacleMidbossController::Impl::PrepareStageClearRetreat() {
             clearRetreatDuration = delay + kClearArmSinkSeconds;
             delay += kClearArmInterval;
         }
-        const Joint& root = skeleton->GetJoints()[chains[index].joints.front()];
-        const Matrix4x4 parentToWorld = root.parentIndex >= 0
-            ? MatrixMath::Multipty(skeleton->GetJoints()[root.parentIndex].skeletonSpaceMatrix, worldMatrix) : worldMatrix;
-        const Matrix4x4 worldToParent = MatrixMath::Inverse(parentToWorld);
+        const ReepEngine::Joint& root = skeleton->GetJoints()[chains[index].joints.front()];
+        const ReepEngine::Matrix4x4 parentToWorld = root.parentIndex >= 0
+            ? ReepEngine::matrixMath::Multipty(skeleton->GetJoints()[root.parentIndex].skeletonSpaceMatrix, worldMatrix) : worldMatrix;
+        const ReepEngine::Matrix4x4 worldToParent = ReepEngine::matrixMath::Inverse(parentToWorld);
         arm.localSink = {-sink * worldToParent.m[1][0], -sink * worldToParent.m[1][1], -sink * worldToParent.m[1][2]};
     }
 }
@@ -122,9 +122,9 @@ void KrakenTentacleMidbossController::Impl::SetEffectContext(
 }
 
 bool KrakenTentacleMidbossController::Impl::IsDefeatState() const {
-    return state == KrakenTentacleMidbossState::Defeated ||
-        state == KrakenTentacleMidbossState::Retreating ||
-        state == KrakenTentacleMidbossState::RetreatCompleted;
+    return state == KrakenTentacleMidbossState::kDefeated ||
+        state == KrakenTentacleMidbossState::kRetreating ||
+        state == KrakenTentacleMidbossState::kRetreatCompleted;
 }
 
 bool KrakenTentacleMidbossController::Impl::CaptureDefeatFrozenPose() {
@@ -134,7 +134,7 @@ bool KrakenTentacleMidbossController::Impl::CaptureDefeatFrozenPose() {
         skeleton->GetJoints().size() == bindPose.size();
     if (capturedCurrentPose) {
         defeatFrozenPose.reserve(skeleton->GetJoints().size());
-        for (const Joint& joint : skeleton->GetJoints()) {
+        for (const ReepEngine::Joint& joint : skeleton->GetJoints()) {
             KrakenTentacleMidbossBindLocalPose pose{
                 joint.localTranslate, joint.localRotate, joint.localScale };
             if (!IsFinitePose(pose)) {
@@ -191,9 +191,9 @@ KrakenTentacleMidbossController::Impl::BuildHitEffectPositionCandidates(
     KrakenTentacleEffectPositionCandidates candidates{};
     candidates.count = 5;
     candidates.values[0] = { event.closestPoint,
-        KrakenTentacleEffectPositionSource::CollisionClosestPoint };
+        KrakenTentacleEffectPositionSource::kCollisionClosestPoint };
 
-    Vector3 colliderCenter = InvalidPosition();
+    ReepEngine::Vector3 colliderCenter = InvalidPosition();
     for (const KrakenTentacleMidbossCapsuleSnapshot& snapshot :
         capsuleSnapshots) {
         if (snapshot.colliderId == event.krakenColliderId && snapshot.valid) {
@@ -211,9 +211,9 @@ KrakenTentacleMidbossController::Impl::BuildHitEffectPositionCandidates(
         }
     }
     candidates.values[1] = { colliderCenter,
-        KrakenTentacleEffectPositionSource::ColliderWorldCenter };
+        KrakenTentacleEffectPositionSource::kColliderWorldCenter };
 
-    Vector3 projectileCenter = InvalidPosition();
+    ReepEngine::Vector3 projectileCenter = InvalidPosition();
     if (projectileDamageBulletManager) {
         const auto snapshots =
             projectileDamageBulletManager->GetActiveCollisionSnapshots();
@@ -228,15 +228,15 @@ KrakenTentacleMidbossController::Impl::BuildHitEffectPositionCandidates(
         }
     }
     candidates.values[2] = { projectileCenter,
-        KrakenTentacleEffectPositionSource::ProjectileWorldCenter };
+        KrakenTentacleEffectPositionSource::kProjectileWorldCenter };
 
-    const Vector3 boundsCenter = diagnostics.skinnedBounds.valid
-        ? MatrixMath::TransformPosition(diagnostics.skinnedBounds.center, worldMatrix)
+    const ReepEngine::Vector3 boundsCenter = diagnostics.skinnedBounds.valid
+        ? ReepEngine::matrixMath::TransformPosition(diagnostics.skinnedBounds.center, worldMatrix)
         : InvalidPosition();
     candidates.values[3] = { boundsCenter,
-        KrakenTentacleEffectPositionSource::SkinnedBoundsWorldCenter };
+        KrakenTentacleEffectPositionSource::kSkinnedBoundsWorldCenter };
     candidates.values[4] = { worldPosition,
-        KrakenTentacleEffectPositionSource::MidbossWorldPosition };
+        KrakenTentacleEffectPositionSource::kMidbossWorldPosition };
     return candidates;
 }
 
@@ -245,13 +245,13 @@ KrakenTentacleMidbossController::Impl::
 BuildDefeatEffectPositionCandidates() const {
     KrakenTentacleEffectPositionCandidates candidates{};
     candidates.count = 4;
-    const Vector3 boundsCenter = diagnostics.skinnedBounds.valid
-        ? MatrixMath::TransformPosition(diagnostics.skinnedBounds.center, worldMatrix)
+    const ReepEngine::Vector3 boundsCenter = diagnostics.skinnedBounds.valid
+        ? ReepEngine::matrixMath::TransformPosition(diagnostics.skinnedBounds.center, worldMatrix)
         : InvalidPosition();
     candidates.values[0] = { boundsCenter,
-        KrakenTentacleEffectPositionSource::SkinnedBoundsWorldCenter };
+        KrakenTentacleEffectPositionSource::kSkinnedBoundsWorldCenter };
 
-    Vector3 tipAverage{};
+    ReepEngine::Vector3 tipAverage{};
     std::size_t validTipCount = 0;
     for (const KrakenTentacleMidbossTipSnapshot& tip : tipSnapshots) {
         if (!tip.valid || !IsFinite(tip.chainTipWorldPosition)) {
@@ -271,9 +271,9 @@ BuildDefeatEffectPositionCandidates() const {
         tipAverage = InvalidPosition();
     }
     candidates.values[1] = { tipAverage,
-        KrakenTentacleEffectPositionSource::TentacleTipAverage };
+        KrakenTentacleEffectPositionSource::kTentacleTipAverage };
 
-    Vector3 rootWorldPosition = InvalidPosition();
+    ReepEngine::Vector3 rootWorldPosition = InvalidPosition();
     const auto root = std::find_if(
         boneSnapshots.begin(), boneSnapshots.end(),
         [](const KrakenTentacleMidbossBoneSnapshot& snapshot) {
@@ -283,9 +283,9 @@ BuildDefeatEffectPositionCandidates() const {
         rootWorldPosition = root->worldPosition;
     }
     candidates.values[2] = { rootWorldPosition,
-        KrakenTentacleEffectPositionSource::SkeletonRootWorldPosition };
+        KrakenTentacleEffectPositionSource::kSkeletonRootWorldPosition };
     candidates.values[3] = { worldPosition,
-        KrakenTentacleEffectPositionSource::MidbossWorldPosition };
+        KrakenTentacleEffectPositionSource::kMidbossWorldPosition };
     return candidates;
 }
 
@@ -294,7 +294,7 @@ bool KrakenTentacleMidbossController::Impl::BeginDefeat() {
         ++defeatDiagnostics.duplicateBeginSuppressionCount;
         return false;
     }
-    if (!initialized || state == KrakenTentacleMidbossState::Hidden ||
+    if (!initialized || state == KrakenTentacleMidbossState::kHidden ||
         !health.IsDefeatPending() || defeatFinalizing || safetyStopped) {
         defeatDiagnostics.lastWarning =
             "撃破開始条件を満たしていないため開始を拒否しました。";
@@ -347,7 +347,7 @@ bool KrakenTentacleMidbossController::Impl::BeginDefeat() {
         defeatSequenceId,
         stateAtSpawn,
         BuildDefeatEffectPositionCandidates());
-    EnterState(KrakenTentacleMidbossState::Defeated);
+    EnterState(KrakenTentacleMidbossState::kDefeated);
     RefreshColliderSnapshots();
     RefreshCollisionRegistrationState();
     defeatDiagnostics.lastError.clear();
@@ -359,7 +359,7 @@ bool KrakenTentacleMidbossController::Impl::UpdateDefeatMotion(
     if (!IsDefeatState()) {
         return false;
     }
-    if (state == KrakenTentacleMidbossState::RetreatCompleted) {
+    if (state == KrakenTentacleMidbossState::kRetreatCompleted) {
         diagnostics.cpuSkinningUpdateCount = 0;
         diagnostics.computeDispatchCount = 0;
         diagnostics.drawCallCount = 0;
@@ -381,17 +381,17 @@ bool KrakenTentacleMidbossController::Impl::UpdateDefeatMotion(
 
     if (!clearRetreatArms.empty()) {
         clearRetreatElapsed += deltaTime;
-        if (clearRetreatElapsed >= kClearHitHold && state == KrakenTentacleMidbossState::Defeated) {
-            state = KrakenTentacleMidbossState::Retreating;
+        if (clearRetreatElapsed >= kClearHitHold && state == KrakenTentacleMidbossState::kDefeated) {
+            state = KrakenTentacleMidbossState::kRetreating;
             ++defeatDiagnostics.retreatBeginCount;
         }
         if (clearRetreatElapsed < clearRetreatDuration) {
-            if (state == KrakenTentacleMidbossState::Retreating) ++defeatDiagnostics.retreatVisibleUpdateCount;
+            if (state == KrakenTentacleMidbossState::kRetreating) ++defeatDiagnostics.retreatVisibleUpdateCount;
             return true;
         }
     } else {
-        const auto phase = state == KrakenTentacleMidbossState::Defeated
-            ? KrakenTentacleDefeatMotionPhase::Defeated : KrakenTentacleDefeatMotionPhase::Retreating;
+        const auto phase = state == KrakenTentacleMidbossState::kDefeated
+            ? KrakenTentacleDefeatMotionPhase::kDefeated : KrakenTentacleDefeatMotionPhase::kRetreating;
         const auto advance = AdvanceKrakenTentacleDefeatMotion(
             phase, stateElapsedTime, deltaTime, defeatStartWorldPosition, defeatSettings);
         if (!advance.valid) {
@@ -407,18 +407,18 @@ bool KrakenTentacleMidbossController::Impl::UpdateDefeatMotion(
         defeatDiagnostics.currentFallDistance =
             (std::max)(0.0f, defeatStartWorldPosition.y - worldPosition.y);
         if (advance.beganRetreat) {
-            state = KrakenTentacleMidbossState::Retreating;
+            state = KrakenTentacleMidbossState::kRetreating;
             ++defeatDiagnostics.retreatBeginCount;
         }
         if (!advance.completedNow) {
-            if (state == KrakenTentacleMidbossState::Retreating) {
+            if (state == KrakenTentacleMidbossState::kRetreating) {
                 ++defeatDiagnostics.retreatVisibleUpdateCount;
             }
             return true;
         }
     }
 
-    state = KrakenTentacleMidbossState::RetreatCompleted;
+    state = KrakenTentacleMidbossState::kRetreatCompleted;
     stateElapsedTime = 0.0f;
     defeatCompleted = true;
     ++defeatDiagnostics.retreatCompleteCount;
@@ -478,7 +478,7 @@ void KrakenTentacleMidbossController::Impl::RecoverFromDefeat() {
         defeatDiagnostics.lastError = "中ボスHPを全回復できませんでした。";
         return;
     }
-    const Vector3 returnPosition = defeatStartWorldPositionValid
+    const ReepEngine::Vector3 returnPosition = defeatStartWorldPositionValid
         ? defeatStartWorldPosition : worldPosition;
     ResetDefeatState(false, false);
     worldPosition = returnPosition;
@@ -488,7 +488,7 @@ void KrakenTentacleMidbossController::Impl::RecoverFromDefeat() {
     projectileDamageDiagnostics.lastError.clear();
     projectileDamageDiagnostics.lastWarning =
         "撃破状態を解除して全回復しました。";
-    state = KrakenTentacleMidbossState::Hidden;
+    state = KrakenTentacleMidbossState::kHidden;
     stateElapsedTime = 0.0f;
     RestoreBindPose();
     if (skeleton) {
@@ -501,7 +501,7 @@ void KrakenTentacleMidbossController::Impl::RecoverFromDefeat() {
 }
 
 void KrakenTentacleMidbossController::Impl::ForceDefeatForDebug() {
-    if (state == KrakenTentacleMidbossState::Hidden) {
+    if (state == KrakenTentacleMidbossState::kHidden) {
         defeatDiagnostics.lastWarning =
             "非表示中は撃破落下を強制開始できません。";
         return;

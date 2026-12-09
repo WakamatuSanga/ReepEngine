@@ -21,8 +21,8 @@ float SafeStep(float seconds, float maxStep) {
 }
 
 ParticleContestDemo::SceneAction ParticleContestDemo::StartPass() {
-    ChangeMode(Mode::Departing);
-    ChangeStep(Step::Aim);
+    ChangeMode(Mode::kDeparting);
+    ChangeStep(Step::kAim);
     normalDefeats_ = 0;
     completedPass_ = false;
     returnIssued_ = false;
@@ -31,8 +31,8 @@ ParticleContestDemo::SceneAction ParticleContestDemo::StartPass() {
     missileId_ = 0;
     aimX_ = 0.5f;
     aimY_ = 0.5f;
-    Logger::Log("[Particle Contest] Start pass " + std::to_string(++pass_));
-    return SceneAction::StartFromTitle;
+    ReepEngine::logger::Log("[Particle Contest] Start pass " + std::to_string(++pass_));
+    return SceneAction::kStartFromTitle;
 }
 
 ParticleContestDemo::SceneAction ParticleContestDemo::UpdateScreen(
@@ -41,9 +41,9 @@ ParticleContestDemo::SceneAction ParticleContestDemo::UpdateScreen(
     if (f8Pressed) {
         if (armed_) {
             armed_ = false;
-            Logger::Log("[Particle Contest] Stopped by F8");
-            if (mode_ != Mode::Returning) ChangeMode(Mode::Returning);
-        } else if (mode_ == Mode::Idle && screen == Screen::Title) {
+            ReepEngine::logger::Log("[Particle Contest] Stopped by F8");
+            if (mode_ != Mode::kReturning) ChangeMode(Mode::kReturning);
+        } else if (mode_ == Mode::kIdle && screen == Screen::kTitle) {
             armed_ = true;
             failures_ = 0;
             pass_ = 0;
@@ -51,84 +51,84 @@ ParticleContestDemo::SceneAction ParticleContestDemo::UpdateScreen(
         }
     }
 
-    if (mode_ == Mode::Departing) {
+    if (mode_ == Mode::kDeparting) {
         screenSeconds_ += dt;
-        if (screen == Screen::Game) ChangeMode(Mode::Playing);
-        else if (screen == Screen::Title && loadFailed) Fail("Stage preparation failed");
-        else if (screen == Screen::Other || screenSeconds_ >= kTransitionTimeout)
+        if (screen == Screen::kGame) ChangeMode(Mode::kPlaying);
+        else if (screen == Screen::kTitle && loadFailed) Fail("Stage preparation failed");
+        else if (screen == Screen::kOther || screenSeconds_ >= kTransitionTimeout)
             Fail("The stage did not become playable");
-    } else if (mode_ == Mode::Playing && screen != Screen::Game) {
+    } else if (mode_ == Mode::kPlaying && screen != Screen::kGame) {
         Fail("Gameplay was interrupted");
     }
 
-    if (mode_ == Mode::Returning) {
-        if (screen == Screen::Title) {
+    if (mode_ == Mode::kReturning) {
+        if (screen == Screen::kTitle) {
             if (completedPass_) {
                 failures_ = 0;
-                Logger::Log("[Particle Contest] Completed pass " + std::to_string(pass_) + " (title shown)");
+                ReepEngine::logger::Log("[Particle Contest] Completed pass " + std::to_string(pass_) + " (title shown)");
                 completedPass_ = false;
             }
-            ChangeMode(armed_ ? Mode::TitleWait : Mode::Idle);
+            ChangeMode(armed_ ? Mode::kTitleWait : Mode::kIdle);
         } else {
             // A pending return is fulfilled only after the cloud transition
             // and the replacement scene's first presentation have finished.
-            if (!returnIssued_ && screen != Screen::Busy) {
+            if (!returnIssued_ && screen != Screen::kBusy) {
                 returnIssued_ = true;
-                return SceneAction::ReturnToTitle;
+                return SceneAction::kReturnToTitle;
             }
             screenSeconds_ += dt;
             if (!returnTimedOut_ && screenSeconds_ >= kTransitionTimeout) {
                 armed_ = false;
                 returnTimedOut_ = true;
-                Logger::Log("[Particle Contest] Title return timed out. Waiting for a safe scene boundary.");
+                ReepEngine::logger::Log("[Particle Contest] Title return timed out. Waiting for a safe scene boundary.");
             }
         }
-    } else if (mode_ == Mode::TitleWait && screen == Screen::Title) {
+    } else if (mode_ == Mode::kTitleWait && screen == Screen::kTitle) {
         screenSeconds_ += dt;
         if (screenSeconds_ >= kTitleBeat) return StartPass();
     }
-    return SceneAction::None;
+    return SceneAction::kNone;
 }
 
 ParticleContestDemo::FireCommand ParticleContestDemo::UpdateCombat(float seconds, bool onTarget, bool lockedOn) {
-    if (mode_ != Mode::Playing) return {};
+    if (mode_ != Mode::kPlaying) return {};
     const float dt = SafeStep(seconds, 0.1f);
     stepSeconds_ += dt;
 
     switch (step_) {
-    case Step::Aim:
-        if (onTarget) ChangeStep(normalDefeats_ < kNormalDefeats ? Step::Fire : Step::Lock);
+    case Step::kAim:
+        if (onTarget) ChangeStep(normalDefeats_ < kNormalDefeats ? Step::kFire : Step::kLock);
         else if (stepSeconds_ >= kAimOrFireTimeout) Fail("No target in view or aim did not settle");
         break;
-    case Step::Fire:
+    case Step::kFire:
         if (stepSeconds_ >= kAimOrFireTimeout) Fail("Selected target was not defeated by normal fire");
         else return { onTarget, {} };
         break;
-    case Step::DefeatBeat:
+    case Step::kDefeatBeat:
         if (stepSeconds_ >= kDefeatBeat) {
             target_.clear();
-            ChangeStep(Step::Aim);
+            ChangeStep(Step::kAim);
         }
         break;
-    case Step::Lock:
+    case Step::kLock:
         lockVisibleSeconds_ = onTarget && lockedOn ? lockVisibleSeconds_ + dt : 0.0f;
         if (lockVisibleSeconds_ >= kLockBeat) {
-            Logger::Log("[Particle Contest] Lock confirmed on " + target_);
-            ChangeStep(Step::Launch);
+            ReepEngine::logger::Log("[Particle Contest] Lock confirmed on " + target_);
+            ChangeStep(Step::kLaunch);
             return { false, target_ };
         }
         if (stepSeconds_ >= kAimOrFireTimeout) Fail("Lock did not complete");
         break;
-    case Step::Launch:
+    case Step::kLaunch:
         Fail("Locked missile did not spawn");
         break;
-    case Step::MissileFlight:
+    case Step::kMissileFlight:
         if (stepSeconds_ >= kMissileTimeout) Fail("Launched missile did not hit its target");
         break;
-    case Step::MissileBeat:
+    case Step::kMissileBeat:
         if (stepSeconds_ >= kMissileBeat) {
             completedPass_ = true;
-            ChangeMode(Mode::Returning);
+            ChangeMode(Mode::kReturning);
         }
         break;
     }
@@ -136,20 +136,20 @@ ParticleContestDemo::FireCommand ParticleContestDemo::UpdateCombat(float seconds
 }
 
 void ParticleContestDemo::RecordMissileLaunch(std::uint64_t projectileId) {
-    if (mode_ != Mode::Playing || step_ != Step::Launch || projectileId == 0) return;
+    if (mode_ != Mode::kPlaying || step_ != Step::kLaunch || projectileId == 0) return;
     missileId_ = projectileId;
-    Logger::Log("[Particle Contest] Missile " + std::to_string(projectileId) + " launched at " + target_);
-    ChangeStep(Step::MissileFlight);
+    ReepEngine::logger::Log("[Particle Contest] Missile " + std::to_string(projectileId) + " launched at " + target_);
+    ChangeStep(Step::kMissileFlight);
 }
 
 void ParticleContestDemo::RecordHit(const std::string_view& target, std::uint64_t projectileId, bool missile, bool lethal) {
-    if (mode_ != Mode::Playing || target != target_) return;
-    if (step_ == Step::Fire && !missile && lethal) {
-        Logger::Log("[Particle Contest] Normal defeat " + std::to_string(++normalDefeats_) + " (" + target_ + ")");
-        ChangeStep(Step::DefeatBeat);
-    } else if (step_ == Step::MissileFlight && missile && projectileId == missileId_) {
-        Logger::Log("[Particle Contest] Missile " + std::to_string(projectileId) + " hit " + target_);
-        ChangeStep(Step::MissileBeat);
+    if (mode_ != Mode::kPlaying || target != target_) return;
+    if (step_ == Step::kFire && !missile && lethal) {
+        ReepEngine::logger::Log("[Particle Contest] Normal defeat " + std::to_string(++normalDefeats_) + " (" + target_ + ")");
+        ChangeStep(Step::kDefeatBeat);
+    } else if (step_ == Step::kMissileFlight && missile && projectileId == missileId_) {
+        ReepEngine::logger::Log("[Particle Contest] Missile " + std::to_string(projectileId) + " hit " + target_);
+        ChangeStep(Step::kMissileBeat);
     }
 }
 
@@ -166,8 +166,8 @@ void ParticleContestDemo::ChangeStep(Step step) {
 
 void ParticleContestDemo::Fail(const std::string_view& reason) {
     ++failures_;
-    Logger::Log("[Particle Contest] Pass " + std::to_string(pass_) + " failed (" +
+    ReepEngine::logger::Log("[Particle Contest] Pass " + std::to_string(pass_) + " failed (" +
         std::to_string(failures_) + "/" + std::to_string(kFailureLimit) + "): " + std::string(reason));
     if (failures_ >= kFailureLimit) armed_ = false;
-    ChangeMode(Mode::Returning);
+    ChangeMode(Mode::kReturning);
 }

@@ -1,6 +1,8 @@
 #pragma once
 #include "Matrix4x4.h"
 
+namespace ReepEngine {
+
 struct RotatingPlaneHitEffectSettings {
     Vector3 position = { 0.0f, 1.2f, 3.0f };
     Vector3 baseRotation = { 1.5708f, 0.0f, 0.0f };
@@ -39,3 +41,5 @@ struct CylinderEffectSettings {
     float uvScrollSpeedY = 0.0f;
     bool uvScrollEnabled = true;
 };
+
+} // namespace ReepEngine

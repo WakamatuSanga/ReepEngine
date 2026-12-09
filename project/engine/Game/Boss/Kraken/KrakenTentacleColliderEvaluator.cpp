@@ -1,5 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleColliderEvaluator.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include "Engine/Animation/Skeleton.h"
 
@@ -22,7 +22,7 @@ namespace {
         0.45f, 0.35f, 0.28f, 0.22f,
     };
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
@@ -30,29 +30,29 @@ namespace {
 
     bool IsJointIndexValid(
         int jointIndex,
-        const Skeleton& skeleton,
+        const ReepEngine::Skeleton& skeleton,
         int skeletonRootJointIndex) {
         return jointIndex >= 0 &&
             static_cast<std::size_t>(jointIndex) < skeleton.GetJoints().size() &&
             jointIndex != skeletonRootJointIndex;
     }
 
-    Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(
             value.x * value.x +
             value.y * value.y +
             value.z * value.z);
     }
 
-    float Distance(const Vector3& lhs, const Vector3& rhs) {
+    float Distance(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return Length(Subtract(lhs, rhs));
     }
 
-    float ExtractMaximumScale(const Matrix4x4& matrix) {
+    float ExtractMaximumScale(const ReepEngine::Matrix4x4& matrix) {
         const float scaleX = std::sqrt(
             matrix.m[0][0] * matrix.m[0][0] +
             matrix.m[0][1] * matrix.m[0][1] +
@@ -82,14 +82,14 @@ namespace {
 
     bool IsKnownPhase(KrakenTentacleColliderAttackPhase phase) {
         switch (phase) {
-        case KrakenTentacleColliderAttackPhase::Windup:
-        case KrakenTentacleColliderAttackPhase::WindupHold:
-        case KrakenTentacleColliderAttackPhase::Slam:
-        case KrakenTentacleColliderAttackPhase::ImpactHold:
-        case KrakenTentacleColliderAttackPhase::Recovery:
-        case KrakenTentacleColliderAttackPhase::Completed:
+        case KrakenTentacleColliderAttackPhase::kWindup:
+        case KrakenTentacleColliderAttackPhase::kWindupHold:
+        case KrakenTentacleColliderAttackPhase::kSlam:
+        case KrakenTentacleColliderAttackPhase::kImpactHold:
+        case KrakenTentacleColliderAttackPhase::kRecovery:
+        case KrakenTentacleColliderAttackPhase::kCompleted:
             return true;
-        case KrakenTentacleColliderAttackPhase::Invalid:
+        case KrakenTentacleColliderAttackPhase::kInvalid:
         default:
             return false;
         }
@@ -97,9 +97,9 @@ namespace {
 }
 
 bool TryGetKrakenTentacleWeakPointSkeletonPosition(
-    const Skeleton& skeleton,
+    const ReepEngine::Skeleton& skeleton,
     const std::vector<int>& chainJoints,
-    Vector3& position) {
+    ReepEngine::Vector3& position) {
     position = {};
     if (chainJoints.empty()) {
         return false;
@@ -110,8 +110,8 @@ bool TryGetKrakenTentacleWeakPointSkeletonPosition(
         !IsJointIndexValid(second, skeleton, skeleton.GetRootIndex())) {
         return false;
     }
-    const Vector3& a = skeleton.GetJoints()[first].worldTranslate;
-    const Vector3& b = skeleton.GetJoints()[second].worldTranslate;
+    const ReepEngine::Vector3& a = skeleton.GetJoints()[first].worldTranslate;
+    const ReepEngine::Vector3& b = skeleton.GetJoints()[second].worldTranslate;
     position = { (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f,
         (a.z + b.z) * 0.5f };
     return IsFinite(position);
@@ -124,20 +124,20 @@ BuildKrakenTentacleColliderDefinitions(
     const std::vector<int>& chainJoints,
     int skeletonRootJointIndex,
     std::size_t skeletonJointCount,
-    const Vector3& bindTipSkeletonPosition) {
+    const ReepEngine::Vector3& bindTipSkeletonPosition) {
     KrakenTentacleColliderDefinitionResult result{};
     if (detectedChainCount == 0 || chainIndex >= detectedChainCount) {
         result.error =
-            KrakenTentacleColliderDefinitionError::ChainOutOfRange;
+            KrakenTentacleColliderDefinitionError::kChainOutOfRange;
         return result;
     }
     if (chainJoints.empty()) {
-        result.error = KrakenTentacleColliderDefinitionError::ChainEmpty;
+        result.error = KrakenTentacleColliderDefinitionError::kChainEmpty;
         return result;
     }
     if (!IsFinite(bindTipSkeletonPosition)) {
         result.error =
-            KrakenTentacleColliderDefinitionError::BindTipPositionNotFinite;
+            KrakenTentacleColliderDefinitionError::kBindTipPositionNotFinite;
         return result;
     }
     for (int jointIndex : chainJoints) {
@@ -145,7 +145,7 @@ BuildKrakenTentacleColliderDefinitions(
             static_cast<std::size_t>(jointIndex) >= skeletonJointCount ||
             jointIndex == skeletonRootJointIndex) {
             result.error =
-                KrakenTentacleColliderDefinitionError::InvalidJointIndex;
+                KrakenTentacleColliderDefinitionError::kInvalidJointIndex;
             return result;
         }
     }
@@ -182,8 +182,8 @@ BuildKrakenTentacleColliderDefinitions(
             static_cast<std::uint32_t>(result.capsules.size());
         definition.chainIndex = chainIndex;
         definition.role = segmentIndex + 1 == kNormalizedSegments.size()
-            ? KrakenColliderPreviewRole::Attack
-            : KrakenColliderPreviewRole::Damage;
+            ? KrakenColliderPreviewRole::kAttack
+            : KrakenColliderPreviewRole::kDamage;
         definition.startJointIndex = jointPair.first;
         definition.endJointIndex = jointPair.second;
         definition.normalizedStart = static_cast<float>(startBone) /
@@ -195,10 +195,10 @@ BuildKrakenTentacleColliderDefinitions(
         result.capsules.push_back(definition);
     }
     if (!result.capsules.empty()) {
-        result.capsules.back().role = KrakenColliderPreviewRole::Attack;
+        result.capsules.back().role = KrakenColliderPreviewRole::kAttack;
     }
     result.tipSphere.chainIndex = chainIndex;
-    result.tipSphere.role = KrakenColliderPreviewRole::WeakPoint;
+    result.tipSphere.role = KrakenColliderPreviewRole::kWeakPoint;
     // Keep legacy field/ID names; this sphere now belongs to the chain center.
     result.tipSphere.tipJointIndex = chainJoints[(chainJoints.size() - 1) / 2];
     result.tipSphere.recommendedLocalRadius = 0.30f;
@@ -209,8 +209,8 @@ BuildKrakenTentacleColliderDefinitions(
 
 KrakenTentacleCapsuleColliderEvaluation
 EvaluateKrakenTentacleCapsuleCollider(
-    const Skeleton& skeleton,
-    const Matrix4x4& worldMatrix,
+    const ReepEngine::Skeleton& skeleton,
+    const ReepEngine::Matrix4x4& worldMatrix,
     int skeletonRootJointIndex,
     int startJointIndex,
     int endJointIndex,
@@ -225,11 +225,11 @@ EvaluateKrakenTentacleCapsuleCollider(
     result.endJointValid = IsJointIndexValid(
         endJointIndex, skeleton, skeletonRootJointIndex);
     if (result.startJointValid && result.endJointValid) {
-        result.worldStart = MatrixMath::TransformPosition(
+        result.worldStart = ReepEngine::matrixMath::TransformPosition(
             skeleton.GetJoints()[static_cast<std::size_t>(
                 startJointIndex)].worldTranslate,
             worldMatrix);
-        result.worldEnd = MatrixMath::TransformPosition(
+        result.worldEnd = ReepEngine::matrixMath::TransformPosition(
             skeleton.GetJoints()[static_cast<std::size_t>(
                 endJointIndex)].worldTranslate,
             worldMatrix);
@@ -238,7 +238,7 @@ EvaluateKrakenTentacleCapsuleCollider(
             (result.worldStart.y + result.worldEnd.y) * 0.5f,
             (result.worldStart.z + result.worldEnd.z) * 0.5f,
         };
-        const Vector3 difference = Subtract(
+        const ReepEngine::Vector3 difference = Subtract(
             result.worldEnd, result.worldStart);
         result.worldLength = Length(difference);
         if (std::isfinite(result.worldLength) &&
@@ -275,11 +275,11 @@ EvaluateKrakenTentacleCapsuleCollider(
 
 KrakenTentacleTipSphereColliderEvaluation
 EvaluateKrakenTentacleTipSphereCollider(
-    const Skeleton& skeleton,
-    const Matrix4x4& worldMatrix,
+    const ReepEngine::Skeleton& skeleton,
+    const ReepEngine::Matrix4x4& worldMatrix,
     int skeletonRootJointIndex,
     const std::vector<int>& chainJoints,
-    const Vector3& bindTipSkeletonPosition,
+    const ReepEngine::Vector3& bindTipSkeletonPosition,
     bool hasBindTipPosition,
     float localRadius,
     float radiusScale,
@@ -287,15 +287,15 @@ EvaluateKrakenTentacleTipSphereCollider(
     KrakenTentacleTipSphereColliderEvaluation result{};
     result.worldRadius = localRadius * radiusScale * globalRadiusScale *
         ExtractMaximumScale(worldMatrix);
-    Vector3 skeletonPosition{};
+    ReepEngine::Vector3 skeletonPosition{};
     result.jointValid = skeletonRootJointIndex == skeleton.GetRootIndex() &&
         TryGetKrakenTentacleWeakPointSkeletonPosition(
             skeleton, chainJoints, skeletonPosition);
     if (result.jointValid && hasBindTipPosition) {
-        result.worldPosition = MatrixMath::TransformPosition(
+        result.worldPosition = ReepEngine::matrixMath::TransformPosition(
             skeletonPosition,
             worldMatrix);
-        result.bindWorldPosition = MatrixMath::TransformPosition(
+        result.bindWorldPosition = ReepEngine::matrixMath::TransformPosition(
             bindTipSkeletonPosition,
             worldMatrix);
         result.distanceFromBind = Distance(
@@ -367,89 +367,89 @@ EvaluateKrakenTentacleColliderPhase(
     std::size_t colliderChainIndex,
     const KrakenTentacleColliderPhaseContext& context) {
     if (!enabled) {
-        return { false, KrakenColliderPhaseReason::ColliderDisabled };
+        return { false, KrakenColliderPhaseReason::kColliderDisabled };
     }
     if (!valid) {
-        return { false, KrakenColliderPhaseReason::ColliderInvalid };
+        return { false, KrakenColliderPhaseReason::kColliderInvalid };
     }
     if (!context.state.connected) {
-        return { false, KrakenColliderPhaseReason::PreviewDisconnected };
+        return { false, KrakenColliderPhaseReason::kPreviewDisconnected };
     }
-    if (role == KrakenColliderPreviewRole::Damage) {
-        return { true, KrakenColliderPhaseReason::DamageAlwaysActive };
+    if (role == KrakenColliderPreviewRole::kDamage) {
+        return { true, KrakenColliderPhaseReason::kDamageAlwaysActive };
     }
-    if (role == KrakenColliderPreviewRole::WeakPoint) {
-        return { true, KrakenColliderPhaseReason::WeakPointAlwaysActive };
+    if (role == KrakenColliderPreviewRole::kWeakPoint) {
+        return { true, KrakenColliderPhaseReason::kWeakPointAlwaysActive };
     }
-    if (role != KrakenColliderPreviewRole::Attack) {
-        return { false, KrakenColliderPhaseReason::UnknownRole };
+    if (role != KrakenColliderPreviewRole::kAttack) {
+        return { false, KrakenColliderPhaseReason::kUnknownRole };
     }
     if (context.state.safetyRecovery) {
-        return { false, KrakenColliderPhaseReason::SafetyRecovery };
+        return { false, KrakenColliderPhaseReason::kSafetyRecovery };
     }
     if (!context.state.motionStateValid ||
         !context.snapshotScalarsFinite) {
-        return { false, KrakenColliderPhaseReason::MotionStateInvalid };
+        return { false, KrakenColliderPhaseReason::kMotionStateInvalid };
     }
     if (!context.state.attackMotionActive) {
-        return { false, KrakenColliderPhaseReason::NotAttackMotionMode };
+        return { false, KrakenColliderPhaseReason::kNotAttackMotionMode };
     }
     if (context.state.waitingForLoop) {
-        return { false, KrakenColliderPhaseReason::LoopWaitInactive };
+        return { false, KrakenColliderPhaseReason::kLoopWaitInactive };
     }
     if (!context.selectedChainValid) {
-        return { false, KrakenColliderPhaseReason::AttackChainOutOfRange };
+        return { false, KrakenColliderPhaseReason::kAttackChainOutOfRange };
     }
     if (colliderChainIndex != context.state.selectedChainIndex) {
-        return { false, KrakenColliderPhaseReason::DifferentAttackChain };
+        return { false, KrakenColliderPhaseReason::kDifferentAttackChain };
     }
     if (!context.slamDurationValid) {
-        return { false, KrakenColliderPhaseReason::InvalidSlamDuration };
+        return { false, KrakenColliderPhaseReason::kInvalidSlamDuration };
     }
     if (!context.phaseKnown) {
-        return { false, KrakenColliderPhaseReason::UnknownPhase };
+        return { false, KrakenColliderPhaseReason::kUnknownPhase };
     }
 
     switch (context.state.phase) {
-    case KrakenTentacleColliderAttackPhase::Windup:
-        return { false, KrakenColliderPhaseReason::WindupInactive };
-    case KrakenTentacleColliderAttackPhase::WindupHold:
-        return { false, KrakenColliderPhaseReason::WindupHoldInactive };
-    case KrakenTentacleColliderAttackPhase::Slam:
+    case KrakenTentacleColliderAttackPhase::kWindup:
+        return { false, KrakenColliderPhaseReason::kWindupInactive };
+    case KrakenTentacleColliderAttackPhase::kWindupHold:
+        return { false, KrakenColliderPhaseReason::kWindupHoldInactive };
+    case KrakenTentacleColliderAttackPhase::kSlam:
         return context.slamProgress >=
             context.settings.attackActiveStartRatio
             ? KrakenTentacleColliderPhaseEvaluation{
-                true, KrakenColliderPhaseReason::AttackSlamLateActive }
+                true, KrakenColliderPhaseReason::kAttackSlamLateActive }
             : KrakenTentacleColliderPhaseEvaluation{
-                false, KrakenColliderPhaseReason::SlamBeforeThreshold };
-    case KrakenTentacleColliderAttackPhase::ImpactHold:
+                false, KrakenColliderPhaseReason::kSlamBeforeThreshold };
+    case KrakenTentacleColliderAttackPhase::kImpactHold:
         return context.settings.impactHoldActive
             ? KrakenTentacleColliderPhaseEvaluation{
-                true, KrakenColliderPhaseReason::AttackImpactHoldActive }
+                true, KrakenColliderPhaseReason::kAttackImpactHoldActive }
             : KrakenTentacleColliderPhaseEvaluation{
-                false, KrakenColliderPhaseReason::ImpactHoldDisabled };
-    case KrakenTentacleColliderAttackPhase::Recovery:
-        return { false, KrakenColliderPhaseReason::RecoveryInactive };
-    case KrakenTentacleColliderAttackPhase::Completed:
-        return { false, KrakenColliderPhaseReason::CompletedInactive };
-    case KrakenTentacleColliderAttackPhase::Invalid:
+                false, KrakenColliderPhaseReason::kImpactHoldDisabled };
+    case KrakenTentacleColliderAttackPhase::kRecovery:
+        return { false, KrakenColliderPhaseReason::kRecoveryInactive };
+    case KrakenTentacleColliderAttackPhase::kCompleted:
+        return { false, KrakenColliderPhaseReason::kCompletedInactive };
+    case KrakenTentacleColliderAttackPhase::kInvalid:
     default:
-        return { false, KrakenColliderPhaseReason::UnknownPhase };
+        return { false, KrakenColliderPhaseReason::kUnknownPhase };
     }
 }
 
 const char* GetKrakenTentacleColliderDefinitionErrorJapaneseLabel(
     KrakenTentacleColliderDefinitionError error) {
     switch (error) {
-    case KrakenTentacleColliderDefinitionError::None:
+    case KrakenTentacleColliderDefinitionError::kNone:
         return "";
-    case KrakenTentacleColliderDefinitionError::ChainOutOfRange:
+    case KrakenTentacleColliderDefinitionError::kChainOutOfRange:
         return "選択中の触手チェーンが範囲外です。";
-    case KrakenTentacleColliderDefinitionError::ChainEmpty:
+    case KrakenTentacleColliderDefinitionError::kChainEmpty:
         return "触手チェーンのボーン数が不足しています。";
-    case KrakenTentacleColliderDefinitionError::BindTipPositionNotFinite:
+    case KrakenTentacleColliderDefinitionError::kBindTipPositionNotFinite:
         return "先端のバインド位置が有限値ではありません。";
-    case KrakenTentacleColliderDefinitionError::InvalidJointIndex:
+    case KrakenTentacleColliderDefinitionError::kInvalidJointIndex:
         return "触手チェーンに無効なジョイント番号があります。";
     default:
         return "触手コライダー定義を生成できませんでした。";

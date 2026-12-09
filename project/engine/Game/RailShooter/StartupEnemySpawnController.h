@@ -1,33 +1,33 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstddef>
 #include <string>
 
-class Camera;
+namespace ReepEngine { class Camera; }
 class EnemyManager;
-class LevelSceneRuntime;
+namespace ReepEngine { class LevelSceneRuntime; }
 
 class StartupEnemySpawnController {
 public:
     StartupEnemySpawnController();
     ~StartupEnemySpawnController();
 
-    void Initialize(EnemyManager* enemyManager, LevelSceneRuntime* levelSceneRuntime, const Camera* camera);
+    void Initialize(EnemyManager* enemyManager, ReepEngine::LevelSceneRuntime* levelSceneRuntime, const ReepEngine::Camera* camera);
     void Finalize();
     void Update(float deltaTime);
     void DrawImGui();
 
 private:
     bool SpawnNow();
-    bool TryFindSpawnPosition(Vector3& outPosition, std::string& outSource) const;
-    bool TryFindNamedSpawnPosition(const std::string& targetName, Vector3& outPosition, std::string& outSource) const;
-    Vector3 AdjustStartupSpawnPosition(const Vector3& basePosition);
-    Vector3 BuildFallbackPosition() const;
+    bool TryFindSpawnPosition(ReepEngine::Vector3& outPosition, std::string& outSource) const;
+    bool TryFindNamedSpawnPosition(const std::string& targetName, ReepEngine::Vector3& outPosition, std::string& outSource) const;
+    ReepEngine::Vector3 AdjustStartupSpawnPosition(const ReepEngine::Vector3& basePosition);
+    ReepEngine::Vector3 BuildFallbackPosition() const;
     void SetLastResult(const std::string& result);
 
     EnemyManager* enemyManager_ = nullptr;
-    LevelSceneRuntime* levelSceneRuntime_ = nullptr;
-    const Camera* camera_ = nullptr;
+    ReepEngine::LevelSceneRuntime* levelSceneRuntime_ = nullptr;
+    const ReepEngine::Camera* camera_ = nullptr;
 
     // Diagnostic spawn is opt-in in every build; saved waves provide gameplay enemies.
     bool enableStartupEnemySpawn_ = false;
@@ -44,8 +44,8 @@ private:
     std::string startupSpawnTargetName_ = "EnemySpawn_01";
     std::string lastSpawnSource_ = "(none)";
     std::string lastSpawnResult_ = "Not spawned";
-    Vector3 lastRawSpawnPosition_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastSpawnPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastRawSpawnPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastSpawnPosition_{ 0.0f, 0.0f, 0.0f };
     float lastRawCameraDistance_ = 0.0f;
     float lastAdjustedCameraDistance_ = 0.0f;
     bool lastUsedStartupAdjustment_ = false;

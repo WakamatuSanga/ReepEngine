@@ -10,7 +10,7 @@
 
 namespace {
     const char* AssetModeLabel(KrakenPreviewAssetMode assetMode) {
-        return assetMode == KrakenPreviewAssetMode::OriginalMatrix
+        return assetMode == KrakenPreviewAssetMode::kOriginalMatrix
             ? "元アセット（matrix正式対応）"
             : "互換Preview（TRS比較）";
     }
@@ -30,21 +30,21 @@ namespace {
 
 void SkinningEditor::SetKrakenGltfPreviewLoadResult(
     KrakenPreviewAssetMode assetMode,
-    const GltfNodeMatrixDiagnostics& diagnostics,
-    const SkinningEditorSkeletonSnapshot& snapshot) {
+    const ReepEngine::GltfNodeMatrixDiagnostics& diagnostics,
+    const ReepEngine::SkinningEditorSkeletonSnapshot& snapshot) {
     if (!gltfMatrixDiagnosticsState_) {
         gltfMatrixDiagnosticsState_ =
-            std::make_unique<SkinningEditorGltfMatrixDiagnosticsState>();
+            std::make_unique<ReepEngine::SkinningEditorGltfMatrixDiagnosticsState>();
     }
 
-    SkinningEditorGltfMatrixDiagnosticsState& state =
+    ReepEngine::SkinningEditorGltfMatrixDiagnosticsState& state =
         *gltfMatrixDiagnosticsState_;
     state.assetMode = assetMode;
     state.requestedAssetMode = assetMode;
     state.nodeDiagnostics = diagnostics;
     state.hasNodeDiagnostics = true;
     state.comparison = {};
-    if (assetMode == KrakenPreviewAssetMode::OriginalMatrix) {
+    if (assetMode == KrakenPreviewAssetMode::kOriginalMatrix) {
         state.originalSnapshot = snapshot;
     } else {
         state.compatibleSnapshot = snapshot;
@@ -66,13 +66,13 @@ bool SkinningEditor::ConsumeKrakenGltfPreviewLoadRequest(
 KrakenPreviewAssetMode SkinningEditor::GetKrakenPreviewAssetMode() const {
     return gltfMatrixDiagnosticsState_
         ? gltfMatrixDiagnosticsState_->assetMode
-        : KrakenPreviewAssetMode::OriginalMatrix;
+        : KrakenPreviewAssetMode::kOriginalMatrix;
 }
 void SkinningEditor::RequestKrakenPreviewAssetLoad(
     KrakenPreviewAssetMode assetMode) {
     if (!gltfMatrixDiagnosticsState_) {
         gltfMatrixDiagnosticsState_ =
-            std::make_unique<SkinningEditorGltfMatrixDiagnosticsState>();
+            std::make_unique<ReepEngine::SkinningEditorGltfMatrixDiagnosticsState>();
     }
     gltfMatrixDiagnosticsState_->assetMode = assetMode;
     gltfMatrixDiagnosticsState_->requestedAssetMode = assetMode;
@@ -83,9 +83,9 @@ void SkinningEditor::DrawGltfNodeMatrixDiagnosticsImGui() {
 #ifdef USE_IMGUI
     if (!gltfMatrixDiagnosticsState_) {
         gltfMatrixDiagnosticsState_ =
-            std::make_unique<SkinningEditorGltfMatrixDiagnosticsState>();
+            std::make_unique<ReepEngine::SkinningEditorGltfMatrixDiagnosticsState>();
     }
-    SkinningEditorGltfMatrixDiagnosticsState& state =
+    ReepEngine::SkinningEditorGltfMatrixDiagnosticsState& state =
         *gltfMatrixDiagnosticsState_;
 
 
@@ -93,29 +93,29 @@ void SkinningEditor::DrawGltfNodeMatrixDiagnosticsImGui() {
     ImGui::Text("使用中Previewアセット: %s", AssetModeLabel(state.assetMode));
     if (ImGui::RadioButton(
         "元アセット##OriginalMatrixAsset",
-        state.assetMode == KrakenPreviewAssetMode::OriginalMatrix)) {
-        RequestKrakenPreviewAssetLoad(KrakenPreviewAssetMode::OriginalMatrix);
+        state.assetMode == KrakenPreviewAssetMode::kOriginalMatrix)) {
+        RequestKrakenPreviewAssetLoad(KrakenPreviewAssetMode::kOriginalMatrix);
     }
     ImGui::SameLine();
     if (ImGui::RadioButton(
         "互換Preview##CompatibleTrsAsset",
-        state.assetMode == KrakenPreviewAssetMode::CompatibleTrs)) {
-        RequestKrakenPreviewAssetLoad(KrakenPreviewAssetMode::CompatibleTrs);
+        state.assetMode == KrakenPreviewAssetMode::kCompatibleTrs)) {
+        RequestKrakenPreviewAssetLoad(KrakenPreviewAssetMode::kCompatibleTrs);
     }
 
     if (ImGui::Button("元アセットを読み込む##LoadOriginalMatrix")) {
-        RequestKrakenPreviewAssetLoad(KrakenPreviewAssetMode::OriginalMatrix);
+        RequestKrakenPreviewAssetLoad(KrakenPreviewAssetMode::kOriginalMatrix);
     }
     ImGui::SameLine();
     if (ImGui::Button("互換Previewを読み込む##LoadCompatibleTrs")) {
-        RequestKrakenPreviewAssetLoad(KrakenPreviewAssetMode::CompatibleTrs);
+        RequestKrakenPreviewAssetLoad(KrakenPreviewAssetMode::kCompatibleTrs);
     }
     if (ImGui::Button("Node変換診断を再実行##RerunNodeDiagnostics")) {
         RequestKrakenPreviewAssetLoad(state.assetMode);
     }
     ImGui::SameLine();
     if (ImGui::Button("Skeleton比較を実行##CompareSkeletons")) {
-        state.comparison = CompareSkinningEditorSkeletons(
+        state.comparison = ReepEngine::CompareSkinningEditorSkeletons(
             state.originalSnapshot,
             state.compatibleSnapshot);
     }
@@ -142,7 +142,7 @@ void SkinningEditor::DrawGltfNodeMatrixDiagnosticsImGui() {
         return;
     }
 
-    const GltfNodeMatrixDiagnostics& diagnostics = state.nodeDiagnostics;
+    const ReepEngine::GltfNodeMatrixDiagnostics& diagnostics = state.nodeDiagnostics;
     ImGui::Text("読込結果: %s",
         diagnostics.loadSucceeded ? "成功" : "失敗");
     ImGui::Text("総Node数: %zu", diagnostics.totalNodeCount);
@@ -180,8 +180,8 @@ void SkinningEditor::DrawGltfNodeMatrixDiagnosticsImGui() {
         ImGui::Text("失敗Joint Index: %d", diagnostics.failureJointIndex);
     }
 
-    const SkinningEditorSkeletonSnapshot& activeSnapshot =
-        state.assetMode == KrakenPreviewAssetMode::OriginalMatrix
+    const ReepEngine::SkinningEditorSkeletonSnapshot& activeSnapshot =
+        state.assetMode == KrakenPreviewAssetMode::kOriginalMatrix
         ? state.originalSnapshot
         : state.compatibleSnapshot;
     ImGui::Text("Joint数: %zu", activeSnapshot.joints.size());
@@ -197,7 +197,7 @@ void SkinningEditor::DrawGltfNodeMatrixDiagnosticsImGui() {
         return;
     }
 
-    const SkinningEditorSkeletonComparisonResult& comparison =
+    const ReepEngine::SkinningEditorSkeletonComparisonResult& comparison =
         state.comparison;
     ImGui::Text("比較結果: %s", comparison.succeeded ? "一致" : "不一致");
     ImGui::Text("不一致Joint数: %zu", comparison.mismatchJointCount);

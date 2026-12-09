@@ -23,31 +23,31 @@ namespace {
 constexpr float kMinDebugLineLength = 0.0001f;
 
 struct DebugLineTransform {
-    Vector3 translation{ 0.0f, 0.0f, 0.0f };
-    Vector3 rotationRadians{ 0.0f, 0.0f, 0.0f };
-    Vector3 scaling{ 1.0f, 1.0f, 1.0f };
+    ReepEngine::Vector3 translation{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 rotationRadians{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 scaling{ 1.0f, 1.0f, 1.0f };
 };
 
 float Lerp(float a, float b, float t) { return a + (b - a) * std::clamp(t, 0.0f, 1.0f); }
 float ClampPositive(float value, float fallback) { return value > 0.0001f ? value : fallback; }
 
-Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
 }
 
-Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 SubtractVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
 }
 
-Vector3 ScaleVector3(const Vector3& value, float scale) {
+ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
     return { value.x * scale, value.y * scale, value.z * scale };
 }
 
-float Length(const Vector3& value) {
+float Length(const ReepEngine::Vector3& value) {
     return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
 }
 
-Vector3 Normalize(const Vector3& value, const Vector3& fallback = { 0.0f, 0.0f, 1.0f }) {
+ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback = { 0.0f, 0.0f, 1.0f }) {
     const float length = Length(value);
     if (length <= kMinDebugLineLength) {
         return fallback;
@@ -55,15 +55,15 @@ Vector3 Normalize(const Vector3& value, const Vector3& fallback = { 0.0f, 0.0f, 
     return { value.x / length, value.y / length, value.z / length };
 }
 
-Vector3 GetCameraForward(const Camera& camera) {
-    const Matrix4x4& matrix = camera.GetWorldMatrix();
+ReepEngine::Vector3 GetCameraForward(const ReepEngine::Camera& camera) {
+    const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
     return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] });
 }
 
-DebugLineTransform MakeLineTransform(const Vector3& from, const Vector3& to, float radius) {
-    const Vector3 diff = SubtractVector3(to, from);
+DebugLineTransform MakeLineTransform(const ReepEngine::Vector3& from, const ReepEngine::Vector3& to, float radius) {
+    const ReepEngine::Vector3 diff = SubtractVector3(to, from);
     const float length = Length(diff);
-    const Vector3 direction = Normalize(diff);
+    const ReepEngine::Vector3 direction = Normalize(diff);
     const float yaw = std::atan2(direction.x, direction.z);
     const float horizontal = std::sqrt(direction.x * direction.x + direction.z * direction.z);
     const float pitch = std::atan2(-direction.y, horizontal);
@@ -76,7 +76,7 @@ DebugLineTransform MakeLineTransform(const Vector3& from, const Vector3& to, flo
     };
 }
 
-void ApplyModelMaterial(Model* model, const Vector4& color) {
+void ApplyModelMaterial(ReepEngine::Model* model, const ReepEngine::Vector4& color) {
     if (!model) {
         return;
     }
@@ -87,7 +87,7 @@ void ApplyModelMaterial(Model* model, const Vector4& color) {
 InfluenceFieldManager::InfluenceFieldManager() = default;
 InfluenceFieldManager::~InfluenceFieldManager() = default;
 
-void InfluenceFieldManager::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
+void InfluenceFieldManager::Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera) {
     object3dCommon_ = object3dCommon;
     camera_ = camera;
 }
@@ -115,7 +115,7 @@ void InfluenceFieldManager::SetTargets(Player* player, const EnemyManager* enemy
     boostController_ = boostController;
 }
 
-void InfluenceFieldManager::SetConsumers(GpuParticleSystem* gpuParticleSystem, VolumetricCloudPass* cloudPass) {
+void InfluenceFieldManager::SetConsumers(ReepEngine::GpuParticleSystem* gpuParticleSystem, ReepEngine::VolumetricCloudPass* cloudPass) {
     gpuParticleSystem_ = gpuParticleSystem;
     cloudPass_ = cloudPass;
 }
@@ -135,8 +135,8 @@ void InfluenceFieldManager::BuildFields() {
 
     const float boostPower = GetBoostPower();
     if (enablePlayerInfluence_ && player_) {
-        InfluenceField field{};
-        field.type = InfluenceField::Type::Player;
+        ReepEngine::InfluenceField field{};
+        field.type = ReepEngine::InfluenceField::Type::kPlayer;
         field.center = player_->GetWorldPosition();
         field.radius = playerRadius_ * Lerp(1.0f, boostRadiusMultiplier_, boostPower);
         field.particleRepulsionStrength = playerParticleRepulsionStrength_ * Lerp(1.0f, boostStrengthMultiplier_, boostPower);
@@ -152,9 +152,9 @@ void InfluenceFieldManager::BuildFields() {
     const auto enemies = enemyManager_->GetActiveEnemies();
     for (const Enemy* enemy : enemies) {
         if (!enemy || enemy->IsDead()) { continue; }
-        if (!includeSpawningEnemies_ && enemy->GetState() != Enemy::State::Active) { continue; }
-        InfluenceField field{};
-        field.type = InfluenceField::Type::Enemy;
+        if (!includeSpawningEnemies_ && enemy->GetState() != Enemy::State::kActive) { continue; }
+        ReepEngine::InfluenceField field{};
+        field.type = ReepEngine::InfluenceField::Type::kEnemy;
         field.center = enemy->GetPosition();
         field.radius = enemyRadius_;
         field.particleRepulsionStrength = enemyParticleRepulsionStrength_;
@@ -167,17 +167,17 @@ void InfluenceFieldManager::BuildFields() {
     }
 }
 
-void InfluenceFieldManager::AddField(const InfluenceField& field) {
-    if (!field.enabled || fields_.size() >= kMaxInfluenceFields || field.radius <= 0.0001f) { return; }
+void InfluenceFieldManager::AddField(const ReepEngine::InfluenceField& field) {
+    if (!field.enabled || fields_.size() >= ReepEngine::kMaxInfluenceFields || field.radius <= 0.0001f) { return; }
     fields_.push_back(field);
 }
 
 void InfluenceFieldManager::PackFields() {
     centersAndRadius_.fill({ 0.0f, 0.0f, 0.0f, 0.0f });
     params_.fill({ 0.0f, 0.0f, 1.0f, 0.0f });
-    fieldCount_ = static_cast<uint32_t>((std::min)(fields_.size(), static_cast<size_t>(kMaxInfluenceFields)));
+    fieldCount_ = static_cast<uint32_t>((std::min)(fields_.size(), static_cast<size_t>(ReepEngine::kMaxInfluenceFields)));
     for (uint32_t index = 0; index < fieldCount_; ++index) {
-        const InfluenceField& field = fields_[index];
+        const ReepEngine::InfluenceField& field = fields_[index];
         centersAndRadius_[index] = { field.center.x, field.center.y, field.center.z, ClampPositive(field.radius, 1.0f) };
         params_[index] = {
             (std::max)(field.particleRepulsionStrength, 0.0f),
@@ -189,7 +189,7 @@ void InfluenceFieldManager::PackFields() {
 }
 
 void InfluenceFieldManager::PushToConsumers() {
-    Vector3 railFlowDirection = Normalize(fixedRailFlowDirection_, {0.0f, 0.0f, -1.0f});
+    ReepEngine::Vector3 railFlowDirection = Normalize(fixedRailFlowDirection_, {0.0f, 0.0f, -1.0f});
     if (useCameraForwardRailFlow_ && camera_) {
         railFlowDirection = Normalize(ScaleVector3(GetCameraForward(*camera_), -1.0f), {0.0f, 0.0f, -1.0f});
     }
@@ -199,7 +199,7 @@ void InfluenceFieldManager::PushToConsumers() {
         gpuParticleSystem_->SetInfluenceFields(centersAndRadius_.data(), params_.data(), fieldCount_);
         gpuParticleSystem_->SetParticleInfluenceEnabled(enabled_ && enableParticleInfluence_);
         gpuParticleSystem_->SetParticleInfluenceResponseScale(particleInfluenceResponseScale_);
-        gpuParticleSystem_->SetRailParticleFlow(enabled_ && enableRailParticleFlow_, camera_ ? camera_->GetTranslate() : Vector3{0.0f, 0.0f, 0.0f}, railFlowDirection, railFlowSpeed_, railFlowScale_, railSpawnAheadDistance_, railDespawnBehindDistance_);
+        gpuParticleSystem_->SetRailParticleFlow(enabled_ && enableRailParticleFlow_, camera_ ? camera_->GetTranslate() : ReepEngine::Vector3{0.0f, 0.0f, 0.0f}, railFlowDirection, railFlowSpeed_, railFlowScale_, railSpawnAheadDistance_, railDespawnBehindDistance_);
     }
     if (cloudPass_) {
         cloudPass_->SetInfluenceFields(centersAndRadius_.data(), params_.data(), fieldCount_);
@@ -212,11 +212,11 @@ void InfluenceFieldManager::UpdateDebugObjects() {
     if (!debugVisualsEnabled_ || !showInfluenceDebug_) { return; }
     EnsureDebugObjects(fieldCount_);
     for (uint32_t index = 0; index < fieldCount_; ++index) {
-        Object3d* object = debugSphereObjects_[index].get();
+        ReepEngine::Object3d* object = debugSphereObjects_[index].get();
         if (!object) { continue; }
-        const InfluenceField& field = fields_[index];
+        const ReepEngine::InfluenceField& field = fields_[index];
         object->SetCamera(camera_);
-        object->SetModel(field.type == InfluenceField::Type::Player ? debugPlayerSphereModel_ : debugEnemySphereModel_);
+        object->SetModel(field.type == ReepEngine::InfluenceField::Type::kPlayer ? debugPlayerSphereModel_ : debugEnemySphereModel_);
         object->SetTranslate(field.center);
         object->SetScale({ field.radius, field.radius, field.radius });
         object->Update();
@@ -225,9 +225,9 @@ void InfluenceFieldManager::UpdateDebugObjects() {
     if (enabled_ && enableCloudInfluence_ && useCameraForwardTunnel_ && camera_) {
         EnsureTunnelDebugObject();
         if (debugTunnelObject_) {
-            const Vector3 start = camera_->GetTranslate();
-            const Vector3 forward = GetCameraForward(*camera_);
-            const Vector3 end = AddVector3(start, ScaleVector3(forward, (std::max)(tunnelLength_, 0.0f)));
+            const ReepEngine::Vector3 start = camera_->GetTranslate();
+            const ReepEngine::Vector3 forward = GetCameraForward(*camera_);
+            const ReepEngine::Vector3 end = AddVector3(start, ScaleVector3(forward, (std::max)(tunnelLength_, 0.0f)));
             const DebugLineTransform transform = MakeLineTransform(start, end, tunnelRadius_);
             debugTunnelObject_->SetCamera(camera_);
             debugTunnelObject_->SetTranslate(transform.translation);
@@ -240,7 +240,7 @@ void InfluenceFieldManager::UpdateDebugObjects() {
 
 void InfluenceFieldManager::EnsureDebugObjects(size_t count) {
     if (!object3dCommon_ || !camera_) { return; }
-    auto* modelManager = ModelManager::GetInstance();
+    auto* modelManager = ReepEngine::ModelManager::GetInstance();
     if (!debugPlayerSphereModel_) {
         debugPlayerSphereModel_ = modelManager->CreateSphere("InfluenceFieldDebugPlayerSphere", 24);
         ApplyModelMaterial(debugPlayerSphereModel_, { 0.2f, 0.75f, 1.0f, 0.28f });
@@ -250,7 +250,7 @@ void InfluenceFieldManager::EnsureDebugObjects(size_t count) {
         ApplyModelMaterial(debugEnemySphereModel_, { 1.0f, 0.45f, 0.15f, 0.24f });
     }
     while (debugSphereObjects_.size() < count) {
-        auto object = std::make_unique<Object3d>();
+        auto object = std::make_unique<ReepEngine::Object3d>();
         object->Initialize(object3dCommon_);
         object->SetCamera(camera_);
         object->SetEnvironmentMapEnabled(false);
@@ -263,11 +263,11 @@ void InfluenceFieldManager::EnsureDebugObjects(size_t count) {
 void InfluenceFieldManager::EnsureTunnelDebugObject() {
     if (!object3dCommon_ || !camera_) { return; }
     if (!debugTunnelModel_) {
-        debugTunnelModel_ = ModelManager::GetInstance()->CreateBox("InfluenceFieldDebugCameraTunnel");
+        debugTunnelModel_ = ReepEngine::ModelManager::GetInstance()->CreateBox("InfluenceFieldDebugCameraTunnel");
         ApplyModelMaterial(debugTunnelModel_, { 0.15f, 0.45f, 1.0f, 0.20f });
     }
     if (!debugTunnelObject_) {
-        debugTunnelObject_ = std::make_unique<Object3d>();
+        debugTunnelObject_ = std::make_unique<ReepEngine::Object3d>();
         debugTunnelObject_->Initialize(object3dCommon_);
         debugTunnelObject_->SetCamera(camera_);
         debugTunnelObject_->SetEnvironmentMapEnabled(false);
@@ -276,10 +276,10 @@ void InfluenceFieldManager::EnsureTunnelDebugObject() {
     }
 }
 
-uint32_t InfluenceFieldManager::BuildFlags(const InfluenceField& field) const {
-    uint32_t flags = field.type == InfluenceField::Type::Player ? kInfluenceFieldFlagPlayer : kInfluenceFieldFlagEnemy;
-    if (field.affectCloud) { flags |= kInfluenceFieldFlagAffectCloud; }
-    if (field.affectGpuParticle) { flags |= kInfluenceFieldFlagAffectGpuParticle; }
+uint32_t InfluenceFieldManager::BuildFlags(const ReepEngine::InfluenceField& field) const {
+    uint32_t flags = field.type == ReepEngine::InfluenceField::Type::kPlayer ? ReepEngine::kInfluenceFieldFlagPlayer : ReepEngine::kInfluenceFieldFlagEnemy;
+    if (field.affectCloud) { flags |= ReepEngine::kInfluenceFieldFlagAffectCloud; }
+    if (field.affectGpuParticle) { flags |= ReepEngine::kInfluenceFieldFlagAffectGpuParticle; }
     return flags;
 }
 
@@ -289,7 +289,7 @@ float InfluenceFieldManager::GetBoostPower() const {
 
 void InfluenceFieldManager::DrawDebug() {
     if (!debugVisualsEnabled_ || !showInfluenceDebug_ || !object3dCommon_) { return; }
-    object3dCommon_->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
+    object3dCommon_->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kNormal);
     const uint32_t drawCount = (std::min)(fieldCount_, static_cast<uint32_t>(debugSphereObjects_.size()));
     for (uint32_t index = 0; index < drawCount; ++index) {
         if (debugSphereObjects_[index]) { debugSphereObjects_[index]->Draw(); }
@@ -302,7 +302,7 @@ void InfluenceFieldManager::DrawDebug() {
 void InfluenceFieldManager::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 520.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("風圧フィールド確認 (Influence Field Debug)")) { DebugUiWorkspace::EndPanel(); return; }
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("風圧フィールド確認 (Influence Field Debug)")) { ReepEngine::debugUiWorkspace::EndPanel(); return; }
     ImGui::TextWrapped("PlayerやEnemyの近くにある雲とParticleを押しのけ、視界を確保します。Boost中はPlayer周辺の影響範囲と押し出しが強くなります。");
     ImGui::Checkbox("風圧フィールドを使う (Enable Influence Field)", &enabled_);
     ImGui::Checkbox("Player風圧を使う (Enable Player Influence)", &enablePlayerInfluence_);
@@ -323,14 +323,14 @@ void InfluenceFieldManager::DrawImGui() {
         ImGui::Text("現在の流れ方向 (Current Direction): %.2f, %.2f, %.2f", lastRailFlowDirection_.x, lastRailFlowDirection_.y, lastRailFlowDirection_.z);
         ImGui::Text("現在の流速 (Current railFlowSpeed): %.2f", railFlowSpeed_ * railFlowScale_);
         if (camera_) {
-            const Vector3 cameraForward = GetCameraForward(*camera_);
+            const ReepEngine::Vector3 cameraForward = GetCameraForward(*camera_);
             ImGui::Text("Camera Forward: %.2f, %.2f, %.2f", cameraForward.x, cameraForward.y, cameraForward.z);
         }
     }
     ImGui::Checkbox("雲に穴を作る (Enable Cloud Influence Clear)", &enableCloudInfluence_);
     ImGui::Checkbox("Spawn/Align中Enemyも対象 (Include Spawning Enemies)", &includeSpawningEnemies_);
     ImGui::Checkbox("風圧デバッグ表示 (Show Influence Debug)", &showInfluenceDebug_);
-    ImGui::Text("現在のInfluence Field数 (Current Count): %u / %u", fieldCount_, kMaxInfluenceFields);
+    ImGui::Text("現在のInfluence Field数 (Current Count): %u / %u", fieldCount_, ReepEngine::kMaxInfluenceFields);
     ImGui::SeparatorText("Player風圧 (Player Influence)");
     ImGui::DragFloat("Player風圧半径 (Player Radius)", &playerRadius_, 0.05f, 0.1f, 50.0f, "%.2f");
     ImGui::DragFloat("Player Particle押し出し強さ (Player Particle Repulsion Strength)", &playerParticleRepulsionStrength_, 0.05f, 0.0f, 100.0f, "%.2f");
@@ -349,6 +349,6 @@ void InfluenceFieldManager::DrawImGui() {
     ImGui::DragFloat("トンネル長さ (Tunnel Length)", &tunnelLength_, 0.1f, 0.1f, 200.0f, "%.1f");
     ImGui::DragFloat("トンネル半径 (Tunnel Radius)", &tunnelRadius_, 0.05f, 0.1f, 50.0f, "%.2f");
     ImGui::DragFloat("トンネル雲穴あけ強さ (Tunnel Clear Strength)", &tunnelClearStrength_, 0.01f, 0.0f, 1.0f, "%.2f");
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

@@ -34,8 +34,8 @@ namespace {
 void EnemyWaveManager::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 420.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("敵ウェーブデバッグ###Enemy Wave Debug")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("敵ウェーブデバッグ###Enemy Wave Debug")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -159,6 +159,6 @@ void EnemyWaveManager::DrawImGui() {
         ImGui::TreePop();
     }
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

@@ -1,5 +1,5 @@
 #include "Engine/Core/DebugUiWorkspace.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "ScreenSpaceFakeShadowPass.h"
 
 #include "Engine/Game/Enemy/Enemy.h"
@@ -30,14 +30,14 @@ ScreenSpaceFakeShadowPass::ScreenSpaceFakeShadowPass() = default;
 
 ScreenSpaceFakeShadowPass::~ScreenSpaceFakeShadowPass() = default;
 
-void ScreenSpaceFakeShadowPass::Initialize(SpriteCommon* spriteCommon) {
+void ScreenSpaceFakeShadowPass::Initialize(ReepEngine::SpriteCommon* spriteCommon) {
     spriteCommon_ = spriteCommon;
     if (!spriteCommon_) {
         lastReason_ = "SpriteCommon is null";
         return;
     }
 
-    blobSprite_ = std::make_unique<Sprite>();
+    blobSprite_ = std::make_unique<ReepEngine::Sprite>();
     blobSprite_->Initialize(spriteCommon_);
     blobSprite_->SetTexture("resources/particle/circle2.png");
     blobSprite_->SetColor(shadowColor_);
@@ -58,7 +58,7 @@ void ScreenSpaceFakeShadowPass::SetDebugMode(bool isDebugMode) {
     isDebugMode_ = isDebugMode;
 }
 
-void ScreenSpaceFakeShadowPass::Draw(const Camera* camera) {
+void ScreenSpaceFakeShadowPass::Draw(const ReepEngine::Camera* camera) {
     visibleShadowCount_ = 0;
     clippedShadowCount_ = 0;
 
@@ -70,17 +70,17 @@ void ScreenSpaceFakeShadowPass::Draw(const Camera* camera) {
         lastReason_ = "Use Game Mode Only is enabled";
         return;
     }
-    if (shadowMode_ == ShadowMode::Off) {
+    if (shadowMode_ == ShadowMode::kOff) {
         lastReason_ = "Shadow mode is Off";
         return;
     }
 
     spriteCommon_->CommonDrawSetting();
-    if ((targetMode_ == TargetMode::Player || targetMode_ == TargetMode::Both) && player_) {
+    if ((targetMode_ == TargetMode::kPlayer || targetMode_ == TargetMode::kBoth) && player_) {
         DrawTargetShadow(camera, player_->GetWorldPosition(), 1.0f);
     }
 
-    if ((targetMode_ == TargetMode::Enemy || targetMode_ == TargetMode::Both) && enemyManager_) {
+    if ((targetMode_ == TargetMode::kEnemy || targetMode_ == TargetMode::kBoth) && enemyManager_) {
         const auto enemies = enemyManager_->GetActiveEnemies();
         for (const Enemy* enemy : enemies) {
             if (!enemy || enemy->IsDead()) {
@@ -93,7 +93,7 @@ void ScreenSpaceFakeShadowPass::Draw(const Camera* camera) {
     lastReason_ = visibleShadowCount_ > 0 ? "Drawn" : "All targets clipped";
 }
 
-void ScreenSpaceFakeShadowPass::DrawTargetShadow(const Camera* camera, const Vector3& worldPosition, float targetScale) {
+void ScreenSpaceFakeShadowPass::DrawTargetShadow(const ReepEngine::Camera* camera, const ReepEngine::Vector3& worldPosition, float targetScale) {
     ProjectedShadow projected = ProjectWorldPosition(camera, worldPosition);
     if (!projected.visible) {
         ++clippedShadowCount_;
@@ -105,14 +105,14 @@ void ScreenSpaceFakeShadowPass::DrawTargetShadow(const Camera* camera, const Vec
 }
 
 ScreenSpaceFakeShadowPass::ProjectedShadow ScreenSpaceFakeShadowPass::ProjectWorldPosition(
-    const Camera* camera,
-    const Vector3& worldPosition) const {
+    const ReepEngine::Camera* camera,
+    const ReepEngine::Vector3& worldPosition) const {
     ProjectedShadow result{};
     if (!camera || renderTargetSize_.x <= kMinViewportSize || renderTargetSize_.y <= kMinViewportSize) {
         return result;
     }
 
-    const Vector4 clip = MatrixMath::TransformPoint(worldPosition, camera->GetViewProjectionMatrix());
+    const ReepEngine::Vector4 clip = ReepEngine::matrixMath::TransformPoint(worldPosition, camera->GetViewProjectionMatrix());
     if (clip.w <= 0.0001f || !std::isfinite(clip.w)) {
         return result;
     }
@@ -151,7 +151,7 @@ void ScreenSpaceFakeShadowPass::DrawBlob(const ProjectedShadow& projected, float
     }
 
     const float softnessScale = 1.0f + std::clamp(shadowSoftness_, 0.0f, 2.0f) * 0.35f;
-    const Vector2 size = {
+    const ReepEngine::Vector2 size = {
         shadowBaseSize_.x * shadowScale_ * targetScale * softnessScale,
         shadowBaseSize_.y * shadowScale_ * targetScale * softnessScale,
     };
@@ -168,13 +168,13 @@ void ScreenSpaceFakeShadowPass::DrawBlob(const ProjectedShadow& projected, float
 
 const char* ScreenSpaceFakeShadowPass::GetModeName() const {
     switch (shadowMode_) {
-    case ShadowMode::Off:
+    case ShadowMode::kOff:
         return "Off";
-    case ShadowMode::ScreenSpaceSilhouette:
+    case ShadowMode::kScreenSpaceSilhouette:
         return "ScreenSpaceSilhouette (Blob fallback)";
-    case ShadowMode::DebugArtifactPreview:
+    case ShadowMode::kDebugArtifactPreview:
         return "DebugArtifactPreview (Blob fallback)";
-    case ShadowMode::Blob:
+    case ShadowMode::kBlob:
     default:
         return "Blob";
     }
@@ -182,11 +182,11 @@ const char* ScreenSpaceFakeShadowPass::GetModeName() const {
 
 const char* ScreenSpaceFakeShadowPass::GetTargetName() const {
     switch (targetMode_) {
-    case TargetMode::Player:
+    case TargetMode::kPlayer:
         return "Player";
-    case TargetMode::Enemy:
+    case TargetMode::kEnemy:
         return "Enemy";
-    case TargetMode::Both:
+    case TargetMode::kBoth:
     default:
         return "Both";
     }
@@ -195,8 +195,8 @@ const char* ScreenSpaceFakeShadowPass::GetTargetName() const {
 void ScreenSpaceFakeShadowPass::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(420.0f, 500.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("スクリーンスペース簡易影 (Screen Space Fake Shadow Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("スクリーンスペース簡易影 (Screen Space Fake Shadow Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -233,6 +233,6 @@ void ScreenSpaceFakeShadowPass::DrawImGui() {
     ImGui::Text("Last Shadow Alpha: %.3f", lastPlayerShadowAlpha_);
     ImGui::TextWrapped("Last Reason: %s", lastReason_);
     ImGui::TextWrapped("現在はBlob方式です。Silhouette/Artifact Previewは将来の低解像度マスク+Blur用の比較モードとして残しています。");
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

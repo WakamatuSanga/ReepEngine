@@ -20,7 +20,7 @@ void HelpMarker(const char* text) {
     }
 }
 
-void DrawVector(const char* label, const Vector3& value) {
+void DrawVector(const char* label, const ReepEngine::Vector3& value) {
     ImGui::Text("%s: %.4f, %.4f, %.4f", label, value.x, value.y, value.z);
 }
 #endif

@@ -14,15 +14,15 @@
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Cross(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return {
             lhs.y * rhs.z - lhs.z * rhs.y,
             lhs.z * rhs.x - lhs.x * rhs.z,
@@ -30,11 +30,11 @@ namespace {
         };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -42,43 +42,43 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector3 ResolveCameraForward(const Camera* camera) {
+    ReepEngine::Vector3 ResolveCameraForward(const ReepEngine::Camera* camera) {
         if (!camera) {
             return { 0.0f, 0.0f, 1.0f };
         }
-        const Matrix4x4& matrix = camera->GetWorldMatrix();
+        const ReepEngine::Matrix4x4& matrix = camera->GetWorldMatrix();
         return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
     }
 
-    Vector3 ResolveCameraRight(const Camera* camera) {
+    ReepEngine::Vector3 ResolveCameraRight(const ReepEngine::Camera* camera) {
         if (!camera) {
             return { 1.0f, 0.0f, 0.0f };
         }
-        const Matrix4x4& matrix = camera->GetWorldMatrix();
+        const ReepEngine::Matrix4x4& matrix = camera->GetWorldMatrix();
         return Normalize({ matrix.m[0][0], matrix.m[0][1], matrix.m[0][2] }, { 1.0f, 0.0f, 0.0f });
     }
 
-    Vector3 ResolveCameraUp(const Camera* camera) {
+    ReepEngine::Vector3 ResolveCameraUp(const ReepEngine::Camera* camera) {
         if (!camera) {
             return { 0.0f, 1.0f, 0.0f };
         }
-        const Matrix4x4& matrix = camera->GetWorldMatrix();
+        const ReepEngine::Matrix4x4& matrix = camera->GetWorldMatrix();
         return Normalize({ matrix.m[1][0], matrix.m[1][1], matrix.m[1][2] }, { 0.0f, 1.0f, 0.0f });
     }
 
     void AppendBeamQuad(
         std::vector<PlayerJetExhaustBeamRenderer::Vertex>& vertices,
-        const Vector3& origin,
-        const Vector3& direction,
-        const Vector3& side,
+        const ReepEngine::Vector3& origin,
+        const ReepEngine::Vector3& direction,
+        const ReepEngine::Vector3& side,
         float width,
         float length) {
-        const Vector3 halfSide = ScaleVector3(side, (std::max)(0.001f, width) * 0.5f);
-        const Vector3 end = AddVector3(origin, ScaleVector3(direction, (std::max)(0.01f, length)));
-        const Vector3 p0 = AddVector3(origin, ScaleVector3(halfSide, -1.0f));
-        const Vector3 p1 = AddVector3(origin, halfSide);
-        const Vector3 p2 = AddVector3(end, halfSide);
-        const Vector3 p3 = AddVector3(end, ScaleVector3(halfSide, -1.0f));
+        const ReepEngine::Vector3 halfSide = ScaleVector3(side, (std::max)(0.001f, width) * 0.5f);
+        const ReepEngine::Vector3 end = AddVector3(origin, ScaleVector3(direction, (std::max)(0.01f, length)));
+        const ReepEngine::Vector3 p0 = AddVector3(origin, ScaleVector3(halfSide, -1.0f));
+        const ReepEngine::Vector3 p1 = AddVector3(origin, halfSide);
+        const ReepEngine::Vector3 p2 = AddVector3(end, halfSide);
+        const ReepEngine::Vector3 p3 = AddVector3(end, ScaleVector3(halfSide, -1.0f));
         vertices.push_back({ p0, { 0.0f, 0.0f } });
         vertices.push_back({ p1, { 0.0f, 1.0f } });
         vertices.push_back({ p2, { 1.0f, 1.0f } });
@@ -91,7 +91,7 @@ namespace {
 EnemyLaserTelegraphController::EnemyLaserTelegraphController() = default;
 EnemyLaserTelegraphController::~EnemyLaserTelegraphController() = default;
 
-bool EnemyLaserTelegraphController::Initialize(DirectXCommon* dxCommon, const Camera* camera) {
+bool EnemyLaserTelegraphController::Initialize(ReepEngine::DirectXCommon* dxCommon, const ReepEngine::Camera* camera) {
     initialized_ = false;
     camera_ = camera;
     renderer_ = std::make_unique<PlayerJetExhaustBeamRenderer>();
@@ -130,10 +130,10 @@ void EnemyLaserTelegraphController::Update(float deltaTime) {
             effect.active = false;
         }
     }
-    activeWarningCount_ = CountActiveEffects(EffectType::Warning);
+    activeWarningCount_ = CountActiveEffects(EffectType::kWarning);
     activeTrackingWarningCount_ = CountLockedWarnings(false);
     activeLockedWarningCount_ = CountLockedWarnings(true);
-    activeBeamCount_ = CountActiveEffects(EffectType::Beam);
+    activeBeamCount_ = CountActiveEffects(EffectType::kBeam);
     activeLaserInstanceCount_ = CountActiveOwners();
 }
 
@@ -145,11 +145,11 @@ void EnemyLaserTelegraphController::DrawAfterCloud() {
     DrawLayer(true);
 }
 
-void EnemyLaserTelegraphController::StartWarning(const void* owner, const Vector3& origin, const Vector3& direction) {
+void EnemyLaserTelegraphController::StartWarning(const void* owner, const ReepEngine::Vector3& origin, const ReepEngine::Vector3& direction) {
     if (!initialized_ || !enableLaserTelegraph_) {
         return;
     }
-    LaserEffect* effect = FindEffect(owner, EffectType::Warning);
+    LaserEffect* effect = FindEffect(owner, EffectType::kWarning);
     if (!effect) {
         effect = AllocateEffect();
     }
@@ -163,7 +163,7 @@ void EnemyLaserTelegraphController::StartWarning(const void* owner, const Vector
     effect->lockedTargetPosition = AddVector3(origin, ScaleVector3(effect->direction, warningLineLength_));
     effect->age = 0.0f;
     effect->duration = warningDuration_;
-    effect->type = EffectType::Warning;
+    effect->type = EffectType::kWarning;
     effect->aimLocked = false;
     effect->active = true;
     lastOrigin_ = origin;
@@ -171,8 +171,8 @@ void EnemyLaserTelegraphController::StartWarning(const void* owner, const Vector
     lastStartedOwner_ = owner;
 }
 
-void EnemyLaserTelegraphController::UpdateWarning(const void* owner, const Vector3& origin, const Vector3& direction) {
-    if (LaserEffect* effect = FindEffect(owner, EffectType::Warning)) {
+void EnemyLaserTelegraphController::UpdateWarning(const void* owner, const ReepEngine::Vector3& origin, const ReepEngine::Vector3& direction) {
+    if (LaserEffect* effect = FindEffect(owner, EffectType::kWarning)) {
         effect->origin = origin;
         if (!effect->aimLocked) {
             effect->direction = Normalize(direction, effect->direction);
@@ -182,8 +182,8 @@ void EnemyLaserTelegraphController::UpdateWarning(const void* owner, const Vecto
     }
 }
 
-void EnemyLaserTelegraphController::LockWarning(const void* owner, const Vector3& origin, const Vector3& targetPosition, const Vector3& direction) {
-    if (LaserEffect* effect = FindEffect(owner, EffectType::Warning)) {
+void EnemyLaserTelegraphController::LockWarning(const void* owner, const ReepEngine::Vector3& origin, const ReepEngine::Vector3& targetPosition, const ReepEngine::Vector3& direction) {
+    if (LaserEffect* effect = FindEffect(owner, EffectType::kWarning)) {
         effect->origin = origin;
         effect->lockedTargetPosition = targetPosition;
         effect->direction = Normalize(direction, effect->direction);
@@ -195,16 +195,16 @@ void EnemyLaserTelegraphController::LockWarning(const void* owner, const Vector3
     }
 }
 
-void EnemyLaserTelegraphController::StartBeam(const void* owner, const Vector3& origin, const Vector3& direction) {
+void EnemyLaserTelegraphController::StartBeam(const void* owner, const ReepEngine::Vector3& origin, const ReepEngine::Vector3& direction) {
     if (!initialized_ || !enableLaserTelegraph_) {
         return;
     }
-    Vector3 beamDirection = direction;
-    if (LaserEffect* warning = FindEffect(owner, EffectType::Warning)) {
+    ReepEngine::Vector3 beamDirection = direction;
+    if (LaserEffect* warning = FindEffect(owner, EffectType::kWarning)) {
         beamDirection = warning->aimLocked ? warning->direction : direction;
         warning->active = false;
     }
-    LaserEffect* effect = FindEffect(owner, EffectType::Beam);
+    LaserEffect* effect = FindEffect(owner, EffectType::kBeam);
     if (!effect) {
         effect = AllocateEffect();
     }
@@ -218,7 +218,7 @@ void EnemyLaserTelegraphController::StartBeam(const void* owner, const Vector3& 
     effect->lockedTargetPosition = AddVector3(origin, ScaleVector3(effect->direction, beamLength_));
     effect->age = 0.0f;
     effect->duration = beamDuration_;
-    effect->type = EffectType::Beam;
+    effect->type = EffectType::kBeam;
     effect->aimLocked = true;
     effect->active = true;
     lastOrigin_ = origin;
@@ -226,8 +226,8 @@ void EnemyLaserTelegraphController::StartBeam(const void* owner, const Vector3& 
     lastStartedOwner_ = owner;
 }
 
-void EnemyLaserTelegraphController::UpdateBeamOrigin(const void* owner, const Vector3& origin) {
-    if (LaserEffect* effect = FindEffect(owner, EffectType::Beam)) {
+void EnemyLaserTelegraphController::UpdateBeamOrigin(const void* owner, const ReepEngine::Vector3& origin) {
+    if (LaserEffect* effect = FindEffect(owner, EffectType::kBeam)) {
         effect->origin = origin;
         lastOrigin_ = origin;
     }
@@ -245,8 +245,8 @@ void EnemyLaserTelegraphController::ClearOwner(const void* owner) {
 void EnemyLaserTelegraphController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 430.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("Enemy Laser Telegraph Debug")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("Enemy Laser Telegraph Debug")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
     ImGui::Checkbox("Enable Laser Telegraph", &enableLaserTelegraph_);
@@ -256,12 +256,12 @@ void EnemyLaserTelegraphController::DrawImGui() {
     ImGui::Checkbox("Show Locked Direction Debug", &showLockedDirectionDebug_);
     ImGui::SliderInt("Max Laser Instances", &maxActiveEffects_, 1, 32);
 
-    const Vector3 forward = ResolveCameraForward(camera_);
-    const Vector3 right = ResolveCameraRight(camera_);
-    const Vector3 up = ResolveCameraUp(camera_);
-    const Vector3 base = camera_ ? AddVector3(camera_->GetTranslate(), ScaleVector3(forward, 10.0f)) : Vector3{};
-    const Vector3 leftOrigin = AddVector3(base, AddVector3(ScaleVector3(right, -4.0f), ScaleVector3(up, 2.0f)));
-    const Vector3 rightOrigin = AddVector3(base, AddVector3(ScaleVector3(right, 4.0f), ScaleVector3(up, 2.0f)));
+    const ReepEngine::Vector3 forward = ResolveCameraForward(camera_);
+    const ReepEngine::Vector3 right = ResolveCameraRight(camera_);
+    const ReepEngine::Vector3 up = ResolveCameraUp(camera_);
+    const ReepEngine::Vector3 base = camera_ ? AddVector3(camera_->GetTranslate(), ScaleVector3(forward, 10.0f)) : ReepEngine::Vector3{};
+    const ReepEngine::Vector3 leftOrigin = AddVector3(base, AddVector3(ScaleVector3(right, -4.0f), ScaleVector3(up, 2.0f)));
+    const ReepEngine::Vector3 rightOrigin = AddVector3(base, AddVector3(ScaleVector3(right, 4.0f), ScaleVector3(up, 2.0f)));
 
     if (ImGui::Button("Test Spawn Left Warning")) {
         StartWarning(&testOwnerLeft_, leftOrigin, forward);
@@ -316,7 +316,7 @@ void EnemyLaserTelegraphController::DrawImGui() {
     ImGui::Text("Last Direction: %.2f, %.2f, %.2f", lastDirection_.x, lastDirection_.y, lastDirection_.z);
     ImGui::Text("Last Locked Target Position: %.2f, %.2f, %.2f", lastLockedTargetPosition_.x, lastLockedTargetPosition_.y, lastLockedTargetPosition_.z);
     ImGui::Text("Last Locked Direction: %.2f, %.2f, %.2f", lastLockedDirection_.x, lastLockedDirection_.y, lastLockedDirection_.z);
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -342,9 +342,9 @@ void EnemyLaserTelegraphController::DrawLayer(bool afterCloudLayer) {
     if (!initialized_ || !enableLaserTelegraph_ || !renderer_ || !renderer_->IsInitialized() || !camera_ || afterCloudLayer != drawAfterCloud_) {
         return;
     }
-    const Vector3 cameraForward = ResolveCameraForward(camera_);
-    const Vector3 cameraRight = ResolveCameraRight(camera_);
-    const Vector3 cameraUp = ResolveCameraUp(camera_);
+    const ReepEngine::Vector3 cameraForward = ResolveCameraForward(camera_);
+    const ReepEngine::Vector3 cameraRight = ResolveCameraRight(camera_);
+    const ReepEngine::Vector3 cameraUp = ResolveCameraUp(camera_);
     std::vector<PlayerJetExhaustBeamRenderer::Vertex> vertices;
     vertices.reserve(effects_.size() * 12);
 
@@ -354,13 +354,13 @@ void EnemyLaserTelegraphController::DrawLayer(bool afterCloudLayer) {
         if (!effect.active || effect.duration <= 0.0f) {
             continue;
         }
-        const Vector3 direction = Normalize(effect.direction, cameraForward);
-        Vector3 side = Normalize(Cross(direction, cameraForward), cameraRight);
+        const ReepEngine::Vector3 direction = Normalize(effect.direction, cameraForward);
+        ReepEngine::Vector3 side = Normalize(Cross(direction, cameraForward), cameraRight);
         if (Length(side) <= kMinVectorLength) {
             side = Normalize(Cross(direction, cameraUp), cameraRight);
         }
         const float t = std::clamp(effect.age / effect.duration, 0.0f, 1.0f);
-        if (effect.type == EffectType::Warning) {
+        if (effect.type == EffectType::kWarning) {
             const float blinkRate = effect.aimLocked ? lockedBlinkRate_ : blinkRate_;
             const float warningAlpha = effect.aimLocked ? lockedWarningAlpha_ : warningAlpha_;
             const float blink = 0.35f + 0.65f * (0.5f + 0.5f * std::sin(effect.age * blinkRate * std::numbers::pi_v<float> * 2.0f));
@@ -394,7 +394,7 @@ int EnemyLaserTelegraphController::CountActiveEffects(EffectType type) const {
 int EnemyLaserTelegraphController::CountLockedWarnings(bool locked) const {
     int count = 0;
     for (const LaserEffect& effect : effects_) {
-        if (effect.active && effect.type == EffectType::Warning && effect.aimLocked == locked) {
+        if (effect.active && effect.type == EffectType::kWarning && effect.aimLocked == locked) {
             ++count;
         }
     }

@@ -1,5 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "Engine/Animation/Skeleton.h"
 #include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Game/Player/Player.h"
@@ -13,42 +13,42 @@
 namespace {
     constexpr float kEpsilon = 0.00001f;
 
-    Vector3 Add(const Vector3& a, const Vector3& b) {
+    ReepEngine::Vector3 Add(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
         return { a.x + b.x, a.y + b.y, a.z + b.z };
     }
-    Vector3 Subtract(const Vector3& a, const Vector3& b) {
+    ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
         return { a.x - b.x, a.y - b.y, a.z - b.z };
     }
 
-    Vector3 Scale(const Vector3& value, float scale) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
-    float Dot(const Vector3& a, const Vector3& b) {
+    float Dot(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
         return a.x * b.x + a.y * b.y + a.z * b.z;
     }
 
-    float LengthSquared(const Vector3& value) {
+    float LengthSquared(const ReepEngine::Vector3& value) {
         return Dot(value, value);
     }
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(LengthSquared(value));
     }
 
-    float Distance(const Vector3& a, const Vector3& b) {
+    float Distance(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
         return Length(Subtract(a, b));
     }
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback = {}) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback = {}) {
         const float length = Length(value);
         return std::isfinite(length) && length > kEpsilon
             ? Scale(value, 1.0f / length) : fallback;
     }
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) && std::isfinite(value.y) &&
             std::isfinite(value.z);
     }
 
-    bool MatricesMatch(const Matrix4x4& a, const Matrix4x4& b) {
+    bool MatricesMatch(const ReepEngine::Matrix4x4& a, const ReepEngine::Matrix4x4& b) {
         for (int row = 0; row < 4; ++row) {
             for (int column = 0; column < 4; ++column) {
                 if (std::fabs(a.m[row][column] - b.m[row][column]) >
@@ -60,15 +60,15 @@ namespace {
         return true;
     }
 
-    bool VectorsMatch(const Vector3& a, const Vector3& b) {
+    bool VectorsMatch(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
         return std::fabs(a.x - b.x) <= kEpsilon &&
             std::fabs(a.y - b.y) <= kEpsilon &&
             std::fabs(a.z - b.z) <= kEpsilon;
     }
 
-    Vector3 ClosestPointOnSegment(
-        const Vector3& point, const Vector3& start, const Vector3& end) {
-        const Vector3 segment = Subtract(end, start);
+    ReepEngine::Vector3 ClosestPointOnSegment(
+        const ReepEngine::Vector3& point, const ReepEngine::Vector3& start, const ReepEngine::Vector3& end) {
+        const ReepEngine::Vector3 segment = Subtract(end, start);
         const float lengthSquared = LengthSquared(segment);
         if (!std::isfinite(lengthSquared) || lengthSquared <= kEpsilon) {
             return start;
@@ -80,29 +80,29 @@ namespace {
     }
 
     struct RegionDistanceResult {
-        Vector3 playerPosition{};
+        ReepEngine::Vector3 playerPosition{};
         float distance = std::numeric_limits<float>::infinity();
         bool valid = false;
     };
 
-    Vector3 PointInPlayerRegion(
-        const Vector3& center, const Vector3& right, const Vector3& up,
-        float limitX, float limitY, const Vector3& point) {
-        const Vector3 offset = Subtract(point, center);
+    ReepEngine::Vector3 PointInPlayerRegion(
+        const ReepEngine::Vector3& center, const ReepEngine::Vector3& right, const ReepEngine::Vector3& up,
+        float limitX, float limitY, const ReepEngine::Vector3& point) {
+        const ReepEngine::Vector3 offset = Subtract(point, center);
         const float x = std::clamp(Dot(offset, right), -limitX, limitX);
         const float y = std::clamp(Dot(offset, up), -limitY, limitY);
         return Add(Add(center, Scale(right, x)), Scale(up, y));
     }
 
     RegionDistanceResult ClosestSegmentToPlayerRegion(
-        const Vector3& start, const Vector3& end, const Vector3& center,
-        const Vector3& right, const Vector3& up,
+        const ReepEngine::Vector3& start, const ReepEngine::Vector3& end, const ReepEngine::Vector3& center,
+        const ReepEngine::Vector3& right, const ReepEngine::Vector3& up,
         float limitX, float limitY) {
         RegionDistanceResult result{};
-        const Vector3 segment = Subtract(end, start);
+        const ReepEngine::Vector3 segment = Subtract(end, start);
         std::array<float, 6> breaks{ 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
         std::size_t breakCount = 2;
-        const Vector3 startOffset = Subtract(start, center);
+        const ReepEngine::Vector3 startOffset = Subtract(start, center);
         const float starts[2] = { Dot(startOffset, right), Dot(startOffset, up) };
         const float slopes[2] = { Dot(segment, right), Dot(segment, up) };
         const float limits[2] = { limitX, limitY };
@@ -125,8 +125,8 @@ namespace {
             breaks.begin());
 
         const auto evaluate = [&](float t) {
-            const Vector3 segmentPoint = Add(start, Scale(segment, t));
-            const Vector3 playerPoint = PointInPlayerRegion(
+            const ReepEngine::Vector3 segmentPoint = Add(start, Scale(segment, t));
+            const ReepEngine::Vector3 playerPoint = PointInPlayerRegion(
                 center, right, up, limitX, limitY, segmentPoint);
             const float distance = Distance(segmentPoint, playerPoint);
             if (std::isfinite(distance) && distance < result.distance) {
@@ -142,11 +142,11 @@ namespace {
             evaluate(begin);
             evaluate(endT);
             const float middle = (begin + endT) * 0.5f;
-            const Vector3 point = Add(start, Scale(segment, middle));
-            const Vector3 closest = PointInPlayerRegion(
+            const ReepEngine::Vector3 point = Add(start, Scale(segment, middle));
+            const ReepEngine::Vector3 closest = PointInPlayerRegion(
                 center, right, up, limitX, limitY, point);
-            Vector3 velocity = segment;
-            const Vector3 offset = Subtract(point, center);
+            ReepEngine::Vector3 velocity = segment;
+            const ReepEngine::Vector3 offset = Subtract(point, center);
             if (std::fabs(Dot(offset, right)) < limitX - kEpsilon) {
                 velocity = Subtract(
                     velocity, Scale(right, Dot(segment, right)));
@@ -168,14 +168,14 @@ namespace {
     }
 
     RegionDistanceResult FarthestPlayerRegionPoint(
-        const Vector3& start, const Vector3& end, const Vector3& center,
-        const Vector3& right, const Vector3& up,
+        const ReepEngine::Vector3& start, const ReepEngine::Vector3& end, const ReepEngine::Vector3& center,
+        const ReepEngine::Vector3& right, const ReepEngine::Vector3& up,
         float limitX, float limitY) {
         RegionDistanceResult result{};
         result.distance = -1.0f;
         for (float x : { -limitX, limitX }) {
             for (float y : { -limitY, limitY }) {
-                const Vector3 point = Add(
+                const ReepEngine::Vector3 point = Add(
                     Add(center, Scale(right, x)), Scale(up, y));
                 const float distance = Distance(
                     point, ClosestPointOnSegment(point, start, end));
@@ -191,15 +191,15 @@ namespace {
 
     const char* SampleLabel(KrakenTentacleReachPoseSample sample) {
         switch (sample) {
-        case KrakenTentacleReachPoseSample::Bind: return "バインド";
-        case KrakenTentacleReachPoseSample::Windup: return "振りかぶり終端";
-        case KrakenTentacleReachPoseSample::SlamStart: return "叩きつけ 0.00";
-        case KrakenTentacleReachPoseSample::SlamThreeQuarter: return "叩きつけ 0.75";
-        case KrakenTentacleReachPoseSample::SlamThreshold: return "叩きつけ 0.65";
-        case KrakenTentacleReachPoseSample::SlamEnd: return "叩きつけ 1.00";
-        case KrakenTentacleReachPoseSample::ImpactHold: return "衝撃保持";
-        case KrakenTentacleReachPoseSample::Recovery: return "復帰中間";
-        case KrakenTentacleReachPoseSample::Count:
+        case KrakenTentacleReachPoseSample::kBind: return "バインド";
+        case KrakenTentacleReachPoseSample::kWindup: return "振りかぶり終端";
+        case KrakenTentacleReachPoseSample::kSlamStart: return "叩きつけ 0.00";
+        case KrakenTentacleReachPoseSample::kSlamThreeQuarter: return "叩きつけ 0.75";
+        case KrakenTentacleReachPoseSample::kSlamThreshold: return "叩きつけ 0.65";
+        case KrakenTentacleReachPoseSample::kSlamEnd: return "叩きつけ 1.00";
+        case KrakenTentacleReachPoseSample::kImpactHold: return "衝撃保持";
+        case KrakenTentacleReachPoseSample::kRecovery: return "復帰中間";
+        case KrakenTentacleReachPoseSample::kCount:
         default: return "不明";
         }
     }
@@ -223,12 +223,12 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
         attackReachDiagnostics.playerMovementRegionValid = false;
         return;
     }
-    const Matrix4x4& cameraWorld = camera->GetWorldMatrix();
-    const Vector3 right = Normalize({
+    const ReepEngine::Matrix4x4& cameraWorld = camera->GetWorldMatrix();
+    const ReepEngine::Vector3 right = Normalize({
         cameraWorld.m[0][0], cameraWorld.m[0][1], cameraWorld.m[0][2] });
-    const Vector3 up = Normalize({
+    const ReepEngine::Vector3 up = Normalize({
         cameraWorld.m[1][0], cameraWorld.m[1][1], cameraWorld.m[1][2] });
-    const Vector3 center = collisionPlayer->GetBasePosition();
+    const ReepEngine::Vector3 center = collisionPlayer->GetBasePosition();
     const float limitX = collisionPlayer->GetMoveLimitX();
     const float limitY = collisionPlayer->GetMoveLimitY();
     if (!IsFinite(right) || !IsFinite(up) || !IsFinite(center) ||
@@ -248,11 +248,11 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
     attackReachDiagnostics.playerMovementRight = Add(center, Scale(right, limitX));
     attackReachDiagnostics.playerMovementTop = Add(center, Scale(up, limitY));
     attackReachDiagnostics.playerMovementBottom = Add(center, Scale(up, -limitY));
-    Vector3 minimum = center;
-    Vector3 maximum = center;
+    ReepEngine::Vector3 minimum = center;
+    ReepEngine::Vector3 maximum = center;
     for (float x : { -limitX, limitX }) {
         for (float y : { -limitY, limitY }) {
-            const Vector3 corner = Add(Add(center, Scale(right, x)), Scale(up, y));
+            const ReepEngine::Vector3 corner = Add(Add(center, Scale(right, x)), Scale(up, y));
             minimum.x = (std::min)(minimum.x, corner.x);
             minimum.y = (std::min)(minimum.y, corner.y);
             minimum.z = (std::min)(minimum.z, corner.z);
@@ -295,14 +295,14 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
             sanitized.fixedLeadingBoneCount;
 
         const std::array<KrakenTentacleAttackPreviewPhase, 8> phases = {
-            KrakenTentacleAttackPreviewPhase::Completed,
-            KrakenTentacleAttackPreviewPhase::Windup,
-            KrakenTentacleAttackPreviewPhase::Slam,
-            KrakenTentacleAttackPreviewPhase::Slam,
-            KrakenTentacleAttackPreviewPhase::Slam,
-            KrakenTentacleAttackPreviewPhase::Slam,
-            KrakenTentacleAttackPreviewPhase::ImpactHold,
-            KrakenTentacleAttackPreviewPhase::Recovery,
+            KrakenTentacleAttackPreviewPhase::kCompleted,
+            KrakenTentacleAttackPreviewPhase::kWindup,
+            KrakenTentacleAttackPreviewPhase::kSlam,
+            KrakenTentacleAttackPreviewPhase::kSlam,
+            KrakenTentacleAttackPreviewPhase::kSlam,
+            KrakenTentacleAttackPreviewPhase::kSlam,
+            KrakenTentacleAttackPreviewPhase::kImpactHold,
+            KrakenTentacleAttackPreviewPhase::kRecovery,
         };
         const std::array<float, 8> ratios = {
             0.0f, 1.0f, 0.0f, 0.75f, 0.65f, 1.0f, 0.0f, 0.5f };
@@ -312,7 +312,7 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
                 attackReachDiagnostics.chains[chainIndex];
             chainDiagnostic.predictionValid = true;
             for (std::size_t sampleIndex = 0; sampleIndex < phases.size(); ++sampleIndex) {
-                Skeleton predicted = *skeleton;
+                ReepEngine::Skeleton predicted = *skeleton;
                 for (std::size_t jointIndex = 0;
                     jointIndex < predicted.GetJoints().size(); ++jointIndex) {
                     const auto& bind = bindPose[jointIndex];
@@ -345,7 +345,7 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
                     colliderDefinitions[chainIndex].capsules.begin(),
                     colliderDefinitions[chainIndex].capsules.end(),
                     [](const KrakenTentacleCapsuleColliderDefinition& definition) {
-                        return definition.role == KrakenColliderPreviewRole::Attack;
+                        return definition.role == KrakenColliderPreviewRole::kAttack;
                     });
                 if (attack == colliderDefinitions[chainIndex].capsules.end()) {
                     chainDiagnostic.predictionValid = false;
@@ -359,7 +359,7 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
                         attack->recommendedLocalRadius, colliderRadiusScale,
                         colliderGlobalRadiusScale);
                 const int tipIndex = chain.joints.back();
-                sample.tipWorldPosition = MatrixMath::TransformPosition(
+                sample.tipWorldPosition = ReepEngine::matrixMath::TransformPosition(
                     predicted.GetJoints()[static_cast<std::size_t>(tipIndex)].worldTranslate,
                     worldMatrix);
                 sample.finalMovableBoneWorldPosition = sample.tipWorldPosition;
@@ -382,7 +382,7 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
         KrakenTentacleReachChainDiagnostics& chainDiagnostic =
             attackReachDiagnostics.chains[chainIndex];
         const int rootIndex = chains[chainIndex].joints.front();
-        chainDiagnostic.rootWorldPosition = MatrixMath::TransformPosition(
+        chainDiagnostic.rootWorldPosition = ReepEngine::matrixMath::TransformPosition(
             skeleton->GetJoints()[static_cast<std::size_t>(rootIndex)].worldTranslate,
             worldMatrix);
         const auto tip = std::find_if(
@@ -394,7 +394,7 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
             capsuleSnapshots.begin(), capsuleSnapshots.end(),
             [chainIndex](const KrakenTentacleMidbossCapsuleSnapshot& value) {
                 return value.chainIndex == chainIndex && value.valid &&
-                    value.role == KrakenColliderPreviewRole::Attack;
+                    value.role == KrakenColliderPreviewRole::kAttack;
             });
         chainDiagnostic.currentValid =
             tip != tipSnapshots.end() && capsule != capsuleSnapshots.end();
@@ -425,9 +425,9 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
         }
 
         const auto bindIndex = static_cast<std::size_t>(
-            KrakenTentacleReachPoseSample::Bind);
+            KrakenTentacleReachPoseSample::kBind);
         const auto slamIndex = static_cast<std::size_t>(
-            KrakenTentacleReachPoseSample::SlamEnd);
+            KrakenTentacleReachPoseSample::kSlamEnd);
         const auto& bind = chainDiagnostic.phaseSamples[bindIndex];
         const auto& slam = chainDiagnostic.phaseSamples[slamIndex];
         chainDiagnostic.bindToSlamTipDirection = Normalize(
@@ -439,10 +439,10 @@ void KrakenTentacleMidbossController::Impl::RefreshAttackReachDiagnostics() {
             chainDiagnostic.bindTipToPlayerDirection);
 
         const std::array<std::size_t, 4> activeSamples = {
-            static_cast<std::size_t>(KrakenTentacleReachPoseSample::SlamThreshold),
-            static_cast<std::size_t>(KrakenTentacleReachPoseSample::SlamThreeQuarter),
-            static_cast<std::size_t>(KrakenTentacleReachPoseSample::SlamEnd),
-            static_cast<std::size_t>(KrakenTentacleReachPoseSample::ImpactHold) };
+            static_cast<std::size_t>(KrakenTentacleReachPoseSample::kSlamThreshold),
+            static_cast<std::size_t>(KrakenTentacleReachPoseSample::kSlamThreeQuarter),
+            static_cast<std::size_t>(KrakenTentacleReachPoseSample::kSlamEnd),
+            static_cast<std::size_t>(KrakenTentacleReachPoseSample::kImpactHold) };
         chainDiagnostic.minimumActiveDistance =
             std::numeric_limits<float>::infinity();
         chainDiagnostic.maximumActiveDistance = -1.0f;
@@ -488,7 +488,7 @@ DrawAttackReachDiagnosticsImGui() {
             ImGuiTreeNodeFlags_DefaultOpen)) {
         return;
     }
-    const auto drawVector = [](const char* label, const Vector3& value) {
+    const auto drawVector = [](const char* label, const ReepEngine::Vector3& value) {
         ImGui::Text("%s: (%.3f, %.3f, %.3f)",
             label, value.x, value.y, value.z);
     };
@@ -569,8 +569,8 @@ DrawAttackReachDiagnosticsImGui() {
     for (std::size_t index = 0; index < attackReachDiagnostics.chains.size(); ++index) {
         const KrakenTentacleReachChainDiagnostics& value =
             attackReachDiagnostics.chains[index];
-        const Vector3& slamTip = value.phaseSamples[static_cast<std::size_t>(
-            KrakenTentacleReachPoseSample::SlamEnd)].tipWorldPosition;
+        const ReepEngine::Vector3& slamTip = value.phaseSamples[static_cast<std::size_t>(
+            KrakenTentacleReachPoseSample::kSlamEnd)].tipWorldPosition;
         ImGui::Text("チェーン %zu 叩きつけ先端: (%.3f, %.3f, %.3f)",
             index, slamTip.x, slamTip.y, slamTip.z);
         ImGui::Text("チェーン %zu: 最短 %.3f／到達 %s／回避 %s",
@@ -579,11 +579,11 @@ DrawAttackReachDiagnosticsImGui() {
             value.avoidableInMovementRegion ? "はい" : "いいえ");
     }
     if (ImGui::Button("推奨攻撃姿勢へ戻す##ResetRecommendedAttackPose")) {
-        pendingCommand = KrakenTentacleMidbossPendingCommand::ApplyRecommendedAttackPose;
+        pendingCommand = KrakenTentacleMidbossPendingCommand::kApplyRecommendedAttackPose;
     }
     ImGui::SameLine();
     if (ImGui::Button("攻撃到達診断をリセット##ResetDetailedAttackReach")) {
-        pendingCommand = KrakenTentacleMidbossPendingCommand::ResetAttackReachDiagnostics;
+        pendingCommand = KrakenTentacleMidbossPendingCommand::kResetAttackReachDiagnostics;
     }
 #endif
 }

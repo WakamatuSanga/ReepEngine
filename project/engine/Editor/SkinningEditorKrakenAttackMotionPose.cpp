@@ -1,5 +1,5 @@
 #include "SkinningEditorKrakenAttackMotion.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "SkinningEditorKrakenMotionPreview.h"
 
 #include "Engine/Animation/Skeleton.h"
@@ -53,7 +53,7 @@ void SkinningEditorKrakenMotionPreview::ApplyAttackPose() {
     }
 
     skeleton_->UpdateWorldTransforms();
-    const Vector3 previewTarget = MatrixMath::TransformPosition(
+    const ReepEngine::Vector3 previewTarget = ReepEngine::matrixMath::TransformPosition(
         { 0.0f, 10.36f, 5.83f }, previewWorldMatrix_);
     KrakenTentacleWholeSlamPoseDiagnostics diagnostics{};
     const bool built = BuildKrakenTentacleWholeSlamPose(

@@ -6,14 +6,14 @@
 
 class AimCorridorTargetingController;
 class EnemyManager;
-class GameViewport;
+namespace ReepEngine { class GameViewport; }
 
 // One controller survives scene changes. It keeps handles and timing only;
 // SceneManager, the wave manager and the combat owners perform the actions.
 class ParticleContestDemo {
 public:
-    enum class Screen { Busy, Title, TitleDeparture, GameIntro, Game, Other };
-    enum class SceneAction { None, StartFromTitle, ReturnToTitle };
+    enum class Screen { kBusy, kTitle, kTitleDeparture, kGameIntro, kGame, kOther };
+    enum class SceneAction { kNone, kStartFromTitle, kReturnToTitle };
 
     struct FireCommand {
         bool normalFire = false;
@@ -21,16 +21,16 @@ public:
     };
 
     SceneAction UpdateScreen(Screen screen, bool f8Pressed, float seconds, bool loadFailed);
-    bool BlocksManualInput() const { return mode_ != Mode::Idle; }
-    bool IsAcquiringLock() const { return mode_ == Mode::Playing && step_ == Step::Lock; }
+    bool BlocksManualInput() const { return mode_ != Mode::kIdle; }
+    bool IsAcquiringLock() const { return mode_ == Mode::kPlaying && step_ == Step::kLock; }
     FireCommand UpdateGameplay(float seconds, const EnemyManager& enemies,
-        const AimCorridorTargetingController& targeting, GameViewport& viewport);
+        const AimCorridorTargetingController& targeting, ReepEngine::GameViewport& viewport);
     void RecordMissileLaunch(std::uint64_t projectileId);
     void RecordHit(const std::string_view& target, std::uint64_t projectileId, bool missile, bool lethal);
 
 private:
-    enum class Mode { Idle, Departing, Playing, Returning, TitleWait };
-    enum class Step { Aim, Fire, DefeatBeat, Lock, Launch, MissileFlight, MissileBeat };
+    enum class Mode { kIdle, kDeparting, kPlaying, kReturning, kTitleWait };
+    enum class Step { kAim, kFire, kDefeatBeat, kLock, kLaunch, kMissileFlight, kMissileBeat };
 
     SceneAction StartPass();
     FireCommand UpdateCombat(float seconds, bool onTarget, bool lockedOn);
@@ -38,8 +38,8 @@ private:
     void ChangeStep(Step step);
     void Fail(const std::string_view& reason);
 
-    Mode mode_ = Mode::Idle;
-    Step step_ = Step::Aim;
+    Mode mode_ = Mode::kIdle;
+    Step step_ = Step::kAim;
     bool armed_ = false;
     bool returnIssued_ = false;
     bool returnTimedOut_ = false;

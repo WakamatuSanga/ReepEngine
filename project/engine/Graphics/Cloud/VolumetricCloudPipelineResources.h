@@ -3,11 +3,14 @@
 #include <memory>
 #include <wrl.h>
 
-class DirectXCommon;
 struct ID3D12Device;
 struct ID3D12RootSignature;
 struct ID3D12PipelineState;
 struct IDxcBlob;
+
+namespace ReepEngine {
+
+class DirectXCommon;
 
 // One immutable cloud pipeline bundle per device. Only weak entries are cached.
 // The complete recipe (entry/targets/build flags/root layout/format/blend/depth)
@@ -38,3 +41,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12RootSignature> compositeRootSignature_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> compositePipelineState_;
 };
+
+} // namespace ReepEngine

@@ -23,22 +23,22 @@ namespace {
         return path.lexically_normal().generic_string();
     }
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Model* LoadSharedFileModel(const std::string& resolvedPath, std::string& texturePath) {
+    ReepEngine::Model* LoadSharedFileModel(const std::string& resolvedPath, std::string& texturePath) {
         if (resolvedPath.empty()) return nullptr;
-        auto* models = ModelManager::GetInstance();
+        auto* models = ReepEngine::ModelManager::GetInstance();
         models->LoadModel(resolvedPath); // ModelManager retains the mesh and GPU buffers.
-        Model* model = models->FindModel(resolvedPath);
+        ReepEngine::Model* model = models->FindModel(resolvedPath);
         if (model) {
             texturePath = ToGenericString(std::filesystem::path(resolvedPath).parent_path() / "EnemyBullet.png");
             if (!std::filesystem::exists(std::filesystem::path(texturePath))) {
-                texturePath = ResourcePath::ResolveModelPath("resources/obj/axis/uvChecker.png");
+                texturePath = ReepEngine::resourcePath::ResolveModelPath("resources/obj/axis/uvChecker.png");
             }
             if (!texturePath.empty()) {
-                auto* textures = TextureManager::GetInstance();
+                auto* textures = ReepEngine::TextureManager::GetInstance();
                 textures->LoadTexture(texturePath); // Includes mip generation/upload; cached by path.
                 model->SetTextureIndex(textures->GetTextureIndexByFilePath(texturePath));
             }
@@ -46,15 +46,15 @@ namespace {
         return model;
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -62,8 +62,8 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector3 MakeRotationFromForward(const Vector3& forward) {
-        const Vector3 normalized = Normalize(forward, { 0.0f, 0.0f, 1.0f });
+    ReepEngine::Vector3 MakeRotationFromForward(const ReepEngine::Vector3& forward) {
+        const ReepEngine::Vector3 normalized = Normalize(forward, { 0.0f, 0.0f, 1.0f });
         const float horizontal = std::sqrt(normalized.x * normalized.x + normalized.z * normalized.z);
         const float yaw = std::atan2(normalized.x, normalized.z);
         const float pitch = std::atan2(-normalized.y, horizontal);
@@ -77,11 +77,11 @@ EnemyBullet::~EnemyBullet() = default;
 
 bool EnemyBullet::PrepareSharedVisualResources(const std::string& modelPath) {
     std::string texturePath;
-    Model* model = LoadSharedFileModel(ResourcePath::ResolveModelPath(modelPath), texturePath);
+    ReepEngine::Model* model = LoadSharedFileModel(ReepEngine::resourcePath::ResolveModelPath(modelPath), texturePath);
     return model && model->GetVertexCount() > 0 && !texturePath.empty();
 }
 
-bool EnemyBullet::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
+bool EnemyBullet::Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera) {
     initialized_ = false;
     radiusObject_.reset();
     radiusModel_ = nullptr;
@@ -100,15 +100,15 @@ bool EnemyBullet::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
 
     if (!object3dCommon_ || !camera_) {
         loadStatus_ = "Initialize failed: Object3dCommon or Camera is null.";
-        Logger::Log("[EnemyBullet] Initialize failed: Object3dCommon or Camera is null");
+        ReepEngine::logger::Log("[EnemyBullet] Initialize failed: Object3dCommon or Camera is null");
         return false;
     }
 
-    object_ = std::make_unique<Object3d>();
+    object_ = std::make_unique<ReepEngine::Object3d>();
     object_->Initialize(object3dCommon_);
     if (!object_->IsValid()) {
         loadStatus_ = "Initialize failed: Object3d resource creation failed.";
-        Logger::Log("[EnemyBullet] Initialize failed: Object3d is invalid");
+        ReepEngine::logger::Log("[EnemyBullet] Initialize failed: Object3d is invalid");
         object_.reset();
         return false;
     }
@@ -160,7 +160,7 @@ void EnemyBullet::Draw() {
         return;
     }
 
-    object3dCommon_->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
+    object3dCommon_->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kNormal);
     object_->Draw();
 }
 
@@ -172,16 +172,16 @@ void EnemyBullet::DrawRadius() {
     // Managers call this only while collision-radius visualization is enabled.
     // Keep the object across visibility toggles; ModelManager owns the shared sphere.
     if (!radiusObject_) {
-        radiusObject_ = std::make_unique<Object3d>();
+        radiusObject_ = std::make_unique<ReepEngine::Object3d>();
         radiusObject_->Initialize(object3dCommon_);
         if (!radiusObject_->IsValid()) {
-            Logger::Log("[EnemyBullet] Radius Object3d initialize failed; radius debug disabled");
+            ReepEngine::logger::Log("[EnemyBullet] Radius Object3d initialize failed; radius debug disabled");
             radiusObject_.reset();
             return;
         }
         radiusObject_->SetCamera(camera_);
         radiusObject_->SetEnvironmentMapEnabled(false);
-        ModelManager* modelManager = ModelManager::GetInstance();
+        ReepEngine::ModelManager* modelManager = ReepEngine::ModelManager::GetInstance();
         radiusModel_ = modelManager->FindModel("EnemyBulletRadiusSphere");
         if (!radiusModel_) {
             radiusModel_ = modelManager->CreateSphere("EnemyBulletRadiusSphere", 12);
@@ -195,7 +195,7 @@ void EnemyBullet::DrawRadius() {
     radiusObject_->SetRotate({ 0.0f, 0.0f, 0.0f });
     radiusObject_->SetScale({ radius_, radius_, radius_ });
     radiusObject_->Update();
-    object3dCommon_->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
+    object3dCommon_->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kNormal);
     radiusObject_->Draw();
 }
 
@@ -277,12 +277,12 @@ void EnemyBullet::DrawImGui() {
 #endif
 }
 
-void EnemyBullet::SetPosition(const Vector3& position) {
+void EnemyBullet::SetPosition(const ReepEngine::Vector3& position) {
     previousPosition_ = position_ = position;
     UpdateObjectTransform();
 }
 
-Vector3 EnemyBullet::GetStepPosition(float fraction) const {
+ReepEngine::Vector3 EnemyBullet::GetStepPosition(float fraction) const {
     return {std::lerp(previousPosition_.x, position_.x, fraction),
         std::lerp(previousPosition_.y, position_.y, fraction),
         std::lerp(previousPosition_.z, position_.z, fraction)};
@@ -292,43 +292,43 @@ float EnemyBullet::GetStepElapsedTime(float fraction) const {
     return std::lerp(previousTime_, currentTime_, fraction);
 }
 
-ProjectileHitBox EnemyBullet::GetModelHitBox(float fraction) const {
+ReepEngine::ProjectileHitBox EnemyBullet::GetModelHitBox(float fraction) const {
     // メッシュ表示時は OBJ（または軽量球）の外寸を機体軸補正後の姿勢で囲う。
-    const Vector3 halfSize = useFallbackModel_ ? Vector3{1.0f, 1.0f, 1.0f} : Vector3{1.0f, 0.248f, 0.272f};
-    const auto world = MatrixMath::MakeAffine(scale_, visualModelRotation_, GetStepPosition(fraction));
-    return MakeProjectileHitBox(world, halfSize);
+    const ReepEngine::Vector3 halfSize = useFallbackModel_ ? ReepEngine::Vector3{1.0f, 1.0f, 1.0f} : ReepEngine::Vector3{1.0f, 0.248f, 0.272f};
+    const auto world = ReepEngine::matrixMath::MakeAffine(scale_, visualModelRotation_, GetStepPosition(fraction));
+    return ReepEngine::MakeProjectileHitBox(world, halfSize);
 }
 
-float EnemyBullet::GetClosestStepFraction(const Vector3& startCenter, const Vector3& endCenter,
-    const Vector3& axes, float startFraction) const {
-    const Vector3 first = GetStepPosition(startFraction);
-    const Vector3 start{(first.x - startCenter.x) / axes.x,
+float EnemyBullet::GetClosestStepFraction(const ReepEngine::Vector3& startCenter, const ReepEngine::Vector3& endCenter,
+    const ReepEngine::Vector3& axes, float startFraction) const {
+    const ReepEngine::Vector3 first = GetStepPosition(startFraction);
+    const ReepEngine::Vector3 start{(first.x - startCenter.x) / axes.x,
         (first.y - startCenter.y) / axes.y, (first.z - startCenter.z) / axes.z};
-    const Vector3 end{(position_.x - endCenter.x) / axes.x,
+    const ReepEngine::Vector3 end{(position_.x - endCenter.x) / axes.x,
         (position_.y - endCenter.y) / axes.y, (position_.z - endCenter.z) / axes.z};
-    const Vector3 step{end.x - start.x, end.y - start.y, end.z - start.z};
+    const ReepEngine::Vector3 step{end.x - start.x, end.y - start.y, end.z - start.z};
     const float lengthSquared = step.x * step.x + step.y * step.y + step.z * step.z;
     if (lengthSquared <= 0.0000001f) return startFraction;
     const float projection = -(start.x * step.x + start.y * step.y + start.z * step.z) / lengthSquared;
     return std::lerp(startFraction, 1.0f, std::clamp(projection, 0.0f, 1.0f));
 }
 
-void EnemyBullet::SetVelocity(const Vector3& velocity) {
+void EnemyBullet::SetVelocity(const ReepEngine::Vector3& velocity) {
     velocity_ = velocity;
     UpdateObjectTransform();
 }
 
-void EnemyBullet::SetRotation(const Vector3& rotation) {
+void EnemyBullet::SetRotation(const ReepEngine::Vector3& rotation) {
     rotation_ = rotation;
     UpdateObjectTransform();
 }
 
-void EnemyBullet::SetModelRotationOffset(const Vector3& rotationOffset) {
+void EnemyBullet::SetModelRotationOffset(const ReepEngine::Vector3& rotationOffset) {
     modelRotationOffset_ = rotationOffset;
     UpdateObjectTransform();
 }
 
-void EnemyBullet::SetVisualForwardOverride(const Vector3& forward, bool composeModelRotation) {
+void EnemyBullet::SetVisualForwardOverride(const ReepEngine::Vector3& forward, bool composeModelRotation) {
     visualForwardOverride_ = Normalize(forward, lastVisualForward_);
     hasVisualForwardOverride_ = true;
     composeOverrideModelRotation_ = composeModelRotation;
@@ -340,7 +340,7 @@ void EnemyBullet::ClearVisualForwardOverride() {
     UpdateObjectTransform();
 }
 
-void EnemyBullet::SetScale(const Vector3& scale) {
+void EnemyBullet::SetScale(const ReepEngine::Vector3& scale) {
     scale_ = scale;
     UpdateObjectTransform();
 }
@@ -376,11 +376,11 @@ void EnemyBullet::Kill(const std::string& reason) {
 
 void EnemyBullet::LoadModel() {
     useFallbackModel_ = false;
-    resolvedModelPath_ = ResourcePath::ResolveModelPath(modelPath_);
+    resolvedModelPath_ = ReepEngine::resourcePath::ResolveModelPath(modelPath_);
     texturePath_.clear();
     model_ = nullptr;
 
-    ModelManager* modelManager = ModelManager::GetInstance();
+    ReepEngine::ModelManager* modelManager = ReepEngine::ModelManager::GetInstance();
     if (useLightweightVisual_) {
         model_ = modelManager->CreateSphere("EnemyBulletLightweightSphere", 8);
         useFallbackModel_ = true;
@@ -412,7 +412,7 @@ void EnemyBullet::UpdateObjectTransform() {
     }
 
     object_->SetTranslate(position_);
-    const Vector3 visualForwardSource = hasVisualForwardOverride_ ? visualForwardOverride_ : velocity_;
+    const ReepEngine::Vector3 visualForwardSource = hasVisualForwardOverride_ ? visualForwardOverride_ : velocity_;
     if (Length(visualForwardSource) > kMinVectorLength) {
         lastVisualForward_ = Normalize(visualForwardSource, lastVisualForward_);
     }
@@ -421,9 +421,9 @@ void EnemyBullet::UpdateObjectTransform() {
         visualModelRotation_ = AddVector3(AddVector3(visualBaseRotation_, rotation_), modelRotationOffset_);
     } else {
         // The bullet mesh is authored along +X. Apply its model-axis correction before the flight pitch and yaw.
-        const auto modelRotation = MatrixMath::MakeAffine({1, 1, 1}, AddVector3(rotation_, modelRotationOffset_), {});
-        const auto flightRotation = MatrixMath::MakeAffine({1, 1, 1}, visualBaseRotation_, {});
-        visualModelRotation_ = MatrixMath::ExtractEulerXYZ(MatrixMath::Multipty(modelRotation, flightRotation));
+        const auto modelRotation = ReepEngine::matrixMath::MakeAffine({1, 1, 1}, AddVector3(rotation_, modelRotationOffset_), {});
+        const auto flightRotation = ReepEngine::matrixMath::MakeAffine({1, 1, 1}, visualBaseRotation_, {});
+        visualModelRotation_ = ReepEngine::matrixMath::ExtractEulerXYZ(ReepEngine::matrixMath::Multipty(modelRotation, flightRotation));
     }
     object_->SetRotate(visualModelRotation_);
     object_->SetScale(scale_);

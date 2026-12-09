@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
+
 class GltfSkinnedModel;
 struct Skeleton;
 
@@ -48,3 +50,5 @@ SkinningEditorSkeletonSnapshot CaptureSkinningEditorSkeletonSnapshot(
 SkinningEditorSkeletonComparisonResult CompareSkinningEditorSkeletons(
     const SkinningEditorSkeletonSnapshot& original,
     const SkinningEditorSkeletonSnapshot& compatible);
+
+} // namespace ReepEngine

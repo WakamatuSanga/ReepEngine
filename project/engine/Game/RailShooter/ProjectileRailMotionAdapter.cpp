@@ -10,27 +10,27 @@ namespace {
     constexpr float kRailDistanceRewindTolerance = 0.001f;
     constexpr float kRadiansToDegrees = 57.29577951308232f;
 
-    Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    Vector3 Scale(const Vector3& value, float scale) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    float Dot(const Vector3& lhs, const Vector3& rhs) {
+    float Dot(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(Dot(value, value));
     }
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (!std::isfinite(length) || length <= kMinVectorLength) {
             return fallback;
@@ -38,9 +38,9 @@ namespace {
         return Scale(value, 1.0f / length);
     }
 
-    float AngleDegrees(const Vector3& lhs, const Vector3& rhs) {
-        const Vector3 normalizedLhs = Normalize(lhs, { 0.0f, 0.0f, 0.0f });
-        const Vector3 normalizedRhs = Normalize(rhs, { 0.0f, 0.0f, 0.0f });
+    float AngleDegrees(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
+        const ReepEngine::Vector3 normalizedLhs = Normalize(lhs, { 0.0f, 0.0f, 0.0f });
+        const ReepEngine::Vector3 normalizedRhs = Normalize(rhs, { 0.0f, 0.0f, 0.0f });
         if (Length(normalizedLhs) <= kMinVectorLength || Length(normalizedRhs) <= kMinVectorLength) {
             return 180.0f;
         }
@@ -48,12 +48,12 @@ namespace {
     }
 
     float FrameRotationDegrees(
-        const Vector3& previousRight,
-        const Vector3& previousUp,
-        const Vector3& previousForward,
-        const Vector3& currentRight,
-        const Vector3& currentUp,
-        const Vector3& currentForward) {
+        const ReepEngine::Vector3& previousRight,
+        const ReepEngine::Vector3& previousUp,
+        const ReepEngine::Vector3& previousForward,
+        const ReepEngine::Vector3& currentRight,
+        const ReepEngine::Vector3& currentUp,
+        const ReepEngine::Vector3& currentForward) {
         return (std::max)({
             AngleDegrees(previousRight, currentRight),
             AngleDegrees(previousUp, currentUp),
@@ -94,19 +94,19 @@ void ProjectileRailMotionAdapter::BeginFrame() {
         previous.right, previous.up, previous.forward, current.right, current.up, current.forward);
 }
 
-Vector3 ProjectileRailMotionAdapter::GetLockedWingLaunchRailDisplacement(
-    const Vector3& worldPosition) const {
+ReepEngine::Vector3 ProjectileRailMotionAdapter::GetLockedWingLaunchRailDisplacement(
+    const ReepEngine::Vector3& worldPosition) const {
     const auto& previous = previousFrame_;
     const auto& current = currentFrame_;
     if (!current.valid || !current.gameModeActive || !IsFinite(worldPosition)) {
         return {};
     }
 
-    const Vector3 offset = Subtract(worldPosition, previous.position);
-    const Vector3 translation = Subtract(current.position, previous.position);
-    const Vector3 rightShift = Scale(Subtract(current.right, previous.right), Dot(offset, previous.right));
-    const Vector3 upShift = Scale(Subtract(current.up, previous.up), Dot(offset, previous.up));
-    const Vector3 forwardShift = Scale(Subtract(current.forward, previous.forward), Dot(offset, previous.forward));
+    const ReepEngine::Vector3 offset = Subtract(worldPosition, previous.position);
+    const ReepEngine::Vector3 translation = Subtract(current.position, previous.position);
+    const ReepEngine::Vector3 rightShift = Scale(Subtract(current.right, previous.right), Dot(offset, previous.right));
+    const ReepEngine::Vector3 upShift = Scale(Subtract(current.up, previous.up), Dot(offset, previous.up));
+    const ReepEngine::Vector3 forwardShift = Scale(Subtract(current.forward, previous.forward), Dot(offset, previous.forward));
     return {
         translation.x + rightShift.x + upShift.x + forwardShift.x,
         translation.y + rightShift.y + upShift.y + forwardShift.y,
@@ -116,10 +116,10 @@ Vector3 ProjectileRailMotionAdapter::GetLockedWingLaunchRailDisplacement(
 
 void ProjectileRailMotionAdapter::RecordShot(
     ProjectileKind kind,
-    const Vector3& muzzleWorldPosition,
-    const Vector3& targetWorldPosition,
-    const Vector3& shotDirection,
-    const Vector3& worldVelocity) {
+    const ReepEngine::Vector3& muzzleWorldPosition,
+    const ReepEngine::Vector3& targetWorldPosition,
+    const ReepEngine::Vector3& shotDirection,
+    const ReepEngine::Vector3& worldVelocity) {
     KindDiagnostics& diagnostics = GetDiagnostics(kind);
     diagnostics.lastMuzzleWorldPosition = muzzleWorldPosition;
     diagnostics.lastTargetWorldPosition = targetWorldPosition;
@@ -173,5 +173,5 @@ ProjectileRailMotionAdapter::FrameSnapshot ProjectileRailMotionAdapter::CaptureF
 }
 
 ProjectileRailMotionAdapter::KindDiagnostics& ProjectileRailMotionAdapter::GetDiagnostics(ProjectileKind kind) {
-    return kind == ProjectileKind::Player ? playerDiagnostics_ : enemyDiagnostics_;
+    return kind == ProjectileKind::kPlayer ? playerDiagnostics_ : enemyDiagnostics_;
 }

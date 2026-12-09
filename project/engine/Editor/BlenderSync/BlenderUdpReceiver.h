@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <string>
 
+namespace ReepEngine {
+
 class BlenderUdpReceiver {
 public:
     BlenderUdpReceiver();
@@ -31,3 +33,5 @@ private:
     std::string lastPacket_;
     BlenderUdpReceiverStatus status_{};
 };
+
+} // namespace ReepEngine

@@ -107,8 +107,8 @@ void CombatSlowMotionController::TriggerBulletCancelSlowMotion(int cancelCount) 
 void CombatSlowMotionController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(360.0f, 320.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("Combat Slow Motion Debug")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("Combat Slow Motion Debug")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -139,7 +139,7 @@ void CombatSlowMotionController::DrawImGui() {
     ImGui::DragFloat("Cooldown", &cooldown_, 0.005f, 0.0f, 1.0f, "%.3f");
     ImGui::DragFloat("Max Extend Time", &maxExtendTime_, 0.005f, 0.05f, 1.0f, "%.3f");
     ImGui::DragInt("Min Cancel Count", &minCancelCount_, 1.0f, 1, 16);
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 

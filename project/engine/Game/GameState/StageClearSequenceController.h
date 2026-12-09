@@ -1,16 +1,18 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstdint>
 #include <memory>
 
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
 class GameViewport;
 class Input;
+}
 class Player;
 class PlayerJetExhaustController;
-class SpriteCommon;
+namespace ReepEngine { class SpriteCommon; }
 class StageClearResultController;
 class TitleCloudTransition;
 
@@ -20,8 +22,8 @@ public:
     ~StageClearSequenceController();
     static bool IsMidbossClearEnabled();
     static void DrawImGui();
-    void Initialize(SpriteCommon* sprites, Camera* camera, Player* player,
-        PlayerJetExhaustController* exhaust, GameViewport* viewport, Input* input);
+    void Initialize(ReepEngine::SpriteCommon* sprites, ReepEngine::Camera* camera, Player* player,
+        PlayerJetExhaustController* exhaust, ReepEngine::GameViewport* viewport, ReepEngine::Input* input);
     void Begin(int score, std::uint32_t defeats);
     void Update(float deltaTime, bool tentaclesGone);
     void DrawDepartureEffects();
@@ -33,7 +35,7 @@ public:
     bool IsResultBackground() const { return resultBackground_; }
 
 private:
-    enum class Phase { Idle, Tentacles, Departure, ExitedFrame, Clouds, Results };
+    enum class Phase { kIdle, kTentacles, kDeparture, kExitedFrame, kClouds, kResults };
     class State;
     class Contrails;
     void StartDeparture();
@@ -44,8 +46,8 @@ private:
     std::unique_ptr<TitleCloudTransition> clouds_;
     std::unique_ptr<StageClearResultController> result_;
     std::unique_ptr<Contrails> contrails_;
-    DirectXCommon* dx_ = nullptr;
-    Camera* camera_ = nullptr;
+    ReepEngine::DirectXCommon* dx_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     Player* player_ = nullptr;
     PlayerJetExhaustController* exhaust_ = nullptr;
     const State* state_;
@@ -54,9 +56,9 @@ private:
     std::uint32_t defeats_ = 0;
     bool resultBackground_ = false;
     bool transitionRequested_ = false;
-    Transform aircraftStart_{};
-    Vector3 aircraftOffset_{};
-    Vector3 aircraftBoundsMin_{};
-    Vector3 aircraftBoundsMax_{};
-    Vector3 aircraftEndRotation_{};
+    ReepEngine::Transform aircraftStart_{};
+    ReepEngine::Vector3 aircraftOffset_{};
+    ReepEngine::Vector3 aircraftBoundsMin_{};
+    ReepEngine::Vector3 aircraftBoundsMax_{};
+    ReepEngine::Vector3 aircraftEndRotation_{};
 };

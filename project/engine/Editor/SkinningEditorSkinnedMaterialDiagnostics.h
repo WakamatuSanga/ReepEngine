@@ -2,6 +2,8 @@
 
 #include "Engine/Graphics/Model/GltfSkinnedModelMaterialData.h"
 
+namespace ReepEngine {
+
 class GltfSkinnedModel;
 
 struct SkinningEditorSkinnedMaterialDiagnosticsState {
@@ -9,3 +11,5 @@ struct SkinningEditorSkinnedMaterialDiagnosticsState {
     const GltfSkinnedModel* activeModel = nullptr;
     bool hasDiagnostics = false;
 };
+
+} // namespace ReepEngine

@@ -59,7 +59,7 @@ private:
 
 class BoostController::Phase::Boosting final : public Phase {
 public:
-    Boosting() : Phase(State::Boosting, "Boosting") {}
+    Boosting() : Phase(State::kBoosting, "Boosting") {}
 
     Transition Update(BoostController& boost, float realDt) const override {
         boost.PollBoostInput(false);
@@ -99,7 +99,7 @@ public:
 
 class BoostController::Phase::Idle final : public Phase {
 public:
-    Idle() : Phase(State::Idle, "Idle") {}
+    Idle() : Phase(State::kIdle, "Idle") {}
 
     Transition Update(BoostController& boost, float realDt) const override {
         if (!boost.PollBoostInput(boost.boostCooldownTimer_ <= 0.0f)) {
@@ -112,7 +112,7 @@ public:
 
 class BoostController::Phase::Cooldown final : public Phase {
 public:
-    Cooldown() : Phase(State::Cooldown, "Cooldown") {}
+    Cooldown() : Phase(State::kCooldown, "Cooldown") {}
 
     Transition Update(BoostController& boost, float realDt) const override {
         boost.boostCooldownTimer_ = (std::max)(0.0f, boost.boostCooldownTimer_ - realDt);
@@ -131,31 +131,31 @@ public:
 };
 
 const BoostController::Phase& BoostController::Phase::IdlePhase() {
-    static const Idle phase;
-    return phase;
+    static const Idle kPhase;
+    return kPhase;
 }
 
 const BoostController::Phase& BoostController::Phase::BoostingPhase() {
-    static const Boosting phase;
-    return phase;
+    static const Boosting kPhase;
+    return kPhase;
 }
 
 const BoostController::Phase& BoostController::Phase::CooldownPhase() {
-    static const Cooldown phase;
-    return phase;
+    static const Cooldown kPhase;
+    return kPhase;
 }
 
 BoostController::BoostController() : phase_(&Phase::IdlePhase()) {}
 
 BoostController::~BoostController() = default;
 
-void BoostController::Initialize(VolumetricCloudPass* cloudPass) {
+void BoostController::Initialize(ReepEngine::VolumetricCloudPass* cloudPass) {
     cloudPass_ = cloudPass;
     currentCloudBoostExtraSpeed_ = 0.0f;
     PushMultiplierToCloud();
 }
 
-void BoostController::SetPostEffectContext(Player* player, Camera* camera, PostEffectController* postEffectController) {
+void BoostController::SetPostEffectContext(Player* player, ReepEngine::Camera* camera, PostEffectController* postEffectController) {
     player_ = player;
     camera_ = camera;
     postEffectController_ = postEffectController;
@@ -179,7 +179,7 @@ void BoostController::BeginFrame(float unscaledDeltaTime, bool ordinaryGameplay,
 }
 
 bool BoostController::PollBoostInput(bool canStart) {
-    Input* input = MyGame::GetInstance()->GetInput();
+    ReepEngine::Input* input = MyGame::GetInstance()->GetInput();
     if (gameViewInputActive_ && input) {
         lastInputTriggered_ = input->TriggerKey(ResolveInputKey());
         lastCanBoost_ = canStart;
@@ -198,7 +198,7 @@ void BoostController::Cancel() { ResetBoost(); PushMultiplierToCloud(); }
 
 void BoostController::DrawImGui() {
 #ifdef USE_IMGUI
-    if (DebugUiWorkspace::BeginPanel("ブースト確認 (Boost Debug)")) {
+    if (ReepEngine::debugUiWorkspace::BeginPanel("ブースト確認 (Boost Debug)")) {
         ImGui::Checkbox("ブーストを使う", &enableBoost_);
         int key = static_cast<int>(boostInputKey_);
         const char* keys[] = { "左Shift", "右Shift", "B" };
@@ -215,7 +215,7 @@ void BoostController::DrawImGui() {
         }
         ImGui::SameLine(); if (ImGui::Button("中断")) Cancel();
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -285,8 +285,8 @@ bool BoostController::ProjectPlayerToScreen(float& outX, float& outY) const {
     if (!player_ || !camera_) {
         return false;
     }
-    const Vector3& p = player_->GetWorldPosition();
-    const Matrix4x4& vp = camera_->GetViewProjectionMatrix();
+    const ReepEngine::Vector3& p = player_->GetWorldPosition();
+    const ReepEngine::Matrix4x4& vp = camera_->GetViewProjectionMatrix();
     const float clipX = p.x * vp.m[0][0] + p.y * vp.m[1][0] + p.z * vp.m[2][0] + vp.m[3][0];
     const float clipY = p.x * vp.m[0][1] + p.y * vp.m[1][1] + p.z * vp.m[2][1] + vp.m[3][1];
     const float clipW = p.x * vp.m[0][3] + p.y * vp.m[1][3] + p.z * vp.m[2][3] + vp.m[3][3];
@@ -312,11 +312,11 @@ void BoostController::PushMultiplierToCloud() {
 
 unsigned char BoostController::ResolveInputKey() const {
     switch (boostInputKey_) {
-    case InputKey::RightShift:
+    case InputKey::kRightShift:
         return DIK_RSHIFT;
-    case InputKey::B:
+    case InputKey::kB:
         return DIK_B;
-    case InputKey::LeftShift:
+    case InputKey::kLeftShift:
     default:
         return DIK_LSHIFT;
     }
@@ -328,11 +328,11 @@ const char* BoostController::GetStateName() const {
 
 const char* BoostController::GetInputKeyName() const {
     switch (boostInputKey_) {
-    case InputKey::RightShift:
+    case InputKey::kRightShift:
         return "Right Shift";
-    case InputKey::B:
+    case InputKey::kB:
         return "B";
-    case InputKey::LeftShift:
+    case InputKey::kLeftShift:
     default:
         return "Left Shift";
     }

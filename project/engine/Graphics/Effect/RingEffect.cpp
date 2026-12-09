@@ -12,6 +12,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     constexpr uint32_t kRingSubdivision = 32u;
     constexpr const char* kRingModelKey = "PrimitiveEffect_Ring";
@@ -183,3 +185,4 @@ float RingEffect::GetInnerRadius() const {
     return std::clamp(1.0f - settings_.thickness, 0.05f, 0.95f);
 }
 
+} // namespace ReepEngine

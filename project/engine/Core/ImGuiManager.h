@@ -1,5 +1,7 @@
 #pragma once
 
+namespace ReepEngine {
+
 class DirectXCommon;
 class WinApp;
 
@@ -36,7 +38,9 @@ private:
 	bool showDemoWindow_ = false;
 	bool enableDockSpacePassthrough_ = false;
 
-	void ApplyStyle_();
-	void BeginDockSpace_();
+	void ApplyStyle();
+	void BeginDockSpace();
 #endif
 };
+
+} // namespace ReepEngine

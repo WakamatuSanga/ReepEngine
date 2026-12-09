@@ -1,6 +1,6 @@
 #pragma once
 #include <optional>
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -12,13 +12,13 @@
 class AimCorridorTargetingController;
 class AimCorridorVisualController;
 class ProjectileBeamVisual;
-class Camera;
+namespace ReepEngine { class Camera; }
 class CameraShakeController;
 class EnemyBullet;
 class EnemyWaveManager;
-class GameViewport;
+namespace ReepEngine { class GameViewport; }
 class LockedWingMissileExhaustController;
-class Object3dCommon;
+namespace ReepEngine { class Object3dCommon; }
 class Player;
 class PlayerLockOnTargetProvider;
 class ProjectileRailMotionAdapter;
@@ -29,15 +29,15 @@ class PlayerBulletManager {
 public:
     void SetCameraShakeController(CameraShakeController* controller) { cameraShakeController_ = controller; }
     enum class AimMode {
-        CameraForward,
-        MouseRay,
-        MouseAimPlane,
-        AimCorridor,
+        kCameraForward,
+        kMouseRay,
+        kMouseAimPlane,
+        kAimCorridor,
     };
 
     enum class PlayerProjectileType : uint8_t {
-        NormalShot,
-        LockedWingShot,
+        kNormalShot,
+        kLockedWingShot,
     };
 
     struct AutomatedFire {
@@ -46,24 +46,24 @@ public:
     };
 
     enum class PlayerProjectileKillReason : uint8_t {
-        KrakenBodyHit,
-        KrakenWeakPointHit,
+        kKrakenBodyHit,
+        kKrakenWeakPointHit,
     };
 
     struct LockedWingSweep {
-        std::array<Vector3, 18> points{};
+        std::array<ReepEngine::Vector3, 18> points{};
         size_t count = 0;
     };
 
     struct PlayerBulletCollisionSnapshot {
         uint64_t runtimeId = 0;
-        Vector3 worldPosition{};
-        Vector3 velocity{};
+        ReepEngine::Vector3 worldPosition{};
+        ReepEngine::Vector3 velocity{};
         float radius = 0.0f;
         float lifeTime = 0.0f;
         float elapsedTime = 0.0f;
         int damage = 1;
-        PlayerProjectileType projectileType = PlayerProjectileType::NormalShot;
+        PlayerProjectileType projectileType = PlayerProjectileType::kNormalShot;
         std::string lockedTargetId;
         uint8_t launchPhase = 0;
         bool active = false;
@@ -74,21 +74,21 @@ public:
     };
 
     enum class WingSide : uint8_t {
-        Left,
-        Right,
+        kLeft,
+        kRight,
     };
 
     enum class LockedWingLaunchPhase : uint8_t {
-        EjectionDrop,
-        PreIgnitionHold,
-        IgnitionRamp,
-        Cruise,
+        kEjectionDrop,
+        kPreIgnitionHold,
+        kIgnitionRamp,
+        kCruise,
     };
 
     PlayerBulletManager();
     ~PlayerBulletManager();
 
-    void Initialize(Object3dCommon* object3dCommon, Camera* camera, Player* player);
+    void Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera, Player* player);
     bool PrepareForPresentation();
     void Finalize();
     std::uint64_t Update(float deltaTime, const AutomatedFire* automated = nullptr);
@@ -98,9 +98,9 @@ public:
     void DrawImGui();
 
     void SetGameViewInputActive(bool isActive);
-    bool UsesMouseAim() const { return aimMode_ == AimMode::MouseRay || aimMode_ == AimMode::MouseAimPlane; }
+    bool UsesMouseAim() const { return aimMode_ == AimMode::kMouseRay || aimMode_ == AimMode::kMouseAimPlane; }
     bool CanShowMouseAim() const { return UsesMouseAim() && gameViewInputActive_ && enablePlayerShot_; }
-    void SetGameViewport(GameViewport* gameViewport);
+    void SetGameViewport(ReepEngine::GameViewport* gameViewport);
     void SetUseLightweightBulletVisual(bool useLightweightVisual);
     void SetAimRuntimeContext(
         AimCorridorVisualController* visualController,
@@ -116,22 +116,22 @@ public:
     void NotifyKrakenDefeated(uint64_t sequence);
     void SetProjectileRailMotionAdapter(ProjectileRailMotionAdapter* adapter) { projectileRailMotionAdapter_ = adapter; }
     void SetEnemyWaveManager(const EnemyWaveManager* waves) { enemyWaveManager_ = waves; }
-    EnemyBullet* SpawnBullet(const Vector3& position, const Vector3& velocity, int damage);
+    EnemyBullet* SpawnBullet(const ReepEngine::Vector3& position, const ReepEngine::Vector3& velocity, int damage);
     void DeleteAllBullets();
     bool CheckHitAndKillFirstEllipsoid(
-        const Vector3& center,
+        const ReepEngine::Vector3& center,
         float radius,
-        const Vector3& axisScale,
-        Vector3* hitPosition,
+        const ReepEngine::Vector3& axisScale,
+        ReepEngine::Vector3* hitPosition,
         int* damage,
         float* lastDistance,
         float* lastRadiusSum,
         float* lastBulletRadius, PlayerProjectileType* projectileType = nullptr,
         std::uint64_t* projectileId = nullptr);
     bool CheckHitAndKillFirstSphere(
-        const Vector3& center,
+        const ReepEngine::Vector3& center,
         float radius,
-        Vector3* hitPosition,
+        ReepEngine::Vector3* hitPosition,
         int* damage,
         float* lastDistance,
         float* lastRadiusSum,
@@ -145,18 +145,18 @@ public:
     size_t GetBulletCount() const;
     size_t GetActiveCount() const;
     size_t GetFiredBulletCount() const { return firedBulletCount_; }
-    const Vector3& GetLastAimPoint() const { return lastAimPoint_; }
-    const Vector3& GetLastAimDirection() const { return lastAimDirection_; }
-    const Vector3& GetLastMuzzlePosition() const { return lastMuzzlePosition_; }
+    const ReepEngine::Vector3& GetLastAimPoint() const { return lastAimPoint_; }
+    const ReepEngine::Vector3& GetLastAimDirection() const { return lastAimDirection_; }
+    const ReepEngine::Vector3& GetLastMuzzlePosition() const { return lastMuzzlePosition_; }
     void DrawKrakenNaturalLockHomingDiagnosticsImGui() const;
 
 private:
     std::uint64_t UpdateProjectiles(float deltaTime, const AutomatedFire* automated, bool allowMissiles);
 
     enum class LockedWingShotResult : uint8_t {
-        NotRequested,
-        Spawned,
-        SpawnFailed,
+        kNotRequested,
+        kSpawned,
+        kSpawnFailed,
     };
 
     struct LockedTargetValidation {
@@ -172,7 +172,7 @@ private:
 
     struct LockOnTargetProviderDiagnostics {
         std::string targetId{};
-        Vector3 worldPosition{};
+        ReepEngine::Vector3 worldPosition{};
         PlayerLockOnTargetKind kind{};
         bool querySucceeded = false;
         bool alive = false;
@@ -181,14 +181,14 @@ private:
     };
 
     enum class LockedWingTargetLostReason : uint8_t {
-        None,
-        MissingTargetId,
-        TargetProviderUnavailable,
-        TargetRemoved,
-        TargetDead,
-        TargetInactive,
-        NonFiniteTarget,
-        NonFiniteDirection,
+        kNone,
+        kMissingTargetId,
+        kTargetProviderUnavailable,
+        kTargetRemoved,
+        kTargetDead,
+        kTargetInactive,
+        kNonFiniteTarget,
+        kNonFiniteDirection,
     };
 
     static constexpr float kDefaultWingDropSeconds = 0.06f;
@@ -206,15 +206,15 @@ private:
 
     struct LockedWingLaunchState {
         std::string lockedTargetId;
-        Vector3 currentFlightDirection{ 0.0f, 0.0f, 1.0f };
-        Vector3 visualFlightDirection{ 0.0f, 0.0f, 1.0f };
-        Vector3 currentEjectionDownDirection{ 0.0f, -1.0f, 0.0f };
-        Vector3 centerPosition{};
-        Vector3 helixRight{};
-        Vector3 endVelocity{};
+        ReepEngine::Vector3 currentFlightDirection{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 visualFlightDirection{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 currentEjectionDownDirection{ 0.0f, -1.0f, 0.0f };
+        ReepEngine::Vector3 centerPosition{};
+        ReepEngine::Vector3 helixRight{};
+        ReepEngine::Vector3 endVelocity{};
         LockedWingSweep sweep;
-        Vector3 targetWorldPosition{};
-        Vector3 desiredDirection{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 targetWorldPosition{};
+        ReepEngine::Vector3 desiredDirection{ 0.0f, 0.0f, 1.0f };
         uint64_t sequence = 0;
         uint64_t exhaustHandle = 0;
         float totalElapsed = 0.0f;
@@ -234,10 +234,10 @@ private:
         float angleErrorDegrees = 0.0f;
         float frameTurnDegrees = 0.0f;
         float maximumFrameTurnDegrees = 0.0f;
-        WingSide launchWing = WingSide::Left;
-        LockedWingLaunchPhase phase = LockedWingLaunchPhase::EjectionDrop;
+        WingSide launchWing = WingSide::kLeft;
+        LockedWingLaunchPhase phase = LockedWingLaunchPhase::kEjectionDrop;
         LockedWingTargetLostReason targetLostReason =
-            LockedWingTargetLostReason::None;
+            LockedWingTargetLostReason::kNone;
         bool firstUpdate = true;
         bool exhaustEnabled = false;
         bool ignitionStarted = false;
@@ -262,7 +262,7 @@ private:
         std::unique_ptr<LockedWingLaunchState> lockedWingLaunch;
         uint64_t runtimeId = 0;
         int damage = 1;
-        PlayerProjectileType projectileType = PlayerProjectileType::NormalShot;
+        PlayerProjectileType projectileType = PlayerProjectileType::kNormalShot;
     };
 
     void FireFromPlayer();
@@ -271,19 +271,19 @@ private:
     LockedWingShotResult SpawnLockedWingShot(
         WingSide wing, const std::string& targetId, bool forcedTest);
     LockedTargetValidation ValidateLockedTarget() const;
-    Vector3 ResolveLockedWingLaunchDirection() const;
-    Vector3 ResolveLockedWingEjectionDownDirection() const;
+    ReepEngine::Vector3 ResolveLockedWingLaunchDirection() const;
+    ReepEngine::Vector3 ResolveLockedWingEjectionDownDirection() const;
     void UpdateLockedWingShot(PlayerBulletInstance& instance, float scaledDeltaTime);
     void UpdateLockedWingHoming(
         PlayerBulletInstance& instance,
         float cruiseDeltaTime);
-    Vector3 AdvanceLockedWingHelix(
-        LockedWingLaunchState& state, const Vector3& previousDirection,
-        const Vector3& previousPosition, float cruiseDeltaTime);
-    static Vector3 GetClosestProjectileStepPosition(
-        const PlayerBulletInstance& instance, const Vector3& center, const Vector3& axes);
-    static Vector3 GetProjectileImpactPosition(const PlayerBulletInstance& instance,
-        const Vector3& center, const Vector3& axes, const Vector3& closestPosition);
+    ReepEngine::Vector3 AdvanceLockedWingHelix(
+        LockedWingLaunchState& state, const ReepEngine::Vector3& previousDirection,
+        const ReepEngine::Vector3& previousPosition, float cruiseDeltaTime);
+    static ReepEngine::Vector3 GetClosestProjectileStepPosition(
+        const PlayerBulletInstance& instance, const ReepEngine::Vector3& center, const ReepEngine::Vector3& axes);
+    static ReepEngine::Vector3 GetProjectileImpactPosition(const PlayerBulletInstance& instance,
+        const ReepEngine::Vector3& center, const ReepEngine::Vector3& axes, const ReepEngine::Vector3& closestPosition);
     void UpdateLockedWingMissileExhaust(PlayerBulletInstance& instance);
     void UpdateLockedWingShotDiagnostics();
     void ResetLockedWingHomingDiagnostics(bool resetStatistics);
@@ -301,24 +301,24 @@ private:
     void UpdateCameraVelocity(float deltaTime);
     void UpdateViewportDebugState();
     void ApplyModelRotationOffsetToBullets();
-    Vector3 ResolveAimDirection(const Vector3& muzzleBasePosition, const Vector3& cameraForward,
-        Vector3& cursorRayDirection);
-    Vector3 ResolveFinalShotDirection(
-        const Vector3& muzzleWorldPosition,
-        const Vector3& fallbackDirection);
+    ReepEngine::Vector3 ResolveAimDirection(const ReepEngine::Vector3& muzzleBasePosition, const ReepEngine::Vector3& cameraForward,
+        ReepEngine::Vector3& cursorRayDirection);
+    ReepEngine::Vector3 ResolveFinalShotDirection(
+        const ReepEngine::Vector3& muzzleWorldPosition,
+        const ReepEngine::Vector3& fallbackDirection);
     void DrawAimImGui();
     void ResetAimDiagnostics();
     void RecordAimShot();
     bool ShouldBlockFireInput(bool automated);
 
     std::unique_ptr<ProjectileBeamVisual> normalBeamVisual_;
-    Object3dCommon* object3dCommon_ = nullptr;
-    Camera* camera_ = nullptr;
+    ReepEngine::Object3dCommon* object3dCommon_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     int lockAmmo_ = kMaxLockAmmo;
     StageCombatState* combatState_ = nullptr;
     CameraShakeController* cameraShakeController_ = nullptr;
     Player* player_ = nullptr;
-    GameViewport* gameViewport_ = nullptr;
+    ReepEngine::GameViewport* gameViewport_ = nullptr;
     ProjectileRailMotionAdapter* projectileRailMotionAdapter_ = nullptr;
     const EnemyWaveManager* enemyWaveManager_ = nullptr;
     std::unique_ptr<LockedWingMissileExhaustController> lockedWingMissileExhaustController_;
@@ -330,21 +330,21 @@ private:
     std::string modelPath_ = "resources/EnemyBullet/EnemyBullet.obj";
     std::string inputBlockedReason_ = "Not initialized";
     std::string lastShotFallbackReason_ = "なし";
-    Vector3 defaultScale_{ 0.35f, 0.35f, 0.35f };
-    Vector3 defaultRotation_{ 0.0f, 0.0f, 0.0f };
-    Vector3 playerBulletModelRotationOffset_{ 0.0f, 4.71238899f, 0.0f };
-    Vector3 lastFirePosition_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastFireDirection_{ 0.0f, 0.0f, 1.0f };
-    Vector3 lastShotVelocity_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastVisualDirection_{ 0.0f, 0.0f, 1.0f };
-    Vector3 lastAimPoint_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastAimDirection_{ 0.0f, 0.0f, 1.0f };
-    Vector3 lastMuzzlePosition_{ 0.0f, 0.0f, 0.0f };
-    Vector3 cameraVelocity_{ 0.0f, 0.0f, 0.0f };
-    Vector3 previousCameraPosition_{ 0.0f, 0.0f, 0.0f };
-    Vector3 currentBulletRotation_{ 0.0f, 0.0f, 0.0f };
-    Vector2 mouseNdc_{ 0.0f, 0.0f };
-    Vector2 mouseNormalized_{ 0.0f, 0.0f };
+    ReepEngine::Vector3 defaultScale_{ 0.35f, 0.35f, 0.35f };
+    ReepEngine::Vector3 defaultRotation_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 playerBulletModelRotationOffset_{ 0.0f, 4.71238899f, 0.0f };
+    ReepEngine::Vector3 lastFirePosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastFireDirection_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 lastShotVelocity_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastVisualDirection_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 lastAimPoint_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastAimDirection_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 lastMuzzlePosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 cameraVelocity_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 previousCameraPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 currentBulletRotation_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector2 mouseNdc_{ 0.0f, 0.0f };
+    ReepEngine::Vector2 mouseNormalized_{ 0.0f, 0.0f };
     float normalBulletSpeed_ = 40.0f;
     float bulletRadius_ = 0.16f;
     float bulletLifeTime_ = 3.0f;
@@ -356,7 +356,7 @@ private:
     float lastShotDirectionLength_ = 0.0f;
     int bulletDamage_ = 1;
     int selectedBulletIndex_ = -1;
-    static constexpr AimMode kDefaultNormalShotAimMode = AimMode::MouseAimPlane;
+    static constexpr AimMode kDefaultNormalShotAimMode = AimMode::kMouseAimPlane;
     AimMode aimMode_ = kDefaultNormalShotAimMode;
     AimMode lastUsedAimMode_ = kDefaultNormalShotAimMode;
     bool enablePlayerShot_ = true;
@@ -389,13 +389,13 @@ private:
 
     LockedTargetValidation lockedTargetValidation_{};
     LockOnTargetProviderDiagnostics lockOnTargetProviderDiagnostics_{};
-    Vector3 leftLockedWingLocalOffset_{ -1.0f, -0.35f, -0.33f };
-    Vector3 rightLockedWingLocalOffset_{ 1.0f, -0.35f, -0.33f };
-    Vector3 leftLockedWingWorldPosition_{};
-    Vector3 rightLockedWingWorldPosition_{};
-    Vector3 lastLockedWingLaunchDirection_{ 0.0f, 0.0f, 1.0f };
-    Vector3 lastLockedWingEjectionDownDirection_{ 0.0f, -1.0f, 0.0f };
-    Vector3 lastLockedWingRelativeVelocity_{};
+    ReepEngine::Vector3 leftLockedWingLocalOffset_{ -1.0f, -0.35f, -0.33f };
+    ReepEngine::Vector3 rightLockedWingLocalOffset_{ 1.0f, -0.35f, -0.33f };
+    ReepEngine::Vector3 leftLockedWingWorldPosition_{};
+    ReepEngine::Vector3 rightLockedWingWorldPosition_{};
+    ReepEngine::Vector3 lastLockedWingLaunchDirection_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 lastLockedWingEjectionDownDirection_{ 0.0f, -1.0f, 0.0f };
+    ReepEngine::Vector3 lastLockedWingRelativeVelocity_{};
     std::string lastLockedWingTargetId_;
     std::string lastLockedWingStatus_ = "未実行";
     float lockedWingEjectionDropDuration_ = kDefaultWingDropSeconds;
@@ -405,10 +405,10 @@ private:
     float lastLockedWingLaunchElapsed_ = 0.0f;
     float lastLockedWingSpeedRate_ = 0.0f;
     float lastLockedWingCurrentSpeed_ = 0.0f;
-    WingSide nextLockedShotWing_ = WingSide::Left;
-    WingSide lastLockedShotWing_ = WingSide::Left;
-    WingSide forcedLockedShotWing_ = WingSide::Left;
-    LockedWingLaunchPhase lastLockedWingLaunchPhase_ = LockedWingLaunchPhase::EjectionDrop;
+    WingSide nextLockedShotWing_ = WingSide::kLeft;
+    WingSide lastLockedShotWing_ = WingSide::kLeft;
+    WingSide forcedLockedShotWing_ = WingSide::kLeft;
+    LockedWingLaunchPhase lastLockedWingLaunchPhase_ = LockedWingLaunchPhase::kEjectionDrop;
     bool lockedWingShotEnabled_ = true;
     bool hasLastLockedShotWing_ = false;
     bool lockedWingForceTestPending_ = false;

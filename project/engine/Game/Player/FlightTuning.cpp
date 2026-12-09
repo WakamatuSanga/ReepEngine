@@ -20,8 +20,8 @@ struct Field { const char* key; const char* label; float FlightTuning::* value; 
 constexpr Field kBoostCooldownField{
     "boostCooldownReal", "再発動待ち(実秒)", &FlightTuning::boostCooldown, 0.0f, 5.0f};
 const std::string kCloudSpeedLabel = "Gameplay雲・基準流速(上限"
-    + std::to_string(static_cast<int>(VolumetricCloudSettings::kMaxBaseFlowSpeed)) + ")";
-const Field fields[] = {
+    + std::to_string(static_cast<int>(ReepEngine::VolumetricCloudSettings::kMaxBaseFlowSpeed)) + ")";
+const Field kFields[] = {
     // 読み込みとImGuiの両方で近接カメラの距離を調整できるようにする。
     {"cameraDistance", "カメラと機体の距離", &FlightTuning::cameraDistance, 1.0f, 8},
     {"viewExpansion", "表示範囲の倍率", &FlightTuning::viewExpansion, 1.10f, 1.6f},
@@ -45,7 +45,7 @@ const Field fields[] = {
     {"boostRampSeconds", "加速・速度復帰の長さ(実秒)", &FlightTuning::boostRampSeconds, .01f, .50f},
     kBoostCooldownField,
     {"vignette", "画面中央ビネット", &FlightTuning::vignette, 0, 1},
-    {"cloudSpeed", kCloudSpeedLabel.c_str(), &FlightTuning::cloudSpeed, 0, VolumetricCloudSettings::kMaxBaseFlowSpeed},
+    {"cloudSpeed", kCloudSpeedLabel.c_str(), &FlightTuning::cloudSpeed, 0, ReepEngine::VolumetricCloudSettings::kMaxBaseFlowSpeed},
     {"defeatAmplitude", "撃破シェイク(度)", &FlightTuning::defeatAmplitude, 0, .65f},
     {"defeatDuration", "撃破シェイク(ゲーム秒)", &FlightTuning::defeatDuration, .04f, .5f},
     {"cancelAmplitude", "弾無効化シェイク(度)", &FlightTuning::cancelAmplitude, 0, .65f},
@@ -54,16 +54,16 @@ const Field fields[] = {
     {"explosionDuration", "爆発シェイク(ゲーム秒)", &FlightTuning::explosionDuration, .04f, .5f},
     {"shakeLimit", "イベント合成振幅の上限(度)", &FlightTuning::shakeLimit, .5f, .8f},
 };
-const char* status = "未保存の調整はRestartでも保持します。保存で次回起動にも適用します。";
+const char* gStatus = "未保存の調整はRestartでも保持します。保存で次回起動にも適用します。";
 
 FlightTuning& CurrentSettings() {
-    static FlightTuning settings;
-    return settings;
+    static FlightTuning sSettings;
+    return sSettings;
 }
 
 void ApplySettings(FlightTuning next) {
     const FlightTuning defaults;
-    for (const auto& field : fields) {
+    for (const auto& field : kFields) {
         auto& value = next.*(field.value);
         value = std::isfinite(value)
             ? std::clamp(value, field.low, field.high)
@@ -73,13 +73,13 @@ void ApplySettings(FlightTuning next) {
 }
 }
 const FlightTuning& FlightTuning::Get() { return CurrentSettings(); }
-void FlightTuning::LoadOnce() { static const bool loaded = Load(kPath); (void)loaded; }
+void FlightTuning::LoadOnce() { static const bool sLoaded = Load(kPath); (void)sLoaded; }
 bool FlightTuning::Load(const char* path) {
     std::ifstream file(path);
     if (!file) return false;
     const std::string json((std::istreambuf_iterator<char>(file)), {});
     FlightTuning next; // optional fields always have a fallback, including old files
-    for (const auto& field : fields) {
+    for (const auto& field : kFields) {
         const std::regex expression(std::string("\"") + field.key + "\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)");
         std::smatch match;
         if (std::regex_search(json, match, expression)) {
@@ -99,22 +99,22 @@ bool FlightTuning::Save(const char* path) {
     std::ofstream file(path);
     if (!file) return false;
     file << "{\n  \"version\": 1";
-    for (const auto& field : fields) file << ",\n  \"" << field.key << "\": " << Get().*(field.value);
+    for (const auto& field : kFields) file << ",\n  \"" << field.key << "\": " << Get().*(field.value);
     file << "\n}\n";
     return static_cast<bool>(file);
 }
 void FlightTuning::DrawImGui() {
 #ifdef USE_IMGUI
-    if (DebugUiWorkspace::BeginPanel("飛行・採用プレビュー調整")) {
-        if (ImGui::Button("設定を保存")) status = Save(kPath) ? "保存しました。" : "保存できませんでした。";
+    if (ReepEngine::debugUiWorkspace::BeginPanel("飛行・採用プレビュー調整")) {
+        if (ImGui::Button("設定を保存")) gStatus = Save(kPath) ? "保存しました。" : "保存できませんでした。";
         ImGui::SameLine();
-        if (ImGui::Button("設定を読み込む")) status = Load(kPath) ? "読み込みました。" : "ファイルがないか、読み込めませんでした。";
+        if (ImGui::Button("設定を読み込む")) gStatus = Load(kPath) ? "読み込みました。" : "ファイルがないか、読み込めませんでした。";
         ImGui::SameLine();
         if (ImGui::Button("採用値へ戻す")) ApplySettings(FlightTuning{});
-        ImGui::TextWrapped("%s", status);
+        ImGui::TextWrapped("%s", gStatus);
         FlightTuning next = Get();
         bool edited = false;
-        for (const auto& field : fields) {
+        for (const auto& field : kFields) {
             edited |= ImGui::SliderFloat(field.label, &(next.*(field.value)), field.low, field.high, "%.3f");
         }
         if (edited) {
@@ -124,7 +124,7 @@ void FlightTuning::DrawImGui() {
             PlayerAfterimageController::kSlotCount, GameplaySpeedLineController::kMaxParticles,
             GameplaySpeedLineController::kMaxEmitPerFrame);
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 

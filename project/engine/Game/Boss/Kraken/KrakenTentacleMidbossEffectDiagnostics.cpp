@@ -4,7 +4,7 @@
 #include <cmath>
 
 namespace {
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) &&
         std::isfinite(value.z);
 }
@@ -19,7 +19,7 @@ KrakenTentacleResolvedEffectPosition ResolveKrakenTentacleEffectPosition(
         const KrakenTentacleEffectPositionCandidate& candidate =
             candidates.values[index];
         if (!IsFinite(candidate.worldPosition) ||
-            candidate.source == KrakenTentacleEffectPositionSource::None) {
+            candidate.source == KrakenTentacleEffectPositionSource::kNone) {
             ++result.rejectedCandidateCount;
             continue;
         }

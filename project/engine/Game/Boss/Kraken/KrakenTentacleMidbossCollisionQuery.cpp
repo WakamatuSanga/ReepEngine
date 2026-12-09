@@ -15,28 +15,28 @@ namespace {
     constexpr std::uint32_t kTipColliderIndex = 4;
 
     struct PlayerCollisionSnapshot {
-        Vector3 worldPosition{};
+        ReepEngine::Vector3 worldPosition{};
         float radius = 0.0f;
         bool enabled = false;
         bool valid = false;
     };
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
     }
 
-    bool IsValidSphere(const Vector3& center, float radius) {
+    bool IsValidSphere(const ReepEngine::Vector3& center, float radius) {
         return IsFinite(center) && std::isfinite(radius) && radius > 0.0f;
     }
 
-    Vector3 Lerp(const Vector3& a, const Vector3& b, float t) {
+    ReepEngine::Vector3 Lerp(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b, float t) {
         return {std::lerp(a.x, b.x, t), std::lerp(a.y, b.y, t), std::lerp(a.z, b.z, t)};
     }
 
     KrakenTentacleCollisionQueryResult QueryLockedWingSweep(
-        const Vector3& colliderStart, const Vector3& colliderEnd, float colliderRadius,
+        const ReepEngine::Vector3& colliderStart, const ReepEngine::Vector3& colliderEnd, float colliderRadius,
         const PlayerBulletManager::PlayerBulletCollisionSnapshot& bullet,
         KrakenTentacleCollisionQueryResult closest) {
         const auto& sweep = bullet.lockedWingSweep;
@@ -101,7 +101,7 @@ namespace {
             events.begin(), events.end(),
             [&pair](const KrakenTentacleCollisionEventSnapshot& event) {
                 return event.transition ==
-                    KrakenTentacleCollisionTransition::Exit &&
+                    KrakenTentacleCollisionTransition::kExit &&
                     IsPairEqual(event.pair, pair);
             });
     }
@@ -115,7 +115,7 @@ namespace {
         std::uint64_t targetRuntimeId,
         KrakenTentacleCollisionProjectileType projectileType,
         float projectileDamage,
-        const Vector3& targetWorldPosition,
+        const ReepEngine::Vector3& targetWorldPosition,
         const KrakenTentacleCollisionQueryResult& result) {
         if (!result.valid || !result.intersecting || targetRuntimeId == 0) {
             return;
@@ -141,13 +141,13 @@ namespace {
         std::vector<std::uint64_t> weakPointIds;
         for (const KrakenTentacleCollisionPairSnapshot& pair : pairs) {
             if (pair.key.targetKind !=
-                KrakenTentacleCollisionTargetKind::PlayerBullet) {
+                KrakenTentacleCollisionTargetKind::kPlayerBullet) {
                 continue;
             }
-            if (pair.key.role == KrakenColliderPreviewRole::Damage) {
+            if (pair.key.role == KrakenColliderPreviewRole::kDamage) {
                 bodyIds.push_back(pair.key.targetRuntimeId);
             } else if (
-                pair.key.role == KrakenColliderPreviewRole::WeakPoint) {
+                pair.key.role == KrakenColliderPreviewRole::kWeakPoint) {
                 weakPointIds.push_back(pair.key.targetRuntimeId);
             }
         }
@@ -185,11 +185,11 @@ namespace {
         KrakenTentacleMidbossDiagnostics& diagnostics,
         KrakenColliderPreviewRole role) {
         switch (role) {
-        case KrakenColliderPreviewRole::Attack:
+        case KrakenColliderPreviewRole::kAttack:
             return &diagnostics.attackPlayerCollision;
-        case KrakenColliderPreviewRole::Damage:
+        case KrakenColliderPreviewRole::kDamage:
             return &diagnostics.damageBulletCollision;
-        case KrakenColliderPreviewRole::WeakPoint:
+        case KrakenColliderPreviewRole::kWeakPoint:
             return &diagnostics.weakPointBulletCollision;
         default:
             return nullptr;
@@ -219,7 +219,7 @@ namespace {
             pair.radiusSum - pair.centerDistance, 0.0f);
         role->lastProjectileType = pair.projectileType;
         role->hasLastIntersection = true;
-        if (transition == KrakenTentacleCollisionTransition::Enter) {
+        if (transition == KrakenTentacleCollisionTransition::kEnter) {
             ++role->frameEnterCount;
             ++role->totalEnterCount;
         } else {
@@ -293,7 +293,7 @@ void KrakenTentacleMidbossController::Impl::RefreshCollisionRegistrationState() 
             IsValidSphere(snapshot.worldStart, snapshot.worldRadius) &&
             IsFinite(snapshot.worldEnd);
         const bool roleQueryEnabled =
-            snapshot.role == KrakenColliderPreviewRole::Attack
+            snapshot.role == KrakenColliderPreviewRole::kAttack
             ? collisionQueryEnabled || attackDamageEnabled
             : collisionQueryEnabled || projectileDamageEnabled;
         snapshot.queryTarget = runtimeReady && roleQueryEnabled &&
@@ -302,7 +302,7 @@ void KrakenTentacleMidbossController::Impl::RefreshCollisionRegistrationState() 
             continue;
         }
         ++diagnostics.collisionQueryTargetCount;
-        if (snapshot.role == KrakenColliderPreviewRole::Attack) {
+        if (snapshot.role == KrakenColliderPreviewRole::kAttack) {
             ++diagnostics.queryTargetAttackColliderCount;
         } else {
             ++diagnostics.queryTargetDamageColliderCount;
@@ -331,7 +331,7 @@ void KrakenTentacleMidbossController::Impl::RefreshCollisionRegistrationState() 
 
 void KrakenTentacleMidbossController::Impl::UpdateCollisionQuery() {
     const std::uint64_t frameIndex =
-        FrameTimer::GetInstance().GetFrameIndex();
+        ReepEngine::FrameTimer::GetInstance().GetFrameIndex();
     if (diagnostics.lastCollisionQueryFrameIndex == frameIndex) {
         ++diagnostics.duplicateCollisionQueryCount;
         return;
@@ -382,19 +382,19 @@ void KrakenTentacleMidbossController::Impl::UpdateCollisionQuery() {
 
     for (const KrakenTentacleMidbossCapsuleSnapshot& collider :
         capsuleSnapshots) {
-        const bool sweepTip = IsSweepState() && collider.role == KrakenColliderPreviewRole::Attack &&
+        const bool sweepTip = IsSweepState() && collider.role == KrakenColliderPreviewRole::kAttack &&
             collider.chainIndex == selectedAttackChainIndex;
         if (sweepTip) {
             if (currentAttackSequenceId != 0 && !safetyStopped &&
                 (attackDamageEnabled || collisionQueryEnabled) && collider.enabled && collider.valid &&
                 playerSnapshot.valid && sweep.damageEnd > sweep.damageStart) {
-                const Vector3 previousPlayer = sweep.hasPreviousContactPose ? sweep.previousPlayer : playerSnapshot.worldPosition;
-                Vector3 strikeEndStart = collider.worldStart;
-                Vector3 strikeEndEnd = collider.worldEnd;
-                if (state == KrakenTentacleMidbossState::SweepWithdraw) {
+                const ReepEngine::Vector3 previousPlayer = sweep.hasPreviousContactPose ? sweep.previousPlayer : playerSnapshot.worldPosition;
+                ReepEngine::Vector3 strikeEndStart = collider.worldStart;
+                ReepEngine::Vector3 strikeEndEnd = collider.worldEnd;
+                if (state == KrakenTentacleMidbossState::kSweepWithdraw) {
                     // Query only up to the end of the strike if this update also
                     // advances into the non-damaging withdrawal.
-                    const Vector3 offset{
+                    const ReepEngine::Vector3 offset{
                         sweep.right.x * sweep.withdrawOffsetX,
                         sweep.right.y * sweep.withdrawOffsetX,
                         sweep.right.z * sweep.withdrawOffsetX};
@@ -412,8 +412,8 @@ void KrakenTentacleMidbossController::Impl::UpdateCollisionQuery() {
                 ++diagnostics.collisionQueryTestCount;
                 diagnostics.invalidCollisionQueryCount += result.valid ? 0 : 1;
                 AddIntersectingPair(currentCollisionPairs, collider.role,
-                    KrakenTentacleCollisionTargetKind::Player, collider.chainIndex,
-                    collider.colliderIndex, kPlayerRuntimeId, KrakenTentacleCollisionProjectileType::None,
+                    KrakenTentacleCollisionTargetKind::kPlayer, collider.chainIndex,
+                    collider.colliderIndex, kPlayerRuntimeId, KrakenTentacleCollisionProjectileType::kNone,
                     0.0f, playerSnapshot.worldPosition, result);
             }
             sweep.hasPreviousContactPose = collider.valid && playerSnapshot.valid;
@@ -425,7 +425,7 @@ void KrakenTentacleMidbossController::Impl::UpdateCollisionQuery() {
         if (!collider.queryTarget) {
             continue;
         }
-        if (collider.role == KrakenColliderPreviewRole::Attack) {
+        if (collider.role == KrakenColliderPreviewRole::kAttack) {
             if (!diagnostics.playerCollisionSnapshotValid) {
                 continue;
             }
@@ -441,17 +441,17 @@ void KrakenTentacleMidbossController::Impl::UpdateCollisionQuery() {
             AddIntersectingPair(
                 currentCollisionPairs,
                 collider.role,
-                KrakenTentacleCollisionTargetKind::Player,
+                KrakenTentacleCollisionTargetKind::kPlayer,
                 collider.chainIndex,
                 collider.colliderIndex,
                 kPlayerRuntimeId,
-                KrakenTentacleCollisionProjectileType::None,
+                KrakenTentacleCollisionProjectileType::kNone,
                 0.0f,
                 playerSnapshot.worldPosition,
                 result);
             continue;
         }
-        if (collider.role != KrakenColliderPreviewRole::Damage) {
+        if (collider.role != KrakenColliderPreviewRole::kDamage) {
             continue;
         }
         for (const auto& bullet : bulletSnapshots) {
@@ -478,8 +478,8 @@ void KrakenTentacleMidbossController::Impl::UpdateCollisionQuery() {
             }
             AddIntersectingPair(
                 currentCollisionPairs,
-                KrakenColliderPreviewRole::Damage,
-                KrakenTentacleCollisionTargetKind::PlayerBullet,
+                KrakenColliderPreviewRole::kDamage,
+                KrakenTentacleCollisionTargetKind::kPlayerBullet,
                 collider.chainIndex,
                 collider.colliderIndex,
                 bullet.runtimeId,
@@ -508,7 +508,7 @@ void KrakenTentacleMidbossController::Impl::UpdateCollisionQuery() {
             AddIntersectingPair(
                 currentCollisionPairs,
                 collider.role,
-                KrakenTentacleCollisionTargetKind::PlayerBullet,
+                KrakenTentacleCollisionTargetKind::kPlayerBullet,
                 collider.chainIndex,
                 kTipColliderIndex,
                 bullet.runtimeId,
@@ -539,21 +539,21 @@ void KrakenTentacleMidbossController::Impl::UpdateCollisionQuery() {
         KrakenTentacleCollisionEventSnapshot event{};
         event.pair = pair;
         event.transition = ContainsPair(previousCollisionPairs, pair)
-            ? KrakenTentacleCollisionTransition::Stay
-            : KrakenTentacleCollisionTransition::Enter;
+            ? KrakenTentacleCollisionTransition::kStay
+            : KrakenTentacleCollisionTransition::kEnter;
         collisionFrameEvents.push_back(event);
         RecordCurrentRolePair(
             diagnostics, pair, event.transition, frameIndex, totalActiveTime);
-        if (event.transition == KrakenTentacleCollisionTransition::Enter) {
+        if (event.transition == KrakenTentacleCollisionTransition::kEnter) {
             ++diagnostics.collisionEnterCount;
         } else {
             ++diagnostics.collisionStayCount;
         }
-        if (pair.key.role == KrakenColliderPreviewRole::Attack) {
+        if (pair.key.role == KrakenColliderPreviewRole::kAttack) {
             ++diagnostics.currentAttackPlayerPairCount;
-        } else if (pair.key.role == KrakenColliderPreviewRole::Damage) {
+        } else if (pair.key.role == KrakenColliderPreviewRole::kDamage) {
             ++diagnostics.currentDamageBulletPairCount;
-        } else if (pair.key.role == KrakenColliderPreviewRole::WeakPoint) {
+        } else if (pair.key.role == KrakenColliderPreviewRole::kWeakPoint) {
             ++diagnostics.currentWeakPointBulletPairCount;
         }
     }
@@ -564,7 +564,7 @@ void KrakenTentacleMidbossController::Impl::UpdateCollisionQuery() {
         }
         collisionFrameEvents.push_back({
             pair,
-            KrakenTentacleCollisionTransition::Exit,
+            KrakenTentacleCollisionTransition::kExit,
         });
         ++diagnostics.collisionExitCount;
         RecordRoleExit(diagnostics, pair.key.role);

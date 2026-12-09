@@ -2,11 +2,13 @@
 #include <cstdint>
 #include <memory>
 
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
 class GpuParticleSystem;
+}
 class RailShooterCameraRig;
-class SrvManager;
+namespace ReepEngine { class SrvManager; }
 
 class GameplaySpeedLineController {
 public:
@@ -15,7 +17,7 @@ public:
 
     GameplaySpeedLineController();
     ~GameplaySpeedLineController();
-    bool Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, Camera* camera,
+    bool Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::SrvManager* srvManager, ReepEngine::Camera* camera,
         RailShooterCameraRig* rig);
     void Finalize();
     void Reset();
@@ -23,9 +25,9 @@ public:
     void Draw();
     uint32_t GetActiveParticleEstimate() const;
 private:
-    std::unique_ptr<GpuParticleSystem> particles_;
-    DirectXCommon* dxCommon_ = nullptr;
-    Camera* camera_ = nullptr;
+    std::unique_ptr<ReepEngine::GpuParticleSystem> particles_;
+    ReepEngine::DirectXCommon* dxCommon_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     RailShooterCameraRig* rig_ = nullptr;
     bool active_ = false;
     uint32_t seed_ = 1;

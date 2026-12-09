@@ -10,15 +10,15 @@
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
 
-    Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 SubtractVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -26,8 +26,8 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector3 GetCameraForward(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraForward(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
     }
 
@@ -35,8 +35,8 @@ namespace {
 struct EnemyWaveManager::LaserFrame {
     const EnemyWaveManager& waves;
     EnemyLaserTelegraphController& controller;
-    Vector3 origin;
-    Vector3 trackingDirection;
+    ReepEngine::Vector3 origin;
+    ReepEngine::Vector3 trackingDirection;
     float deltaTime;
     float warningDuration;
     bool useAimLock;
@@ -96,7 +96,7 @@ public:
         runtime.laserTimer += frame.deltaTime;
         if (runtime.laserTimer >= frame.firstWarningDelay) {
             frame.StartWarning(runtime);
-            return For(LaserState::WarningTracking);
+            return For(LaserState::kWarningTracking);
         }
         return *this;
     }
@@ -125,9 +125,9 @@ public:
         // running the locked state's separate update in the same frame.
         if (runtime.laserTimer >= frame.warningDuration) {
             frame.StartBeam(runtime);
-            return For(LaserState::Beam);
+            return For(LaserState::kBeam);
         }
-        return lockNow ? For(LaserState::WarningLocked) : *this;
+        return lockNow ? For(LaserState::kWarningLocked) : *this;
     }
 };
 
@@ -139,7 +139,7 @@ public:
         frame.controller.UpdateWarning(runtime.enemy, frame.origin, runtime.lockedLaserDirection);
         if (runtime.laserTimer >= frame.warningDuration) {
             frame.StartBeam(runtime);
-            return For(LaserState::Beam);
+            return For(LaserState::kBeam);
         }
         return *this;
     }
@@ -152,7 +152,7 @@ public:
         runtime.laserTimer += frame.deltaTime;
         if (runtime.laserTimer >= frame.controller.GetBeamDuration()) {
             runtime.laserTimer = 0.0f;
-            return For(LaserState::Cooldown);
+            return For(LaserState::kCooldown);
         }
         return *this;
     }
@@ -171,27 +171,27 @@ public:
         runtime.laserTimer += frame.deltaTime;
         if (runtime.laserTimer >= frame.Cooldown()) {
             frame.StartWarning(runtime);
-            return For(LaserState::WarningTracking);
+            return For(LaserState::kWarningTracking);
         }
         return *this;
     }
 };
 
 const EnemyWaveManager::LaserPhase& EnemyWaveManager::LaserPhase::For(LaserState phase) {
-    static const Waiting waiting;
-    static const WarningTracking tracking;
-    static const WarningLocked locked;
-    static const Beam beam;
-    static const Cooldown cooldown;
-    static const LaserPhase* const phases[]{&waiting, &tracking, &locked, &beam, &cooldown};
-    return *phases[static_cast<std::size_t>(phase)];
+    static const Waiting kWaiting;
+    static const WarningTracking kTracking;
+    static const WarningLocked kLocked;
+    static const Beam kBeam;
+    static const Cooldown kCooldown;
+    static const LaserPhase* const kPhases[]{&kWaiting, &kTracking, &kLocked, &kBeam, &kCooldown};
+    return *kPhases[static_cast<std::size_t>(phase)];
 }
 
 const EnemyWaveManager::LaserPhase& EnemyWaveManager::InitialLaserPhase() {
-    return LaserPhase::For(LaserState::Waiting);
+    return LaserPhase::For(LaserState::kWaiting);
 }
 
-void EnemyWaveManager::ConfigureScreenAnchorSpawn(Enemy* enemy, const EnemyWaveSpawnEntry& spawn, const Vector3& targetPosition) {
+void EnemyWaveManager::ConfigureScreenAnchorSpawn(Enemy* enemy, const EnemyWaveSpawnEntry& spawn, const ReepEngine::Vector3& targetPosition) {
     if (!enemy) {
         return;
     }
@@ -211,7 +211,7 @@ void EnemyWaveManager::ConfigureScreenAnchorSpawn(Enemy* enemy, const EnemyWaveS
 void EnemyWaveManager::UpdateScreenAnchorEnemy(WaveEnemyRuntime& runtime, float deltaTime) {
     Enemy& enemy = *runtime.enemy;
     const float railLag = GetBoostRailLag(runtime);
-    const Vector3 anchor = ComputeAnchorPosition(runtime.screenX, runtime.screenY, runtime.depth, railLag);
+    const ReepEngine::Vector3 anchor = ComputeAnchorPosition(runtime.screenX, runtime.screenY, runtime.depth, railLag);
     if (!enemy.CanAttack()) {
         enemy.TranslateSpawnPath(SubtractVector3(anchor, runtime.railPosition));
         runtime.railPosition = anchor;
@@ -232,14 +232,14 @@ void EnemyWaveManager::UpdateScreenAnchorEnemy(WaveEnemyRuntime& runtime, float 
     }
 
     runtime.anchorExitAge += deltaTime;
-    const Vector2 lane = ComputeScreenAnchorLane(runtime, runtime.anchorExitAge);
-    const Vector3 exit = ComputeAnchorPosition(lane.x, lane.y, runtime.depth, railLag);
+    const ReepEngine::Vector2 lane = ComputeScreenAnchorLane(runtime, runtime.anchorExitAge);
+    const ReepEngine::Vector3 exit = ComputeAnchorPosition(lane.x, lane.y, runtime.depth, railLag);
     enemy.SetPosition(exit);
     enemy.SetForward(SubtractVector3(exit, anchor));
     if (runtime.anchorExitAge >= runtime.anchorExitDuration) EscapeWaveEnemy(runtime);
 }
 
-Vector2 EnemyWaveManager::ComputeScreenAnchorLane(const WaveEnemyRuntime& runtime, float exitAge) {
+ReepEngine::Vector2 EnemyWaveManager::ComputeScreenAnchorLane(const WaveEnemyRuntime& runtime, float exitAge) {
     const float progress = std::clamp(exitAge / runtime.anchorExitDuration, 0.0f, 1.0f);
     const float easeIn = progress * progress;
     const float exitX = runtime.screenX < 0.0f ? -1.5f : 1.5f;
@@ -256,8 +256,8 @@ void EnemyWaveManager::UpdateLaserTelegraph(WaveEnemyRuntime& runtime, float del
         return;
     }
 
-    const Vector3 origin = runtime.enemy->GetPosition();
-    const Vector3 trackingDirection = ComputeLaserDirection(*runtime.enemy);
+    const ReepEngine::Vector3 origin = runtime.enemy->GetPosition();
+    const ReepEngine::Vector3 trackingDirection = ComputeLaserDirection(*runtime.enemy);
     const float warningDuration = (std::max)(0.01f, laserController_->GetWarningDuration());
     const bool useAimLock = laserController_->IsAimLockEnabled();
     const float lockBeforeFireTime = useAimLock ? std::clamp(laserController_->GetLockBeforeFireTime(), 0.0f, warningDuration) : 0.0f;
@@ -269,17 +269,17 @@ void EnemyWaveManager::UpdateLaserTelegraph(WaveEnemyRuntime& runtime, float del
     runtime.laserPhase = &runtime.laserPhase->Update(runtime, frame);
 }
 
-Vector3 EnemyWaveManager::ComputeLaserDirection(const Enemy& enemy) const {
-    const Vector3 fallback = camera_ ? GetCameraForward(*camera_) : Vector3{ 0.0f, 0.0f, 1.0f };
+ReepEngine::Vector3 EnemyWaveManager::ComputeLaserDirection(const Enemy& enemy) const {
+    const ReepEngine::Vector3 fallback = camera_ ? GetCameraForward(*camera_) : ReepEngine::Vector3{ 0.0f, 0.0f, 1.0f };
     return Normalize(SubtractVector3(ComputeLaserTargetPosition(enemy), enemy.GetPosition()), fallback);
 }
 
-Vector3 EnemyWaveManager::ComputeLaserTargetPosition(const Enemy& enemy) const {
+ReepEngine::Vector3 EnemyWaveManager::ComputeLaserTargetPosition(const Enemy& enemy) const {
     if (player_) {
         return player_->GetWorldPosition();
     }
-    const Vector3 fallback = camera_ ? GetCameraForward(*camera_) : Vector3{ 0.0f, 0.0f, 1.0f };
-    const Vector3 origin = enemy.GetPosition();
+    const ReepEngine::Vector3 fallback = camera_ ? GetCameraForward(*camera_) : ReepEngine::Vector3{ 0.0f, 0.0f, 1.0f };
+    const ReepEngine::Vector3 origin = enemy.GetPosition();
     return {
         origin.x + fallback.x * 20.0f,
         origin.y + fallback.y * 20.0f,

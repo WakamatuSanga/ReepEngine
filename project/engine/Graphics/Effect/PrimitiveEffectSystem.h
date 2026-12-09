@@ -4,6 +4,8 @@
 #include <memory>
 #include <string>
 
+namespace ReepEngine {
+
 class Camera;
 class Object3dCommon;
 class IPrimitiveEffect;
@@ -32,8 +34,8 @@ public:
     bool IsDiagnosticSuppressed() const { return diagnosticSuppressed_; }
 
 private:
-    enum class EffectKind : std::size_t { Hit, Ring, Cylinder, Count };
-    using EffectList = std::array<std::unique_ptr<IPrimitiveEffect>, static_cast<std::size_t>(EffectKind::Count)>;
+    enum class EffectKind : std::size_t { kHit, kRing, kCylinder, kCount };
+    using EffectList = std::array<std::unique_ptr<IPrimitiveEffect>, static_cast<std::size_t>(EffectKind::kCount)>;
 
     void PlayEffectAt(EffectKind kind, const Vector3& position,
         float scaleMultiplier = 1.0f, float alphaMultiplier = 1.0f);
@@ -44,3 +46,5 @@ private:
     bool isVisible_ = true;
     bool diagnosticSuppressed_ = false;
 };
+
+} // namespace ReepEngine

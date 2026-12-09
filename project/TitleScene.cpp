@@ -31,7 +31,7 @@ namespace {
     // Preserve the aircraft's initial world pose; only the title camera orbits it.
     constexpr float kAircraftScale = 1.5f;
     constexpr float kGameplayModelScale = 0.25f; // Calibration of the existing nozzle offsets.
-    constexpr Vector3 kCameraPosition{ 0.0f, 2.4f, -8.0f };
+    constexpr ReepEngine::Vector3 kCameraPosition{ 0.0f, 2.4f, -8.0f };
     constexpr float kCameraFov = 0.65f;
     constexpr float kCameraNear = 0.1f;
     constexpr float kCameraFar = 100.0f;
@@ -59,56 +59,56 @@ void TitleScene::Initialize() {
     SceneManager::GetInstance()->PreloadTitleCloudTransition();
     logo_ = std::make_unique<TitleLogoController>();
     logo_->Initialize(game->GetSpriteCommon());
-    camera_ = std::make_unique<Camera>();
+    camera_ = std::make_unique<ReepEngine::Camera>();
     camera_->SetTranslate(kCameraPosition);
-    camera_->SetRotate({ 0.0f, sequence_.yaw, 0.0f });
+    camera_->SetRotate({ 0.0f, sequence_.yaw_, 0.0f });
     camera_->SetFovY(kCameraFov);
     camera_->SetNearClip(kCameraNear);
     camera_->SetFarClip(kCameraFar);
     const auto height = game->GetDxCommon()->GetRenderTextureHeight();
     if (height != 0) camera_->SetAspectRatio(
         static_cast<float>(game->GetDxCommon()->GetRenderTextureWidth()) / height);
-    aircraftStart_ = TitleWaitingAircraft::MakeInitialPose(kCameraPosition, sequence_.yaw,
+    aircraftStart_ = titleWaitingAircraft::MakeInitialPose(kCameraPosition, sequence_.yaw_,
         camera_->GetAspectRatio(), kCameraFov, kAircraftScale);
 
-    skybox_ = std::make_unique<Skybox>();
+    skybox_ = std::make_unique<ReepEngine::Skybox>();
     skybox_->Initialize(game->GetSkyboxCommon());
     skybox_->SetCamera(camera_.get());
     skybox_->SetScale({ 100.0f, 100.0f, 100.0f });
     skybox_->SetTexture("resources/skybox/skybox.dds");
 
-    cloudVolume_ = std::make_unique<CloudVolume>();
-    auto titleCloud = CloudVolume::RecommendedDefaults();
+    cloudVolume_ = std::make_unique<ReepEngine::CloudVolume>();
+    auto titleCloud = ReepEngine::CloudVolume::RecommendedDefaults();
     titleCloud.windSpeed = 0.0f;
     cloudVolume_->SetParameters(titleCloud);
-    cloudPass_ = std::make_unique<VolumetricCloudPass>();
-    cloudPass_->Initialize(game->GetDxCommon(), SrvManager::GetInstance());
+    cloudPass_ = std::make_unique<ReepEngine::VolumetricCloudPass>();
+    cloudPass_->Initialize(game->GetDxCommon(), ReepEngine::SrvManager::GetInstance());
     cloudPass_->ConfigureTitleGameplayBackground(*game->GetVolumetricCloudPass());
     skybox_->SetSceneryReferenceRig(nullptr, cloudPass_.get());
     sortieEffects_ = std::make_unique<TitleSortieEffects>();
     sortieEffects_->Initialize(game->GetDxCommon(), camera_.get());
 
     const std::string path = ResolvePlayerModelPath();
-    auto* modelManager = ModelManager::GetInstance();
+    auto* modelManager = ReepEngine::ModelManager::GetInstance();
     modelManager->LoadModel(path);
     model_ = modelManager->FindModel(path);
     if (model_) {
         // Gameplay may have faded this shared material. Restore it before leaving the title.
-        Model::Material material{};
+        ReepEngine::Model::Material material{};
         if (model_->TryReadMaterial(material)) {
             savedModelAlpha_ = material.color.w;
             model_->SetMaterialOpacity(1.0f);
         }
-        aircraft_ = std::make_unique<Object3d>();
+        aircraft_ = std::make_unique<ReepEngine::Object3d>();
         aircraft_->Initialize(game->GetObject3dCommon());
         aircraft_->SetCamera(camera_.get());
         aircraft_->SetModel(model_);
-        aircraft_->SetStyleTarget(RenderStyleComparison::Target::Player);
+        aircraft_->SetStyleTarget(renderStyleComparison::Target::kPlayer);
         aircraft_->SetEnvironmentMapEnabled(false);
         aircraft_->SetTransform(aircraftStart_);
         exhaust_ = std::make_unique<PlayerJetExhaustController>();
         if (!exhaust_->Initialize(game->GetObject3dCommon(), camera_.get(), nullptr, nullptr,
-            game->GetDxCommon(), SrvManager::GetInstance())) {
+            game->GetDxCommon(), ReepEngine::SrvManager::GetInstance())) {
             exhaust_->Finalize();
             exhaust_.reset();
         }
@@ -149,11 +149,11 @@ void TitleScene::UpdateDisplay(float deltaTime) {
     if (height != 0) {
         camera_->SetAspectRatio(static_cast<float>(dxCommon->GetRenderTextureWidth()) / height);
     }
-    if (sequence_.GetPhase() == TitleLaunchSequence::Phase::Idle ||
-        sequence_.GetPhase() == TitleLaunchSequence::Phase::Align || previousPhase == TitleLaunchSequence::Phase::Align) {
+    if (sequence_.GetPhase() == TitleLaunchSequence::Phase::kIdle ||
+        sequence_.GetPhase() == TitleLaunchSequence::Phase::kAlign || previousPhase == TitleLaunchSequence::Phase::kAlign) {
         // Arc around the stationary aircraft; flatten and center the view before flight.
-        const auto orbit = TitleWaitingAircraft::MakeOrbitCamera(aircraftStart_.translate,
-            sequence_.yaw, camera_->GetAspectRatio(), kCameraFov, kAircraftScale, sequence_.GetAlignmentProgress());
+        const auto orbit = titleWaitingAircraft::MakeOrbitCamera(aircraftStart_.translate,
+            sequence_.yaw_, camera_->GetAspectRatio(), kCameraFov, kAircraftScale, sequence_.GetAlignmentProgress());
         camera_->SetTranslate(orbit.translate);
         camera_->SetRotate(orbit.rotate);
     }
@@ -166,7 +166,7 @@ void TitleScene::UpdateDisplay(float deltaTime) {
         skybox_->Update();
     }
     if (aircraft_) {
-        const auto basis = MatrixMath::MakeAffine({ 1, 1, 1 }, aircraftStart_.rotate, aircraftStart_.translate);
+        const auto basis = ReepEngine::matrixMath::MakeAffine({ 1, 1, 1 }, aircraftStart_.rotate, aircraftStart_.translate);
         const float distance = sequence_.GetFlightDistance();
         aircraft_->SetTranslate({ aircraftStart_.translate.x + basis.m[2][0] * distance,
             aircraftStart_.translate.y + basis.m[2][1] * distance,
@@ -176,13 +176,13 @@ void TitleScene::UpdateDisplay(float deltaTime) {
         model_->SetMaterialOpacity(1.0f);
         aircraft_->Update();
         if (exhaust_) exhaust_->UpdateDisplay(deltaTime, aircraft_->GetTransform(), kGameplayModelScale,
-            sequence_.GetPhase() == TitleLaunchSequence::Phase::Fly || sequence_.GetPhase() == TitleLaunchSequence::Phase::Cover
+            sequence_.GetPhase() == TitleLaunchSequence::Phase::kFly || sequence_.GetPhase() == TitleLaunchSequence::Phase::kCover
                 ? 1.0f : 0.0f, 1.0f, true);
     }
     if (foreground_) foreground_->Update(deltaTime, aircraftStart_);
     if (sortieEffects_) sortieEffects_->Update(deltaTime,
         aircraft_ ? &aircraft_->GetTransform() : nullptr,
-        sequence_.GetPhase() == TitleLaunchSequence::Phase::Fly, aircraftVisibility_, sequence_.GetFlightProgress());
+        sequence_.GetPhase() == TitleLaunchSequence::Phase::kFly, aircraftVisibility_, sequence_.GetFlightProgress());
 }
 void TitleScene::StartLaunch(bool particleContest) {
     if (!CanStartLaunch()) return;
@@ -194,22 +194,22 @@ void TitleScene::StartLaunch(bool particleContest) {
 }
 
 void TitleScene::Update() {
-    Input* input = MyGame::GetInstance()->GetInput();
+    ReepEngine::Input* input = MyGame::GetInstance()->GetInput();
     bool startClicked = input && input->MouseLeftClientTrigger();
 #ifdef USE_IMGUI
     startClicked = startClicked && !ImGui::GetIO().WantCaptureMouse;
 #endif
     if (startClicked) StartLaunch();
-    const float deltaTime = FrameTimer::GetInstance().GetGameplayDeltaTime();
-    if (logo_) logo_->Update(deltaTime, sequence_.GetPhase() != TitleLaunchSequence::Phase::Idle);
+    const float deltaTime = ReepEngine::FrameTimer::GetInstance().GetGameplayDeltaTime();
+    if (logo_) logo_->Update(deltaTime, sequence_.GetPhase() != TitleLaunchSequence::Phase::kIdle);
     UpdateDisplay(deltaTime);
-    if (sequence_.GetPhase() == TitleLaunchSequence::Phase::Cover && !transitionRequested_) {
+    if (sequence_.GetPhase() == TitleLaunchSequence::Phase::kCover && !transitionRequested_) {
         transitionRequested_ = true;
         SceneManager::GetInstance()->ChangeSceneWithTitleClouds(std::make_unique<GameScene>(particleContestLaunch_));
     }
 #ifdef USE_IMGUI
     if (CanStartLaunch() && !SceneManager::GetInstance()->BlocksDebugUiForNextUpdate()) {
-    const DebugUiWorkspace::Panel panels[]{ { "title", "タイトルの設定", DebugUiWorkspace::Category::Game, [this] {
+    const ReepEngine::debugUiWorkspace::Panel panels[]{ { "title", "タイトルの設定", ReepEngine::debugUiWorkspace::Category::kGame, [this] {
         ImGui::TextUnformatted("タイトル画面を左クリックして出撃します。");
         const auto& loadError = SceneManager::GetInstance()->GetLastPreparationError();
         if (!loadError.empty()) ImGui::TextWrapped("ステージの準備に失敗しました。再出撃できます: %s", loadError.c_str());
@@ -217,19 +217,19 @@ void TitleScene::Update() {
         if (foreground_ && ImGui::Button("タイトルの触手を調整")) foreground_->ShowSettings();
         if (foreground_) foreground_->DrawImGui();
     } } };
-    DebugUiWorkspace::Draw(panels);
+    ReepEngine::debugUiWorkspace::Draw(panels);
     }
 #endif
 }
 
 void TitleScene::Draw() {
-    RenderStyleComparison::GameDrawScope styleScope;
+    renderStyleComparison::GameDrawScope styleScope;
     if (skybox_) {
         MyGame::GetInstance()->GetSkyboxCommon()->CommonDrawSetting();
         skybox_->Draw();
     }
     if (aircraft_ && aircraftVisibility_ > 0.0f) {
-        MyGame::GetInstance()->GetObject3dCommon()->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
+        MyGame::GetInstance()->GetObject3dCommon()->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kNormal);
         aircraft_->Draw();
     }
     if (exhaust_ && aircraftVisibility_ > 0.0f) exhaust_->Draw();
@@ -246,7 +246,7 @@ void TitleScene::Draw() {
             const auto dsv = dx->GetDepthStencilView();
             dx->GetCommandList()->OMSetRenderTargets(1, &rtv, FALSE, &dsv);
         } else {
-            cloudPass_->RecordGpuSkipped(!cloudPass_->IsEnabled() || cloudPass_->GetForceMode() == VolumetricCloudPass::ForceMode::ForceSkip);
+            cloudPass_->RecordGpuSkipped(!cloudPass_->IsEnabled() || cloudPass_->GetForceMode() == ReepEngine::VolumetricCloudPass::ForceMode::kForceSkip);
         }
     }
     if (foreground_) foreground_->DrawClouds();

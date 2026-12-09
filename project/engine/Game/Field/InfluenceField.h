@@ -1,12 +1,14 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstdint>
 
+namespace ReepEngine {
+
 struct InfluenceField {
-    enum class Type : uint32_t { Player = 0, Enemy = 1 };
-    Type type = Type::Player;
+    enum class Type : uint32_t { kPlayer = 0, kEnemy = 1 };
+    Type type = Type::kPlayer;
     Vector3 center{ 0.0f, 0.0f, 0.0f };
     float radius = 1.0f;
     float strength = 1.0f;
@@ -23,3 +25,5 @@ inline constexpr uint32_t kInfluenceFieldFlagPlayer = 1u << 0;
 inline constexpr uint32_t kInfluenceFieldFlagEnemy = 1u << 1;
 inline constexpr uint32_t kInfluenceFieldFlagAffectCloud = 1u << 2;
 inline constexpr uint32_t kInfluenceFieldFlagAffectGpuParticle = 1u << 3;
+
+} // namespace ReepEngine

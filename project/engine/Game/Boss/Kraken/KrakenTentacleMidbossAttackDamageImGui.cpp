@@ -16,25 +16,25 @@ namespace {
 
     const char* StateLabel(KrakenTentacleMidbossState state) {
         switch (state) {
-        case KrakenTentacleMidbossState::Hidden:
+        case KrakenTentacleMidbossState::kHidden:
             return "非表示";
-        case KrakenTentacleMidbossState::Idle:
+        case KrakenTentacleMidbossState::kIdle:
             return "待機";
-        case KrakenTentacleMidbossState::Windup:
+        case KrakenTentacleMidbossState::kWindup:
             return "振りかぶり";
-        case KrakenTentacleMidbossState::WindupHold:
+        case KrakenTentacleMidbossState::kWindupHold:
             return "振りかぶり保持";
-        case KrakenTentacleMidbossState::Slam:
+        case KrakenTentacleMidbossState::kSlam:
             return "叩きつけ";
-        case KrakenTentacleMidbossState::ImpactHold:
+        case KrakenTentacleMidbossState::kImpactHold:
             return "衝撃保持";
-        case KrakenTentacleMidbossState::Recovery:
+        case KrakenTentacleMidbossState::kRecovery:
             return "復帰";
-        case KrakenTentacleMidbossState::Defeated:
+        case KrakenTentacleMidbossState::kDefeated:
             return "撃破直後停止";
-        case KrakenTentacleMidbossState::Retreating:
+        case KrakenTentacleMidbossState::kRetreating:
             return "下方退避中";
-        case KrakenTentacleMidbossState::RetreatCompleted:
+        case KrakenTentacleMidbossState::kRetreatCompleted:
             return "撃破退避完了";
         default:
             return "不明";
@@ -43,31 +43,31 @@ namespace {
 
     const char* DamageResultLabel(KrakenAttackDamageResult result) {
         switch (result) {
-        case KrakenAttackDamageResult::None:
+        case KrakenAttackDamageResult::kNone:
             return "未試行";
-        case KrakenAttackDamageResult::Disabled:
+        case KrakenAttackDamageResult::kDisabled:
             return "攻撃ダメージ無効";
-        case KrakenAttackDamageResult::Applied:
+        case KrakenAttackDamageResult::kApplied:
             return "ダメージ適用成功";
-        case KrakenAttackDamageResult::BlockedByDamageInvincibility:
+        case KrakenAttackDamageResult::kBlockedByDamageInvincibility:
             return "既存ダメージ無敵により拒否";
-        case KrakenAttackDamageResult::BlockedByBarrelRoll:
+        case KrakenAttackDamageResult::kBlockedByBarrelRoll:
             return "バレルロール無敵により拒否";
-        case KrakenAttackDamageResult::BlockedByDeath:
+        case KrakenAttackDamageResult::kBlockedByDeath:
             return "死亡中のため拒否";
-        case KrakenAttackDamageResult::ContextUnavailable:
+        case KrakenAttackDamageResult::kContextUnavailable:
             return "プレイヤー参照未接続";
-        case KrakenAttackDamageResult::DamageApiRejected:
+        case KrakenAttackDamageResult::kDamageApiRejected:
             return "既存ダメージ処理が拒否";
-        case KrakenAttackDamageResult::SequenceUnavailable:
+        case KrakenAttackDamageResult::kSequenceUnavailable:
             return "攻撃連番が無効";
-        case KrakenAttackDamageResult::HitAlreadyConsumed:
+        case KrakenAttackDamageResult::kHitAlreadyConsumed:
             return "同じ攻撃で試行済み";
-        case KrakenAttackDamageResult::OldFrame:
+        case KrakenAttackDamageResult::kOldFrame:
             return "古いフレームを拒否";
-        case KrakenAttackDamageResult::ChainMismatch:
+        case KrakenAttackDamageResult::kChainMismatch:
             return "攻撃チェーン不一致";
-        case KrakenAttackDamageResult::PhaseMismatch:
+        case KrakenAttackDamageResult::kPhaseMismatch:
             return "攻撃フェーズ不一致";
         default:
             return "不明";
@@ -265,7 +265,7 @@ void KrakenTentacleMidbossController::Impl::DrawAttackDamageImGui() {
             "次の交差開始までダメージは発生しません。");
     }
     if (ImGui::Button("次の攻撃でダメージ確認##CheckNextAttack")) {
-        pendingCommand = KrakenTentacleMidbossPendingCommand::StartAttack;
+        pendingCommand = KrakenTentacleMidbossPendingCommand::kStartAttack;
     }
     ImGui::SameLine();
     if (ImGui::Button("標準ダメージへ戻す##RestoreStandardDamage")) {

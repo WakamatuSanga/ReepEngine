@@ -2,13 +2,15 @@
 #include "DirectXCommon.h"
 #include <algorithm>
 
-std::unique_ptr<SrvManager> SrvManager::instance_ = nullptr;
+namespace ReepEngine {
+
+std::unique_ptr<SrvManager> SrvManager::sInstance = nullptr;
 
 SrvManager* SrvManager::GetInstance() {
-    if (!instance_) {
-        instance_ = std::make_unique<SrvManager>(ConstructionKey{});
+    if (!sInstance) {
+        sInstance = std::make_unique<SrvManager>(ConstructionKey{});
     }
-    return instance_.get();
+    return sInstance.get();
 }
 
 ID3D12DescriptorHeap* SrvManager::GetSrvDescriptorHeap() const {
@@ -151,3 +153,5 @@ D3D12_GPU_DESCRIPTOR_HANDLE SrvManager::GetGPUDescriptorHandle(uint32_t index) {
     if (!GetSrvDescriptorHeap()) throw SrvDescriptorUnavailable("Shared SRV heap is unavailable");
     return dxCommon_->GetSRVGPUDescriptorHandle(index);
 }
+
+} // namespace ReepEngine

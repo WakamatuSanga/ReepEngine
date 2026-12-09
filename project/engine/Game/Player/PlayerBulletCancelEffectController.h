@@ -1,13 +1,15 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstdint>
 #include <memory>
 #include <vector>
 
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
+}
 class PlayerJetExhaustBeamRenderer;
 
 class PlayerBulletCancelEffectController {
@@ -15,7 +17,7 @@ public:
     PlayerBulletCancelEffectController();
     ~PlayerBulletCancelEffectController();
 
-    bool Initialize(DirectXCommon* dxCommon, Camera* camera);
+    bool Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::Camera* camera);
     void Finalize();
     void BeginFrame();
     void Update(float deltaTime);
@@ -23,12 +25,12 @@ public:
     void DrawAfterCloud();
     void DrawImGui();
 
-    void SpawnCancelEffect(const Vector3& position);
+    void SpawnCancelEffect(const ReepEngine::Vector3& position);
     int GetMaxEffectsPerFrame() const { return maxSpawnPerFrame_; }
 
 private:
     struct CancelEffect {
-        Vector3 center{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 center{ 0.0f, 0.0f, 0.0f };
         float age = 0.0f;
         float lifetime = 0.16f;
         uint32_t seed = 0;
@@ -36,16 +38,16 @@ private:
     };
 
     void DrawLayer(bool afterCloudLayer);
-    Vector3 ResolveCameraForward() const;
-    Vector3 ResolveCameraRight() const;
-    Vector3 ResolveCameraUp() const;
+    ReepEngine::Vector3 ResolveCameraForward() const;
+    ReepEngine::Vector3 ResolveCameraRight() const;
+    ReepEngine::Vector3 ResolveCameraUp() const;
     void ClampSettings();
     void EnsureEffectSlots();
     int CountActiveEffects() const;
 
     std::unique_ptr<PlayerJetExhaustBeamRenderer> renderer_;
     std::vector<CancelEffect> effects_;
-    Camera* camera_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     bool initialized_ = false;
     bool enableBulletCancelEffect_ = true;
     bool drawAfterCloud_ = true;
@@ -66,5 +68,5 @@ private:
     float ringBrightness_ = 0.78f;
     float ringFadePower_ = 1.45f;
     float time_ = 0.0f;
-    Vector3 lastEffectPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastEffectPosition_{ 0.0f, 0.0f, 0.0f };
 };

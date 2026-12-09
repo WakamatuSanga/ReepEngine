@@ -1,8 +1,10 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstddef>
 #include <string>
 #include <vector>
+
+namespace ReepEngine {
 
 struct LevelObject;
 struct LevelSceneData;
@@ -62,3 +64,5 @@ std::vector<const LevelObject*> CollectEventFlagObjects(const LevelSceneData& sc
 std::vector<LevelEventFlagLink> CollectFlagLinks(const LevelSceneData& sceneData);
 std::vector<LevelEventObjectActionLink> CollectObjectActionLinks(const LevelSceneData& sceneData);
 LevelEventValidationResult ValidateLevelEventLinks(const LevelSceneData& sceneData);
+
+} // namespace ReepEngine

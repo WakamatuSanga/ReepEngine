@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include <vector>
 
+namespace ReepEngine {
+
 class DirectXCommon;
 
 class SrvDescriptorUnavailable : public std::runtime_error {
@@ -45,7 +47,7 @@ private:
     SrvManager(const SrvManager&) = delete;
     SrvManager& operator=(const SrvManager&) = delete;
 
-    static std::unique_ptr<SrvManager> instance_;
+    static std::unique_ptr<SrvManager> sInstance;
     static constexpr uint32_t kFirstAllocatableIndex = 1;
 
     uint32_t GetCapacity() const;
@@ -58,3 +60,5 @@ private:
     uint64_t generation_ = 0;
     std::vector<uint32_t> releasedIndices_;
 };
+
+} // namespace ReepEngine

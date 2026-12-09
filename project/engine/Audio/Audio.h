@@ -10,6 +10,8 @@
 #include <memory>
 #include <unordered_set>
 
+namespace ReepEngine {
+
 #pragma comment(lib, "xaudio2.lib")
 #pragma comment(lib, "mfplat.lib")
 #pragma comment(lib, "mfreadwrite.lib")
@@ -48,7 +50,7 @@ private:
     void UnloadAudio(SoundData* soundData);
 
 private:
-    static std::unique_ptr<Audio> instance_;
+    static std::unique_ptr<Audio> sInstance;
 
     Microsoft::WRL::ComPtr<IXAudio2> xAudio2_;
     IXAudio2MasteringVoice* masterVoice_ = nullptr;
@@ -61,3 +63,5 @@ private:
     using SourceVoice = std::unique_ptr<IXAudio2SourceVoice, SourceVoiceDeleter>;
     std::unordered_set<SourceVoice> sourceVoices_;
 };
+
+} // namespace ReepEngine

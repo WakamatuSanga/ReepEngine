@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -9,9 +9,11 @@
 #include <wrl.h>
 #include <d3d12.h>
 
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
 class SrvManager;
+}
 struct ID3D12PipelineState;
 struct ID3D12Resource;
 struct ID3D12RootSignature;
@@ -19,27 +21,27 @@ struct ID3D12RootSignature;
 class ImpactDistortionController {
 public:
     enum class TriggerType {
-        BulletCancel,
-        EnemyDefeat,
+        kBulletCancel,
+        kEnemyDefeat,
     };
 
     enum class QualityMode {
-        Balanced,
-        Visual,
+        kBalanced,
+        kVisual,
     };
 
     ImpactDistortionController();
     ~ImpactDistortionController();
 
-    void Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, const Camera* camera);
+    void Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::SrvManager* srvManager, const ReepEngine::Camera* camera);
     void Finalize();
     void BeginFrame();
     void Update(float deltaTime);
     void Draw();
     void DrawImGui();
 
-    void TriggerBulletCancel(const Vector3& worldPosition);
-    void TriggerEnemyDefeat(const Vector3& worldPosition);
+    void TriggerBulletCancel(const ReepEngine::Vector3& worldPosition);
+    void TriggerEnemyDefeat(const ReepEngine::Vector3& worldPosition);
 
 private:
     struct EffectPreset {
@@ -55,9 +57,9 @@ private:
     };
 
     struct Instance {
-        TriggerType type = TriggerType::BulletCancel;
-        Vector3 worldPosition{};
-        Vector2 screenUv{};
+        TriggerType type = TriggerType::kBulletCancel;
+        ReepEngine::Vector3 worldPosition{};
+        ReepEngine::Vector2 screenUv{};
         float cameraDepth = 0.0f;
         float elapsed = 0.0f;
         EffectPreset preset{};
@@ -99,11 +101,11 @@ private:
     };
 
 
-    bool ProjectWorldToScreenUv(const Vector3& worldPosition, Vector2& screenUv) const;
-    bool CalculateCameraDepth(const Vector3& worldPosition, float& cameraDepth) const;
+    bool ProjectWorldToScreenUv(const ReepEngine::Vector3& worldPosition, ReepEngine::Vector2& screenUv) const;
+    bool CalculateCameraDepth(const ReepEngine::Vector3& worldPosition, float& cameraDepth) const;
     ComputedDistanceScale CalculateDistanceScale(TriggerType type, float cameraDepth) const;
     void ApplyDistanceScale(EffectPreset& preset, const ComputedDistanceScale& scale) const;
-    void Trigger(TriggerType type, const Vector3& worldPosition);
+    void Trigger(TriggerType type, const ReepEngine::Vector3& worldPosition);
     void EnsureResources();
     void CreatePipeline();
     void CreateSourceCopy(uint32_t width, uint32_t height);
@@ -113,9 +115,9 @@ private:
     const char* GetTriggerTypeName(TriggerType type) const;
     const char* GetQualityModeName() const;
 
-    DirectXCommon* dxCommon_ = nullptr;
-    SrvManager* srvManager_ = nullptr;
-    const Camera* camera_ = nullptr;
+    ReepEngine::DirectXCommon* dxCommon_ = nullptr;
+    ReepEngine::SrvManager* srvManager_ = nullptr;
+    const ReepEngine::Camera* camera_ = nullptr;
 
     Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
@@ -133,7 +135,7 @@ private:
     EffectPreset enemyDefeatPreset_{};
 
     bool enabled_ = true;
-    QualityMode qualityMode_ = QualityMode::Balanced;
+    QualityMode qualityMode_ = QualityMode::kBalanced;
     int maxActiveInstances_ = static_cast<int>(kMaxGpuInstances);
     bool showScreenPositionMarker_ = false;
     bool forceStrongDistortion_ = false;
@@ -148,9 +150,9 @@ private:
     int enemyDefeatSpawnedThisFrame_ = 0;
     int activeInstanceCount_ = 0;
     uint64_t droppedInstanceCount_ = 0;
-    TriggerType lastTriggerType_ = TriggerType::BulletCancel;
-    Vector3 lastWorldPosition_{};
-    Vector2 lastScreenUv_{};
+    TriggerType lastTriggerType_ = TriggerType::kBulletCancel;
+    ReepEngine::Vector3 lastWorldPosition_{};
+    ReepEngine::Vector2 lastScreenUv_{};
     float lastImpactDepth_ = 0.0f;
     float lastComputedRadiusScale_ = 1.0f;
     float lastComputedStrengthScale_ = 1.0f;

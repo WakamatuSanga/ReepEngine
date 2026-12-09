@@ -10,13 +10,13 @@
 namespace {
     const char* GetLockStateName(AimCorridorTargetingController::AimLockState state) {
         switch (state) {
-        case AimCorridorTargetingController::AimLockState::Candidate:
+        case AimCorridorTargetingController::AimLockState::kCandidate:
             return "候補";
-        case AimCorridorTargetingController::AimLockState::Acquiring:
+        case AimCorridorTargetingController::AimLockState::kAcquiring:
             return "取得中";
-        case AimCorridorTargetingController::AimLockState::Locked:
+        case AimCorridorTargetingController::AimLockState::kLocked:
             return "ロック完了";
-        case AimCorridorTargetingController::AimLockState::None:
+        case AimCorridorTargetingController::AimLockState::kNone:
         default:
             return "対象なし";
         }
@@ -24,11 +24,11 @@ namespace {
 
     const char* GetTargetKindName(PlayerLockOnTargetKind kind) {
         switch (kind) {
-        case PlayerLockOnTargetKind::KrakenBody:
+        case PlayerLockOnTargetKind::kKrakenBody:
             return "クラーケン本体";
-        case PlayerLockOnTargetKind::KrakenWeakPoint:
+        case PlayerLockOnTargetKind::kKrakenWeakPoint:
             return "クラーケン触手の弱点";
-        case PlayerLockOnTargetKind::NormalEnemy:
+        case PlayerLockOnTargetKind::kNormalEnemy:
         default:
             return "通常敵";
         }
@@ -39,10 +39,10 @@ namespace {
 void AimCorridorTargetingController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(470.0f, 720.0f), ImGuiCond_FirstUseEver);
-    const bool panelVisible = DebugUiWorkspace::BeginPanel(
+    const bool panelVisible = ReepEngine::debugUiWorkspace::BeginPanel(
         "エイムコリドー照準・ロックデバッグ###AimCorridorTargetingDebug");
     if (!panelVisible) {
-        DebugUiWorkspace::EndPanel();
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -99,7 +99,7 @@ void AimCorridorTargetingController::DrawImGui() {
         ImGui::Text("対象ID: %s", currentTargetValid_ ? currentTarget_.runtimeId.c_str() : "なし");
         ImGui::Text("対象種別: %s", currentTargetValid_ ? GetTargetKindName(currentTarget_.targetKind) : "なし");
         if (currentTargetValid_
-            && currentTarget_.targetKind == PlayerLockOnTargetKind::KrakenWeakPoint) {
+            && currentTarget_.targetKind == PlayerLockOnTargetKind::kKrakenWeakPoint) {
             ImGui::Text("サブターゲット番号: %u", currentTarget_.subTargetIndex);
         } else {
             ImGui::Text("サブターゲット番号: なし");
@@ -131,25 +131,25 @@ void AimCorridorTargetingController::DrawImGui() {
 
     if (ImGui::CollapsingHeader("テスト操作##TestControls")) {
         if (ImGui::Button("強制候補状態##ForceCandidate")) {
-            debugForcedState_ = static_cast<int>(AimLockState::Candidate);
+            debugForcedState_ = static_cast<int>(AimLockState::kCandidate);
         }
         ImGui::SameLine();
         if (ImGui::Button("強制取得中状態##ForceAcquiring")) {
-            debugForcedState_ = static_cast<int>(AimLockState::Acquiring);
+            debugForcedState_ = static_cast<int>(AimLockState::kAcquiring);
         }
         if (ImGui::Button("強制ロック完了状態##ForceLocked")) {
-            debugForcedState_ = static_cast<int>(AimLockState::Locked);
+            debugForcedState_ = static_cast<int>(AimLockState::kLocked);
         }
         ImGui::SameLine();
         if (ImGui::Button("強制ロック解除##ForceUnlock")) {
-            debugForcedState_ = static_cast<int>(AimLockState::None);
+            debugForcedState_ = static_cast<int>(AimLockState::kNone);
             ClearTarget(true, "テスト操作で強制解除");
         }
         if (ImGui::Button("ロック進行を0へ戻す##ResetLockProgress")) {
             lockElapsed_ = 0.0f;
             lockProgress_ = 0.0f;
             if (HasCandidate()) {
-                SetLockState(AimLockState::Candidate);
+                SetLockState(AimLockState::kCandidate);
             }
         }
         if (ImGui::Button("推奨捕捉設定を適用##ApplyRecommendedCapture")) {
@@ -166,11 +166,11 @@ void AimCorridorTargetingController::DrawImGui() {
             Reset();
         }
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 
     const ImVec2 displaySize = ImGui::GetIO().DisplaySize;
     ImDrawList* drawList = ImGui::GetForegroundDrawList();
-    const auto toScreen = [displaySize](const Vector2& uv) {
+    const auto toScreen = [displaySize](const ReepEngine::Vector2& uv) {
         return ImVec2(uv.x * displaySize.x, uv.y * displaySize.y);
     };
     if (drawList && visibleRect_.valid && showVisibleRect_) {

@@ -11,7 +11,7 @@ PlayerEventTriggerBridge::PlayerEventTriggerBridge() = default;
 
 PlayerEventTriggerBridge::~PlayerEventTriggerBridge() = default;
 
-void PlayerEventTriggerBridge::Initialize(Player* player, LevelEventRuntime* eventRuntime) {
+void PlayerEventTriggerBridge::Initialize(Player* player, ReepEngine::LevelEventRuntime* eventRuntime) {
     player_ = player;
     eventRuntime_ = eventRuntime;
 }
@@ -42,8 +42,8 @@ void PlayerEventTriggerBridge::Update(bool sweepPlayerTravel) {
 void PlayerEventTriggerBridge::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(360.0f, 220.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("プレイヤーイベント判定確認 (Player Event Trigger Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("プレイヤーイベント判定確認 (Player Event Trigger Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -51,7 +51,7 @@ void PlayerEventTriggerBridge::DrawImGui() {
     ImGui::Text("Player: %s", player_ ? "connected" : "missing");
     ImGui::Text("EventRuntime: %s", eventRuntime_ ? "connected" : "missing");
     if (player_) {
-        const Vector3& position = player_->GetWorldPosition();
+        const ReepEngine::Vector3& position = player_->GetWorldPosition();
         ImGui::Text("Player Trigger Position: %.3f, %.3f, %.3f", position.x, position.y, position.z);
         ImGui::Text("Player Trigger Radius: %.3f", player_->GetEventTriggerRadius());
     }
@@ -60,7 +60,7 @@ void PlayerEventTriggerBridge::DrawImGui() {
         ImGui::Text("Is Player Inside EventFlag: %s", eventRuntime_->IsPlayerInsideEventFlag() ? "true" : "false");
         ImGui::TextWrapped("Last Triggered By: %s", eventRuntime_->GetLastTriggeredBy().c_str());
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 

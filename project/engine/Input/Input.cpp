@@ -4,6 +4,8 @@
 #include <cstring>   // memcpy, memset
 #include <algorithm> // std::clamp
 
+namespace ReepEngine {
+
 namespace {
 constexpr LONG kPadAxisLimit = 1000;
 constexpr DWORD kPadDeadZoneHundredthsOfPercent = 2500;
@@ -13,8 +15,7 @@ constexpr int kPressedButtonMask = 0x80;
 // ========== ヘルパ ==========
 
 // DirectInput の列挙コールバック：最初に見つかったコントローラを確保して終了
-BOOL CALLBACK Input::EnumGamepadCallback(const DIDEVICEINSTANCE* inst, VOID* ref)
-{
+BOOL CALLBACK Input::EnumGamepadCallback(const DIDEVICEINSTANCE* inst, VOID* ref) {
     auto* self = reinterpret_cast<Input*>(ref);
     if (!self || self->gamepad_) return DIENUM_STOP;
 
@@ -26,8 +27,7 @@ BOOL CALLBACK Input::EnumGamepadCallback(const DIDEVICEINSTANCE* inst, VOID* ref
 }
 
 // 各アナログ軸にレンジ/デッドゾーンを設定
-void Input::SetupPadAxisProperties()
-{
+void Input::SetupPadAxisProperties() {
     if (!gamepad_) return;
 
     // レンジを [-1000, +1000] に統一（正規化都合）
@@ -55,16 +55,14 @@ void Input::SetupPadAxisProperties()
     }
 }
 
-float Input::NormalizeAxis(LONG v)
-{
+float Input::NormalizeAxis(LONG v) {
     // [-1000,+1000] → [-1,+1] に正規化（オーバーは丸め）
     return std::clamp(v / static_cast<float>(kPadAxisLimit), -1.0f, 1.0f);
 }
 
 // ========== 初期化 ==========
 
-void Input::Initialize(WinApp* winApp)
-{
+void Input::Initialize(WinApp* winApp) {
     assert(winApp);
     winApp_ = winApp;
 
@@ -118,8 +116,7 @@ void Input::Initialize(WinApp* winApp)
 }
 // ========== 更新 ==========
 
-void Input::Update()
-{
+void Input::Update() {
     // ---- キーボード ----
     std::memcpy(keyPre_, key_, sizeof(key_));
     if (keyboard_) {
@@ -139,7 +136,7 @@ void Input::Update()
         if (FAILED(hr)) { std::memset(&mouseNow_, 0, sizeof(mouseNow_)); }
     }
 
-    if ((mouseNow_.rgbButtons[MouseLeft] & kPressedButtonMask) == 0) suppressLeftMouse_ = false;
+    if ((mouseNow_.rgbButtons[kMouseLeft] & kPressedButtonMask) == 0) suppressLeftMouse_ = false;
 
     // ---- パッド ----
     padPrev_ = padNow_;
@@ -154,15 +151,13 @@ void Input::Update()
 
 // ========== キーボード ==========
 
-bool Input::PushKey(BYTE keyNumber) const
-{
+bool Input::PushKey(BYTE keyNumber) const {
     // DirectInput の押下フラグは 0x80（最上位ビット）
     // スライド準拠で「0 以外」を押下扱いにしている
     return !manualInputSuppressed_ && key_[keyNumber] != 0;
 }
 
-bool Input::TriggerKey(BYTE keyNumber) const
-{
+bool Input::TriggerKey(BYTE keyNumber) const {
     const bool prev = keyPre_[keyNumber] != 0;
     const bool curr = key_[keyNumber] != 0;
     return !manualInputSuppressed_ && !prev && curr;
@@ -170,15 +165,13 @@ bool Input::TriggerKey(BYTE keyNumber) const
 
 // ========== マウス ==========
 
-bool Input::MouseDown(MouseButton button) const
-{
-    if (manualInputSuppressed_ || (button == MouseLeft && suppressLeftMouse_)) return false;
+bool Input::MouseDown(MouseButton button) const {
+    if (manualInputSuppressed_ || (button == kMouseLeft && suppressLeftMouse_)) return false;
     return (mouseNow_.rgbButtons[button] & kPressedButtonMask) != 0;
 }
 
-bool Input::MouseTrigger(MouseButton button) const
-{
-    if (manualInputSuppressed_ || (button == MouseLeft && suppressLeftMouse_)) return false;
+bool Input::MouseTrigger(MouseButton button) const {
+    if (manualInputSuppressed_ || (button == kMouseLeft && suppressLeftMouse_)) return false;
     const bool prev = (mousePrev_.rgbButtons[button] & kPressedButtonMask) != 0;
     const bool curr = (mouseNow_.rgbButtons[button] & kPressedButtonMask) != 0;
     return (!prev && curr);
@@ -196,14 +189,12 @@ LONG Input::MouseWheelDelta() const { return manualInputSuppressed_ ? 0 : mouseN
 
 bool Input::PadAvailable() const { return !manualInputSuppressed_ && gamepad_ != nullptr; }
 
-bool Input::PadButtonDown(int index) const
-{
+bool Input::PadButtonDown(int index) const {
     if (!PadAvailable() || index < 0 || index >= 128) return false;
     return (padNow_.rgbButtons[index] & kPressedButtonMask) != 0;
 }
 
-bool Input::PadButtonTrigger(int index) const
-{
+bool Input::PadButtonTrigger(int index) const {
     if (!PadAvailable() || index < 0 || index >= 128) return false;
     const bool prev = (padPrev_.rgbButtons[index] & kPressedButtonMask) != 0;
     const bool curr = (padNow_.rgbButtons[index] & kPressedButtonMask) != 0;
@@ -220,3 +211,5 @@ float Input::PadRY() const { return manualInputSuppressed_ ? 0.0f : NormalizeAxi
 // ここでは Z を L、Rz を R として扱う（異なる場合は適宜差し替えてください）
 float Input::PadLT() const { return manualInputSuppressed_ ? 0.0f : NormalizeAxis(padNow_.lZ); }
 float Input::PadRT() const { return manualInputSuppressed_ ? 0.0f : NormalizeAxis(padNow_.lRz); }
+
+} // namespace ReepEngine

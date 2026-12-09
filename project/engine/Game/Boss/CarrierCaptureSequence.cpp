@@ -38,9 +38,9 @@ constexpr struct HullMotion {
     float gripStartSeconds;
     float gripEndSeconds;
     float gripDrop;
-    Vector3 sinkOffset;
-    Vector3 gripRotation;
-    Vector3 sinkRotation;
+    ReepEngine::Vector3 sinkOffset;
+    ReepEngine::Vector3 gripRotation;
+    ReepEngine::Vector3 sinkRotation;
 } kHullMotion{3.5f, 5.5f, -.45f, {-1.6f, 24.0f, 2.2f},
     {-.09f, .035f, .115f}, {.30f, 0.0f, .29f}};
 
@@ -48,9 +48,9 @@ constexpr struct SideCameraMotion {
     float pushEndSeconds;
     float sinkFollowStartSeconds;
     float breakJoltSeconds;
-    Vector3 position;
-    Vector3 motion;
-    Vector3 focus;
+    ReepEngine::Vector3 position;
+    ReepEngine::Vector3 motion;
+    ReepEngine::Vector3 focus;
     float focusDrop;
     float joltHeight;
     int joltFrequency;
@@ -60,10 +60,10 @@ constexpr struct SideCameraMotion {
 
 constexpr struct LowerCameraMotion {
     float riseEndSeconds;
-    Vector3 position;
-    Vector3 riseOffset;
-    Vector3 focus;
-    Vector3 focusRiseOffset;
+    ReepEngine::Vector3 position;
+    ReepEngine::Vector3 riseOffset;
+    ReepEngine::Vector3 focus;
+    ReepEngine::Vector3 focusRiseOffset;
     float fovRadians;
 } kLowerCamera{12.6f, {12.8f, 4.0f, -28.5f}, {1.5f, 3.8f, 3.8f},
     {0, -3.7f, 2.6f}, {0, 9.2f, 4.0f}, .53f};
@@ -97,7 +97,7 @@ struct CloudOpeningWindow {
 constexpr CloudOpeningWindow kLiftOpening{.75f, 1.9f, 2.0f, 3.7f};
 constexpr CloudOpeningWindow kSinkOpening{6.6f, 7.55f, 8.8f, 9.75f};
 constexpr float kMinimumCloudOpeningStrength = .001f;
-constexpr Vector3 kCloudOpeningOffset{0, -8.0f, 0};
+constexpr ReepEngine::Vector3 kCloudOpeningOffset{0, -8.0f, 0};
 constexpr float kCloudOpeningBaseRadius = 7.5f;
 constexpr float kCloudOpeningRadiusGain = 4.2f;
 
@@ -117,7 +117,7 @@ constexpr std::size_t kCupRings = 3;
 constexpr std::size_t kHullChunks = 5;
 constexpr std::size_t kFlyingShards = 22;
 constexpr float kFlashTimes[]{kBreakTime, 5.84f, 6.04f, 6.23f};
-constexpr Vector3 kFlashPoints[]{{-5.0f,5.5f,-6.0f}, {-1.5f,5.0f,1.0f}, {-2.0f,4.9f,7.8f}, {5.0f,3.8f,-10.0f}};
+constexpr ReepEngine::Vector3 kFlashPoints[]{{-5.0f,5.5f,-6.0f}, {-1.5f,5.0f,1.0f}, {-2.0f,4.9f,7.8f}, {5.0f,3.8f,-10.0f}};
 
 float Ease(float first, float last, float t) {
     const float x = std::clamp((t - first) / (last - first), 0.0f, 1.0f);
@@ -134,33 +134,33 @@ float LetterboxHeight(float viewportHeight, float time) {
     return (std::max)(kMinimumVisibleBarPixels, std::round(viewportHeight * kLetterbox.heightRatio * enter * (1.0f - exit)));
 }
 
-Vector3 Add(const Vector3& a, const Vector3& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-Vector3 Sub(const Vector3& a, const Vector3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-Vector3 Scale(const Vector3& v, float f) { return {v.x * f, v.y * f, v.z * f}; }
-float Dot(const Vector3& a, const Vector3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-Vector3 Mix(const Vector3& a, const Vector3& b, float u) { return Add(a, Scale(Sub(b, a), u)); }
+ReepEngine::Vector3 Add(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+ReepEngine::Vector3 Sub(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& v, float f) { return {v.x * f, v.y * f, v.z * f}; }
+float Dot(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+ReepEngine::Vector3 Mix(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b, float u) { return Add(a, Scale(Sub(b, a), u)); }
 
-Vector3 Unit(const Vector3& v, const Vector3& fallback = {0, 1, 0}) {
+ReepEngine::Vector3 Unit(const ReepEngine::Vector3& v, const ReepEngine::Vector3& fallback = {0, 1, 0}) {
     const float size = std::sqrt(Dot(v, v));
     return size > .0001f ? Scale(v, 1.0f / size) : fallback;
 }
 
-Vector3 Axis(const Matrix4x4& m, int row) { return {m.m[row][0], m.m[row][1], m.m[row][2]}; }
-Vector3 Rotate(const Vector3& v, const Matrix4x4& m) {
+ReepEngine::Vector3 Axis(const ReepEngine::Matrix4x4& m, int row) { return {m.m[row][0], m.m[row][1], m.m[row][2]}; }
+ReepEngine::Vector3 Rotate(const ReepEngine::Vector3& v, const ReepEngine::Matrix4x4& m) {
     return Add(Scale(Axis(m, 0), v.x), Add(Scale(Axis(m, 1), v.y), Scale(Axis(m, 2), v.z)));
 }
 
-Vector3 LookAt(const Vector3& origin, const Vector3& target) {
+ReepEngine::Vector3 LookAt(const ReepEngine::Vector3& origin, const ReepEngine::Vector3& target) {
     const auto toward = Sub(target, origin);
     return {-std::atan2(toward.y, std::hypot(toward.x, toward.z)), std::atan2(toward.x, toward.z), 0.0f};
 }
 
-Vector3 MixAngles(const Vector3& a, const Vector3& b, float u) {
+ReepEngine::Vector3 MixAngles(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b, float u) {
     return {a.x + std::remainder(b.x - a.x, kTau) * u, a.y + std::remainder(b.y - a.y, kTau) * u,
         a.z + std::remainder(b.z - a.z, kTau) * u};
 }
 
-Vector3 Cubic(const std::array<Vector3, 9>& points, float u) {
+ReepEngine::Vector3 Cubic(const std::array<ReepEngine::Vector3, 9>& points, float u) {
     const float index = std::clamp(u, 0.0f, 1.0f) * static_cast<float>(points.size() - 1);
     const auto i = (std::min)(static_cast<std::size_t>(index), points.size() - 2);
     const float t = index - static_cast<float>(i);
@@ -173,7 +173,7 @@ Vector3 Cubic(const std::array<Vector3, 9>& points, float u) {
     return Add(b, Scale(Add(Scale(Sub(c, a), t), Add(Scale(square, t * t), Scale(cube, t * t * t))), .5f));
 }
 
-void ConnectRings(Model::ModelData& data, std::size_t base, std::size_t rings, std::size_t sides) {
+void ConnectRings(ReepEngine::Model::ModelData& data, std::size_t base, std::size_t rings, std::size_t sides) {
     for (std::size_t row = 0; row + 1 < rings; ++row) {
         for (std::size_t side = 0; side < sides; ++side) {
             const auto a = static_cast<uint32_t>(base + row * sides + side);
@@ -184,18 +184,18 @@ void ConnectRings(Model::ModelData& data, std::size_t base, std::size_t rings, s
     }
 }
 
-void WriteVertex(Model::VertexData& vertex, const Vector3& p, const Vector3& normal, float u, float v) {
+void WriteVertex(ReepEngine::Model::VertexData& vertex, const ReepEngine::Vector3& p, const ReepEngine::Vector3& normal, float u, float v) {
     vertex = {{p.x, p.y, p.z, 1.0f}, {u, v}, normal};
 }
 
 struct Actor {
-    std::unique_ptr<Model> model;
-    std::unique_ptr<Object3d> object;
+    std::unique_ptr<ReepEngine::Model> model;
+    std::unique_ptr<ReepEngine::Object3d> object;
 
-    bool Initialize(ModelCommon& models, Object3dCommon& objects, Camera& camera, const Model::ModelData& mesh) {
-        model = std::make_unique<Model>();
+    bool Initialize(ReepEngine::ModelCommon& models, ReepEngine::Object3dCommon& objects, ReepEngine::Camera& camera, const ReepEngine::Model::ModelData& mesh) {
+        model = std::make_unique<ReepEngine::Model>();
         model->Initialize(&models, mesh);
-        object = std::make_unique<Object3d>();
+        object = std::make_unique<ReepEngine::Object3d>();
         object->Initialize(&objects);
         if (!object->IsValid() || !model->HasMaterial()) return false;
         object->SetCamera(&camera);
@@ -204,8 +204,8 @@ struct Actor {
         return true;
     }
 
-    void Pose(float scale, const Vector3& position, const Matrix4x4& rotation) const {
-        object->SetTransform({{scale, scale, scale}, MatrixMath::ExtractEulerXYZ(rotation), position});
+    void Pose(float scale, const ReepEngine::Vector3& position, const ReepEngine::Matrix4x4& rotation) const {
+        object->SetTransform({{scale, scale, scale}, ReepEngine::matrixMath::ExtractEulerXYZ(rotation), position});
         object->Update();
     }
 };
@@ -213,7 +213,7 @@ struct Actor {
 constexpr std::array<float, kArmCount> kArmLengthwise{-9.0f, -5.0f, 4.0f, 8.0f};
 constexpr std::array<float, kArmCount> kArmDelay{0.0f, .26f, .66f, .99f};
 
-std::array<Vector3, 9> ArmPath(float side, float z, float squeeze) {
+std::array<ReepEngine::Vector3, 9> ArmPath(float side, float z, float squeeze) {
     // 根元から伸びた触手が船体側面を回り、甲板を越えて反対側へ巻き付く。
     return {{{side * 15.0f, -22.0f, z - 3.0f}, {side * 13.2f, -11.0f, z - 1.0f},
         {side * 10.5f, -3.9f, z}, {side * (9.6f - .8f * squeeze), 1.65f, z + .8f},
@@ -223,14 +223,14 @@ std::array<Vector3, 9> ArmPath(float side, float z, float squeeze) {
 }
 
 struct RingBasis {
-    Vector3 center;
-    Vector3 tangent;
-    Vector3 across;
-    Vector3 radial;
+    ReepEngine::Vector3 center;
+    ReepEngine::Vector3 tangent;
+    ReepEngine::Vector3 across;
+    ReepEngine::Vector3 radial;
     float radius;
 };
 
-std::size_t HullChunkIndex(const Vector3& centroid) {
+std::size_t HullChunkIndex(const ReepEngine::Vector3& centroid) {
     const float seam = centroid.z + .22f * centroid.x;
     if (seam > 6.4f) return 0;
     if (seam >= -5.7f) return 1;
@@ -239,18 +239,18 @@ std::size_t HullChunkIndex(const Vector3& centroid) {
     return 3;
 }
 
-Vector3 Position(const Model::VertexData& v) { return {v.position.x, v.position.y, v.position.z}; }
+ReepEngine::Vector3 Position(const ReepEngine::Model::VertexData& v) { return {v.position.x, v.position.y, v.position.z}; }
 
-Model::ModelData MakeShardMesh() {
-    Model::ModelData shape;
-    const std::array<Vector3, 5> points{{{-.9f,-.18f,-.48f},{.67f,-.12f,-.54f},{.71f,-.14f,.43f},
+ReepEngine::Model::ModelData MakeShardMesh() {
+    ReepEngine::Model::ModelData shape;
+    const std::array<ReepEngine::Vector3, 5> points{{{-.9f,-.18f,-.48f},{.67f,-.12f,-.54f},{.71f,-.14f,.43f},
         {-.42f,-.20f,.72f},{-.16f,.30f,-.16f}}};
-    constexpr unsigned faces[][3]{{0,4,1},{1,4,2},{2,4,3},{3,4,0},{0,1,2},{0,2,3}};
-    for (const auto& face : faces) {
+    constexpr unsigned kFaces[][3]{{0,4,1},{1,4,2},{2,4,3},{3,4,0},{0,1,2},{0,2,3}};
+    for (const auto& face : kFaces) {
         const auto a = points[face[0]], b = points[face[1]], c = points[face[2]];
-        const auto normal = Unit(MatrixMath::Cross(Sub(b, a), Sub(c, a)));
+        const auto normal = Unit(ReepEngine::matrixMath::Cross(Sub(b, a), Sub(c, a)));
         for (const auto p : {a, b, c}) {
-            Model::VertexData v{};
+            ReepEngine::Model::VertexData v{};
             WriteVertex(v, p, normal, 0, 0);
             shape.vertices.push_back(v);
         }
@@ -260,28 +260,28 @@ Model::ModelData MakeShardMesh() {
 } // namespace
 
 struct CarrierCaptureSequence::Impl {
-    struct Chunk { Actor actor; Vector3 pivot{}; };
-    struct Shard { std::unique_ptr<Object3d> object; Vector3 start, velocity, spin; float size, delay; bool visible = false; };
-    Object3dCommon* objects = nullptr;
-    Camera* camera = nullptr;
-    SpriteCommon* overlaySprites = nullptr;
-    std::array<Sprite, 2> letterbox;
+    struct Chunk { Actor actor; ReepEngine::Vector3 pivot{}; };
+    struct Shard { std::unique_ptr<ReepEngine::Object3d> object; ReepEngine::Vector3 start, velocity, spin; float size, delay; bool visible = false; };
+    ReepEngine::Object3dCommon* objects = nullptr;
+    ReepEngine::Camera* camera = nullptr;
+    ReepEngine::SpriteCommon* overlaySprites = nullptr;
+    std::array<ReepEngine::Sprite, 2> letterbox;
     Actor arms;
     Actor cups;
-    std::vector<Model::VertexData> armVertices;
-    std::vector<Model::VertexData> cupVertices;
+    std::vector<ReepEngine::Model::VertexData> armVertices;
+    std::vector<ReepEngine::Model::VertexData> cupVertices;
     std::array<Chunk, kHullChunks> chunks;
     std::array<Shard, kFlyingShards> shards;
-    std::unique_ptr<Model> shardMaterial;
-    std::unique_ptr<Model> emberMaterial;
-    std::unique_ptr<LockedWingSmokePass> smoke;
-    std::unique_ptr<LockedWingSmokePass> flames;
-    std::unique_ptr<LockedWingSmokePass> wake;
-    Camera originalCamera;
-    Vector3 origin{};
-    Vector3 hullPosition{};
-    Matrix4x4 basis{};
-    Matrix4x4 hullRotation{};
+    std::unique_ptr<ReepEngine::Model> shardMaterial;
+    std::unique_ptr<ReepEngine::Model> emberMaterial;
+    std::unique_ptr<ReepEngine::LockedWingSmokePass> smoke;
+    std::unique_ptr<ReepEngine::LockedWingSmokePass> flames;
+    std::unique_ptr<ReepEngine::LockedWingSmokePass> wake;
+    ReepEngine::Camera originalCamera;
+    ReepEngine::Vector3 origin{};
+    ReepEngine::Vector3 hullPosition{};
+    ReepEngine::Matrix4x4 basis{};
+    ReepEngine::Matrix4x4 hullRotation{};
     float scale = 1.0f;
     float time = 0.0f;
     float previousTime = 0.0f;
@@ -291,11 +291,11 @@ struct CarrierCaptureSequence::Impl {
     std::size_t wispCount = 0;
     bool visibleArms = false;
 
-    Vector3 FromOrigin(const Vector3& p) const { return Add(origin, Rotate(p, basis)); }
-    Vector3 FromHull(const Vector3& p) const { return Add(hullPosition, Rotate(Scale(p, scale), hullRotation)); }
+    ReepEngine::Vector3 FromOrigin(const ReepEngine::Vector3& p) const { return Add(origin, Rotate(p, basis)); }
+    ReepEngine::Vector3 FromHull(const ReepEngine::Vector3& p) const { return Add(hullPosition, Rotate(Scale(p, scale), hullRotation)); }
 
-    bool PrepareArms(ModelCommon& models) {
-        Model::ModelData skin;
+    bool PrepareArms(ReepEngine::ModelCommon& models) {
+        ReepEngine::Model::ModelData skin;
         skin.vertices.resize(kArmCount * kRings * kRingSides);
         skin.material.textureFilePath = "resources/textures/kraken_albedo.png";
         for (std::size_t i = 0; i < kArmCount; ++i) ConnectRings(skin, i * kRings * kRingSides, kRings, kRingSides);
@@ -303,7 +303,7 @@ struct CarrierCaptureSequence::Impl {
         arms.model->SetMaterialAppearance({.73f,.58f,.78f,1.0f}, true, 0.0f);
         armVertices = std::move(skin.vertices);
 
-        Model::ModelData rings;
+        ReepEngine::Model::ModelData rings;
         rings.vertices.resize(kArmCount * kCups * kCupRings * kCupSides);
         for (std::size_t i = 0; i < kArmCount * kCups; ++i) {
             ConnectRings(rings, i * kCupRings * kCupSides, kCupRings, kCupSides);
@@ -314,8 +314,8 @@ struct CarrierCaptureSequence::Impl {
         return true;
     }
 
-    bool PrepareChunks(ModelCommon& models, const Model& hull) {
-        std::array<Model::ModelData, kHullChunks> meshes;
+    bool PrepareChunks(ReepEngine::ModelCommon& models, const ReepEngine::Model& hull) {
+        std::array<ReepEngine::Model::ModelData, kHullChunks> meshes;
         const auto& vertices = hull.GetVertices();
         // OBJの三角形を実モデルのUVと法線ごと分け、船首・中央・艦尾を別々に引き込めるようにする。
         if (vertices.size() % 3 != 0) return false;
@@ -340,12 +340,12 @@ struct CarrierCaptureSequence::Impl {
         return true;
     }
 
-    bool PrepareShards(ModelCommon& models) {
+    bool PrepareShards(ReepEngine::ModelCommon& models) {
         const auto mesh = MakeShardMesh();
-        shardMaterial = std::make_unique<Model>();
+        shardMaterial = std::make_unique<ReepEngine::Model>();
         shardMaterial->Initialize(&models, mesh);
         shardMaterial->SetMaterialAppearance({.18f,.24f,.29f,1.0f}, true, 0.0f);
-        emberMaterial = std::make_unique<Model>();
+        emberMaterial = std::make_unique<ReepEngine::Model>();
         emberMaterial->Initialize(&models, mesh);
         emberMaterial->SetMaterialAppearance({1.0f,.45f,.075f,1.0f}, false, 0.0f);
         for (std::size_t i = 0; i < shards.size(); ++i) {
@@ -357,7 +357,7 @@ struct CarrierCaptureSequence::Impl {
             shard.spin = {1.0f + .12f * seed, -.8f + .24f * seed, 1.28f * std::sin(angle)};
             shard.size = i < kFlyingShards / 2 ? .48f + .28f * std::sin(seed * 3.2f) : .15f;
             shard.delay = .047f * static_cast<float>(i % 8);
-            shard.object = std::make_unique<Object3d>();
+            shard.object = std::make_unique<ReepEngine::Object3d>();
             shard.object->Initialize(objects);
             if (!shard.object->IsValid()) return false;
             shard.object->SetCamera(camera);
@@ -372,15 +372,15 @@ struct CarrierCaptureSequence::Impl {
         const float drag = Ease(kHullSinkStart, kSinkEnd, time);
         hullPosition = FromOrigin({kHullMotion.sinkOffset.x * drag, kHullMotion.gripDrop * grip - kHullMotion.sinkOffset.y * drag,
             kHullMotion.sinkOffset.z * drag});
-        hullRotation = MatrixMath::Multipty(MatrixMath::MakeAffine({1,1,1},
+        hullRotation = ReepEngine::matrixMath::Multipty(ReepEngine::matrixMath::MakeAffine({1,1,1},
             {kHullMotion.gripRotation.x * grip + kHullMotion.sinkRotation.x * drag, kHullMotion.gripRotation.y * grip,
                 kHullMotion.gripRotation.z * grip + kHullMotion.sinkRotation.z * drag}, {}), basis);
     }
 
-    void PoseCamera(const Camera* followCamera) const {
+    void PoseCamera(const ReepEngine::Camera* followCamera) const {
         float fov = originalCamera.GetFovY();
-        Vector3 position = originalCamera.GetViewTranslate();
-        Vector3 angles{
+        ReepEngine::Vector3 position = originalCamera.GetViewTranslate();
+        ReepEngine::Vector3 angles{
             originalCamera.GetRotate().x + originalCamera.GetViewRotationOffset().x,
             originalCamera.GetRotate().y + originalCamera.GetViewRotationOffset().y,
             originalCamera.GetRotate().z + originalCamera.GetViewRotationOffset().z};
@@ -441,9 +441,9 @@ struct CarrierCaptureSequence::Impl {
                 const float u = std::lerp(.045f, 1.0f, growth) * s;
                 const auto p = sample(u);
                 const auto along = Unit(Sub(sample((std::min)(1.0f, u+.009f)), sample((std::max)(0.0f, u-.009f))));
-                const Vector3 axial{0,0,1};
+                const ReepEngine::Vector3 axial{0,0,1};
                 const auto across = Unit(Sub(axial, Scale(along, Dot(axial, along))), {1,0,0});
-                const auto radial = Unit(MatrixMath::Cross(along, across));
+                const auto radial = Unit(ReepEngine::matrixMath::Cross(along, across));
                 const float radius = scale * (1.54f * std::pow(1.0f - s, .66f) + .055f)
                     * growth * (1.0f - .18f * pull);
                 rings[row] = {p, along, across, radial, radius};
@@ -458,15 +458,15 @@ struct CarrierCaptureSequence::Impl {
             for (std::size_t cupIndex = 0; cupIndex < kCups; ++cupIndex) {
                 const auto& ring = rings[11 + 2 * cupIndex];
                 const auto outward = Scale(ring.radial, side > 0 ? 1.0f : -1.0f);
-                const auto cross = Unit(MatrixMath::Cross(outward, ring.tangent));
-                constexpr float radius[]{.43f,.46f,.26f};
-                constexpr float elevation[]{.84f,1.12f,1.03f};
+                const auto cross = Unit(ReepEngine::matrixMath::Cross(outward, ring.tangent));
+                constexpr float kRadius[]{.43f,.46f,.26f};
+                constexpr float kElevation[]{.84f,1.12f,1.03f};
                 const auto base = (arm * kCups + cupIndex) * kCupRings * kCupSides;
                 for (std::size_t rim = 0; rim < kCupRings; ++rim) {
                     for (std::size_t j = 0; j < kCupSides; ++j) {
                         const float angle = kTau * static_cast<float>(j) / static_cast<float>(kCupSides);
                         const auto radial = Add(Scale(ring.tangent, std::cos(angle)), Scale(cross, std::sin(angle)));
-                        const auto p = Add(ring.center, Scale(Add(Scale(outward, elevation[rim]), Scale(radial, radius[rim])), ring.radius));
+                        const auto p = Add(ring.center, Scale(Add(Scale(outward, kElevation[rim]), Scale(radial, kRadius[rim])), ring.radius));
                         WriteVertex(cupVertices[base + rim * kCupSides + j], p, Unit(Add(outward, radial)), 0, 0);
                     }
                 }
@@ -474,7 +474,7 @@ struct CarrierCaptureSequence::Impl {
         }
         arms.model->SetVertices(armVertices);
         cups.model->SetVertices(cupVertices);
-        const auto identity = MatrixMath::MakeIdentity4x4();
+        const auto identity = ReepEngine::matrixMath::MakeIdentity4x4();
         arms.Pose(1.0f, {}, identity);
         cups.Pose(1.0f, {}, identity);
     }
@@ -483,12 +483,12 @@ struct CarrierCaptureSequence::Impl {
         if (time < kBreakTime || time >= kLowerCut) return;
         const float crack = Ease(kBreakTime, kBreakTime + kDebrisMotion.crackSeconds, time);
         const float drag = Ease(kDebrisMotion.sinkBlendStartSeconds, kSinkEnd, time);
-        constexpr Vector3 separation[]{{-.9f,1.25f,4.2f}, {.35f,.6f,.15f}, {-4.2f,1.28f,-2.8f},
+        constexpr ReepEngine::Vector3 kSeparation[]{{-.9f,1.25f,4.2f}, {.35f,.6f,.15f}, {-4.2f,1.28f,-2.8f},
             {0,-1.0f,-3.85f},{4.3f,1.5f,-2.55f}};
         for (std::size_t i = 0; i < chunks.size(); ++i) {
-            const auto offset = Scale(separation[i], crack * (1.0f + .15f * drag));
-            const auto roll = MatrixMath::MakeAffine({1,1,1}, {-.095f * offset.z, .045f * offset.x, -.085f * offset.x}, {});
-            chunks[i].actor.Pose(scale, FromHull(Add(chunks[i].pivot, offset)), MatrixMath::Multipty(roll, hullRotation));
+            const auto offset = Scale(kSeparation[i], crack * (1.0f + .15f * drag));
+            const auto roll = ReepEngine::matrixMath::MakeAffine({1,1,1}, {-.095f * offset.z, .045f * offset.x, -.085f * offset.x}, {});
+            chunks[i].actor.Pose(scale, FromHull(Add(chunks[i].pivot, offset)), ReepEngine::matrixMath::Multipty(roll, hullRotation));
         }
         for (auto& shard : shards) {
             const float age = time - kBreakTime - shard.delay;
@@ -500,8 +500,8 @@ struct CarrierCaptureSequence::Impl {
             const auto grip = Add(shard.start, {-.8f, -32.5f * pulled, 1.8f * pulled});
             const auto p = Mix(ballistic, grip, .76f * pulled);
             const float s = shard.size * scale * (1.0f - Ease(kDebrisMotion.fadeStartAgeSeconds, kDebrisMotion.expireAgeSeconds, age));
-            const auto rotation = MatrixMath::Multipty(MatrixMath::MakeAffine({1,1,1}, Scale(shard.spin, age), {}), basis);
-            shard.object->SetTransform({{s,s,s},MatrixMath::ExtractEulerXYZ(rotation),FromOrigin(Scale(p, scale))});
+            const auto rotation = ReepEngine::matrixMath::Multipty(ReepEngine::matrixMath::MakeAffine({1,1,1}, Scale(shard.spin, age), {}), basis);
+            shard.object->SetTransform({{s,s,s},ReepEngine::matrixMath::ExtractEulerXYZ(rotation),FromOrigin(Scale(p, scale))});
             shard.object->Update();
         }
     }
@@ -535,23 +535,23 @@ struct CarrierCaptureSequence::Impl {
         }
     }
 
-    Vector3 GetEmergenceOrigin() const { return FromOrigin({-.9f, -3.5f, 5.5f}); }
+    ReepEngine::Vector3 GetEmergenceOrigin() const { return FromOrigin({-.9f, -3.5f, 5.5f}); }
 };
 
 CarrierCaptureSequence::CarrierCaptureSequence() : impl_(std::make_unique<Impl>()) {}
 CarrierCaptureSequence::~CarrierCaptureSequence() = default;
 
-bool CarrierCaptureSequence::Initialize(Object3dCommon& objects, DirectXCommon& dx, SrvManager& srv,
-    Camera& camera, SpriteCommon& sprites, const Model& hull, float hullScale) {
+bool CarrierCaptureSequence::Initialize(ReepEngine::Object3dCommon& objects, ReepEngine::DirectXCommon& dx, ReepEngine::SrvManager& srv,
+    ReepEngine::Camera& camera, ReepEngine::SpriteCommon& sprites, const ReepEngine::Model& hull, float hullScale) {
     auto& s = *impl_;
-    auto* models = ModelManager::GetInstance()->GetModelCommon();
+    auto* models = ReepEngine::ModelManager::GetInstance()->GetModelCommon();
     if (!models) return false;
     s.objects = &objects;
     s.camera = &camera;
     s.scale = hullScale;
-    s.smoke = std::make_unique<LockedWingSmokePass>(dx, srv, LockedWingSmokePass::Style::HeavyBurst);
-    s.flames = std::make_unique<LockedWingSmokePass>(dx, srv, LockedWingSmokePass::Style::FlameBurst);
-    s.wake = std::make_unique<LockedWingSmokePass>(dx, srv, LockedWingSmokePass::Style::CloudWake);
+    s.smoke = std::make_unique<ReepEngine::LockedWingSmokePass>(dx, srv, ReepEngine::LockedWingSmokePass::Style::kHeavyBurst);
+    s.flames = std::make_unique<ReepEngine::LockedWingSmokePass>(dx, srv, ReepEngine::LockedWingSmokePass::Style::kFlameBurst);
+    s.wake = std::make_unique<ReepEngine::LockedWingSmokePass>(dx, srv, ReepEngine::LockedWingSmokePass::Style::kCloudWake);
     if (!s.PrepareArms(*models) || !s.PrepareChunks(*models, hull) || !s.PrepareShards(*models)) return false;
     s.overlaySprites = &sprites;
     for (auto& bar : s.letterbox) {
@@ -562,7 +562,7 @@ bool CarrierCaptureSequence::Initialize(Object3dCommon& objects, DirectXCommon& 
     return true;
 }
 
-void CarrierCaptureSequence::Start(const Vector3& position, const Matrix4x4& rotation) {
+void CarrierCaptureSequence::Start(const ReepEngine::Vector3& position, const ReepEngine::Matrix4x4& rotation) {
     Reset();
     auto& s = *impl_;
     s.origin = position;
@@ -589,7 +589,7 @@ void CarrierCaptureSequence::Advance(float deltaTime) {
     s.time = (std::min)(kEnd, s.time + std::clamp(deltaTime, 0.0f, .10f));
 }
 
-void CarrierCaptureSequence::Update(const Camera* followCamera) {
+void CarrierCaptureSequence::Update(const ReepEngine::Camera* followCamera) {
     auto& s = *impl_;
     s.PoseCamera(followCamera);
     s.PoseHull();
@@ -649,11 +649,11 @@ void CarrierCaptureSequence::DrawLetterbox() const {
     }
 }
 
-Vector3 CarrierCaptureSequence::GetHullPosition() const { return impl_->hullPosition; }
-Matrix4x4 CarrierCaptureSequence::GetHullRotation() const { return impl_->hullRotation; }
-Vector3 CarrierCaptureSequence::GetEmergenceOrigin() const { return impl_->GetEmergenceOrigin(); }
+ReepEngine::Vector3 CarrierCaptureSequence::GetHullPosition() const { return impl_->hullPosition; }
+ReepEngine::Matrix4x4 CarrierCaptureSequence::GetHullRotation() const { return impl_->hullRotation; }
+ReepEngine::Vector3 CarrierCaptureSequence::GetEmergenceOrigin() const { return impl_->GetEmergenceOrigin(); }
 
-bool CarrierCaptureSequence::GetCloudOpening(Vector4& centerRadius, Vector4& directionStrength) const {
+bool CarrierCaptureSequence::GetCloudOpening(ReepEngine::Vector4& centerRadius, ReepEngine::Vector4& directionStrength) const {
     auto& s = *impl_;
     const float lift = Ease(kLiftOpening.openStartSeconds, kLiftOpening.openEndSeconds, s.time)
         * (1.0f - Ease(kLiftOpening.closeStartSeconds, kLiftOpening.closeEndSeconds, s.time));

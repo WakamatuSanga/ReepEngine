@@ -16,20 +16,20 @@ enum class EnemyDefeatEffectSpawnResult : std::uint8_t;
 enum class KrakenTentacleMidbossState : std::uint8_t;
 
 enum class KrakenTentacleEffectPositionSource : std::uint8_t {
-    None,
-    CollisionClosestPoint,
-    ColliderWorldCenter,
-    ProjectileWorldCenter,
-    SkinnedBoundsWorldCenter,
-    TentacleTipAverage,
-    SkeletonRootWorldPosition,
-    MidbossWorldPosition,
+    kNone,
+    kCollisionClosestPoint,
+    kColliderWorldCenter,
+    kProjectileWorldCenter,
+    kSkinnedBoundsWorldCenter,
+    kTentacleTipAverage,
+    kSkeletonRootWorldPosition,
+    kMidbossWorldPosition,
 };
 
 struct KrakenTentacleEffectPositionCandidate {
-    Vector3 worldPosition{};
+    ReepEngine::Vector3 worldPosition{};
     KrakenTentacleEffectPositionSource source =
-        KrakenTentacleEffectPositionSource::None;
+        KrakenTentacleEffectPositionSource::kNone;
 };
 
 struct KrakenTentacleEffectPositionCandidates {
@@ -49,9 +49,9 @@ struct KrakenTentacleEffectSettings {
 
 struct KrakenTentacleLastHitEffectDiagnostics {
     KrakenProjectileEnterEvent event{};
-    Vector3 worldPosition{};
+    ReepEngine::Vector3 worldPosition{};
     KrakenTentacleEffectPositionSource positionSource =
-        KrakenTentacleEffectPositionSource::None;
+        KrakenTentacleEffectPositionSource::kNone;
     float runtimeScale = 1.0f;
     bool spawnSucceeded = false;
     bool spawnFailed = false;
@@ -60,9 +60,9 @@ struct KrakenTentacleLastHitEffectDiagnostics {
 
 struct KrakenTentacleLastDefeatEffectDiagnostics {
     std::uint64_t defeatSequenceId = 0;
-    Vector3 worldPosition{};
+    ReepEngine::Vector3 worldPosition{};
     KrakenTentacleEffectPositionSource positionSource =
-        KrakenTentacleEffectPositionSource::None;
+        KrakenTentacleEffectPositionSource::kNone;
     std::uint8_t stateAtSpawn = 0;
     float runtimeScale = 1.5f;
     EnemyDefeatEffectSpawnResult spawnResult{};
@@ -99,9 +99,9 @@ struct KrakenTentacleEffectDiagnostics {
 };
 
 struct KrakenTentacleResolvedEffectPosition {
-    Vector3 worldPosition{};
+    ReepEngine::Vector3 worldPosition{};
     KrakenTentacleEffectPositionSource source =
-        KrakenTentacleEffectPositionSource::None;
+        KrakenTentacleEffectPositionSource::kNone;
     std::size_t rejectedCandidateCount = 0;
     bool usedFallback = false;
     bool valid = false;
@@ -145,7 +145,7 @@ private:
     struct HitKey {
         std::uint64_t projectileRuntimeId = 0;
         std::uint64_t eventFrame = 0;
-        KrakenProjectileHitRole role = KrakenProjectileHitRole::Body;
+        KrakenProjectileHitRole role = KrakenProjectileHitRole::kBody;
     };
 
     bool PlayHitEffectInternal(

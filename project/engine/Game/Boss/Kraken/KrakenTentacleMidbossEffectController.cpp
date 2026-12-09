@@ -26,7 +26,7 @@ bool KrakenTentacleMidbossEffectController::PlayHitEffectInternal(
     const KrakenProjectileEnterEvent& event,
     const KrakenTentacleEffectPositionCandidates& candidates,
     bool useDeduplication) {
-    const bool weakPoint = event.role == KrakenProjectileHitRole::WeakPoint;
+    const bool weakPoint = event.role == KrakenProjectileHitRole::kWeakPoint;
     const HitKey key{ event.projectileRuntimeId, event.frameNumber, event.role };
     if (useDeduplication && std::find_if(
             spawnedHitKeys_.begin(), spawnedHitKeys_.end(),
@@ -149,7 +149,7 @@ bool KrakenTentacleMidbossEffectController::PlayDefeatEffectInternal(
     last.valid = resolved.valid;
 
     if (!settings_.defeatEffectEnabled) {
-        last.spawnResult = EnemyDefeatEffectSpawnResult::Disabled;
+        last.spawnResult = EnemyDefeatEffectSpawnResult::kDisabled;
         last.spawnFailed = true;
         ++diagnostics_.defeatSpawnFailureCount;
         ++diagnostics_.defeatEffectDisabledCount;
@@ -160,7 +160,7 @@ bool KrakenTentacleMidbossEffectController::PlayDefeatEffectInternal(
         return false;
     }
     if (!resolved.valid) {
-        last.spawnResult = EnemyDefeatEffectSpawnResult::InvalidRequest;
+        last.spawnResult = EnemyDefeatEffectSpawnResult::kInvalidRequest;
         last.spawnFailed = true;
         ++diagnostics_.defeatSpawnFailureCount;
         ++diagnostics_.defeatEffectInvalidRequestCount;
@@ -171,7 +171,7 @@ bool KrakenTentacleMidbossEffectController::PlayDefeatEffectInternal(
         return false;
     }
     if (!defeatEffectController_) {
-        last.spawnResult = EnemyDefeatEffectSpawnResult::UnknownFailure;
+        last.spawnResult = EnemyDefeatEffectSpawnResult::kUnknownFailure;
         last.spawnFailed = true;
         ++diagnostics_.defeatSpawnFailureCount;
         ++diagnostics_.defeatEffectUnknownFailureCount;
@@ -189,7 +189,7 @@ bool KrakenTentacleMidbossEffectController::PlayDefeatEffectInternal(
         impactDistortionController_->TriggerEnemyDefeat(
             resolved.worldPosition);
     }
-    if (last.spawnResult == EnemyDefeatEffectSpawnResult::Spawned) {
+    if (last.spawnResult == EnemyDefeatEffectSpawnResult::kSpawned) {
         last.spawnSucceeded = true;
         ++diagnostics_.defeatSpawnCount;
         diagnostics_.lastError.clear();
@@ -198,32 +198,32 @@ bool KrakenTentacleMidbossEffectController::PlayDefeatEffectInternal(
         ++diagnostics_.defeatSpawnFailureCount;
         ++diagnostics_.spawnFailureCount;
         switch (last.spawnResult) {
-        case EnemyDefeatEffectSpawnResult::Disabled:
+        case EnemyDefeatEffectSpawnResult::kDisabled:
             ++diagnostics_.defeatEffectDisabledCount;
             diagnostics_.lastWarning =
                 "共有撃破エフェクトが無効なため生成されませんでした。";
             break;
-        case EnemyDefeatEffectSpawnResult::NotInitialized:
+        case EnemyDefeatEffectSpawnResult::kNotInitialized:
             ++diagnostics_.defeatEffectNotInitializedCount;
             diagnostics_.lastError =
                 "共有撃破エフェクトが未初期化のため生成されませんでした。";
             break;
-        case EnemyDefeatEffectSpawnResult::InvalidRequest:
+        case EnemyDefeatEffectSpawnResult::kInvalidRequest:
             ++diagnostics_.defeatEffectInvalidRequestCount;
             diagnostics_.lastError =
                 "共有撃破エフェクトの生成要求が不正です。";
             break;
-        case EnemyDefeatEffectSpawnResult::FrameLimitReached:
+        case EnemyDefeatEffectSpawnResult::kFrameLimitReached:
             ++diagnostics_.defeatEffectFrameLimitCount;
             diagnostics_.lastWarning =
                 "1フレームの撃破エフェクト生成上限へ到達しました。";
             break;
-        case EnemyDefeatEffectSpawnResult::PoolExhausted:
+        case EnemyDefeatEffectSpawnResult::kPoolExhausted:
             ++diagnostics_.effectPoolShortageCount;
             diagnostics_.lastWarning =
                 "撃破エフェクト枠に空きがありません。";
             break;
-        case EnemyDefeatEffectSpawnResult::UnknownFailure:
+        case EnemyDefeatEffectSpawnResult::kUnknownFailure:
         default:
             ++diagnostics_.defeatEffectUnknownFailureCount;
             diagnostics_.lastError =
@@ -240,8 +240,8 @@ bool KrakenTentacleMidbossEffectController::PlayTestHitEffect(
     const KrakenTentacleEffectPositionCandidates& candidates) {
     KrakenProjectileEnterEvent event{};
     event.role = weakPoint
-        ? KrakenProjectileHitRole::WeakPoint
-        : KrakenProjectileHitRole::Body;
+        ? KrakenProjectileHitRole::kWeakPoint
+        : KrakenProjectileHitRole::kBody;
     event.valid = true;
     return PlayHitEffectInternal(event, candidates, false);
 }

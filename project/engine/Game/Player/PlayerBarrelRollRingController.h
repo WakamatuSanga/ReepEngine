@@ -1,13 +1,15 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstdint>
 #include <memory>
 #include <vector>
 
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
+}
 class PlayerJetExhaustBeamRenderer;
 
 class PlayerBarrelRollRingController {
@@ -15,19 +17,19 @@ public:
     PlayerBarrelRollRingController();
     ~PlayerBarrelRollRingController();
 
-    bool Initialize(DirectXCommon* dxCommon, Camera* camera);
+    bool Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::Camera* camera);
     void Finalize();
     void Update(float deltaTime);
     void Draw();
     void DrawAfterCloud();
     void DrawImGui();
 
-    void SpawnRollRings(const Vector3& playerPosition, const Vector3& forward, int directionSign);
+    void SpawnRollRings(const ReepEngine::Vector3& playerPosition, const ReepEngine::Vector3& forward, int directionSign);
 
 private:
     struct RollRing {
-        Vector3 center{ 0.0f, 0.0f, 0.0f };
-        Vector3 normal{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 center{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 normal{ 0.0f, 0.0f, 1.0f };
         float age = 0.0f;
         float lifetime = 0.30f;
         float startRadius = 0.45f;
@@ -39,14 +41,14 @@ private:
     };
 
     void DrawLayer(bool afterCloudLayer);
-    Vector3 ResolveCameraForward() const;
-    Vector3 ResolveCameraUp() const;
+    ReepEngine::Vector3 ResolveCameraForward() const;
+    ReepEngine::Vector3 ResolveCameraUp() const;
     void ClampSettings();
     int CountVisibleRings() const;
 
     std::unique_ptr<PlayerJetExhaustBeamRenderer> renderer_;
     std::vector<RollRing> rings_;
-    Camera* camera_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     bool initialized_ = false;
     bool enableBarrelRollRings_ = true;
     bool drawAfterCloud_ = true;
@@ -62,8 +64,8 @@ private:
     float ringBrightness_ = 0.70f;
     float ringFadePower_ = 1.50f;
     float time_ = 0.0f;
-    Vector3 depthOffsets_{ -0.45f, 0.0f, 0.45f };
-    Vector3 spawnDelays_{ 0.00f, 0.03f, 0.06f };
-    Vector3 lastSpawnCenter_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastSpawnNormal_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 depthOffsets_{ -0.45f, 0.0f, 0.45f };
+    ReepEngine::Vector3 spawnDelays_{ 0.00f, 0.03f, 0.06f };
+    ReepEngine::Vector3 lastSpawnCenter_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastSpawnNormal_{ 0.0f, 0.0f, 1.0f };
 };

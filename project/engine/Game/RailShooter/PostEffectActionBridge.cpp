@@ -36,8 +36,8 @@ void PostEffectActionBridge::Finalize() {
 void PostEffectActionBridge::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 340.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("ポストエフェクトアクション接続 (PostEffect Action Bridge Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("ポストエフェクトアクション接続 (PostEffect Action Bridge Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -59,11 +59,11 @@ void PostEffectActionBridge::DrawImGui() {
         }
         ImGui::TreePop();
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
-bool PostEffectActionBridge::HandleAction(const FiredEventAction& action, std::string& resultMessage) {
+bool PostEffectActionBridge::HandleAction(const ReepEngine::FiredEventAction& action, std::string& resultMessage) {
     lastPostEffectType_ = action.postEffectType.empty() ? "Flash" : action.postEffectType;
     if (!enablePlayPostEffect_) {
         ++failedCount_;

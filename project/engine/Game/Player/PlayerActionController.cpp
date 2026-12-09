@@ -38,15 +38,15 @@ PlayerActionController::PlayerActionController() = default;
 
 PlayerActionController::~PlayerActionController() = default;
 
-void PlayerActionController::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
+void PlayerActionController::Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera) {
     object3dCommon_ = object3dCommon;
     camera_ = camera;
     if (object3dCommon_ && camera_) {
-        clearRadiusObject_ = std::make_unique<Object3d>();
+        clearRadiusObject_ = std::make_unique<ReepEngine::Object3d>();
         clearRadiusObject_->Initialize(object3dCommon_);
         clearRadiusObject_->SetCamera(camera_);
         clearRadiusObject_->SetEnvironmentMapEnabled(false);
-        clearRadiusModel_ = ModelManager::GetInstance()->CreateSphere("PlayerBarrelRollClearRadiusSphere", 24);
+        clearRadiusModel_ = ReepEngine::ModelManager::GetInstance()->CreateSphere("PlayerBarrelRollClearRadiusSphere", 24);
         clearRadiusObject_->SetModel(clearRadiusModel_);
         clearRadiusObject_->SetScale({
             GetEffectiveBarrelRollClearBulletRadius(),
@@ -92,7 +92,7 @@ void PlayerActionController::SetDebugVisualsEnabled(bool isEnabled) {
     debugVisualsEnabled_ = isEnabled;
 }
 
-void PlayerActionController::Update(float deltaTime, bool canUseInput, const Vector3& playerPosition) {
+void PlayerActionController::Update(float deltaTime, bool canUseInput, const ReepEngine::Vector3& playerPosition) {
     barrelRollDuration_ = FlightTuning::Get().rollDuration;
     constexpr float kMaxPlayerActionStepSeconds = 1.0f / 15.0f;
     const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxPlayerActionStepSeconds);
@@ -109,14 +109,14 @@ void PlayerActionController::Update(float deltaTime, bool canUseInput, const Vec
         barrelRollTimer_ += safeDeltaTime;
         if (barrelRollTimer_ >= (std::max)(barrelRollDuration_, kMinDuration)) {
             isBarrelRolling_ = false;
-            barrelRollDirection_ = BarrelRollDirection::None;
+            barrelRollDirection_ = BarrelRollDirection::kNone;
             barrelRollTimer_ = 0.0f;
         }
     }
 
     UpdateTapTimers(safeDeltaTime);
 
-    Input* input = MyGame::GetInstance()->GetInput();
+    ReepEngine::Input* input = MyGame::GetInstance()->GetInput();
     if (!enableBarrelRoll_) {
         lastBlockedReason_ = "Barrel Roll disabled";
     } else if (!canUseInput) {
@@ -128,13 +128,13 @@ void PlayerActionController::Update(float deltaTime, bool canUseInput, const Vec
         lastRightTrigger_ = input->TriggerKey(DIK_D);
         if (lastLeftTrigger_) {
             if (leftTapTimer_ <= barrelRollInputDoubleTapTime_) {
-                StartBarrelRoll(BarrelRollDirection::Left, playerPosition);
+                StartBarrelRoll(BarrelRollDirection::kLeft, playerPosition);
             }
             leftTapTimer_ = 0.0f;
         }
         if (lastRightTrigger_) {
             if (rightTapTimer_ <= barrelRollInputDoubleTapTime_) {
-                StartBarrelRoll(BarrelRollDirection::Right, playerPosition);
+                StartBarrelRoll(BarrelRollDirection::kRight, playerPosition);
             }
             rightTapTimer_ = 0.0f;
         }
@@ -148,7 +148,7 @@ void PlayerActionController::DrawDebugVisuals() {
         return;
     }
 
-    object3dCommon_->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
+    object3dCommon_->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kNormal);
     clearRadiusObject_->Draw();
 }
 
@@ -178,11 +178,11 @@ void PlayerActionController::DrawImGui() {
     ImGui::Text("A/D Trigger: %s / %s", lastLeftTrigger_ ? "true" : "false", lastRightTrigger_ ? "true" : "false");
     ImGui::TextWrapped("Blocked Reason: %s", lastBlockedReason_.c_str());
     if (ImGui::Button("Trigger Left Barrel Roll")) {
-        StartBarrelRoll(BarrelRollDirection::Left, clearRadiusObject_ ? clearRadiusObject_->GetTransform().translate : Vector3{});
+        StartBarrelRoll(BarrelRollDirection::kLeft, clearRadiusObject_ ? clearRadiusObject_->GetTransform().translate : ReepEngine::Vector3{});
     }
     ImGui::SameLine();
     if (ImGui::Button("Trigger Right Barrel Roll")) {
-        StartBarrelRoll(BarrelRollDirection::Right, clearRadiusObject_ ? clearRadiusObject_->GetTransform().translate : Vector3{});
+        StartBarrelRoll(BarrelRollDirection::kRight, clearRadiusObject_ ? clearRadiusObject_->GetTransform().translate : ReepEngine::Vector3{});
     }
 #endif
 }
@@ -205,7 +205,7 @@ bool PlayerActionController::IsInvincible() const {
         barrelRollDamageReduction_ > 0.0f;
 }
 
-Vector3 PlayerActionController::GetVisualRotationOffset() const {
+ReepEngine::Vector3 PlayerActionController::GetVisualRotationOffset() const {
     if (!isBarrelRolling_) {
         return { 0.0f, 0.0f, 0.0f };
     }
@@ -213,16 +213,16 @@ Vector3 PlayerActionController::GetVisualRotationOffset() const {
     const float duration = (std::max)(barrelRollDuration_, kMinDuration);
     const float progress = Saturate(barrelRollTimer_ / duration);
     const float easedProgress = SmoothStep(progress);
-    const float directionSign = barrelRollDirection_ == BarrelRollDirection::Left ? 1.0f : -1.0f;
+    const float directionSign = barrelRollDirection_ == BarrelRollDirection::kLeft ? 1.0f : -1.0f;
     return { 0.0f, 0.0f, directionSign * kPi * 2.0f * easedProgress };
 }
 
-void PlayerActionController::StartBarrelRoll(BarrelRollDirection direction, const Vector3& playerPosition) {
+void PlayerActionController::StartBarrelRoll(BarrelRollDirection direction, const ReepEngine::Vector3& playerPosition) {
     if (!enableBarrelRoll_) {
         lastBlockedReason_ = "Barrel Roll disabled";
         return;
     }
-    if (direction == BarrelRollDirection::None) {
+    if (direction == BarrelRollDirection::kNone) {
         lastBlockedReason_ = "No direction";
         return;
     }
@@ -244,20 +244,20 @@ void PlayerActionController::StartBarrelRoll(BarrelRollDirection direction, cons
     lastClearedBulletCount_ = 0;
 
     if (rollRingController_) {
-        Vector3 forward{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 forward{ 0.0f, 0.0f, 1.0f };
         if (camera_) {
-            const Matrix4x4& matrix = camera_->GetWorldMatrix();
+            const ReepEngine::Matrix4x4& matrix = camera_->GetWorldMatrix();
             const float length = std::sqrt(matrix.m[2][0] * matrix.m[2][0] + matrix.m[2][1] * matrix.m[2][1] + matrix.m[2][2] * matrix.m[2][2]);
             if (length > 0.00001f && std::isfinite(length)) {
                 forward = { matrix.m[2][0] / length, matrix.m[2][1] / length, matrix.m[2][2] / length };
             }
         }
-        rollRingController_->SpawnRollRings(playerPosition, forward, direction == BarrelRollDirection::Left ? -1 : 1);
+        rollRingController_->SpawnRollRings(playerPosition, forward, direction == BarrelRollDirection::kLeft ? -1 : 1);
     }
 
     const float effectiveClearRadius = GetEffectiveBarrelRollClearBulletRadius();
     if (enemyBulletManager_ && effectiveClearRadius > 0.0f) {
-        std::vector<Vector3> clearedPositions;
+        std::vector<ReepEngine::Vector3> clearedPositions;
         const size_t maxEffectPositions = bulletCancelEffectController_ ? static_cast<size_t>((std::max)(0, bulletCancelEffectController_->GetMaxEffectsPerFrame())) : 0;
         lastClearedBulletCount_ = static_cast<uint32_t>(enemyBulletManager_->ClearBulletsInRadius(
             playerPosition,
@@ -265,7 +265,7 @@ void PlayerActionController::StartBarrelRoll(BarrelRollDirection direction, cons
             bulletCancelEffectController_ ? &clearedPositions : nullptr,
             maxEffectPositions));
         if (bulletCancelEffectController_) {
-            for (const Vector3& position : clearedPositions) {
+            for (const ReepEngine::Vector3& position : clearedPositions) {
                 bulletCancelEffectController_->SpawnCancelEffect(position);
             }
         }
@@ -273,7 +273,7 @@ void PlayerActionController::StartBarrelRoll(BarrelRollDirection direction, cons
             slowMotionController_->TriggerBulletCancelSlowMotion(static_cast<int>(lastClearedBulletCount_));
         }
         if (shake_ && lastClearedBulletCount_ > 0) {
-            shake_->RequestGameplayShake(CameraShakeController::GameplayEvent::BulletCancel);
+            shake_->RequestGameplayShake(CameraShakeController::GameplayEvent::kBulletCancel);
         }
     }
     if (enableBarrelRollEffect_ && combatEffectController_) {
@@ -286,7 +286,7 @@ void PlayerActionController::UpdateTapTimers(float deltaTime) {
     rightTapTimer_ = (std::min)(rightTapTimer_ + deltaTime, 999.0f);
 }
 
-void PlayerActionController::UpdateDebugRadiusObject(const Vector3& playerPosition) {
+void PlayerActionController::UpdateDebugRadiusObject(const ReepEngine::Vector3& playerPosition) {
     if (!clearRadiusObject_) {
         return;
     }
@@ -302,11 +302,11 @@ void PlayerActionController::UpdateDebugRadiusObject(const Vector3& playerPositi
 
 const char* PlayerActionController::GetDirectionName(BarrelRollDirection direction) const {
     switch (direction) {
-    case BarrelRollDirection::Left:
+    case BarrelRollDirection::kLeft:
         return "Left";
-    case BarrelRollDirection::Right:
+    case BarrelRollDirection::kRight:
         return "Right";
-    case BarrelRollDirection::None:
+    case BarrelRollDirection::kNone:
     default:
         return "None";
     }

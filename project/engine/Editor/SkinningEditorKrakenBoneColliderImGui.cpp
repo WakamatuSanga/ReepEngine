@@ -26,7 +26,7 @@ namespace {
     }
 
     const char* FindJointName(
-        const Skeleton& skeleton,
+        const ReepEngine::Skeleton& skeleton,
         int jointIndex) {
         return jointIndex >= 0 &&
             static_cast<std::size_t>(jointIndex) < skeleton.GetJoints().size()
@@ -38,9 +38,9 @@ namespace {
         const char* label,
         KrakenColliderPreviewRole& role) {
         constexpr KrakenColliderPreviewRole kRoles[] = {
-            KrakenColliderPreviewRole::Attack,
-            KrakenColliderPreviewRole::Damage,
-            KrakenColliderPreviewRole::WeakPoint,
+            KrakenColliderPreviewRole::kAttack,
+            KrakenColliderPreviewRole::kDamage,
+            KrakenColliderPreviewRole::kWeakPoint,
         };
         bool changed = false;
         if (ImGui::BeginCombo(
@@ -65,7 +65,7 @@ namespace {
 
     bool DrawJointCombo(
         const char* label,
-        const Skeleton& skeleton,
+        const ReepEngine::Skeleton& skeleton,
         const std::vector<int>& chainJoints,
         int& jointIndex) {
         bool changed = false;
@@ -95,7 +95,7 @@ namespace {
         return changed;
     }
 
-    void DrawVector3(const char* label, const Vector3& value) {
+    void DrawVector3(const char* label, const ReepEngine::Vector3& value) {
         ImGui::Text(
             "%s: %.3f, %.3f, %.3f",
             label,

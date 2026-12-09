@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+namespace ReepEngine {
+
 namespace {
     constexpr double kPi = 3.14159265358979323846;
 
@@ -1201,3 +1203,5 @@ LevelSceneLoader::LoadResult LevelSceneLoader::LoadFromJsonText(
         sourceName
     };
 }
+
+} // namespace ReepEngine

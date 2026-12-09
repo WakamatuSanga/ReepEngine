@@ -15,16 +15,16 @@
 SceneManager::SceneManager(ConstructionKey) : particleContestDemo_(std::make_unique<ParticleContestDemo>()) {}
 SceneManager::~SceneManager() = default;
 
-std::unique_ptr<SceneManager> SceneManager::instance_ = nullptr;
+std::unique_ptr<SceneManager> SceneManager::sInstance = nullptr;
 
 SceneManager* SceneManager::GetInstance() {
-    if (!instance_) {
-        instance_ = std::make_unique<SceneManager>(ConstructionKey{});
+    if (!sInstance) {
+        sInstance = std::make_unique<SceneManager>(ConstructionKey{});
     }
-    return instance_.get();
+    return sInstance.get();
 }
 
-void SceneManager::ChangeScene(std::unique_ptr<IScene> newScene) {
+void SceneManager::ChangeScene(std::unique_ptr<ReepEngine::IScene> newScene) {
     if (!newScene) return;
     // A direct Restart/end request cancels the outstanding title transition.
     if (titleTransition_) titleTransition_->Cancel();
@@ -40,7 +40,7 @@ void SceneManager::Update() {
         testTransition_ = titleTransition_->Start();
     }
     const bool wasActive = IsTitleTransitionActive();
-    if (wasActive) titleTransition_->Update(FrameTimer::GetInstance().GetRawDeltaTime());
+    if (wasActive) titleTransition_->Update(ReepEngine::FrameTimer::GetInstance().GetRawDeltaTime());
     bool exchanged = false;
     if (wasActive && titleTransition_->CanSwitch()) {
         if (testTransition_) {
@@ -56,16 +56,16 @@ void SceneManager::Update() {
         try {
             currentScene_->Initialize();
             currentScene_->PrepareForPresentation();
-        } catch (const SrvDescriptorUnavailable& error) {
+        } catch (const ReepEngine::SrvDescriptorUnavailable& error) {
             if (dynamic_cast<TitleScene*>(currentScene_.get())) throw;
             lastPreparationError_ = error.what();
-            Logger::Log("[Stage preparation failed] " + lastPreparationError_ + "\n");
+            ReepEngine::logger::Log("[Stage preparation failed] " + lastPreparationError_ + "\n");
             failedPreparationScene_ = std::move(currentScene_);
             ChangeScene(std::make_unique<TitleScene>());
             return;
         } catch (const std::exception& error) {
             lastPreparationError_ = error.what();
-            Logger::Log("[Stage preparation failed] " + lastPreparationError_ + "\n");
+            ReepEngine::logger::Log("[Stage preparation failed] " + lastPreparationError_ + "\n");
             // Recorded DIRECT-list commands may still refer to the failed scene.
             // Release it only after this frame's existing submission/fence.
             failedPreparationScene_ = std::move(currentScene_);
@@ -86,10 +86,10 @@ void SceneManager::Update() {
     if (currentScene_) {
         try {
             currentScene_->Update();
-        } catch (const SrvDescriptorUnavailable& error) {
+        } catch (const ReepEngine::SrvDescriptorUnavailable& error) {
             if (failedPreparationScene_ || dynamic_cast<TitleScene*>(currentScene_.get())) throw;
             lastPreparationError_ = error.what();
-            Logger::Log("[Scene update failed] " + lastPreparationError_ + "\n");
+            ReepEngine::logger::Log("[Scene update failed] " + lastPreparationError_ + "\n");
             // Keep anything referenced by this frame alive through PostDraw's fence.
             failedPreparationScene_ = std::move(currentScene_);
             ChangeScene(std::make_unique<TitleScene>());
@@ -102,40 +102,40 @@ void SceneManager::UpdateParticleContestDemo() {
     using Action = ParticleContestDemo::SceneAction;
     auto* title = dynamic_cast<TitleScene*>(currentScene_.get());
     const auto* game = dynamic_cast<const GameScene*>(currentScene_.get());
-    Screen screen = Screen::Other;
+    Screen screen = Screen::kOther;
     if (nextScene_ || presentationRevealPending_ || IsTitleTransitionActive()) {
-        screen = Screen::Busy;
+        screen = Screen::kBusy;
     } else if (title) {
-        screen = title->CanStartLaunch() ? Screen::Title : Screen::TitleDeparture;
+        screen = title->CanStartLaunch() ? Screen::kTitle : Screen::kTitleDeparture;
     } else if (game && game->IsParticleContestScene()) {
-        screen = game->IsParticleContestReady() ? Screen::Game : Screen::GameIntro;
+        screen = game->IsParticleContestReady() ? Screen::kGame : Screen::kGameIntro;
     }
 
     auto* app = MyGame::GetInstance();
     auto* input = app->GetInput();
     const bool wasSuppressingInput = particleContestDemo_->BlocksManualInput();
     const auto action = particleContestDemo_->UpdateScreen(screen, app->GetWinApp()->WasF8Pressed(),
-        FrameTimer::GetInstance().GetRawDeltaTime(), !lastPreparationError_.empty());
+        ReepEngine::FrameTimer::GetInstance().GetRawDeltaTime(), !lastPreparationError_.empty());
     const bool suppressInput = particleContestDemo_->BlocksManualInput();
     input->SetManualInputSuppressed(suppressInput);
     if (wasSuppressingInput && !suppressInput) input->SuppressLeftMouseUntilRelease();
-    if (action == Action::StartFromTitle && title) {
+    if (action == Action::kStartFromTitle && title) {
         title->StartLaunch(true);
-    } else if (action == Action::ReturnToTitle) {
+    } else if (action == Action::kReturnToTitle) {
         input->SuppressLeftMouseUntilRelease();
         ChangeScene(std::make_unique<TitleScene>());
     }
 }
 
 bool SceneManager::BlocksDebugUiForNextUpdate() const {
-    const IScene* scene = nextScene_ ? nextScene_.get() : currentScene_.get();
+    const ReepEngine::IScene* scene = nextScene_ ? nextScene_.get() : currentScene_.get();
     return particleContestDemo_->BlocksManualInput() || (scene && scene->BlocksDebugUiForPresentation());
 }
 
 bool SceneManager::UsesFullscreenScenePresentationForNextUpdate() const {
     if (IsTitleTransitionActive()) return true;
     // ImGui begins before Update applies a pending scene change.
-    const IScene* scene = nextScene_ ? nextScene_.get() : currentScene_.get();
+    const ReepEngine::IScene* scene = nextScene_ ? nextScene_.get() : currentScene_.get();
     return scene && scene->UsesFullscreenScenePresentation();
 }
 
@@ -171,7 +171,7 @@ void SceneManager::PreloadTitleCloudTransition() {
     }
 }
 void SceneManager::ShowTitleCloudTransitionSettings() { TitleCloudTransition::ShowSettings(); }
-void SceneManager::ChangeSceneWithTitleClouds(std::unique_ptr<IScene> newScene) {
+void SceneManager::ChangeSceneWithTitleClouds(std::unique_ptr<ReepEngine::IScene> newScene) {
     if (IsTitleTransitionActive() || nextScene_ || !newScene) return;
     PreloadTitleCloudTransition();
     if (!titleTransition_->Start()) return;

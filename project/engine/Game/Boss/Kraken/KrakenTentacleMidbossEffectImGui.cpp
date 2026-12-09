@@ -16,19 +16,19 @@ const char* BoolLabel(bool value) {
 const char* DefeatEffectSpawnResultLabel(
     EnemyDefeatEffectSpawnResult result) {
     switch (result) {
-    case EnemyDefeatEffectSpawnResult::Spawned:
+    case EnemyDefeatEffectSpawnResult::kSpawned:
         return "生成成功";
-    case EnemyDefeatEffectSpawnResult::Disabled:
+    case EnemyDefeatEffectSpawnResult::kDisabled:
         return "エフェクト機能が無効です";
-    case EnemyDefeatEffectSpawnResult::NotInitialized:
+    case EnemyDefeatEffectSpawnResult::kNotInitialized:
         return "エフェクト管理が未初期化です";
-    case EnemyDefeatEffectSpawnResult::InvalidRequest:
+    case EnemyDefeatEffectSpawnResult::kInvalidRequest:
         return "生成要求が不正です";
-    case EnemyDefeatEffectSpawnResult::FrameLimitReached:
+    case EnemyDefeatEffectSpawnResult::kFrameLimitReached:
         return "1フレームの生成上限へ到達しました";
-    case EnemyDefeatEffectSpawnResult::PoolExhausted:
+    case EnemyDefeatEffectSpawnResult::kPoolExhausted:
         return "エフェクト枠に空きがありません";
-    case EnemyDefeatEffectSpawnResult::UnknownFailure:
+    case EnemyDefeatEffectSpawnResult::kUnknownFailure:
     default:
         return "不明な生成失敗です";
     }
@@ -37,21 +37,21 @@ const char* DefeatEffectSpawnResultLabel(
 const char* PositionSourceLabel(
     KrakenTentacleEffectPositionSource source) {
     switch (source) {
-    case KrakenTentacleEffectPositionSource::CollisionClosestPoint:
+    case KrakenTentacleEffectPositionSource::kCollisionClosestPoint:
         return "交差判定の最近接点";
-    case KrakenTentacleEffectPositionSource::ColliderWorldCenter:
+    case KrakenTentacleEffectPositionSource::kColliderWorldCenter:
         return "採用コライダーのワールド中心";
-    case KrakenTentacleEffectPositionSource::ProjectileWorldCenter:
+    case KrakenTentacleEffectPositionSource::kProjectileWorldCenter:
         return "投射物スナップショットのワールド中心";
-    case KrakenTentacleEffectPositionSource::SkinnedBoundsWorldCenter:
+    case KrakenTentacleEffectPositionSource::kSkinnedBoundsWorldCenter:
         return "現在スキニング境界のワールド中心";
-    case KrakenTentacleEffectPositionSource::TentacleTipAverage:
+    case KrakenTentacleEffectPositionSource::kTentacleTipAverage:
         return "4本の触手先端平均";
-    case KrakenTentacleEffectPositionSource::SkeletonRootWorldPosition:
+    case KrakenTentacleEffectPositionSource::kSkeletonRootWorldPosition:
         return "スケルトンルートのワールド位置";
-    case KrakenTentacleEffectPositionSource::MidbossWorldPosition:
+    case KrakenTentacleEffectPositionSource::kMidbossWorldPosition:
         return "中ボスのワールド位置";
-    case KrakenTentacleEffectPositionSource::None:
+    case KrakenTentacleEffectPositionSource::kNone:
     default:
         return "なし";
     }
@@ -59,48 +59,48 @@ const char* PositionSourceLabel(
 
 const char* ProjectileTypeLabel(KrakenProjectileSnapshotType type) {
     switch (type) {
-    case KrakenProjectileSnapshotType::NormalShot:
+    case KrakenProjectileSnapshotType::kNormalShot:
         return "通常弾";
-    case KrakenProjectileSnapshotType::LockedWingShot:
+    case KrakenProjectileSnapshotType::kLockedWingShot:
         return "ロック翼弾";
-    case KrakenProjectileSnapshotType::Unknown:
+    case KrakenProjectileSnapshotType::kUnknown:
     default:
         return "不明";
     }
 }
 
 const char* HitRoleLabel(KrakenProjectileHitRole role) {
-    return role == KrakenProjectileHitRole::WeakPoint ? "弱点" : "本体";
+    return role == KrakenProjectileHitRole::kWeakPoint ? "弱点" : "本体";
 }
 
 const char* StateLabel(std::uint8_t stateValue) {
     switch (static_cast<KrakenTentacleMidbossState>(stateValue)) {
-    case KrakenTentacleMidbossState::Hidden:
+    case KrakenTentacleMidbossState::kHidden:
         return "非表示";
-    case KrakenTentacleMidbossState::Idle:
+    case KrakenTentacleMidbossState::kIdle:
         return "待機";
-    case KrakenTentacleMidbossState::Windup:
+    case KrakenTentacleMidbossState::kWindup:
         return "振りかぶり";
-    case KrakenTentacleMidbossState::WindupHold:
+    case KrakenTentacleMidbossState::kWindupHold:
         return "振りかぶり保持";
-    case KrakenTentacleMidbossState::Slam:
+    case KrakenTentacleMidbossState::kSlam:
         return "叩きつけ";
-    case KrakenTentacleMidbossState::ImpactHold:
+    case KrakenTentacleMidbossState::kImpactHold:
         return "衝撃保持";
-    case KrakenTentacleMidbossState::Recovery:
+    case KrakenTentacleMidbossState::kRecovery:
         return "復帰";
-    case KrakenTentacleMidbossState::Defeated:
+    case KrakenTentacleMidbossState::kDefeated:
         return "撃破直後停止";
-    case KrakenTentacleMidbossState::Retreating:
+    case KrakenTentacleMidbossState::kRetreating:
         return "下方退避中";
-    case KrakenTentacleMidbossState::RetreatCompleted:
+    case KrakenTentacleMidbossState::kRetreatCompleted:
         return "撃破退避完了";
     default:
         return "不明";
     }
 }
 
-void DrawPosition(const char* label, const Vector3& value) {
+void DrawPosition(const char* label, const ReepEngine::Vector3& value) {
     ImGui::Text(
         "%s: %.2f, %.2f, %.2f",
         label, value.x, value.y, value.z);
@@ -220,15 +220,15 @@ void KrakenTentacleMidbossController::Impl::DrawEffectImGui() {
     ImGui::SeparatorText("操作");
     if (ImGui::Button("本体命中エフェクトをテスト##TestBodyHitEffect")) {
         pendingCommand =
-            KrakenTentacleMidbossPendingCommand::TestBodyHitEffect;
+            KrakenTentacleMidbossPendingCommand::kTestBodyHitEffect;
     }
     if (ImGui::Button("弱点命中エフェクトをテスト##TestWeakHitEffect")) {
         pendingCommand =
-            KrakenTentacleMidbossPendingCommand::TestWeakPointHitEffect;
+            KrakenTentacleMidbossPendingCommand::kTestWeakPointHitEffect;
     }
     if (ImGui::Button("撃破エフェクトをテスト##TestDefeatEffect")) {
         pendingCommand =
-            KrakenTentacleMidbossPendingCommand::TestDefeatEffect;
+            KrakenTentacleMidbossPendingCommand::kTestDefeatEffect;
     }
 
     ImGui::SeparatorText("統計");

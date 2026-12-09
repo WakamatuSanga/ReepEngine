@@ -19,7 +19,7 @@ namespace {
     constexpr float kRingAlpha = 0.25f;
     constexpr float kRingBackwardSpeed = 2.0f;
 
-    bool Project(const Vector3& local, const Matrix4x4& wvp, Vector2& uv) {
+    bool Project(const ReepEngine::Vector3& local, const ReepEngine::Matrix4x4& wvp, ReepEngine::Vector2& uv) {
         const float w = local.x * wvp.m[0][3] + local.y * wvp.m[1][3] +
             local.z * wvp.m[2][3] + wvp.m[3][3];
         const float z = local.x * wvp.m[0][2] + local.y * wvp.m[1][2] +
@@ -32,16 +32,16 @@ namespace {
         return std::isfinite(uv.x) && std::isfinite(uv.y);
     }
 
-    bool ProjectHull(const Transform& aircraft, const Camera& camera, Vector2& center, float& radius) {
-        const auto world = MatrixMath::MakeAffine(aircraft.scale, aircraft.rotate, aircraft.translate);
-        const auto wvp = MatrixMath::Multipty(world, camera.GetViewProjectionMatrix());
+    bool ProjectHull(const ReepEngine::Transform& aircraft, const ReepEngine::Camera& camera, ReepEngine::Vector2& center, float& radius) {
+        const auto world = ReepEngine::matrixMath::MakeAffine(aircraft.scale, aircraft.rotate, aircraft.translate);
+        const auto wvp = ReepEngine::matrixMath::Multipty(world, camera.GetViewProjectionMatrix());
         if (!Project({ 0, 0, 0 }, wvp, center) || center.x < 0 || center.x > 1 ||
             center.y < 0 || center.y > 1) return false;
         radius = 0.0f;
         // resources/Player/player.obj local AABB. Project all eight corners,
         // using the shader's UV metric (not world radius or pixel width alone).
         for (int i = 0; i < 8; ++i) {
-            Vector2 uv{};
+            ReepEngine::Vector2 uv{};
             if (!Project({ (i & 1) ? 0.790639f : -0.790591f,
                 (i & 2) ? 0.233814f : -0.232374f,
                 (i & 4) ? 0.946203f : -0.947587f }, wvp, uv)) return false;
@@ -56,7 +56,7 @@ namespace {
 TitleSortieEffects::TitleSortieEffects() = default;
 TitleSortieEffects::~TitleSortieEffects() { Finalize(); }
 
-void TitleSortieEffects::Initialize(DirectXCommon* dx, Camera* camera) {
+void TitleSortieEffects::Initialize(ReepEngine::DirectXCommon* dx, ReepEngine::Camera* camera) {
     Finalize();
     if (!dx || !camera) return;
     dx_ = dx;
@@ -86,14 +86,14 @@ void TitleSortieEffects::Finalize() {
     blurReleaseElapsed_ = -1.0f;
 }
 
-void TitleSortieEffects::Update(float dt, const Transform* aircraft, bool flying, float visibility, float flightProgress) {
+void TitleSortieEffects::Update(float dt, const ReepEngine::Transform* aircraft, bool flying, float visibility, float flightProgress) {
     if (!dx_ || !camera_) return;
     const float blurDeltaTime = std::isfinite(dt) ? (std::max)(dt, 0.0f) : 0.0f;
     // Match the reused ring controller's bounded effect timestep.
     constexpr float kMaxSortieEffectStepSeconds = 1.0f / 15.0f;
     dt = std::clamp(dt, 0.0f, kMaxSortieEffectStepSeconds);
     for (auto& ring : rings_) if (ring) ring->Update(dt);
-    Vector2 center{};
+    ReepEngine::Vector2 center{};
     float radius = 0.0f;
     const bool visible = aircraft && visibility > 0.0f &&
         ProjectHull(*aircraft, *camera_, center, radius);
@@ -101,8 +101,8 @@ void TitleSortieEffects::Update(float dt, const Transform* aircraft, bool flying
     if (emitting) {
         ringTimer_ -= dt;
         if (ringTimer_ <= 0.0f) {
-            const auto rotation = MatrixMath::MakeAffine({ 1, 1, 1 }, aircraft->rotate, { 0, 0, 0 });
-            const Vector3 forward{ rotation.m[2][0], rotation.m[2][1], rotation.m[2][2] };
+            const auto rotation = ReepEngine::matrixMath::MakeAffine({ 1, 1, 1 }, aircraft->rotate, { 0, 0, 0 });
+            const ReepEngine::Vector3 forward{ rotation.m[2][0], rotation.m[2][1], rotation.m[2][2] };
             if (auto& ring = rings_[nextRing_]) {
                 ring->EmitDisplayRing(aircraft->translate, forward,
                     { -forward.x * kRingBackwardSpeed, -forward.y * kRingBackwardSpeed, -forward.z * kRingBackwardSpeed },

@@ -40,7 +40,7 @@ void GameScene::Update() {
     if (stageCombatState_) {
         auto* input = MyGame::GetInstance()->GetInput();
         if (input->TriggerKey(DIK_PAUSE)) stageCombatState_->SetPaused(!stageCombatState_->IsPaused());
-        GpuParticleSystem::SetSimulationPaused(stageCombatState_->IsPaused());
+        ReepEngine::GpuParticleSystem::SetSimulationPaused(stageCombatState_->IsPaused());
         if (stageCombatState_->IsPaused()) {
 #ifdef USE_IMGUI
             if (IsKrakenChasePreviewActive()) {
@@ -80,7 +80,7 @@ void GameScene::Draw() {
 
 void GameScene::Finalize() {
     if (playerDeathSequenceController_) playerDeathSequenceController_->Reset();
-    GpuParticleSystem::SetSimulationPaused(false);
+    ReepEngine::GpuParticleSystem::SetSimulationPaused(false);
     if (stageCombatState_) stageCombatState_->SetGameplayActive(false);
     if (stageStart_) stageStart_->Cancel();
     stageStart_.reset();

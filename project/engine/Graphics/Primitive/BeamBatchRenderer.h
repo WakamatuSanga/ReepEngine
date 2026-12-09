@@ -1,12 +1,14 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstdint>
 #include <memory>
 #include <d3d12.h>
 #include <vector>
 #include <wrl.h>
+
+namespace ReepEngine {
 
 class Camera;
 class DirectXCommon;
@@ -78,3 +80,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> normalProjectilePipeline_;
 };
+
+} // namespace ReepEngine

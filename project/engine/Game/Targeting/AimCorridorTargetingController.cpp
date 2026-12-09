@@ -10,9 +10,9 @@
 AimCorridorTargetingController::~AimCorridorTargetingController() = default;
 
 bool AimCorridorTargetingController::Initialize(
-    DirectXCommon* dxCommon,
+    ReepEngine::DirectXCommon* dxCommon,
     const PlayerLockOnTargetProvider* targetProvider,
-    Camera* camera,
+    ReepEngine::Camera* camera,
     AimCorridorVisualController* visualController) {
     Finalize();
     dxCommon_ = dxCommon;
@@ -56,7 +56,7 @@ void AimCorridorTargetingController::Reset() {
     currentTargetValid_ = false;
     lockedTargetWorldPosition_ = {};
     lockedTargetAimPosition_ = {};
-    SetLockState(AimLockState::None);
+    SetLockState(AimLockState::kNone);
     currentCandidateScore_ = 0.0f;
     bestCandidateScore_ = 0.0f;
     lockElapsed_ = 0.0f;
@@ -83,12 +83,12 @@ void AimCorridorTargetingController::Reset() {
     }
     if (visualController_) {
         visualController_->SetTargetingVisualState(
-            AimCorridorVisualController::AimReticleVisualState::Normal, 0.0f);
+            AimCorridorVisualController::AimReticleVisualState::kNormal, 0.0f);
         visualController_->UpdateMouseLockRings({}, false, 0.0f, 0.0f);
     }
 }
 
-void AimCorridorTargetingController::SetMouseAimViewport(const GameViewport* viewport, bool acquisitionActive) {
+void AimCorridorTargetingController::SetMouseAimViewport(const ReepEngine::GameViewport* viewport, bool acquisitionActive) {
     if ((mouseAimViewport_ != nullptr) != (viewport != nullptr)) {
         ClearTarget(false, "照準モード切替");
     }

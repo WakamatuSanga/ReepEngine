@@ -9,13 +9,13 @@ namespace {
     constexpr double kTwoPi = 6.283185307179586;
     constexpr float kDegrees = 0.01745329252f;
     constexpr double kFadeSeconds = 0.4;
-    constexpr Vector2 kJoint{ 440.0f, -125.0f };
-    constexpr Vector2 kPivot{ 9.0f, -11.0f };
-    constexpr Vector2 kAircraftAnchor{ 235.0f / 1536.0f, 850.0f / 1024.0f };
-    constexpr Vector2 kTrailAnchor{ 2015.0f / 2048.0f, 76.0f / 768.0f };
-    Vector2 Add(Vector2 a, Vector2 b) { return { a.x + b.x, a.y + b.y }; }
-    Vector2 Scale(Vector2 v, float s) { return { v.x * s, v.y * s }; }
-    Vector2 Rotate(Vector2 v, float angle) {
+    constexpr ReepEngine::Vector2 kJoint{ 440.0f, -125.0f };
+    constexpr ReepEngine::Vector2 kPivot{ 9.0f, -11.0f };
+    constexpr ReepEngine::Vector2 kAircraftAnchor{ 235.0f / 1536.0f, 850.0f / 1024.0f };
+    constexpr ReepEngine::Vector2 kTrailAnchor{ 2015.0f / 2048.0f, 76.0f / 768.0f };
+    ReepEngine::Vector2 Add(ReepEngine::Vector2 a, ReepEngine::Vector2 b) { return { a.x + b.x, a.y + b.y }; }
+    ReepEngine::Vector2 Scale(ReepEngine::Vector2 v, float s) { return { v.x * s, v.y * s }; }
+    ReepEngine::Vector2 Rotate(ReepEngine::Vector2 v, float angle) {
         const float c = std::cos(angle), s = std::sin(angle);
         return { v.x * c - v.y * s, v.x * s + v.y * c };
     }
@@ -27,21 +27,21 @@ namespace {
 TitleLogoController::TitleLogoController() = default;
 TitleLogoController::~TitleLogoController() = default;
 
-void TitleLogoController::Initialize(SpriteCommon* common) {
+void TitleLogoController::Initialize(ReepEngine::SpriteCommon* common) {
     common_ = common;
     elapsed_ = 0.0;
     fadeElapsed_ = -1.0;
-    constexpr const char* paths[]{ "resources/ui/titleLogo/Title_Contrail.png",
+    constexpr const char* kPaths[]{ "resources/ui/titleLogo/Title_Contrail.png",
         "resources/ui/titleLogo/Title.png", "resources/ui/titleLogo/Title_Silhouette.png" };
     for (size_t i = 0; i < sprites_.size(); ++i) {
-        sprites_[i] = std::make_unique<Sprite>();
+        sprites_[i] = std::make_unique<ReepEngine::Sprite>();
         sprites_[i]->Initialize(common_);
-        sprites_[i]->SetTexture(paths[i]);
+        sprites_[i]->SetTexture(kPaths[i]);
     }
     // Trim only empty margins via UVs; keep the supplied artwork and aspect ratio.
     sprites_[1]->SetTextureLeftTop({ 104.0f, 96.0f });
     sprites_[1]->SetTextureSize({ 1736.0f, 568.0f });
-    Sprite::WhiteGradientSettings lettering;
+    ReepEngine::Sprite::WhiteGradientSettings lettering;
     lettering.enabled = true;
     lettering.startColor = { 1.0f, 1.0f, 1.0f };
     lettering.endColor = { 0.015f, 0.14f, 0.40f }; // Linear sea blue.
@@ -53,7 +53,7 @@ void TitleLogoController::Initialize(SpriteCommon* common) {
     lettering.brightnessSoftness = 0.20f;
     lettering.saturationSoftness = 0.20f;
     sprites_[1]->SetWhiteGradient(lettering);
-    startPrompt_ = std::make_unique<Sprite>();
+    startPrompt_ = std::make_unique<ReepEngine::Sprite>();
     startPrompt_->Initialize(common_);
     startPrompt_->SetTexture("resources/ui/titleLogo/ClicktoStart.png");
 }
@@ -70,21 +70,21 @@ std::array<TitleLogoController::LayerPose, 3> TitleLogoController::CalculateLayo
     double time, double fadeElapsed, float width, float height) {
     const float scale = (std::max)(0.0001f, (std::min)(width * 0.60f / 1320.0f, height * 0.48f / 550.0f));
     const float pixels = height / 1080.0f;
-    const Vector2 root{ width * 0.525f, height * 0.29f + 4.0f * pixels * Wave(time, 6.0) };
+    const ReepEngine::Vector2 root{ width * 0.525f, height * 0.29f + 4.0f * pixels * Wave(time, 6.0) };
     const float angle = 0.6f * kDegrees * Wave(time, 10.0);
     const float planeAngle = 0.3f * kDegrees * Wave(time, 3.8);
-    const Vector2 planeSize{ 260.0f, 260.0f * 1024.0f / 1536.0f };
-    const Vector2 anchorFromCenter{ (kAircraftAnchor.x - 0.5f) * planeSize.x,
+    const ReepEngine::Vector2 planeSize{ 260.0f, 260.0f * 1024.0f / 1536.0f };
+    const ReepEngine::Vector2 anchorFromCenter{ (kAircraftAnchor.x - 0.5f) * planeSize.x,
         (kAircraftAnchor.y - 0.5f) * planeSize.y };
-    const Vector2 planeCenter{ kJoint.x - anchorFromCenter.x,
+    const ReepEngine::Vector2 planeCenter{ kJoint.x - anchorFromCenter.x,
         kJoint.y - anchorFromCenter.y + 2.0f * pixels / scale * Wave(time, 3.8) };
     // Recompute the shared attachment after the aircraft's own bob/rotation.
-    const Vector2 joint = Add(planeCenter, Rotate(anchorFromCenter, planeAngle));
-    const auto screen = [&](Vector2 local) {
+    const ReepEngine::Vector2 joint = Add(planeCenter, Rotate(anchorFromCenter, planeAngle));
+    const auto screen = [&](ReepEngine::Vector2 local) {
         return Add(root, Rotate(Scale({ local.x - kPivot.x, local.y - kPivot.y }, scale), angle));
     };
     const float breathing = Wave(time, 5.2);
-    const Vector2 trailSize{ 1100.0f * scale, 1100.0f * 768.0f / 2048.0f * scale * (1.0f + 0.01f * breathing) };
+    const ReepEngine::Vector2 trailSize{ 1100.0f * scale, 1100.0f * 768.0f / 2048.0f * scale * (1.0f + 0.01f * breathing) };
     const float fadeT = static_cast<float>(std::clamp(fadeElapsed / kFadeSeconds, 0.0, 1.0));
     const float fade = 1.0f - fadeT * fadeT * (3.0f - 2.0f * fadeT);
     // Visible text bounds in the original PNG: X=112..1828; crop begins at 104.
@@ -118,24 +118,24 @@ void TitleLogoController::Draw() {
     if (backBuffer.Width <= 0.0f || backBuffer.Height <= 0.0f) return;
     // Sprite uses a fixed logical canvas. A uniformly scaled viewport preserves
     // image proportions and rotations at any aspect ratio; scissor stays at the actual screen.
-    const float width = static_cast<float>(WinApp::kClientWidth);
+    const float width = static_cast<float>(ReepEngine::WinApp::kClientWidth);
     const float height = backBuffer.Height * width / backBuffer.Width;
     auto viewport = backBuffer;
-    viewport.Height = backBuffer.Width * static_cast<float>(WinApp::kClientHeight) / width;
+    viewport.Height = backBuffer.Width * static_cast<float>(ReepEngine::WinApp::kClientHeight) / width;
     const auto scissor = dx->GetBackBufferScissorRect();
     cmd->RSSetViewports(1, &viewport);
     cmd->RSSetScissorRects(1, &scissor);
-    SrvManager::GetInstance()->PreDraw();
+    ReepEngine::SrvManager::GetInstance()->PreDraw();
     common_->CommonDrawSetting();
     const auto layout = CalculateLayout(elapsed_, fadeElapsed_, width, height);
     // Title-only linear RGB tints. Alpha remains 1 for text/aircraft until the click fade;
     // PNG edge alpha and the original assets are untouched. No scene exposure change.
-    constexpr Vector3 tints[]{ { 1, 1, 1 }, { 1, 1, 1 }, { 0.62f, 0.70f, 0.81f } };
+    constexpr ReepEngine::Vector3 kTints[]{ { 1, 1, 1 }, { 1, 1, 1 }, { 0.62f, 0.70f, 0.81f } };
     for (size_t i = 0; i < sprites_.size(); ++i) {
         sprites_[i]->SetPosition(layout[i].position);
         sprites_[i]->SetSize(layout[i].size);
         sprites_[i]->SetRotation(layout[i].rotation);
-        sprites_[i]->SetColor({ tints[i].x, tints[i].y, tints[i].z, layout[i].opacity });
+        sprites_[i]->SetColor({ kTints[i].x, kTints[i].y, kTints[i].z, layout[i].opacity });
         sprites_[i]->Update();
         sprites_[i]->Draw();
     }

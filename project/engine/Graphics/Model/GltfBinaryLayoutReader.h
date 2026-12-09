@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+namespace ReepEngine {
+
 class GltfBinaryLayoutReader {
 public:
     static constexpr uint32_t kByteComponent = 5120;
@@ -421,3 +423,5 @@ protected:
     const std::string& source_;
     size_t cursor_ = 0;
 };
+
+} // namespace ReepEngine

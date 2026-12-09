@@ -26,8 +26,8 @@ namespace {
     struct FragmentTuning {
         const char* name;
         float pivotZ;
-        Vector3 separationSpeed;
-        Vector3 spin;
+        ReepEngine::Vector3 separationSpeed;
+        ReepEngine::Vector3 spin;
         float separationDelay;
     };
 
@@ -38,15 +38,15 @@ namespace {
         FragmentTuning{ "Right", 0.82f, { -0.15f, 0.35f, 3.4f }, { 5.1f, -3.4f, 2.2f }, 0.018f },
     };
 
-    Vector3 Scale(const Vector3& vector, float amount) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& vector, float amount) {
         return { vector.x * amount, vector.y * amount, vector.z * amount };
     }
 
-    Vector3 Add(const Vector3& left, const Vector3& right) {
+    ReepEngine::Vector3 Add(const ReepEngine::Vector3& left, const ReepEngine::Vector3& right) {
         return { left.x + right.x, left.y + right.y, left.z + right.z };
     }
 
-    Vector3 TransformDirection(const Vector3& vector, const Matrix4x4& matrix) {
+    ReepEngine::Vector3 TransformDirection(const ReepEngine::Vector3& vector, const ReepEngine::Matrix4x4& matrix) {
         return {
             vector.x * matrix.m[0][0] + vector.y * matrix.m[1][0] + vector.z * matrix.m[2][0],
             vector.x * matrix.m[0][1] + vector.y * matrix.m[1][1] + vector.z * matrix.m[2][1],
@@ -59,13 +59,13 @@ namespace {
         return t * t * (3.0f - 2.0f * t);
     }
 
-    Model* LoadPiece(ModelManager& manager, const std::string& path) {
+    ReepEngine::Model* LoadPiece(ReepEngine::ModelManager& manager, const std::string& path) {
         manager.LoadModel(path);
         return manager.FindModel(path);
     }
 }
 
-EnemyBreakupEffect::EnemyBreakupEffect(Object3dCommon* objects, Camera* camera)
+EnemyBreakupEffect::EnemyBreakupEffect(ReepEngine::Object3dCommon* objects, ReepEngine::Camera* camera)
     : objects_(objects), camera_(camera) {}
 
 EnemyBreakupEffect::~EnemyBreakupEffect() = default;
@@ -78,8 +78,8 @@ bool EnemyBreakupEffect::Prepare() {
         return false;
     }
 
-    auto& models = *ModelManager::GetInstance();
-    auto& textures = *TextureManager::GetInstance();
+    auto& models = *ReepEngine::ModelManager::GetInstance();
+    auto& textures = *ReepEngine::TextureManager::GetInstance();
     const std::string whiteTexture = "resources/human/white.png";
     textures.LoadTexture(whiteTexture);
     const auto whiteTextureIndex = textures.GetTextureIndexByFilePath(whiteTexture);
@@ -106,13 +106,13 @@ bool EnemyBreakupEffect::Prepare() {
     // Like the player death fragments, reuse initialized Object3d instances.
     for (auto& breakup : breakups_) {
         for (auto& fragment : breakup.fragments) {
-            fragment.object = std::make_unique<Object3d>();
+            fragment.object = std::make_unique<ReepEngine::Object3d>();
             fragment.object->Initialize(objects_);
             if (!fragment.object->IsValid()) {
                 return false;
             }
             fragment.object->SetCamera(camera_);
-            fragment.object->SetStyleTarget(RenderStyleComparison::Target::NormalEnemy);
+            fragment.object->SetStyleTarget(renderStyleComparison::Target::kNormalEnemy);
             fragment.object->SetEnvironmentMapEnabled(false);
         }
     }
@@ -133,7 +133,7 @@ bool EnemyBreakupEffect::Spawn(const EnemyBreakupPose& pose) {
     }
 
     slot->pose = pose;
-    slot->orientation = MatrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, pose.transform.rotate, {});
+    slot->orientation = ReepEngine::matrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, pose.transform.rotate, {});
     slot->windVelocity = {};
     slot->age = 0.0f;
     slot->firstUpdate = true;
@@ -143,7 +143,7 @@ bool EnemyBreakupEffect::Spawn(const EnemyBreakupPose& pose) {
         const float pivotZ = pose.boxVisual
             ? (static_cast<float>(index) - 1.0f) * (2.0f / 3.0f)
             : kFragments[index].pivotZ;
-        const Vector3 offset = TransformDirection({ 0.0f, 0.0f, pivotZ * pose.transform.scale.z }, slot->orientation);
+        const ReepEngine::Vector3 offset = TransformDirection({ 0.0f, 0.0f, pivotZ * pose.transform.scale.z }, slot->orientation);
         fragment.position = Add(pose.transform.translate, offset);
         fragment.velocity = pose.velocity;
         UpdateFragment(*slot, index, 0.0f, {});
@@ -170,18 +170,18 @@ void EnemyBreakupEffect::Update(float deltaTime) {
         }
         const float windStep = (std::max)(breakup.age - kWindDelay, 0.0f)
             - (std::max)(previousAge - kWindDelay, 0.0f);
-        const Vector3 previousWindVelocity = breakup.windVelocity;
+        const ReepEngine::Vector3 previousWindVelocity = breakup.windVelocity;
         const float windDamping = std::exp(-kWindResponse * windStep);
         breakup.windVelocity = Add(Scale(previousWindVelocity, windDamping),
             Scale(wind_, kWindSpeed * (1.0f - windDamping)));
-        const Vector3 windDisplacement = Scale(Add(previousWindVelocity, breakup.windVelocity), 0.5f * windStep);
+        const ReepEngine::Vector3 windDisplacement = Scale(Add(previousWindVelocity, breakup.windVelocity), 0.5f * windStep);
         for (size_t index = 0; index < kFragmentCount; ++index) {
             UpdateFragment(breakup, index, previousAge, windDisplacement);
         }
     }
 }
 
-void EnemyBreakupEffect::UpdateFragment(Breakup& breakup, size_t index, float previousAge, const Vector3& windDisplacement) {
+void EnemyBreakupEffect::UpdateFragment(Breakup& breakup, size_t index, float previousAge, const ReepEngine::Vector3& windDisplacement) {
     auto& fragment = breakup.fragments[index];
     const auto& tuning = kFragments[index];
     const float step = breakup.age - previousAge;
@@ -190,23 +190,23 @@ void EnemyBreakupEffect::UpdateFragment(Breakup& breakup, size_t index, float pr
     const float launchBlend = Smooth01(launchAge / kLaunchRamp);
     const float launchChange = launchBlend - Smooth01(previousLaunchAge / kLaunchRamp);
 
-    const Vector3 oldVelocity = fragment.velocity;
+    const ReepEngine::Vector3 oldVelocity = fragment.velocity;
     fragment.velocity = Add(fragment.velocity,
         TransformDirection(Scale(tuning.separationSpeed, launchChange), breakup.orientation));
     fragment.velocity.y -= kGravity * step;
-    const Vector3 ballisticDisplacement = Scale(Add(oldVelocity, fragment.velocity), 0.5f * step);
+    const ReepEngine::Vector3 ballisticDisplacement = Scale(Add(oldVelocity, fragment.velocity), 0.5f * step);
     fragment.position = Add(fragment.position, Add(ballisticDisplacement, windDisplacement));
 
     const float shrink = 1.0f - Smooth01((breakup.age - kShrinkStart) / (kLifetime - kShrinkStart));
-    Vector3 scale = Scale(breakup.pose.transform.scale, (std::max)(shrink, 0.001f));
+    ReepEngine::Vector3 scale = Scale(breakup.pose.transform.scale, (std::max)(shrink, 0.001f));
     if (breakup.pose.boxVisual) {
         scale.z /= 3.0f;
     }
-    Vector3 rotation = breakup.pose.transform.rotate;
+    ReepEngine::Vector3 rotation = breakup.pose.transform.rotate;
     if (launchAge > 0.0f) {
-        const auto spin = MatrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f },
+        const auto spin = ReepEngine::matrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f },
             Scale(tuning.spin, launchAge * launchBlend), {});
-        rotation = MatrixMath::ExtractEulerXYZ(MatrixMath::Multipty(spin, breakup.orientation));
+        rotation = ReepEngine::matrixMath::ExtractEulerXYZ(ReepEngine::matrixMath::Multipty(spin, breakup.orientation));
     }
     fragment.object->SetTranslate(fragment.position);
     fragment.object->SetRotate(rotation);
@@ -222,7 +222,7 @@ void EnemyBreakupEffect::Draw() {
         if (!breakup.active) {
             continue;
         }
-        objects_->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
+        objects_->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kNormal);
         for (size_t index = 0; index < kFragmentCount; ++index) {
             auto& object = *breakup.fragments[index].object;
             object.SetModel(breakup.pose.boxVisual ? box_ : shells_[index]);

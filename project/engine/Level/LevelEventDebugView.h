@@ -1,5 +1,7 @@
 #pragma once
 
+namespace ReepEngine {
+
 struct LevelObject;
 struct LevelSceneData;
 class LevelEventConnectionVisualizer;
@@ -15,3 +17,5 @@ bool DrawLevelEventDebugImGui(
     LevelEventConnectionVisualizer* connectionVisualizer,
     LevelEventObjectActionVisualizer* objectActionVisualizer,
     LevelEventLabelVisualizer* labelVisualizer);
+
+} // namespace ReepEngine

@@ -14,7 +14,7 @@ bool PlayerBulletManager::TryKillProjectileByRuntimeId(
             continue;
         }
         const char* deathReason =
-            reason == PlayerProjectileKillReason::KrakenWeakPointHit
+            reason == PlayerProjectileKillReason::kKrakenWeakPointHit
                 ? "クラーケン触手弱点との衝突"
                 : "クラーケン触手本体との衝突";
         instance.bullet->Kill(deathReason);

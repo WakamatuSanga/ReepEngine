@@ -5,6 +5,8 @@
 #include <ctime>
 #include <string>
 
+namespace ReepEngine {
+
 #pragma comment(lib, "Ws2_32.lib")
 
 namespace {
@@ -138,3 +140,5 @@ void BlenderUdpReceiver::Update() {
 void BlenderUdpReceiver::SetLastError(const std::string& message) {
     status_.lastError = message;
 }
+
+} // namespace ReepEngine

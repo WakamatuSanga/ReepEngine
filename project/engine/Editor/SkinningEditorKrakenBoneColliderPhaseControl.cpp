@@ -12,9 +12,9 @@ constexpr std::uint64_t kNoTransitionFrame =
 
 bool IsKnownMotionMode(KrakenColliderPhaseMotionMode mode) {
     switch (mode) {
-    case KrakenColliderPhaseMotionMode::Manual:
-    case KrakenColliderPhaseMotionMode::IdleSway:
-    case KrakenColliderPhaseMotionMode::AttackSlamPreview:
+    case KrakenColliderPhaseMotionMode::kManual:
+    case KrakenColliderPhaseMotionMode::kIdleSway:
+    case KrakenColliderPhaseMotionMode::kAttackSlamPreview:
         return true;
     default:
         return false;
@@ -24,20 +24,20 @@ bool IsKnownMotionMode(KrakenColliderPhaseMotionMode mode) {
 KrakenTentacleColliderAttackPhase ToColliderAttackPhase(
     KrakenTentacleAttackPreviewPhase phase) {
     switch (phase) {
-    case KrakenTentacleAttackPreviewPhase::Windup:
-        return KrakenTentacleColliderAttackPhase::Windup;
-    case KrakenTentacleAttackPreviewPhase::WindupHold:
-        return KrakenTentacleColliderAttackPhase::WindupHold;
-    case KrakenTentacleAttackPreviewPhase::Slam:
-        return KrakenTentacleColliderAttackPhase::Slam;
-    case KrakenTentacleAttackPreviewPhase::ImpactHold:
-        return KrakenTentacleColliderAttackPhase::ImpactHold;
-    case KrakenTentacleAttackPreviewPhase::Recovery:
-        return KrakenTentacleColliderAttackPhase::Recovery;
-    case KrakenTentacleAttackPreviewPhase::Completed:
-        return KrakenTentacleColliderAttackPhase::Completed;
+    case KrakenTentacleAttackPreviewPhase::kWindup:
+        return KrakenTentacleColliderAttackPhase::kWindup;
+    case KrakenTentacleAttackPreviewPhase::kWindupHold:
+        return KrakenTentacleColliderAttackPhase::kWindupHold;
+    case KrakenTentacleAttackPreviewPhase::kSlam:
+        return KrakenTentacleColliderAttackPhase::kSlam;
+    case KrakenTentacleAttackPreviewPhase::kImpactHold:
+        return KrakenTentacleColliderAttackPhase::kImpactHold;
+    case KrakenTentacleAttackPreviewPhase::kRecovery:
+        return KrakenTentacleColliderAttackPhase::kRecovery;
+    case KrakenTentacleAttackPreviewPhase::kCompleted:
+        return KrakenTentacleColliderAttackPhase::kCompleted;
     default:
-        return KrakenTentacleColliderAttackPhase::Invalid;
+        return KrakenTentacleColliderAttackPhase::kInvalid;
     }
 }
 
@@ -45,11 +45,11 @@ bool IsRoleLayerVisible(
     KrakenColliderPreviewRole role,
     const KrakenBoneColliderPreviewSettings& settings) {
     switch (role) {
-    case KrakenColliderPreviewRole::Attack:
+    case KrakenColliderPreviewRole::kAttack:
         return settings.showAttackColliders;
-    case KrakenColliderPreviewRole::Damage:
+    case KrakenColliderPreviewRole::kDamage:
         return settings.showDamageColliders;
-    case KrakenColliderPreviewRole::WeakPoint:
+    case KrakenColliderPreviewRole::kWeakPoint:
         return settings.showWeakPointColliders;
     default:
         return false;
@@ -108,19 +108,19 @@ void RecordRoleEvaluation(
         ++diagnostics.currentInactiveCount;
 
     switch (role) {
-    case KrakenColliderPreviewRole::Attack:
+    case KrakenColliderPreviewRole::kAttack:
         ++diagnostics.attackEvaluationCount;
         ++diagnostics.currentAttackColliderCount;
         active ? ++diagnostics.currentAttackActiveCount :
             ++diagnostics.currentAttackInactiveCount;
         break;
-    case KrakenColliderPreviewRole::Damage:
+    case KrakenColliderPreviewRole::kDamage:
         ++diagnostics.damageEvaluationCount;
         ++diagnostics.currentDamageColliderCount;
         active ? ++diagnostics.currentDamageActiveCount :
             ++diagnostics.currentDamageInactiveCount;
         break;
-    case KrakenColliderPreviewRole::WeakPoint:
+    case KrakenColliderPreviewRole::kWeakPoint:
         ++diagnostics.weakPointEvaluationCount;
         ++diagnostics.currentWeakPointColliderCount;
         active ? ++diagnostics.currentWeakPointActiveCount :
@@ -174,7 +174,7 @@ void ClearColliderState(Collider& collider) {
     collider.previewVisible = false;
     collider.phaseActive = false;
     collider.gameplayRegistered = false;
-    collider.phaseReason = KrakenColliderPhaseReason::MotionStateInvalid;
+    collider.phaseReason = KrakenColliderPhaseReason::kMotionStateInvalid;
     collider.lastPhaseTransitionFrame = kNoTransitionFrame;
 }
 
@@ -228,7 +228,7 @@ void SkinningEditorKrakenBoneColliderPhaseControl::Evaluate(
     phaseState.motionStateValid =
         snapshot.valid && IsKnownMotionMode(snapshot.motionMode);
     phaseState.attackMotionActive = snapshot.motionMode ==
-        KrakenColliderPhaseMotionMode::AttackSlamPreview;
+        KrakenColliderPhaseMotionMode::kAttackSlamPreview;
     phaseState.waitingForLoop = snapshot.waitingForLoop;
     const KrakenTentacleColliderPhaseContext context =
         BuildKrakenTentacleColliderPhaseContext(
@@ -383,11 +383,11 @@ void SkinningEditorKrakenBoneColliderPhaseControl::ClearColliderStates(
 const char* GetKrakenColliderPhaseMotionModeJapaneseLabel(
     KrakenColliderPhaseMotionMode mode) {
     switch (mode) {
-    case KrakenColliderPhaseMotionMode::Manual:
+    case KrakenColliderPhaseMotionMode::kManual:
         return "手動";
-    case KrakenColliderPhaseMotionMode::IdleSway:
+    case KrakenColliderPhaseMotionMode::kIdleSway:
         return "待機揺れ";
-    case KrakenColliderPhaseMotionMode::AttackSlamPreview:
+    case KrakenColliderPhaseMotionMode::kAttackSlamPreview:
         return "触手攻撃プレビュー";
     default:
         return "不正な動作モード";
@@ -397,49 +397,49 @@ const char* GetKrakenColliderPhaseMotionModeJapaneseLabel(
 const char* GetKrakenColliderPhaseReasonJapaneseLabel(
     KrakenColliderPhaseReason reason) {
     switch (reason) {
-    case KrakenColliderPhaseReason::DamageAlwaysActive:
+    case KrakenColliderPhaseReason::kDamageAlwaysActive:
         return "ダメージコライダーは常時有効予定です。";
-    case KrakenColliderPhaseReason::WeakPointAlwaysActive:
+    case KrakenColliderPhaseReason::kWeakPointAlwaysActive:
         return "弱点コライダーは常時有効予定です。";
-    case KrakenColliderPhaseReason::AttackSlamLateActive:
+    case KrakenColliderPhaseReason::kAttackSlamLateActive:
         return "振り下ろし進行率が有効開始値へ到達しました。";
-    case KrakenColliderPhaseReason::AttackImpactHoldActive:
+    case KrakenColliderPhaseReason::kAttackImpactHoldActive:
         return "打撃位置停止中です。";
-    case KrakenColliderPhaseReason::ColliderDisabled:
+    case KrakenColliderPhaseReason::kColliderDisabled:
         return "コライダーが無効設定です。";
-    case KrakenColliderPhaseReason::ColliderInvalid:
+    case KrakenColliderPhaseReason::kColliderInvalid:
         return "コライダーのボーン情報または形状が不正です。";
-    case KrakenColliderPhaseReason::MotionStateInvalid:
+    case KrakenColliderPhaseReason::kMotionStateInvalid:
         return "動作状態が不正なため無効です。";
-    case KrakenColliderPhaseReason::PreviewDisconnected:
+    case KrakenColliderPhaseReason::kPreviewDisconnected:
         return "スケルトン未接続のため無効です。";
-    case KrakenColliderPhaseReason::SafetyRecovery:
+    case KrakenColliderPhaseReason::kSafetyRecovery:
         return "スキニング安全復帰中のため無効です。";
-    case KrakenColliderPhaseReason::NotAttackMotionMode:
+    case KrakenColliderPhaseReason::kNotAttackMotionMode:
         return "攻撃モーション以外のため無効です。";
-    case KrakenColliderPhaseReason::AttackChainOutOfRange:
+    case KrakenColliderPhaseReason::kAttackChainOutOfRange:
         return "攻撃対象チェーンが範囲外のため無効です。";
-    case KrakenColliderPhaseReason::DifferentAttackChain:
+    case KrakenColliderPhaseReason::kDifferentAttackChain:
         return "別の触手チェーンが攻撃中です。";
-    case KrakenColliderPhaseReason::WindupInactive:
+    case KrakenColliderPhaseReason::kWindupInactive:
         return "振りかぶり中のため無効です。";
-    case KrakenColliderPhaseReason::WindupHoldInactive:
+    case KrakenColliderPhaseReason::kWindupHoldInactive:
         return "振りかぶり停止中のため無効です。";
-    case KrakenColliderPhaseReason::SlamBeforeThreshold:
+    case KrakenColliderPhaseReason::kSlamBeforeThreshold:
         return "振り下ろし進行率が有効開始値未満です。";
-    case KrakenColliderPhaseReason::InvalidSlamDuration:
+    case KrakenColliderPhaseReason::kInvalidSlamDuration:
         return "振り下ろし時間が不正または極小のため無効です。";
-    case KrakenColliderPhaseReason::ImpactHoldDisabled:
+    case KrakenColliderPhaseReason::kImpactHoldDisabled:
         return "打撃位置停止の有効予定設定がオフです。";
-    case KrakenColliderPhaseReason::LoopWaitInactive:
+    case KrakenColliderPhaseReason::kLoopWaitInactive:
         return "ループ待機中のため無効です。";
-    case KrakenColliderPhaseReason::RecoveryInactive:
+    case KrakenColliderPhaseReason::kRecoveryInactive:
         return "復帰中のため無効です。";
-    case KrakenColliderPhaseReason::CompletedInactive:
+    case KrakenColliderPhaseReason::kCompletedInactive:
         return "攻撃完了中のため無効です。";
-    case KrakenColliderPhaseReason::UnknownPhase:
+    case KrakenColliderPhaseReason::kUnknownPhase:
         return "不正な攻撃フェーズのため無効です。";
-    case KrakenColliderPhaseReason::UnknownRole:
+    case KrakenColliderPhaseReason::kUnknownRole:
         return "不正なコライダー役割のため無効です。";
     default:
         return "不明なフェーズ判定理由です。";

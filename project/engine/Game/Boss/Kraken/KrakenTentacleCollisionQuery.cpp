@@ -7,7 +7,7 @@ namespace {
 constexpr int kSweepRefinementIterations = 48;
 constexpr double kSweepContactTolerance = 0.0001;
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
@@ -17,9 +17,9 @@ constexpr double kSweepContactTolerance = 0.0001;
         return std::isfinite(radius) && radius > 0.0f;
     }
 
-    Vector3 AddScaled(
-        const Vector3& origin,
-        const Vector3& direction,
+    ReepEngine::Vector3 AddScaled(
+        const ReepEngine::Vector3& origin,
+        const ReepEngine::Vector3& direction,
         double scale) {
         return {
             static_cast<float>(origin.x + direction.x * scale),
@@ -28,24 +28,24 @@ constexpr double kSweepContactTolerance = 0.0001;
         };
     }
 
-    double DistanceSquared(const Vector3& lhs, const Vector3& rhs) {
+    double DistanceSquared(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         const double x = static_cast<double>(lhs.x) - rhs.x;
         const double y = static_cast<double>(lhs.y) - rhs.y;
         const double z = static_cast<double>(lhs.z) - rhs.z;
         return x * x + y * y + z * z;
     }
 
-    Vector3 Subtract(const Vector3& a, const Vector3& b) {
+    ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
         return {a.x - b.x, a.y - b.y, a.z - b.z};
     }
 
-    double Dot(const Vector3& a, const Vector3& b) {
+    double Dot(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
         return static_cast<double>(a.x) * b.x + static_cast<double>(a.y) * b.y + static_cast<double>(a.z) * b.z;
     }
 
     KrakenTentacleCollisionQueryResult BuildResult(
-        const Vector3& closestPoint,
-        const Vector3& sphereCenter,
+        const ReepEngine::Vector3& closestPoint,
+        const ReepEngine::Vector3& sphereCenter,
         float firstRadius,
         float secondRadius) {
         KrakenTentacleCollisionQueryResult result{};
@@ -71,10 +71,10 @@ constexpr double kSweepContactTolerance = 0.0001;
 
 bool ShouldDeferKrakenBodyHitForWeakPoint(
     const KrakenTentacleCollisionQueryResult& bodyHit,
-    const Vector3& projectilePosition,
-    const Vector3& projectileVelocity,
+    const ReepEngine::Vector3& projectilePosition,
+    const ReepEngine::Vector3& projectileVelocity,
     float projectileRadius,
-    const Vector3& weakPointCenter,
+    const ReepEngine::Vector3& weakPointCenter,
     float weakPointRadius) {
     if (!bodyHit.valid || !bodyHit.intersecting ||
         !IsFinite(projectilePosition) || !IsFinite(projectileVelocity) ||
@@ -85,7 +85,7 @@ bool ShouldDeferKrakenBodyHitForWeakPoint(
         return false;
     }
     const double speedSquared = DistanceSquared(projectileVelocity, {});
-    const Vector3 toWeakPoint = { weakPointCenter.x - projectilePosition.x,
+    const ReepEngine::Vector3 toWeakPoint = { weakPointCenter.x - projectilePosition.x,
         weakPointCenter.y - projectilePosition.y,
         weakPointCenter.z - projectilePosition.z };
     const double projection = static_cast<double>(toWeakPoint.x) * projectileVelocity.x +
@@ -94,7 +94,7 @@ bool ShouldDeferKrakenBodyHitForWeakPoint(
     if (speedSquared <= 0.0 || projection <= 0.0) {
         return false;
     }
-    const Vector3 closestOnRay = AddScaled(
+    const ReepEngine::Vector3 closestOnRay = AddScaled(
         projectilePosition, projectileVelocity, projection / speedSquared);
     const auto currentHit = QueryKrakenSphereSphereIntersection(
         weakPointCenter, weakPointRadius, projectilePosition, projectileRadius);
@@ -104,10 +104,10 @@ bool ShouldDeferKrakenBodyHitForWeakPoint(
 }
 
 KrakenTentacleCollisionQueryResult QueryKrakenCapsuleSphereIntersection(
-    const Vector3& capsuleStart,
-    const Vector3& capsuleEnd,
+    const ReepEngine::Vector3& capsuleStart,
+    const ReepEngine::Vector3& capsuleEnd,
     float capsuleRadius,
-    const Vector3& sphereCenter,
+    const ReepEngine::Vector3& sphereCenter,
     float sphereRadius) {
     if (!IsFinite(capsuleStart) || !IsFinite(capsuleEnd) ||
         !IsFinite(sphereCenter) || !IsValidRadius(capsuleRadius) ||
@@ -115,12 +115,12 @@ KrakenTentacleCollisionQueryResult QueryKrakenCapsuleSphereIntersection(
         return {};
     }
 
-    const Vector3 segment = {
+    const ReepEngine::Vector3 segment = {
         capsuleEnd.x - capsuleStart.x,
         capsuleEnd.y - capsuleStart.y,
         capsuleEnd.z - capsuleStart.z,
     };
-    const Vector3 toSphere = {
+    const ReepEngine::Vector3 toSphere = {
         sphereCenter.x - capsuleStart.x,
         sphereCenter.y - capsuleStart.y,
         sphereCenter.z - capsuleStart.z,
@@ -138,7 +138,7 @@ KrakenTentacleCollisionQueryResult QueryKrakenCapsuleSphereIntersection(
         static_cast<double>(toSphere.z) * segment.z;
     const double normalizedDistance = std::clamp(
         projection / segmentLengthSquared, 0.0, 1.0);
-    const Vector3 closestPoint = AddScaled(
+    const ReepEngine::Vector3 closestPoint = AddScaled(
         capsuleStart, segment, normalizedDistance);
     if (!IsFinite(closestPoint)) {
         return {};
@@ -148,9 +148,9 @@ KrakenTentacleCollisionQueryResult QueryKrakenCapsuleSphereIntersection(
 }
 
 KrakenTentacleCollisionQueryResult QueryKrakenSphereSphereIntersection(
-    const Vector3& firstCenter,
+    const ReepEngine::Vector3& firstCenter,
     float firstRadius,
-    const Vector3& secondCenter,
+    const ReepEngine::Vector3& secondCenter,
     float secondRadius) {
     if (!IsFinite(firstCenter) || !IsFinite(secondCenter) ||
         !IsValidRadius(firstRadius) || !IsValidRadius(secondRadius)) {
@@ -161,17 +161,17 @@ KrakenTentacleCollisionQueryResult QueryKrakenSphereSphereIntersection(
 }
 
 KrakenTentacleCollisionQueryResult QueryKrakenCapsuleSweptSphereIntersection(
-    const Vector3& capsuleStart, const Vector3& capsuleEnd, float capsuleRadius,
-    const Vector3& sweepStart, const Vector3& sweepEnd, float sphereRadius) {
+    const ReepEngine::Vector3& capsuleStart, const ReepEngine::Vector3& capsuleEnd, float capsuleRadius,
+    const ReepEngine::Vector3& sweepStart, const ReepEngine::Vector3& sweepEnd, float sphereRadius) {
     if (!IsFinite(capsuleStart) || !IsFinite(capsuleEnd) ||
         !IsFinite(sweepStart) || !IsFinite(sweepEnd) ||
         !IsValidRadius(capsuleRadius) || !IsValidRadius(sphereRadius)) {
         return {};
     }
 
-    const Vector3 axis = Subtract(capsuleEnd, capsuleStart);
-    const Vector3 step = Subtract(sweepEnd, sweepStart);
-    const Vector3 offset = Subtract(capsuleStart, sweepStart);
+    const ReepEngine::Vector3 axis = Subtract(capsuleEnd, capsuleStart);
+    const ReepEngine::Vector3 step = Subtract(sweepEnd, sweepStart);
+    const ReepEngine::Vector3 offset = Subtract(capsuleStart, sweepStart);
     const double axisLengthSquared = Dot(axis, axis);
     const double stepLengthSquared = Dot(step, step);
     if (stepLengthSquared <= 0.0) {
@@ -203,12 +203,12 @@ KrakenTentacleCollisionQueryResult QueryKrakenCapsuleSweptSphereIntersection(
 }
 
 KrakenTentacleCollisionQueryResult QueryKrakenMovingCapsuleSphereIntersection(
-    const Vector3& previousStart, const Vector3& previousEnd,
-    const Vector3& currentStart, const Vector3& currentEnd, float capsuleRadius,
-    const Vector3& previousSphere, const Vector3& currentSphere, float sphereRadius) {
-    const Vector3 startMotion = Subtract(currentStart, previousStart);
-    const Vector3 endMotion = Subtract(currentEnd, previousEnd);
-    const Vector3 sphereMotion = Subtract(currentSphere, previousSphere);
+    const ReepEngine::Vector3& previousStart, const ReepEngine::Vector3& previousEnd,
+    const ReepEngine::Vector3& currentStart, const ReepEngine::Vector3& currentEnd, float capsuleRadius,
+    const ReepEngine::Vector3& previousSphere, const ReepEngine::Vector3& currentSphere, float sphereRadius) {
+    const ReepEngine::Vector3 startMotion = Subtract(currentStart, previousStart);
+    const ReepEngine::Vector3 endMotion = Subtract(currentEnd, previousEnd);
+    const ReepEngine::Vector3 sphereMotion = Subtract(currentSphere, previousSphere);
     const double maximumRelativeTravel = std::sqrt((std::max)(
         DistanceSquared(startMotion, sphereMotion), DistanceSquared(endMotion, sphereMotion)));
     if (!std::isfinite(maximumRelativeTravel)) return {};

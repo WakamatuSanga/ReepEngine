@@ -58,12 +58,12 @@ void GameScene::PrepareForPresentation() {
         auto* game = MyGame::GetInstance();
         carrierMidboss_ = std::make_unique<CarrierMidbossController>();
         if (!carrierMidboss_->Initialize(*game->GetObject3dCommon(), *game->GetDxCommon(),
-            *SrvManager::GetInstance(), *camera_, *game->GetSpriteCommon(), *railShooterCameraRig_, *enemyWaveManager_,
+            *ReepEngine::SrvManager::GetInstance(), *camera_, *game->GetSpriteCommon(), *railShooterCameraRig_, *enemyWaveManager_,
             *enemyBulletManager_, *playerBulletManager_, *combatEffectController_, *player_, *playerEnemyBulletCollision_)) {
             throw std::runtime_error("Stage carrier assets could not be prepared");
         }
         if (!krakenChasePreview_) krakenChasePreview_ = std::make_unique<KrakenChasePreview>();
-        auto* models = ModelManager::GetInstance()->GetModelCommon();
+        auto* models = ReepEngine::ModelManager::GetInstance()->GetModelCommon();
         if (!models || !krakenChasePreview_->Prepare(*models, *game->GetObject3dCommon(), *camera_))
             throw std::runtime_error("Stage Kraken emergence model could not be prepared");
     }
@@ -129,7 +129,7 @@ void GameScene::PrepareForPresentation() {
         railShooterCameraRig_->UpdatePlayerFollow(0,0);
     }
     player_->RefreshCameraPresentation(0);
-    RenderStyleComparison::InitializeGameplay(*camera_);
+    renderStyleComparison::InitializeGameplay(*camera_);
     stageStart_ = std::make_unique<StageStartSequenceController>();
     stageStart_->Initialize(MyGame::GetInstance()->GetSpriteCommon(), camera_.get(), player_.get(),
         railShooterCameraRig_.get(), playerJetExhaustController_.get());
@@ -191,7 +191,7 @@ void GameScene::DrawOverlay() {
 void GameScene::UpdateStageStartPresentation() {
     MyGame::GetInstance()->GetInput()->SuppressLeftMouseUntilRelease();
     if (MyGame::GetInstance()->GetInput()->TriggerKey(DIK_PAUSE)) stageStart_->SetPaused(!stageStart_->IsPaused());
-    const float dt = stageStart_->IsPaused() ? 0.0f : FrameTimer::GetInstance().GetGameplayDeltaTime();
+    const float dt = stageStart_->IsPaused() ? 0.0f : ReepEngine::FrameTimer::GetInstance().GetGameplayDeltaTime();
     stageStart_->Update(dt);
     if (playerHudController_) playerHudController_->Update(dt);
     camera_->Update();

@@ -1,11 +1,13 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstddef>
 #include <vector>
 
+namespace ReepEngine {
+
 enum class RailInterpolationMode {
-    Linear,
-    CatmullRom,
+    kLinear,
+    kCatmullRom,
 };
 
 struct LevelRailSampleTable {
@@ -16,7 +18,7 @@ struct LevelRailSampleTable {
     std::vector<size_t> sampledSegmentIndices;
     float totalLength = 0.0f;
     bool loop = false;
-    RailInterpolationMode interpolationMode = RailInterpolationMode::CatmullRom;
+    RailInterpolationMode interpolationMode = RailInterpolationMode::kCatmullRom;
 };
 
 struct LevelRailSampleEvaluation {
@@ -58,3 +60,5 @@ public:
         bool loopEnabled);
     static const char* GetModeName(RailInterpolationMode mode);
 };
+
+} // namespace ReepEngine

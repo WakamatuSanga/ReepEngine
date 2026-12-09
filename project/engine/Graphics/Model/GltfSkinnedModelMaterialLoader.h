@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
+
 class ModelCommon;
 
 std::string ResolveGltfSkinnedRelativePath(
@@ -28,3 +30,5 @@ bool InitializeGltfSkinnedMaterialBindings(
     Model& model,
     const std::vector<SkinnedPrimitiveRange>& primitiveRanges,
     GltfSkinnedMaterialState& state);
+
+} // namespace ReepEngine

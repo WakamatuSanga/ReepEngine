@@ -15,19 +15,19 @@ constexpr float kMaxNearMissRadiusScale = 3.0f;
 constexpr double kProgressRoundingTolerance = 0.000001;
 }
 
-StageCombatState::Tuning StageCombatState::tuning_{};
+StageCombatState::Tuning StageCombatState::sTuning{};
 
-float StageCombatState::GetNearMissScale() { return tuning_.nearMissScale; }
+float StageCombatState::GetNearMissScale() { return sTuning.nearMissScale; }
 
 void StageCombatState::ApplyTuning(Tuning next) {
     next.defeat = std::clamp(next.defeat, 0, kMaxScore);
     next.cancel = std::clamp(next.cancel, 0, kMaxScore);
     next.evade = std::clamp(next.evade, 0, kMaxScore);
     next.progressPerSecond = std::isfinite(next.progressPerSecond)
-        ? std::clamp(next.progressPerSecond, 0.0f, kMaxProgressPointsPerGameSecond) : tuning_.progressPerSecond;
+        ? std::clamp(next.progressPerSecond, 0.0f, kMaxProgressPointsPerGameSecond) : sTuning.progressPerSecond;
     next.nearMissScale = std::isfinite(next.nearMissScale)
-        ? std::clamp(next.nearMissScale, kMinNearMissRadiusScale, kMaxNearMissRadiusScale) : tuning_.nearMissScale;
-    tuning_ = next;
+        ? std::clamp(next.nearMissScale, kMinNearMissRadiusScale, kMaxNearMissRadiusScale) : sTuning.nearMissScale;
+    sTuning = next;
 }
 
 void StageCombatState::Initialize(PlayerBulletManager* bullets) { bullets_ = bullets; Reset(); }
@@ -38,7 +38,7 @@ void StageCombatState::AddScore(uint64_t amount) {
 }
 void StageCombatState::UpdateProgress(float seconds, bool enabled) {
     if (!enabled || !gameplayActive_ || !std::isfinite(seconds) || seconds <= 0) return;
-    progressFraction_ += static_cast<double>(seconds) * tuning_.progressPerSecond;
+    progressFraction_ += static_cast<double>(seconds) * sTuning.progressPerSecond;
     const double whole = std::floor(progressFraction_ + kProgressRoundingTolerance);
     if (whole >= 1) {
         AddScore(static_cast<uint64_t>((std::min)(whole, static_cast<double>(kMaxScore))));
@@ -47,7 +47,7 @@ void StageCombatState::UpdateProgress(float seconds, bool enabled) {
 }
 void StageCombatState::DefeatReward() {
     ++defeatCount_;
-    AddScore(static_cast<uint64_t>(tuning_.defeat));
+    AddScore(static_cast<uint64_t>(sTuning.defeat));
     if (bullets_) bullets_->RecoverLockAmmo();
 }
 void StageCombatState::RecordEnemyDefeat(Enemy& enemy) {
@@ -58,14 +58,14 @@ void StageCombatState::RecordKrakenDefeat(uint64_t sequence) {
     lastKrakenSequence_ = sequence; DefeatReward();
 }
 void StageCombatState::RecordBulletCancel(EnemyBullet& bullet) {
-    if (gameplayActive_ && bullet.TryClaimScore()) AddScore(static_cast<uint64_t>(tuning_.cancel));
+    if (gameplayActive_ && bullet.TryClaimScore()) AddScore(static_cast<uint64_t>(sTuning.cancel));
 }
 void StageCombatState::RecordEvade(EnemyBullet& bullet) {
-    if (gameplayActive_ && bullet.TryClaimScore()) AddScore(static_cast<uint64_t>(tuning_.evade));
+    if (gameplayActive_ && bullet.TryClaimScore()) AddScore(static_cast<uint64_t>(sTuning.evade));
 }
 void StageCombatState::DrawImGui() {
 #ifdef USE_IMGUI
-    Tuning next = tuning_;
+    Tuning next = sTuning;
     ImGui::Text("スコア %0*d / %d、進行端数 %.3f", kScoreDisplayDigits, score_, kMaxScore, progressFraction_);
     constexpr Tuning kDefaultTuning{};
     ImGui::TextWrapped("仮値：敵撃破%d／実弾消去%d／回避接触・ニアミス%d／進行%g点/ゲーム秒",

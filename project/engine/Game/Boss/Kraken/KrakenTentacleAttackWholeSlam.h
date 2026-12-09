@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-struct Skeleton;
+namespace ReepEngine { struct Skeleton; }
 
 // Small distributed lag, zero at phase boundaries and at the targeted Slam endpoint.
 float EvaluateKrakenTentacleSlamFlex(
@@ -18,14 +18,14 @@ struct KrakenTentacleWholeSlamTargetSettings {
 };
 
 struct KrakenTentacleWholeSlamPoseDiagnostics {
-    Vector3 pivotWorldPosition{};
-    Vector3 bindTipWorldPosition{};
-    Vector3 tipWorldPosition{};
-    Vector3 bindTentacleWorldDirection{};
-    Vector3 tentacleWorldDirection{};
-    Vector3 targetWorldDirection{};
-    Vector3 hingeWorldAxis{};
-    Vector3 hingeParentLocalAxis{};
+    ReepEngine::Vector3 pivotWorldPosition{};
+    ReepEngine::Vector3 bindTipWorldPosition{};
+    ReepEngine::Vector3 tipWorldPosition{};
+    ReepEngine::Vector3 bindTentacleWorldDirection{};
+    ReepEngine::Vector3 tentacleWorldDirection{};
+    ReepEngine::Vector3 targetWorldDirection{};
+    ReepEngine::Vector3 hingeWorldAxis{};
+    ReepEngine::Vector3 hingeParentLocalAxis{};
     int pivotJointIndex = -1;
     int pivotParentJointIndex = -1;
     float targetAlignmentDegrees = 0.0f;
@@ -50,7 +50,7 @@ struct KrakenTentacleWholeSlamPoseDiagnostics {
 struct KrakenTentacleWholeSlamRuntimeDiagnostics {
     KrakenTentacleWholeSlamTargetSettings targetSettings{};
     KrakenTentacleWholeSlamPoseDiagnostics pose{};
-    Vector3 attackTargetWorldPosition{};
+    ReepEngine::Vector3 attackTargetWorldPosition{};
     std::uint64_t attackSequenceId = 0;
     std::uint64_t targetCaptureCount = 0;
     std::size_t chainIndex = 0;
@@ -63,9 +63,9 @@ bool BuildKrakenTentacleWholeSlamPose(
     KrakenTentacleAttackPreviewPhase phase,
     const KrakenTentacleAttackPoseTotals& totals,
     const std::vector<int>& chainJoints,
-    const std::vector<Vector3>& bindLocalEulerRadians,
-    const Skeleton& bindSkeleton,
-    const Matrix4x4& modelWorldMatrix,
-    const Vector3& attackTargetWorldPosition,
+    const std::vector<ReepEngine::Vector3>& bindLocalEulerRadians,
+    const ReepEngine::Skeleton& bindSkeleton,
+    const ReepEngine::Matrix4x4& modelWorldMatrix,
+    const ReepEngine::Vector3& attackTargetWorldPosition,
     KrakenTentacleAttackPoseResult& outPose,
     KrakenTentacleWholeSlamPoseDiagnostics& outDiagnostics);

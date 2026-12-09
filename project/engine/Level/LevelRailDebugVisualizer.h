@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
+
 class Camera;
 class Object3dCommon;
 struct LevelRailDebugVisualObject;
@@ -65,3 +67,5 @@ private:
     uint64_t lastRebuildFrame_ = 0;
     uint64_t lastMatrixUpdateFrame_ = 0;
 };
+
+} // namespace ReepEngine

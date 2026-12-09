@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <memory>
 
+namespace ReepEngine {
+
 class Model;
 class Object3d;
 class Object3dCommon;
@@ -37,3 +39,5 @@ private:
     float elapsedTime_ = 0.0f;
     float uvTime_ = 0.0f;
 };
+
+} // namespace ReepEngine

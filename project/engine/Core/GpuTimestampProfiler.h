@@ -6,17 +6,19 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace ReepEngine {
+
 // One DIRECT queue; no waits or signals are issued by this class.
 // Each submitted slot stays owned until its associated fence has completed.
 class GpuTimestampProfiler {
 public:
-    enum class Role { Frame, Game, TitleBackground, TitleForeground };
-    enum class Stage { Frame, Raymarch, Composite, ParticleUpdate, MainScene, AfterCloud, Post, Aircraft, Background, NormalShots, MissileSmoke };
-    enum class Path { Frame, Direct, LowResolution, Culled, Disabled };
-    enum class State { Pending, Measured, Culled, Disabled, Reused, NotApplicable, CapacityExceeded, Invalid };
+    enum class Role { kFrame, kGame, kTitleBackground, kTitleForeground };
+    enum class Stage { kFrame, kRaymarch, kComposite, kParticleUpdate, kMainScene, kAfterCloud, kPost, kAircraft, kBackground, kNormalShots, kMissileSmoke };
+    enum class Path { kFrame, kDirect, kLowResolution, kCulled, kDisabled };
+    enum class State { kPending, kMeasured, kCulled, kDisabled, kReused, kNotApplicable, kCapacityExceeded, kInvalid };
     struct Context {
-        Role role = Role::Frame;
-        Path path = Path::Frame;
+        Role role = Role::kFrame;
+        Path path = Path::kFrame;
         uint64_t invocation = 0;
         uint64_t constantsHash = 0, compositeConstantsHash = 0;
         uint32_t outputWidth = 0, outputHeight = 0, cloudWidth = 0, cloudHeight = 0;
@@ -26,15 +28,15 @@ public:
     };
     struct Sample {
         Context context;
-        Stage stage = Stage::Frame;
-        State state = State::Pending;
+        Stage stage = Stage::kFrame;
+        State state = State::kPending;
         double milliseconds = 0; // Valid only for Measured, including actual zero.
         uint32_t beginQuery = 0, endQuery = 0;
         bool ended = false;
     };
     struct FrameResult {
         uint64_t frame = 0, fence = 0, frequency = 0;
-        Role scene = Role::Frame;
+        Role scene = Role::kFrame;
         std::vector<Sample> samples;
     };
     static constexpr uint32_t kInvalidToken = UINT32_MAX;
@@ -81,3 +83,5 @@ private:
     uint32_t frameToken_ = kInvalidToken;
     bool enabled_ = false, frameBegun_ = false;
 };
+
+} // namespace ReepEngine

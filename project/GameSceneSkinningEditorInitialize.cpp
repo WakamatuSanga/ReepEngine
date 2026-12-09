@@ -30,12 +30,12 @@ namespace {
     constexpr float kInitialPreviewScale = 0.5f;
 
     std::string ResolveResourcePath(const std::string& path) {
-        if (std::string resolvedPath = ResourcePath::FindInProject(path).generic_string(); !resolvedPath.empty()) {
-            Logger::Log("[GameScene] Resolved resource: " + path + " -> " + resolvedPath);
+        if (std::string resolvedPath = ReepEngine::resourcePath::FindInProject(path).generic_string(); !resolvedPath.empty()) {
+            ReepEngine::logger::Log("[GameScene] Resolved resource: " + path + " -> " + resolvedPath);
             return resolvedPath;
         }
 
-        Logger::Log(
+        ReepEngine::logger::Log(
             "[GameScene] Resource missing: " + path +
             " cwd=" + std::filesystem::current_path().generic_string());
         return path;
@@ -49,7 +49,7 @@ namespace {
         }
     }
 
-    Vector3 ExtractMatrixScale(const Matrix4x4& matrix) {
+    ReepEngine::Vector3 ExtractMatrixScale(const ReepEngine::Matrix4x4& matrix) {
         return {
             std::sqrt(
                 (matrix.m[0][0] * matrix.m[0][0]) +
@@ -66,14 +66,14 @@ namespace {
         };
     }
 
-    std::string FormatVector3(const Vector3& value) {
+    std::string FormatVector3(const ReepEngine::Vector3& value) {
         return
             "(" + std::to_string(value.x) +
             ", " + std::to_string(value.y) +
             ", " + std::to_string(value.z) + ")";
     }
 
-    SkinningEditor::BoundsInfo ToBoundsInfo(const GltfSkinnedModel::Bounds& bounds) {
+    SkinningEditor::BoundsInfo ToBoundsInfo(const ReepEngine::GltfSkinnedModel::Bounds& bounds) {
         SkinningEditor::BoundsInfo result{};
         result.isValid = bounds.isValid;
         result.min = bounds.min;
@@ -84,10 +84,10 @@ namespace {
     }
 
     SkinningEditor::TargetPreviewInfo BuildTargetPreviewInfo(
-        const Skeleton* skeleton,
-        const GltfSkinnedModel* skinnedModel,
+        const ReepEngine::Skeleton* skeleton,
+        const ReepEngine::GltfSkinnedModel* skinnedModel,
         float previewScale,
-        const Vector3& previewRotation) {
+        const ReepEngine::Vector3& previewRotation) {
         SkinningEditor::TargetPreviewInfo previewInfo{};
         previewInfo.previewScale = previewScale;
         previewInfo.previewRotation = previewRotation;
@@ -95,7 +95,7 @@ namespace {
         if (skinnedModel) {
             previewInfo.sourceBounds = ToBoundsInfo(skinnedModel->GetSourceBounds());
             previewInfo.skinnedBounds = ToBoundsInfo(skinnedModel->GetSkinnedBounds());
-            const GltfSkinnedModel::TextureDebugInfo& textureInfo = skinnedModel->GetTextureDebugInfo();
+            const ReepEngine::GltfSkinnedModel::TextureDebugInfo& textureInfo = skinnedModel->GetTextureDebugInfo();
             previewInfo.materialTexturePath = textureInfo.materialTexturePath;
             previewInfo.resolvedTexturePath = textureInfo.resolvedTexturePath;
             previewInfo.textureIndex = textureInfo.textureIndex;
@@ -106,7 +106,7 @@ namespace {
         if (skeleton &&
             skeleton->GetRootIndex() >= 0 &&
             skeleton->GetRootIndex() < static_cast<int32_t>(skeleton->GetJoints().size())) {
-            const Joint& rootJoint = skeleton->GetJoints()[static_cast<std::size_t>(skeleton->GetRootIndex())];
+            const ReepEngine::Joint& rootJoint = skeleton->GetJoints()[static_cast<std::size_t>(skeleton->GetRootIndex())];
             previewInfo.rootNodeScale = rootJoint.sourceNodeScale;
             previewInfo.rootNodeTranslation = rootJoint.sourceNodeTranslation;
             previewInfo.skeletonRootWorldScale = ExtractMatrixScale(rootJoint.worldMatrix);
@@ -124,7 +124,7 @@ namespace {
 }
 
 void GameScene::InitializeSkinningEditorPreview() {
-    const Vector3 initialPreviewRotation{ 0.0f, 0.0f, 0.0f };
+    const ReepEngine::Vector3 initialPreviewRotation{ 0.0f, 0.0f, 0.0f };
 
     if (!skinningEditor_) {
         skinningEditor_ = std::make_unique<SkinningEditor>();
@@ -135,11 +135,11 @@ void GameScene::InitializeSkinningEditorPreview() {
     skinningPreviewModel_.reset();
     skinningPreviewSkeleton_.reset();
 
-    auto* modelManager = ModelManager::GetInstance();
+    auto* modelManager = ReepEngine::ModelManager::GetInstance();
     auto* object3dCommon = MyGame::GetInstance()->GetObject3dCommon();
     const bool usesOriginalAsset =
         skinningPreviewAssetMode_ ==
-        KrakenPreviewAssetMode::OriginalMatrix;
+        KrakenPreviewAssetMode::kOriginalMatrix;
     const char* requestedAssetPath = usesOriginalAsset
         ? kOriginalMidbossGltfPath
         : kCompatibleMidbossGltfPath;
@@ -172,9 +172,9 @@ void GameScene::InitializeSkinningEditorPreview() {
             ? "\U000030D1\U000030B9\U000078BA\U00008A8D: \U00005B58\U00005728\U00003057\U0000307E\U00003059"
             : "\U000030D1\U000030B9\U000078BA\U00008A8D: \U00005B58\U00005728\U00003057\U0000307E\U0000305B\U00003093");
 
-    GltfNodeMatrixDiagnostics nodeDiagnostics{};
+    ReepEngine::GltfNodeMatrixDiagnostics nodeDiagnostics{};
     skinningPreviewSkeleton_ =
-        GltfSkeletonLoader::LoadFromFile(gltfPath, &nodeDiagnostics);
+        ReepEngine::GltfSkeletonLoader::LoadFromFile(gltfPath, &nodeDiagnostics);
     int loadedJointCount = 0;
     std::string loadedRootName;
     bool skeletonCompatible = false;
@@ -218,15 +218,15 @@ void GameScene::InitializeSkinningEditorPreview() {
     AppendStatus(targetStatus, "Animation: \U0000306A\U00003057\U0000FF08Bind Pose\U0000FF09");
     AppendStatus(targetStatus, "Animation\U00006570: 0");
 
-    GltfSkinnedPrimitiveDiagnostics primitiveDiagnostics{};
+    ReepEngine::GltfSkinnedPrimitiveDiagnostics primitiveDiagnostics{};
     primitiveDiagnostics.sourcePath = gltfPath;
-    const GltfSkinnedModel* primitiveDiagnosticsModel = nullptr;
-    GltfSkinnedMaterialDiagnostics materialDiagnostics{};
+    const ReepEngine::GltfSkinnedModel* primitiveDiagnosticsModel = nullptr;
+    ReepEngine::GltfSkinnedMaterialDiagnostics materialDiagnostics{};
     materialDiagnostics.sourcePath = gltfPath;
-    const GltfSkinnedModel* materialDiagnosticsModel = nullptr;
+    const ReepEngine::GltfSkinnedModel* materialDiagnosticsModel = nullptr;
     bool skinnedMeshLoaded = false;
     if (skinningPreviewSkeleton_) {
-        skinningPreviewModel_ = std::make_unique<GltfSkinnedModel>();
+        skinningPreviewModel_ = std::make_unique<ReepEngine::GltfSkinnedModel>();
         if (skinningPreviewModel_->Initialize(
             modelManager->GetModelCommon(),
             skinningPreviewSkeleton_.get(),
@@ -237,7 +237,7 @@ void GameScene::InitializeSkinningEditorPreview() {
             materialDiagnostics =
                 skinningPreviewModel_->GetMaterialDiagnostics();
             materialDiagnosticsModel = skinningPreviewModel_.get();
-            skinningPreviewObject_ = std::make_unique<Object3d>();
+            skinningPreviewObject_ = std::make_unique<ReepEngine::Object3d>();
             skinningPreviewObject_->Initialize(object3dCommon);
             skinningPreviewObject_->SetModel(
                 skinningPreviewModel_->GetModel());
@@ -340,8 +340,8 @@ void GameScene::InitializeSkinningEditorPreview() {
     AppendStatus(targetStatus, "Bone\U00008868\U0000793A: \U000089AA\U00005B50\U00007DDAON / Joint ON / Bone\U0000540DOFF\U0000FF08\U000065E2\U00005B582D Overlay\U0000FF09");
 
     const bool loadSucceeded = skinningPreviewSkeleton_ && skinnedMeshLoaded;
-    const SkinningEditorSkeletonSnapshot comparisonSnapshot =
-        CaptureSkinningEditorSkeletonSnapshot(
+    const ReepEngine::SkinningEditorSkeletonSnapshot comparisonSnapshot =
+        ReepEngine::CaptureSkinningEditorSkeletonSnapshot(
             skinningPreviewSkeleton_.get(),
             skinningPreviewModel_.get());
     skinningEditor_->RegisterTarget(
@@ -373,7 +373,7 @@ void GameScene::InitializeSkinningEditorPreview() {
         materialDiagnostics,
         materialDiagnosticsModel);
     skinningEditor_->SetStatusMessage(targetStatus);
-    Logger::Log(std::string("[Skinning] ") + kMidbossTargetLabel + "\n" + targetStatus);
+    ReepEngine::logger::Log(std::string("[Skinning] ") + kMidbossTargetLabel + "\n" + targetStatus);
 }
 
 void GameScene::FinalizeSkinningEditorPreview() {

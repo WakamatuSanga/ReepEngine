@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace ReepEngine {
+
 namespace {
 using namespace DirectX;
 
@@ -112,7 +114,7 @@ std::optional<float> FindContact(const BoxMotion& a, const BoxMotion& b, float s
     for (const auto& axis : boxB.axis) if (!clipAxis(axis)) return std::nullopt;
     for (const auto& axisA : boxA.axis) {
         for (const auto& axisB : boxB.axis) {
-            if (!clipAxis(MatrixMath::Cross(axisA, axisB))) return std::nullopt;
+            if (!clipAxis(matrixMath::Cross(axisA, axisB))) return std::nullopt;
         }
     }
 
@@ -133,7 +135,7 @@ ProjectileHitBox MakeProjectileHitBox(const Matrix4x4& boxToWorld, const Vector3
         {m[1][0], m[1][1], m[1][2]}, {m[2][0], m[2][1], m[2][2]}}};
     const Vector3 x = Unit(basis[0], {1, 0, 0});
     const Vector3 y = Unit(Subtract(basis[1], Scale(x, Dot(x, basis[1]))), {0, 1, 0});
-    const Vector3 z = MatrixMath::Cross(x, y);
+    const Vector3 z = matrixMath::Cross(x, y);
     // 非一様スケールでは斜めの翼箱がせん断するため、変換後の頂点をこの直交基底で包む。
     return {{m[3][0], m[3][1], m[3][2]},
         {ProjectHalfSize(x, basis, halfSize), ProjectHalfSize(y, basis, halfSize), ProjectHalfSize(z, basis, halfSize)},
@@ -159,22 +161,24 @@ std::optional<float> SweepProjectileHitBoxes(const ProjectileHitBox& firstA, con
     return FindContact(BoxMotion(firstA, lastA), BoxMotion(firstB, lastB), 0.0f, 1.0f);
 }
 
-std::optional<PlayerBoxContact> SweepProjectileAgainstPlayer(const PlayerProjectileHitBoxes& firstPlayer,
-    const PlayerProjectileHitBoxes& lastPlayer, const ProjectileHitBox& first, const ProjectileHitBox& last) {
-    std::optional<PlayerBoxContact> earliest;
-    for (size_t i = 0; i < firstPlayer.parts.size(); ++i) {
-        const auto fraction = SweepProjectileHitBoxes(firstPlayer.parts[i], lastPlayer.parts[i], first, last);
-        if (fraction && (!earliest || *fraction < earliest->fraction)) {
-            earliest = PlayerBoxContact{*fraction, i};
-        }
-    }
-    return earliest;
-}
-
 Vector3 ProjectileHitBox::GetCorner(unsigned index) const {
     const Vector3 signedSize{index & 1u ? halfSize.x : -halfSize.x, index & 2u ? halfSize.y : -halfSize.y,
         index & 4u ? halfSize.z : -halfSize.z};
     return {center.x + axis[0].x * signedSize.x + axis[1].x * signedSize.y + axis[2].x * signedSize.z,
         center.y + axis[0].y * signedSize.x + axis[1].y * signedSize.y + axis[2].y * signedSize.z,
         center.z + axis[0].z * signedSize.x + axis[1].z * signedSize.y + axis[2].z * signedSize.z};
+}
+
+} // namespace ReepEngine
+
+std::optional<PlayerBoxContact> SweepProjectileAgainstPlayer(const PlayerProjectileHitBoxes& firstPlayer,
+    const PlayerProjectileHitBoxes& lastPlayer, const ReepEngine::ProjectileHitBox& first, const ReepEngine::ProjectileHitBox& last) {
+    std::optional<PlayerBoxContact> earliest;
+    for (size_t i = 0; i < firstPlayer.parts.size(); ++i) {
+        const auto fraction = ReepEngine::SweepProjectileHitBoxes(firstPlayer.parts[i], lastPlayer.parts[i], first, last);
+        if (fraction && (!earliest || *fraction < earliest->fraction)) {
+            earliest = PlayerBoxContact{*fraction, i};
+        }
+    }
+    return earliest;
 }

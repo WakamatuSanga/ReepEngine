@@ -46,12 +46,12 @@
 #include "Engine/Level/LevelSceneRuntime.h"
 
 void GameScene::DrawSceneRender() {
-    RenderStyleComparison::GameDrawScope styleScope;
+    renderStyleComparison::GameDrawScope styleScope;
     auto dxCommon = MyGame::GetInstance()->GetDxCommon();
     auto object3dCommon = MyGame::GetInstance()->GetObject3dCommon();
     auto skyboxCommon = MyGame::GetInstance()->GetSkyboxCommon();
     auto volumetricCloudPass = MyGame::GetInstance()->GetVolumetricCloudPass();
-    auto particleManager = ParticleManager::GetInstance();
+    auto particleManager = ReepEngine::ParticleManager::GetInstance();
     auto spriteCommon = MyGame::GetInstance()->GetSpriteCommon();
     const bool stageStartActive = stageStart_ && stageStart_->IsActive();
     const bool clearActive = stageClear_ && stageClear_->IsActive();
@@ -67,15 +67,15 @@ void GameScene::DrawSceneRender() {
     const bool effectsVisible = !carrierCaptureActive && !chasePreviewActive && (!clearActive || (aircraftVisible && !stageClear_->IsResultBackground()));
     const bool shouldDrawDebugVisuals =
         !stageStartActive && combatVisible && runtimeModeController_ ? runtimeModeController_->ShouldDrawLevelDebug() : false;
-    const RuntimeModeController::ShadowLikeDebugSettings shadowDebugSettings =
-        runtimeModeController_ ? runtimeModeController_->GetShadowLikeDebugSettings() : RuntimeModeController::ShadowLikeDebugSettings{};
+    const ReepEngine::RuntimeModeController::ShadowLikeDebugSettings shadowDebugSettings =
+        runtimeModeController_ ? runtimeModeController_->GetShadowLikeDebugSettings() : ReepEngine::RuntimeModeController::ShadowLikeDebugSettings{};
 
     auto& profiler = dxCommon->GetGpuProfiler();
-    const auto mainToken = profiler.Begin(dxCommon->GetCommandList(), GpuTimestampProfiler::Stage::MainScene, {});
+    const auto mainToken = profiler.Begin(dxCommon->GetCommandList(), ReepEngine::GpuTimestampProfiler::Stage::kMainScene, {});
     if(volumetricCloudPass)volumetricCloudPass->PrepareSceneryFlow(camera_.get(),cloudVolume_.get());
     if (isSkyboxVisible_) {
         skyboxCommon->CommonDrawSetting();
-        const auto skyToken=profiler.Begin(dxCommon->GetCommandList(),GpuTimestampProfiler::Stage::Background,{});
+        const auto skyToken=profiler.Begin(dxCommon->GetCommandList(),ReepEngine::GpuTimestampProfiler::Stage::kBackground,{});
         skybox_->Draw();
         profiler.End(dxCommon->GetCommandList(),skyToken);
     }
@@ -85,7 +85,7 @@ void GameScene::DrawSceneRender() {
         skinningPreviewModel_->DispatchComputeSkinning(commandList);
     }
 
-    object3dCommon->CommonDrawSetting((Object3dCommon::BlendMode)currentBlendMode_);
+    object3dCommon->CommonDrawSetting((ReepEngine::Object3dCommon::BlendMode)currentBlendMode_);
 
     if (shouldDrawDebugVisuals && isFenceVisible_) {
         object3d_->Draw();
@@ -96,7 +96,7 @@ void GameScene::DrawSceneRender() {
     if (shouldDrawDebugVisuals && isAnimatedCubeVisible_ && animatedCubeObject_) {
         animatedCubeObject_->Draw();
     }
-    const Skeleton* activeSkinningTarget = skinningEditor_ ? skinningEditor_->GetTargetSkeleton() : nullptr;
+    const ReepEngine::Skeleton* activeSkinningTarget = skinningEditor_ ? skinningEditor_->GetTargetSkeleton() : nullptr;
     if (shouldDrawDebugVisuals &&
         isSkinnedModelVisible_ &&
         skinningPreviewObject_ &&
@@ -111,7 +111,7 @@ void GameScene::DrawSceneRender() {
     if (shouldDrawDebugVisuals && levelSceneRuntime_) {
         levelSceneRuntime_->Draw();
     }
-    const auto aircraftToken=profiler.Begin(commandList,GpuTimestampProfiler::Stage::Aircraft,{});
+    const auto aircraftToken=profiler.Begin(commandList,ReepEngine::GpuTimestampProfiler::Stage::kAircraft,{});
     if (player_ && aircraftVisible) {
         player_->Draw();
     }
@@ -119,7 +119,7 @@ void GameScene::DrawSceneRender() {
     if (playerBulletManager_ && (combatVisible || trialVisible)) {
         playerBulletManager_->Draw();
     }
-    const auto enemyAircraftToken=profiler.Begin(commandList,GpuTimestampProfiler::Stage::Aircraft,{});
+    const auto enemyAircraftToken=profiler.Begin(commandList,ReepEngine::GpuTimestampProfiler::Stage::kAircraft,{});
     if (carrierMidboss_ && (combatVisible || carrierCaptureActive)) carrierMidboss_->Draw();
     if (enemyManager_ && combatVisible) {
         enemyManager_->Draw();
@@ -164,7 +164,7 @@ void GameScene::DrawSceneRender() {
 
     profiler.End(commandList, mainToken);
     if (volumetricCloudPass) {
-        Vector4 centerRadius{}, directionStrength{};
+        ReepEngine::Vector4 centerRadius{}, directionStrength{};
         if (!shadowDebugSettings.disableEffects) {
             const bool captureOpening = carrierCaptureActive &&
                 carrierMidboss_->GetCaptureCloudOpening(centerRadius, directionStrength);
@@ -188,15 +188,15 @@ void GameScene::DrawSceneRender() {
             D3D12_CPU_DESCRIPTOR_HANDLE depthStencilView = dxCommon->GetDepthStencilView();
             commandList->OMSetRenderTargets(1, &sceneRTV, FALSE, &depthStencilView);
         } else {
-            volumetricCloudPass->RecordGpuSkipped(!volumetricCloudPass->IsEnabled() || volumetricCloudPass->GetForceMode() == VolumetricCloudPass::ForceMode::ForceSkip);
+            volumetricCloudPass->RecordGpuSkipped(!volumetricCloudPass->IsEnabled() || volumetricCloudPass->GetForceMode() == ReepEngine::VolumetricCloudPass::ForceMode::kForceSkip);
         }
     } else if (volumetricCloudPass) {
         volumetricCloudPass->RecordGpuSkipped(true);
     }
 
-    const auto afterToken = profiler.Begin(commandList, GpuTimestampProfiler::Stage::AfterCloud, {});
+    const auto afterToken = profiler.Begin(commandList, ReepEngine::GpuTimestampProfiler::Stage::kAfterCloud, {});
     if (krakenChasePreview_ && camera_ && cloudVolume_ && volumetricCloudPass && volumetricCloudPass->IsEnabled()
-        && volumetricCloudPass->GetForceMode() != VolumetricCloudPass::ForceMode::ForceSkip
+        && volumetricCloudPass->GetForceMode() != ReepEngine::VolumetricCloudPass::ForceMode::kForceSkip
         && isVolumetricCloudVisible_ && !shadowDebugSettings.disableClouds && !shadowDebugSettings.disableEffects) {
         krakenChasePreview_->DrawCloudWake(*camera_);
     }

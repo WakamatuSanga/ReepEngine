@@ -2,10 +2,10 @@
 #include <Windows.h>
 #include <iostream>
 
-namespace Logger
-{
-    void Log(const std::string& message)
-    {
+namespace ReepEngine {
+
+namespace logger {
+    void Log(const std::string& message) {
         // デバッグ出力
         OutputDebugStringA(message.c_str());
         OutputDebugStringA("\n");
@@ -14,3 +14,5 @@ namespace Logger
         std::cout << message << std::endl;
     }
 }
+
+} // namespace ReepEngine

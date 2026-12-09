@@ -5,17 +5,19 @@
 #include <mutex>
 #include <unordered_map>
 
+namespace ReepEngine {
+
 using Microsoft::WRL::ComPtr;
 
 std::shared_ptr<VolumetricCloudPipelineResources> VolumetricCloudPipelineResources::Acquire(DirectXCommon& dxCommon) {
-    static std::mutex mutex;
-    static std::unordered_map<ID3D12Device*, std::weak_ptr<VolumetricCloudPipelineResources>> devices;
-    const std::lock_guard lock(mutex);
-    for (auto it = devices.begin(); it != devices.end();) {
-        if (it->second.expired()) it = devices.erase(it);
+    static std::mutex sMutex;
+    static std::unordered_map<ID3D12Device*, std::weak_ptr<VolumetricCloudPipelineResources>> sDevices;
+    const std::lock_guard lock(sMutex);
+    for (auto it = sDevices.begin(); it != sDevices.end();) {
+        if (it->second.expired()) it = sDevices.erase(it);
         else ++it;
     }
-    auto& cached = devices[dxCommon.GetDevice()];
+    auto& cached = sDevices[dxCommon.GetDevice()];
     if (auto existing = cached.lock()) return existing;
     auto resources = std::make_shared<VolumetricCloudPipelineResources>(ConstructionKey{}, dxCommon);
     cached = resources;
@@ -82,7 +84,7 @@ void VolumetricCloudPipelineResources::CreateRootSignature(DirectXCommon& dxComm
         &errorBlob);
     if (FAILED(hr)) {
         if (errorBlob) {
-            Logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
+            logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
         }
         assert(false);
     }
@@ -178,7 +180,7 @@ void VolumetricCloudPipelineResources::CreateCompositeRootSignature(DirectXCommo
     HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
     if (FAILED(hr)) {
         if (errorBlob) {
-            Logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
+            logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
         }
         assert(false);
     }
@@ -222,3 +224,5 @@ void VolumetricCloudPipelineResources::CreateCompositePipelineState(DirectXCommo
     HRESULT hr = dxCommon.GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&compositePipelineState_));
     assert(SUCCEEDED(hr));
 }
+
+} // namespace ReepEngine

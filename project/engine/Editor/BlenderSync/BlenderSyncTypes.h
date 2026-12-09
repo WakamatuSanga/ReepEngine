@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string>
 
+namespace ReepEngine {
+
 inline constexpr uint16_t kDefaultBlenderLiveSyncPort = 50000;
 
 struct BlenderUdpReceiverStatus {
@@ -14,3 +16,5 @@ struct BlenderUdpReceiverStatus {
     std::string lastReceiveTime;
     std::string lastError;
 };
+
+} // namespace ReepEngine

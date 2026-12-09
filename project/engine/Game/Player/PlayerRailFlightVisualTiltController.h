@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstdint>
 #include <string>
@@ -21,16 +21,16 @@ public:
 
 private:
     enum class ForcedBankMode {
-        None,
-        Right,
-        Left,
-        Zero,
+        kNone,
+        kRight,
+        kLeft,
+        kZero,
     };
 
     enum class CurveDirection {
-        Straight,
-        Right,
-        Left,
+        kStraight,
+        kRight,
+        kLeft,
     };
 
     bool CalculateRailBankTarget();
@@ -43,14 +43,14 @@ private:
     Player* player_ = nullptr;
     RailShooterCameraRig* railCameraRig_ = nullptr;
 
-    Vector3 currentRailForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 aheadRailForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 railUp_{ 0.0f, 1.0f, 0.0f };
-    Vector3 playerBaseForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 playerDisplayForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 playerVisualBaseRotation_{};
-    Vector3 playerActionRotation_{};
-    Vector3 playerFinalRotation_{};
+    ReepEngine::Vector3 currentRailForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 aheadRailForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 railUp_{ 0.0f, 1.0f, 0.0f };
+    ReepEngine::Vector3 playerBaseForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 playerDisplayForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 playerVisualBaseRotation_{};
+    ReepEngine::Vector3 playerActionRotation_{};
+    ReepEngine::Vector3 playerFinalRotation_{};
 
     std::string bankDisabledReason_ = "未初期化";
     float railBankLookAheadDistance_ = 10.0f;
@@ -86,6 +86,6 @@ private:
     bool previousGameModeActive_ = false;
     bool previousPlayerAlive_ = true;
     bool hasRailIdentity_ = false;
-    CurveDirection curveDirection_ = CurveDirection::Straight;
-    ForcedBankMode forcedBankMode_ = ForcedBankMode::None;
+    CurveDirection curveDirection_ = CurveDirection::kStraight;
+    ForcedBankMode forcedBankMode_ = ForcedBankMode::kNone;
 };

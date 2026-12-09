@@ -3,6 +3,8 @@
 #include "RailPathRuntimeV2.h"
 #include "Engine/Level/LevelRailEvaluator.h"
 
+namespace ReepEngine {
+
 bool RailPathRuntimeV2Adapter::BuildFromWaypointPositions(
     RailPathRuntimeV2& runtime,
     const std::vector<Vector3>& waypointPositions,
@@ -21,3 +23,5 @@ bool RailPathRuntimeV2Adapter::BuildFromWaypointPositions(
         adapterMode);
     return built;
 }
+
+} // namespace ReepEngine

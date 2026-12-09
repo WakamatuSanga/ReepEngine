@@ -9,10 +9,12 @@
 #include <sstream>
 #include <cmath>
 
-using namespace std;
-using namespace MatrixMath;
+namespace ReepEngine {
 
-bool Model::globalPbrLightingDisabled_ = false;
+using namespace std;
+using namespace matrixMath;
+
+bool Model::sGlobalPbrLightingDisabled = false;
 
 namespace {
     constexpr float kPi = 3.14159265359f;
@@ -281,7 +283,7 @@ void Model::Draw(D3D12_GPU_VIRTUAL_ADDRESS materialOverride) {
     }
     if (materialData_) {
         const MaterialData& material = modelData_.material;
-        materialData_->usePBR = (material.usePBR && !globalPbrLightingDisabled_) ? 1 : 0;
+        materialData_->usePBR = (material.usePBR && !sGlobalPbrLightingDisabled) ? 1 : 0;
         materialData_->metallicFactor = material.metallicFactor;
         materialData_->roughnessFactor = material.roughnessFactor;
         materialData_->normalScale = material.normalScale;
@@ -319,11 +321,11 @@ void Model::SetTextureIndex(uint32_t index) {
 }
 
 void Model::SetGlobalPbrLightingDisabled(bool isDisabled) {
-    globalPbrLightingDisabled_ = isDisabled;
+    sGlobalPbrLightingDisabled = isDisabled;
 }
 
 bool Model::IsGlobalPbrLightingDisabled() {
-    return globalPbrLightingDisabled_;
+    return sGlobalPbrLightingDisabled;
 }
 
 void Model::SetVertices(const std::vector<VertexData>& vertices) {
@@ -430,7 +432,7 @@ Model::ModelData Model::CreateTorusData(uint32_t majorSubdivision, uint32_t mino
     minorSubdivision = (minorSubdivision < 3) ? 3 : minorSubdivision;
     UsePrimitiveDebugTexture(data.material);
 
-    auto MakeTorusVertex = [majorRadius, minorRadius](float theta, float phi, float u, float v) {
+    auto makeTorusVertex = [majorRadius, minorRadius](float theta, float phi, float u, float v) {
         float cosTheta = std::cos(theta);
         float sinTheta = std::sin(theta);
         float cosPhi = std::cos(phi);
@@ -457,10 +459,10 @@ Model::ModelData Model::CreateTorusData(uint32_t majorSubdivision, uint32_t mino
             float v1 = static_cast<float>(minor + 1) / static_cast<float>(minorSubdivision);
 
             PushQuad(data,
-                MakeTorusVertex(theta0, phi0, u0, v0),
-                MakeTorusVertex(theta1, phi0, u1, v0),
-                MakeTorusVertex(theta0, phi1, u0, v1),
-                MakeTorusVertex(theta1, phi1, u1, v1));
+                makeTorusVertex(theta0, phi0, u0, v0),
+                makeTorusVertex(theta1, phi0, u1, v0),
+                makeTorusVertex(theta0, phi1, u0, v1),
+                makeTorusVertex(theta1, phi1, u1, v1));
         }
     }
 
@@ -701,3 +703,5 @@ Model::ModelData Model::LoadObjFile(const std::string& directoryPath, const std:
     }
     return modelData;
 }
+
+} // namespace ReepEngine

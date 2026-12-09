@@ -2,6 +2,8 @@
 #include "Engine/Level/LevelSceneData.h"
 #include <string>
 
+namespace ReepEngine {
+
 class LevelSceneLoader {
 public:
     struct LoadResult {
@@ -23,3 +25,5 @@ private:
     std::string lastError_;
     std::string lastResolvedPath_;
 };
+
+} // namespace ReepEngine

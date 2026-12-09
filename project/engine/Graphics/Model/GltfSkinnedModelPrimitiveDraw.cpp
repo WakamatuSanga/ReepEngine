@@ -1,6 +1,8 @@
 #include "Model.h"
 #include "Engine/Core/FrameTimer.h"
 
+namespace ReepEngine {
+
 void Model::DrawIndexRanges(
     ID3D12GraphicsCommandList* commandList) const {
     if (!commandList) {
@@ -28,3 +30,5 @@ void Model::DrawIndexRanges(
             0);
     }
 }
+
+} // namespace ReepEngine

@@ -15,6 +15,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     std::string ToLowerString(std::string text) {
         std::transform(text.begin(), text.end(), text.begin(), [](unsigned char ch) {
@@ -30,9 +32,9 @@ PrimitiveEffectSystem::~PrimitiveEffectSystem() = default;
 
 void PrimitiveEffectSystem::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
     EffectList effects;
-    effects[static_cast<std::size_t>(EffectKind::Hit)] = std::make_unique<RotatingPlaneHitEffect>();
-    effects[static_cast<std::size_t>(EffectKind::Ring)] = std::make_unique<RingEffect>();
-    effects[static_cast<std::size_t>(EffectKind::Cylinder)] = std::make_unique<CylinderEffect>();
+    effects[static_cast<std::size_t>(EffectKind::kHit)] = std::make_unique<RotatingPlaneHitEffect>();
+    effects[static_cast<std::size_t>(EffectKind::kRing)] = std::make_unique<RingEffect>();
+    effects[static_cast<std::size_t>(EffectKind::kCylinder)] = std::make_unique<CylinderEffect>();
     for (const auto& effect : effects) {
         effect->Initialize(object3dCommon, camera);
     }
@@ -63,15 +65,15 @@ void PrimitiveEffectSystem::Draw() {
             effect->Draw();
         }
     };
-    drawLayer(BlendMode::kNormal, {EffectKind::Hit, EffectKind::Ring});
-    drawLayer(BlendMode::kAdd, {EffectKind::Cylinder});
+    drawLayer(BlendMode::kNormal, {EffectKind::kHit, EffectKind::kRing});
+    drawLayer(BlendMode::kAdd, {EffectKind::kCylinder});
     object3dCommon_->CommonDrawSetting(BlendMode::kNormal);
 }
 
 void PrimitiveEffectSystem::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(420, 520), ImGuiCond_Once);
-    DebugUiWorkspace::BeginPanel("Primitive Effect Debug / プリミティブエフェクト調整");
+    debugUiWorkspace::BeginPanel("Primitive Effect Debug / プリミティブエフェクト調整");
     ImGui::Checkbox("全体表示 (Show All)", &isVisible_);
     if (diagnosticSuppressed_) {
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.25f, 1.0f), "影診断でPrimitive Effectが一時非表示です。");
@@ -83,11 +85,11 @@ void PrimitiveEffectSystem::DrawImGui() {
             effect->DrawImGui();
         }
     };
-    drawPanel(EffectKind::Hit, "Plane回転ヒット (Rotating Plane Hit)");
-    drawPanel(EffectKind::Ring, "Ringエフェクト (Ring Effect)");
-    drawPanel(EffectKind::Cylinder, "Cylinderエフェクト (Cylinder Effect)");
+    drawPanel(EffectKind::kHit, "Plane回転ヒット (Rotating Plane Hit)");
+    drawPanel(EffectKind::kRing, "Ringエフェクト (Ring Effect)");
+    drawPanel(EffectKind::kCylinder, "Cylinderエフェクト (Cylinder Effect)");
 
-    DebugUiWorkspace::EndPanel();
+    debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -98,19 +100,19 @@ size_t PrimitiveEffectSystem::GetEffectCount() const {
 }
 
 void PrimitiveEffectSystem::PlayHitEffectAt(const Vector3& position) {
-    PlayEffectAt(EffectKind::Hit, position);
+    PlayEffectAt(EffectKind::kHit, position);
 }
 
 void PrimitiveEffectSystem::PlayRingEffectAt(const Vector3& position) {
-    PlayEffectAt(EffectKind::Ring, position);
+    PlayEffectAt(EffectKind::kRing, position);
 }
 
 void PrimitiveEffectSystem::PlayRingEffectAt(const Vector3& position, float scaleMultiplier, float alphaMultiplier) {
-    PlayEffectAt(EffectKind::Ring, position, scaleMultiplier, alphaMultiplier);
+    PlayEffectAt(EffectKind::kRing, position, scaleMultiplier, alphaMultiplier);
 }
 
 void PrimitiveEffectSystem::PlayCylinderEffectAt(const Vector3& position) {
-    PlayEffectAt(EffectKind::Cylinder, position);
+    PlayEffectAt(EffectKind::kCylinder, position);
 }
 
 void PrimitiveEffectSystem::PlayEffectAt(EffectKind kind, const Vector3& position,
@@ -157,3 +159,5 @@ bool PrimitiveEffectSystem::PlayPresetAt(
 void PrimitiveEffectSystem::SetVisible(bool isVisible) {
     isVisible_ = isVisible;
 }
+
+} // namespace ReepEngine

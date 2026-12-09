@@ -1,9 +1,11 @@
 #pragma once
 #include <memory>
 class PlayerDeathSequenceController;
+namespace ReepEngine {
 class SpriteCommon;
 class GameViewport;
 class Input;
+}
 
 // Product Sprite menu inside GameScene; owns no gameplay/death state.
 class GameOverFlowController {
@@ -25,7 +27,7 @@ public:
     };
     GameOverFlowController();
     ~GameOverFlowController();
-    void Initialize(PlayerDeathSequenceController*, SpriteCommon*, GameViewport*, Input*);
+    void Initialize(PlayerDeathSequenceController*, ReepEngine::SpriteCommon*, ReepEngine::GameViewport*, ReepEngine::Input*);
     bool PrepareForPresentation();
     void Finalize();
     void Update();

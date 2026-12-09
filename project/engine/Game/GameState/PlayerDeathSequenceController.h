@@ -1,10 +1,12 @@
 ﻿#pragma once
 #include <memory>
 #include <string>
-class Camera;
+namespace ReepEngine { class Camera; }
 class CameraShakeController;
+namespace ReepEngine {
 class DirectXCommon;
 class SpriteCommon;
+}
 class Player;
 class BoostController;
 class PlayerDamageFeedbackController;
@@ -12,13 +14,15 @@ class GpuParticleEffectPlayer;
 class CombatEffectController;
 class EnemyWaveManager;
 class KrakenTentacleWaveEncounterController;
+namespace ReepEngine {
 class Object3dCommon;
 class ModelCommon;
+}
 
 // One death owner: captures the combat route once and runs isolated visual actors.
 class PlayerDeathSequenceController {
 public:
-    enum class Route { RearEnemy, KrakenGrip };
+    enum class Route { kRearEnemy, kKrakenGrip };
     struct Settings {
         float cameraSeconds = .85f;
         float cameraDistance = 10.5f;
@@ -62,10 +66,10 @@ public:
     };
     PlayerDeathSequenceController();
     ~PlayerDeathSequenceController();
-    void Initialize(DirectXCommon*, SpriteCommon*, CameraShakeController*);
-    void BindFlight(Player*, Camera*, BoostController*, PlayerDamageFeedbackController*,
+    void Initialize(ReepEngine::DirectXCommon*, ReepEngine::SpriteCommon*, CameraShakeController*);
+    void BindFlight(Player*, ReepEngine::Camera*, BoostController*, PlayerDamageFeedbackController*,
         GpuParticleEffectPlayer*, CombatEffectController*, EnemyWaveManager*,
-        KrakenTentacleWaveEncounterController*, ModelCommon*, Object3dCommon*);
+        KrakenTentacleWaveEncounterController*, ReepEngine::ModelCommon*, ReepEngine::Object3dCommon*);
     bool PrepareForPresentation();
     void Finalize();
     void StartDeathSequence();

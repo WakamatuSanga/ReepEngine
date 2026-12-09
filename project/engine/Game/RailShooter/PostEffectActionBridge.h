@@ -4,7 +4,7 @@
 #include <vector>
 
 class PostEffectController;
-struct FiredEventAction;
+namespace ReepEngine { struct FiredEventAction; }
 
 class PostEffectActionBridge {
 public:
@@ -14,7 +14,7 @@ public:
     void Initialize(PostEffectController* postEffectController);
     void Finalize();
     void DrawImGui();
-    bool HandleAction(const FiredEventAction& action, std::string& resultMessage);
+    bool HandleAction(const ReepEngine::FiredEventAction& action, std::string& resultMessage);
 
 private:
     void AddLog(const std::string& message);

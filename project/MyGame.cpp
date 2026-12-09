@@ -17,61 +17,61 @@
 #include "SceneManager.h"
 #include "TitleScene.h"
 
-std::unique_ptr<MyGame> MyGame::instance_ = nullptr;
+std::unique_ptr<MyGame> MyGame::sInstance = nullptr;
 
 MyGame::MyGame(ConstructionKey) {}
 MyGame::~MyGame() = default;
 
 MyGame* MyGame::GetInstance() {
-    if (!instance_) {
-        instance_ = std::make_unique<MyGame>(ConstructionKey{});
+    if (!sInstance) {
+        sInstance = std::make_unique<MyGame>(ConstructionKey{});
     }
-    return instance_.get();
+    return sInstance.get();
 }
 
 void MyGame::Initialize() {
-    winApp_ = std::make_unique<WinApp>();
+    winApp_ = std::make_unique<ReepEngine::WinApp>();
     winApp_->Initialize();
 #ifndef USE_IMGUI
     winApp_->SetFullscreen(true);
 #endif
 
-    dxCommon_ = std::make_unique<DirectXCommon>();
+    dxCommon_ = std::make_unique<ReepEngine::DirectXCommon>();
     dxCommon_->Initialize(winApp_.get());
 
-    srvManager_ = SrvManager::GetInstance();
+    srvManager_ = ReepEngine::SrvManager::GetInstance();
     if (!srvManager_->Initialize(dxCommon_.get()) || !dxCommon_->CreateRenderTexture(srvManager_)) {
-        throw SrvDescriptorUnavailable("Shared SRV heap cannot initialize the render targets");
+        throw ReepEngine::SrvDescriptorUnavailable("Shared SRV heap cannot initialize the render targets");
     }
 
-    imguiManager_ = std::make_unique<ImGuiManager>();
+    imguiManager_ = std::make_unique<ReepEngine::ImGuiManager>();
     imguiManager_->Initialize(winApp_.get(), dxCommon_.get());
 
-    texManager_ = TextureManager::GetInstance();
+    texManager_ = ReepEngine::TextureManager::GetInstance();
     texManager_->Initialize(dxCommon_.get(), srvManager_);
 
-    spriteCommon_ = std::make_unique<SpriteCommon>();
+    spriteCommon_ = std::make_unique<ReepEngine::SpriteCommon>();
     spriteCommon_->Initialize(dxCommon_.get());
 
-    object3dCommon_ = std::make_unique<Object3dCommon>();
+    object3dCommon_ = std::make_unique<ReepEngine::Object3dCommon>();
     object3dCommon_->Initialize(dxCommon_.get());
 
-    skyboxCommon_ = std::make_unique<SkyboxCommon>();
+    skyboxCommon_ = std::make_unique<ReepEngine::SkyboxCommon>();
     skyboxCommon_->Initialize(dxCommon_.get());
 
-    volumetricCloudPass_ = std::make_unique<VolumetricCloudPass>();
+    volumetricCloudPass_ = std::make_unique<ReepEngine::VolumetricCloudPass>();
     volumetricCloudPass_->Initialize(dxCommon_.get(), srvManager_);
 
-    modelManager_ = ModelManager::GetInstance();
+    modelManager_ = ReepEngine::ModelManager::GetInstance();
     modelManager_->Initialize(dxCommon_.get());
 
-    input_ = std::make_unique<Input>();
+    input_ = std::make_unique<ReepEngine::Input>();
     input_->Initialize(winApp_.get());
 
-    particleManager_ = ParticleManager::GetInstance();
+    particleManager_ = ReepEngine::ParticleManager::GetInstance();
     particleManager_->Initialize(dxCommon_.get(), srvManager_);
 
-    audio_ = Audio::GetInstance();
+    audio_ = ReepEngine::Audio::GetInstance();
     audio_->Initialize();
 
     // 事前ロード
@@ -108,7 +108,7 @@ void MyGame::Run() {
         {
             // This lies before the next BeginFrame, so it belongs to the
             // frame interval that is about to finish.
-            FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::MessagesMs);
+            ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kMessagesMs);
             if (winApp_->ProcessMessage()) break;
         }
         Update();
@@ -117,12 +117,12 @@ void MyGame::Run() {
 }
 
 void MyGame::Update() {
-    FrameTimer::GetInstance().BeginFrame();
+    ReepEngine::FrameTimer::GetInstance().BeginFrame();
     // Update also records particle/other GPU compute work on the DIRECT list.
     // Start before it; the timestamp executes on GPU only after submission.
     dxCommon_->GetGpuProfiler().BeginFrame(dxCommon_->GetCommandList(),
         dxCommon_->GetRenderTextureWidth(), dxCommon_->GetRenderTextureHeight());
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::GameUpdateMs);
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kGameUpdateMs);
     imguiManager_->Begin();
     input_->Update();
     SceneManager::GetInstance()->Update();
@@ -131,7 +131,7 @@ void MyGame::Update() {
 
 void MyGame::Draw() {
     {
-        FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::RenderCommandsMs);
+        ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kRenderCommandsMs);
         dxCommon_->PreDraw();
         srvManager_->PreDraw();
         SceneManager::GetInstance()->Draw();

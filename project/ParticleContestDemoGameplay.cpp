@@ -8,7 +8,7 @@
 
 namespace {
 bool ProjectOnScreen(const AimCorridorTargetingController& targeting,
-    const Vector3& position, Vector2& uv) {
+    const ReepEngine::Vector3& position, ReepEngine::Vector2& uv) {
     float depth = 0.0f;
     return targeting.ProjectWorldToScreen(position, uv, depth) &&
         uv.x > 0.02f && uv.x < 0.98f && uv.y > 0.02f && uv.y < 0.98f;
@@ -17,14 +17,14 @@ bool ProjectOnScreen(const AimCorridorTargetingController& targeting,
 
 ParticleContestDemo::FireCommand ParticleContestDemo::UpdateGameplay(
     float seconds, const EnemyManager& enemies, const AimCorridorTargetingController& targeting,
-    GameViewport& viewport) {
-    if (mode_ != Mode::Playing) return {};
+    ReepEngine::GameViewport& viewport) {
+    if (mode_ != Mode::kPlaying) return {};
 
-    if (step_ == Step::Aim && target_.empty()) {
+    if (step_ == Step::kAim && target_.empty()) {
         std::vector<EnemyTargetView> candidates;
         enemies.CollectTargetableEnemies(candidates);
         for (const auto& candidate : candidates) {
-            Vector2 projected{};
+            ReepEngine::Vector2 projected{};
             if (ProjectOnScreen(targeting, candidate.worldPosition, projected)) {
                 target_ = candidate.runtimeId;
                 break;
@@ -34,7 +34,7 @@ ParticleContestDemo::FireCommand ParticleContestDemo::UpdateGameplay(
 
     bool onTarget = false;
     EnemyTargetSnapshot target;
-    Vector2 projected{};
+    ReepEngine::Vector2 projected{};
     if (enemies.TryGetEnemyTargetSnapshot(target_, target) && target.valid &&
         ProjectOnScreen(targeting, target.worldPosition, projected)) {
         constexpr float kAimResponse = 11.0f;

@@ -2,10 +2,11 @@
 #include <cassert>
 #include "Engine/Utility/Logger.h"
 
+namespace ReepEngine {
+
 using namespace Microsoft::WRL;
 
-void Object3dCommon::Initialize(DirectXCommon* dxCommon)
-{
+void Object3dCommon::Initialize(DirectXCommon* dxCommon) {
     assert(dxCommon);
     dxCommon_ = dxCommon;
 
@@ -13,8 +14,7 @@ void Object3dCommon::Initialize(DirectXCommon* dxCommon)
     CreateGraphicsPipelineStates();
 }
 
-void Object3dCommon::CreateRootSignature()
-{
+void Object3dCommon::CreateRootSignature() {
     HRESULT hr = S_OK;
 
     D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
@@ -142,7 +142,7 @@ void Object3dCommon::CreateRootSignature()
         &signatureBlob,
         &errorBlob);
     if (FAILED(hr)) {
-        Logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
+        logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
         assert(false);
     }
 
@@ -154,8 +154,7 @@ void Object3dCommon::CreateRootSignature()
     assert(SUCCEEDED(hr));
 }
 
-void Object3dCommon::CreateGraphicsPipelineStates()
-{
+void Object3dCommon::CreateGraphicsPipelineStates() {
     HRESULT hr = S_OK;
 
     // RootSignature生成
@@ -227,7 +226,7 @@ void Object3dCommon::CreateGraphicsPipelineStates()
     graphicsPipelineStates_.resize((size_t)BlendMode::kCountOf);
 
     // Helper lambda
-    auto CreatePSO = [&](BlendMode mode, const D3D12_BLEND_DESC& blendDesc) {
+    auto createPso = [&](BlendMode mode, const D3D12_BLEND_DESC& blendDesc) {
         graphicsPipelineStateDesc.BlendState = blendDesc;
         graphicsPipelineStateDesc.BlendState.RenderTarget[1].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
         graphicsPipelineStateDesc.BlendState.RenderTarget[1].BlendEnable = FALSE;
@@ -248,7 +247,7 @@ void Object3dCommon::CreateGraphicsPipelineStates()
         b.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
         b.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ZERO;
         b.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-        CreatePSO(BlendMode::kNormal, b);
+        createPso(BlendMode::kNormal, b);
     }
     // Mark only depth-tested fragments that can use the full volumetric cloud coverage.
     {
@@ -284,7 +283,7 @@ void Object3dCommon::CreateGraphicsPipelineStates()
         b.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
         b.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ZERO;
         b.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-        CreatePSO(BlendMode::kAdd, b);
+        createPso(BlendMode::kAdd, b);
     }
     // kSubtract
     {
@@ -297,7 +296,7 @@ void Object3dCommon::CreateGraphicsPipelineStates()
         b.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
         b.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ONE;
         b.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-        CreatePSO(BlendMode::kSubtract, b);
+        createPso(BlendMode::kSubtract, b);
     }
     // kMultiply
     {
@@ -310,7 +309,7 @@ void Object3dCommon::CreateGraphicsPipelineStates()
         b.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ZERO;
         b.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ONE;
         b.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-        CreatePSO(BlendMode::kMultiply, b);
+        createPso(BlendMode::kMultiply, b);
     }
     // kScreen
     {
@@ -323,14 +322,14 @@ void Object3dCommon::CreateGraphicsPipelineStates()
         b.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
         b.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ZERO;
         b.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-        CreatePSO(BlendMode::kScreen, b);
+        createPso(BlendMode::kScreen, b);
     }
     // kNone
     {
         D3D12_BLEND_DESC b{};
         b.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
         b.RenderTarget[0].BlendEnable = FALSE;
-        CreatePSO(BlendMode::kNone, b);
+        createPso(BlendMode::kNone, b);
     }
     {
         graphicsPipelineStateDesc.NumRenderTargets = 1;
@@ -346,12 +345,11 @@ void Object3dCommon::CreateGraphicsPipelineStates()
         target.SrcBlendAlpha = D3D12_BLEND_ZERO;
         target.DestBlendAlpha = D3D12_BLEND_ONE;
         target.BlendOpAlpha = D3D12_BLEND_OP_ADD;
-        CreatePSO(BlendMode::kGhost, blend);
+        createPso(BlendMode::kGhost, blend);
     }
 }
 
-void Object3dCommon::CommonDrawSetting(BlendMode blendMode)
-{
+void Object3dCommon::CommonDrawSetting(BlendMode blendMode) {
     // ルートシグネチャをセット
     dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
     // 指定されたブレンドモードのPSOをセット
@@ -371,3 +369,5 @@ void Object3dCommon::CommonDrawOutlineSetting(){
     CommonDrawSetting(BlendMode::kNormal);
     dxCommon_->GetCommandList()->SetPipelineState(outlineState_.Get());
 }
+
+} // namespace ReepEngine

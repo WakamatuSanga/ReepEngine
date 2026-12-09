@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-namespace KrakenTentacleWaveEncounterConfig {
+namespace krakenTentacleWaveEncounterConfig {
 inline constexpr std::string_view kTargetWaveId = "wave_004";
 inline constexpr std::string_view kNextWaveId = "wave_005";
 inline constexpr float kEntranceShakeDuration = 0.60f;

@@ -74,11 +74,11 @@ bool KrakenTentacleMidbossHealth::TryApplyDamage(
     application.hpAfter = currentHp_;
     if (!valid_ || defeatPending_ || !std::isfinite(maxHp_) ||
         !std::isfinite(currentHp_) || maxHp_ <= 0.0f || currentHp_ <= 0.0f) {
-        application.result = KrakenTentacleHealthDamageResult::InvalidState;
+        application.result = KrakenTentacleHealthDamageResult::kInvalidState;
         return false;
     }
     if (!std::isfinite(damage) || damage <= 0.0f) {
-        application.result = KrakenTentacleHealthDamageResult::InvalidDamage;
+        application.result = KrakenTentacleHealthDamageResult::kInvalidDamage;
         return false;
     }
 
@@ -87,8 +87,8 @@ bool KrakenTentacleMidbossHealth::TryApplyDamage(
     application.appliedDamage = application.hpBefore - application.hpAfter;
     defeatPending_ = currentHp_ <= 0.0f;
     application.result = defeatPending_
-        ? KrakenTentacleHealthDamageResult::DefeatStarted
-        : KrakenTentacleHealthDamageResult::Applied;
+        ? KrakenTentacleHealthDamageResult::kDefeatStarted
+        : KrakenTentacleHealthDamageResult::kApplied;
     return application.appliedDamage > 0.0f;
 }
 

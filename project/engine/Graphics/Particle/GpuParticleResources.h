@@ -5,9 +5,11 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace ReepEngine {
+
 class DirectXCommon;
 class SrvManager;
-namespace GpuParticle {
+namespace gpuParticle {
 struct ParticleTypeForGPU;
 struct State;
 }
@@ -15,14 +17,14 @@ struct State;
 class GpuParticleResources {
 public:
     ~GpuParticleResources();
-	bool Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, const GpuParticle::State& state);
-	void UploadParticleTypes(const GpuParticle::State& state);
+	bool Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, const gpuParticle::State& state);
+	void UploadParticleTypes(const gpuParticle::State& state);
 
 	void TransitionParticleResource(ID3D12GraphicsCommandList* commandList, D3D12_RESOURCE_STATES afterState);
 	void ResetFreeListCounter(ID3D12GraphicsCommandList* commandList);
 	void ResetDeadListCounter(ID3D12GraphicsCommandList* commandList);
 	void CopyCounterResourcesForReadback(ID3D12GraphicsCommandList* commandList);
-	void RefreshCounterReadbackValues(GpuParticle::State& state) const;
+	void RefreshCounterReadbackValues(gpuParticle::State& state) const;
 
 	D3D12_GPU_DESCRIPTOR_HANDLE GetParticleSrvHandle() const { return particleSrvHandle_; }
 	D3D12_GPU_DESCRIPTOR_HANDLE GetParticleUavHandle() const { return particleUavHandle_; }
@@ -41,7 +43,7 @@ private:
     uint32_t AllocateDescriptor();
     uint64_t descriptorGeneration_ = 0;
     std::vector<uint32_t> descriptors_;
-	bool CreateParticleResources(const GpuParticle::State& state);
+	bool CreateParticleResources(const gpuParticle::State& state);
 	bool CreateFreeListResources();
 	bool CreateDeadListResources();
 	bool CreateCounterReadbackResources();
@@ -62,7 +64,7 @@ private:
 	D3D12_GPU_DESCRIPTOR_HANDLE particleUavHandle_{};
 
 	Microsoft::WRL::ComPtr<ID3D12Resource> particleTypeResource_;
-	GpuParticle::ParticleTypeForGPU* particleTypeData_ = nullptr;
+	gpuParticle::ParticleTypeForGPU* particleTypeData_ = nullptr;
 	uint32_t particleTypeSrvIndex_ = 0;
 	D3D12_GPU_DESCRIPTOR_HANDLE particleTypeSrvHandle_{};
 
@@ -85,3 +87,5 @@ private:
 	uint32_t* freeListCounterReadbackData_ = nullptr;
 	uint32_t* deadListCounterReadbackData_ = nullptr;
 };
+
+} // namespace ReepEngine

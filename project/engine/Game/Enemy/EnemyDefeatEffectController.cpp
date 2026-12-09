@@ -20,19 +20,19 @@ namespace {
     constexpr float kMinVectorLength = 0.00001f;
     constexpr int kRingSegments = 32;
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 SubtractVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Cross(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return {
             lhs.y * rhs.z - lhs.z * rhs.y,
             lhs.z * rhs.x - lhs.x * rhs.z,
@@ -40,11 +40,11 @@ namespace {
         };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -77,20 +77,20 @@ namespace {
 
     void AppendSparkLine(
         std::vector<PlayerJetExhaustBeamRenderer::Vertex>& vertices,
-        const Vector3& start,
-        const Vector3& end,
-        const Vector3& cameraForward,
+        const ReepEngine::Vector3& start,
+        const ReepEngine::Vector3& end,
+        const ReepEngine::Vector3& cameraForward,
         float thickness) {
-        const Vector3 direction = Normalize(SubtractVector3(end, start), { 1.0f, 0.0f, 0.0f });
-        Vector3 side = Normalize(Cross(cameraForward, direction), { 0.0f, 1.0f, 0.0f });
+        const ReepEngine::Vector3 direction = Normalize(SubtractVector3(end, start), { 1.0f, 0.0f, 0.0f });
+        ReepEngine::Vector3 side = Normalize(Cross(cameraForward, direction), { 0.0f, 1.0f, 0.0f });
         if (Length(side) <= kMinVectorLength) {
             side = { 0.0f, 1.0f, 0.0f };
         }
         side = ScaleVector3(side, (std::max)(thickness, 0.001f) * 0.5f);
-        const Vector3 a = AddVector3(start, side);
-        const Vector3 b = SubtractVector3(start, side);
-        const Vector3 c = AddVector3(end, side);
-        const Vector3 d = SubtractVector3(end, side);
+        const ReepEngine::Vector3 a = AddVector3(start, side);
+        const ReepEngine::Vector3 b = SubtractVector3(start, side);
+        const ReepEngine::Vector3 c = AddVector3(end, side);
+        const ReepEngine::Vector3 d = SubtractVector3(end, side);
         vertices.push_back({ a, { 0.0f, 0.0f } });
         vertices.push_back({ c, { 1.0f, 0.0f } });
         vertices.push_back({ d, { 1.0f, 1.0f } });
@@ -104,12 +104,12 @@ EnemyDefeatEffectController::EnemyDefeatEffectController() = default;
 EnemyDefeatEffectController::~EnemyDefeatEffectController() = default;
 
 bool EnemyDefeatEffectController::Initialize(
-    DirectXCommon* dxCommon, SrvManager* srvManager, Camera* camera, Object3dCommon* objects) {
+    ReepEngine::DirectXCommon* dxCommon, ReepEngine::SrvManager* srvManager, ReepEngine::Camera* camera, ReepEngine::Object3dCommon* objects) {
     initialized_ = false;
     camera_ = camera;
     breakup_ = std::make_unique<EnemyBreakupEffect>(objects, camera);
     defeatSmoke_ = dxCommon && srvManager && camera_
-        ? std::make_unique<LockedWingSmokePass>(*dxCommon, *srvManager, LockedWingSmokePass::Style::Burst)
+        ? std::make_unique<ReepEngine::LockedWingSmokePass>(*dxCommon, *srvManager, ReepEngine::LockedWingSmokePass::Style::kBurst)
         : nullptr;
     effects_.clear();
     renderer_ = std::make_unique<PlayerJetExhaustBeamRenderer>();
@@ -186,41 +186,41 @@ bool EnemyDefeatEffectController::PlayStage1Defeat(const EnemyBreakupPose& pose)
     if (!enableDefeatEffect_) {
         return false;
     }
-    const Vector3& scale = pose.transform.scale;
+    const ReepEngine::Vector3& scale = pose.transform.scale;
     const float smokeScale = (std::max)({std::fabs(scale.x), std::fabs(scale.y), std::fabs(scale.z)}) / 0.8f;
     const bool smoke = defeatSmoke_ && defeatSmoke_->EmitBurst(pose.transform.translate, smokeScale);
     const bool breakup = PrepareBreakup() && breakup_->Spawn(pose);
     return smoke || breakup;
 }
 
-void EnemyDefeatEffectController::SetBreakupWind(const Vector3& direction) {
+void EnemyDefeatEffectController::SetBreakupWind(const ReepEngine::Vector3& direction) {
     if (breakup_) {
         breakup_->SetWind(direction);
     }
 }
 
-void EnemyDefeatEffectController::SpawnDefeatEffect(const Vector3& position, float scale) {
+void EnemyDefeatEffectController::SpawnDefeatEffect(const ReepEngine::Vector3& position, float scale) {
     static_cast<void>(TrySpawnDefeatEffect(position, scale));
 }
 
 EnemyDefeatEffectSpawnResult
 EnemyDefeatEffectController::TrySpawnDefeatEffect(
-    const Vector3& position, float scale) {
+    const ReepEngine::Vector3& position, float scale) {
     if (!initialized_) {
-        return EnemyDefeatEffectSpawnResult::NotInitialized;
+        return EnemyDefeatEffectSpawnResult::kNotInitialized;
     }
     if (!enableDefeatEffect_) {
-        return EnemyDefeatEffectSpawnResult::Disabled;
+        return EnemyDefeatEffectSpawnResult::kDisabled;
     }
     if (!std::isfinite(position.x) || !std::isfinite(position.y) ||
         !std::isfinite(position.z) || !std::isfinite(scale)) {
-        return EnemyDefeatEffectSpawnResult::InvalidRequest;
+        return EnemyDefeatEffectSpawnResult::kInvalidRequest;
     }
     ClampSettings();
     EnsureEffectSlots();
     if (spawnedThisFrame_ >= maxSpawnPerFrame_) {
         ++droppedEffectCount_;
-        return EnemyDefeatEffectSpawnResult::FrameLimitReached;
+        return EnemyDefeatEffectSpawnResult::kFrameLimitReached;
     }
 
     DefeatEffect* slot = nullptr;
@@ -232,7 +232,7 @@ EnemyDefeatEffectController::TrySpawnDefeatEffect(
     }
     if (!slot) {
         ++droppedEffectCount_;
-        return EnemyDefeatEffectSpawnResult::PoolExhausted;
+        return EnemyDefeatEffectSpawnResult::kPoolExhausted;
     }
 
     slot->center = position;
@@ -245,9 +245,9 @@ EnemyDefeatEffectController::TrySpawnDefeatEffect(
     activeEffectCount_ = CountActiveEffects();
     lastEffectPosition_ = position;
     if (cameraShakeController_) {
-        if (scale >= 2.0f) cameraShakeController_->RequestGameplayShake(CameraShakeController::GameplayEvent::Explosion);
+        if (scale >= 2.0f) cameraShakeController_->RequestGameplayShake(CameraShakeController::GameplayEvent::kExplosion);
     }
-    return EnemyDefeatEffectSpawnResult::Spawned;
+    return EnemyDefeatEffectSpawnResult::kSpawned;
 }
 
 void EnemyDefeatEffectController::DrawLayer(bool afterCloudLayer) {
@@ -255,9 +255,9 @@ void EnemyDefeatEffectController::DrawLayer(bool afterCloudLayer) {
         return;
     }
 
-    const Vector3 forward = ResolveCameraForward();
-    const Vector3 right = ResolveCameraRight();
-    const Vector3 up = ResolveCameraUp();
+    const ReepEngine::Vector3 forward = ResolveCameraForward();
+    const ReepEngine::Vector3 right = ResolveCameraRight();
+    const ReepEngine::Vector3 up = ResolveCameraUp();
     std::vector<PlayerJetExhaustBeamRenderer::Vertex> vertices;
     vertices.reserve(static_cast<size_t>(kRingSegments * 12 + std::clamp(sparkCount_, 0, 24) * 6));
 
@@ -278,11 +278,11 @@ void EnemyDefeatEffectController::DrawLayer(bool afterCloudLayer) {
         if (effect.age <= flashLifetime_) {
             const float flashT = Saturate(effect.age / (std::max)(flashLifetime_, 0.001f));
             const float flashRadius = Lerp(0.10f, 0.36f, EaseOutCubic(flashT)) * scale;
-            BeamBatchRenderer::AppendRingVertices(vertices, effect.center, forward, up, flashRadius, ringThickness_ * scale * 2.2f, kRingSegments);
+            ReepEngine::BeamBatchRenderer::AppendRingVertices(vertices, effect.center, forward, up, flashRadius, ringThickness_ * scale * 2.2f, kRingSegments);
         }
 
         const float ringRadius = Lerp(ringStartRadius_, ringEndRadius_, EaseOutCubic(t)) * scale;
-        BeamBatchRenderer::AppendRingVertices(vertices, effect.center, forward, up, ringRadius, ringThickness_ * scale, kRingSegments);
+        ReepEngine::BeamBatchRenderer::AppendRingVertices(vertices, effect.center, forward, up, ringRadius, ringThickness_ * scale, kRingSegments);
 
         const float sparkT = Saturate(effect.age / (std::max)(sparkLifetime_, 0.001f));
         if (sparkT < 1.0f) {
@@ -292,15 +292,15 @@ void EnemyDefeatEffectController::DrawLayer(bool afterCloudLayer) {
                 const float angle = Hash01(seed) * std::numbers::pi_v<float> * 2.0f;
                 const float lift = Lerp(-0.28f, 0.42f, Hash01(seed ^ 0xa511e9b3u));
                 const float length = Lerp(sparkMinLength_, sparkMaxLength_, Hash01(seed ^ 0x63d83595u)) * scale;
-                const Vector3 planeDirection = Normalize(
+                const ReepEngine::Vector3 planeDirection = Normalize(
                     AddVector3(ScaleVector3(right, std::cos(angle)), ScaleVector3(up, std::sin(angle))),
                     right);
-                const Vector3 sparkDirection = Normalize(
+                const ReepEngine::Vector3 sparkDirection = Normalize(
                     AddVector3(planeDirection, ScaleVector3(forward, lift)),
                     planeDirection);
                 const float travel = EaseOutCubic(sparkT) * length;
-                const Vector3 start = AddVector3(effect.center, ScaleVector3(sparkDirection, travel * 0.22f));
-                const Vector3 end = AddVector3(effect.center, ScaleVector3(sparkDirection, travel + 0.08f * scale));
+                const ReepEngine::Vector3 start = AddVector3(effect.center, ScaleVector3(sparkDirection, travel * 0.22f));
+                const ReepEngine::Vector3 end = AddVector3(effect.center, ScaleVector3(sparkDirection, travel + 0.08f * scale));
                 AppendSparkLine(vertices, start, end, forward, ringThickness_ * scale * 0.55f);
             }
         }
@@ -312,8 +312,8 @@ void EnemyDefeatEffectController::DrawLayer(bool afterCloudLayer) {
 void EnemyDefeatEffectController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 420.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("Enemy Defeat Effect Debug")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("Enemy Defeat Effect Debug")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -326,7 +326,7 @@ void EnemyDefeatEffectController::DrawImGui() {
     }
     ImGui::Checkbox("Draw After Cloud", &drawAfterCloud_);
     if (ImGui::Button("Test Spawn Defeat Effect")) {
-        const Vector3 position = camera_ ? AddVector3(camera_->GetTranslate(), ScaleVector3(ResolveCameraForward(), 7.0f)) : Vector3{};
+        const ReepEngine::Vector3 position = camera_ ? AddVector3(camera_->GetTranslate(), ScaleVector3(ResolveCameraForward(), 7.0f)) : ReepEngine::Vector3{};
         SpawnDefeatEffect(position, 1.0f);
     }
     ImGui::SameLine();
@@ -351,31 +351,31 @@ void EnemyDefeatEffectController::DrawImGui() {
     ImGui::Text("Dropped Count: %llu", static_cast<unsigned long long>(droppedEffectCount_));
     ImGui::Text("Spawned This Frame: %d", spawnedThisFrame_);
     ImGui::Text("Last Defeated Position: %.2f, %.2f, %.2f", lastEffectPosition_.x, lastEffectPosition_.y, lastEffectPosition_.z);
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
-Vector3 EnemyDefeatEffectController::ResolveCameraForward() const {
+ReepEngine::Vector3 EnemyDefeatEffectController::ResolveCameraForward() const {
     if (!camera_) {
         return { 0.0f, 0.0f, 1.0f };
     }
-    const Matrix4x4& matrix = camera_->GetWorldMatrix();
+    const ReepEngine::Matrix4x4& matrix = camera_->GetWorldMatrix();
     return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
 }
 
-Vector3 EnemyDefeatEffectController::ResolveCameraRight() const {
+ReepEngine::Vector3 EnemyDefeatEffectController::ResolveCameraRight() const {
     if (!camera_) {
         return { 1.0f, 0.0f, 0.0f };
     }
-    const Matrix4x4& matrix = camera_->GetWorldMatrix();
+    const ReepEngine::Matrix4x4& matrix = camera_->GetWorldMatrix();
     return Normalize({ matrix.m[0][0], matrix.m[0][1], matrix.m[0][2] }, { 1.0f, 0.0f, 0.0f });
 }
 
-Vector3 EnemyDefeatEffectController::ResolveCameraUp() const {
+ReepEngine::Vector3 EnemyDefeatEffectController::ResolveCameraUp() const {
     if (!camera_) {
         return { 0.0f, 1.0f, 0.0f };
     }
-    const Matrix4x4& matrix = camera_->GetWorldMatrix();
+    const ReepEngine::Matrix4x4& matrix = camera_->GetWorldMatrix();
     return Normalize({ matrix.m[1][0], matrix.m[1][1], matrix.m[1][2] }, { 0.0f, 1.0f, 0.0f });
 }
 

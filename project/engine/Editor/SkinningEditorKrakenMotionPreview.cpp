@@ -16,13 +16,13 @@
 namespace {
     constexpr float kDegreesToRadians = std::numbers::pi_v<float> / 180.0f;
 
-    bool IsFiniteVector(const Vector3& value) {
+    bool IsFiniteVector(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
     }
 
-    bool IsFiniteMatrix(const Matrix4x4& matrix) {
+    bool IsFiniteMatrix(const ReepEngine::Matrix4x4& matrix) {
         for (int row = 0; row < 4; ++row) {
             for (int column = 0; column < 4; ++column) {
                 if (!std::isfinite(matrix.m[row][column])) {
@@ -37,8 +37,8 @@ namespace {
 SkinningEditor::~SkinningEditor() = default;
 
 void SkinningEditor::SetKrakenMotionPreviewTarget(
-    Skeleton* skeleton,
-    GltfSkinnedModel* model) {
+    ReepEngine::Skeleton* skeleton,
+    ReepEngine::GltfSkinnedModel* model) {
     if (!krakenMotionPreview_) {
         krakenMotionPreview_ =
             std::make_unique<SkinningEditorKrakenMotionPreview>();
@@ -78,7 +78,7 @@ bool SkinningEditor::IsKrakenMotionPreviewTarget() const {
 }
 
 bool SkinningEditorKrakenMotionPreview::IsTarget(
-    const Skeleton* skeleton) const {
+    const ReepEngine::Skeleton* skeleton) const {
     return skeleton_ &&
         skeleton_ == skeleton &&
         targetCompatible_;
@@ -86,13 +86,13 @@ bool SkinningEditorKrakenMotionPreview::IsTarget(
 
 bool SkinningEditorKrakenMotionPreview::IsProceduralActive() const {
     return IsTarget(skeleton_) &&
-        (mode_ == Mode::IdleSway ||
-            mode_ == Mode::AttackSlamPreview);
+        (mode_ == Mode::kIdleSway ||
+            mode_ == Mode::kAttackSlamPreview);
 }
 
 void SkinningEditorKrakenMotionPreview::SetTarget(
-    Skeleton* skeleton,
-    GltfSkinnedModel* model) {
+    ReepEngine::Skeleton* skeleton,
+    ReepEngine::GltfSkinnedModel* model) {
     ClearTarget();
     skeleton_ = skeleton;
     model_ = model;
@@ -105,7 +105,7 @@ void SkinningEditorKrakenMotionPreview::SetTarget(
         return;
     }
 
-    const Joint& rootJoint =
+    const ReepEngine::Joint& rootJoint =
         skeleton_->GetJoints()[static_cast<std::size_t>(skeleton_->GetRootIndex())];
     targetCompatible_ =
         skeleton_->GetJoints().size() == kExpectedJointCount &&
@@ -129,7 +129,7 @@ void SkinningEditorKrakenMotionPreview::SetTarget(
         attackMotion_->RevalidateSelectedChain(chains_.size());
     }
 
-    mode_ = Mode::Manual;
+    mode_ = Mode::kManual;
     isPaused_ = true;
     rootRotationAllowed_ = false;
     applyAllChains_ = true;
@@ -171,8 +171,8 @@ void SkinningEditorKrakenMotionPreview::ClearTarget() {
     attackTipDiagnostics_ = {};
     hierarchyError_.clear();
     runtimeError_.clear();
-    previewWorldMatrix_ = MatrixMath::MakeIdentity4x4();
-    mode_ = Mode::Manual;
+    previewWorldMatrix_ = ReepEngine::matrixMath::MakeIdentity4x4();
+    mode_ = Mode::kManual;
     isPaused_ = true;
     rootRotationAllowed_ = false;
     applyAllChains_ = true;
@@ -195,7 +195,7 @@ void SkinningEditorKrakenMotionPreview::CaptureBindPose() {
     bindPose_.reserve(skeleton_->GetJoints().size());
     bindLocalEulerRadians_.reserve(skeleton_->GetJoints().size());
     manualRotationDegrees_.resize(skeleton_->GetJoints().size());
-    for (const Joint& joint : skeleton_->GetJoints()) {
+    for (const ReepEngine::Joint& joint : skeleton_->GetJoints()) {
         bindPose_.push_back({
             joint.localTranslate,
             joint.localRotate,
@@ -237,7 +237,7 @@ void SkinningEditorKrakenMotionPreview::SetHierarchyError(
     const std::string& message) {
     hierarchyValid_ = false;
     hierarchyError_ = message;
-    mode_ = Mode::Manual;
+    mode_ = Mode::kManual;
     isPaused_ = true;
     if (attackMotion_) {
         attackMotion_->Stop();
@@ -272,7 +272,7 @@ void SkinningEditorKrakenMotionPreview::ApplyManualPose() {
             !rootRotationAllowed_) {
             continue;
         }
-        const Vector3 offset = manualRotationDegrees_[jointIndex];
+        const ReepEngine::Vector3 offset = manualRotationDegrees_[jointIndex];
         auto rotation = skeleton_->GetJoints()[jointIndex].localRotate;
         rotation.x += offset.x * kDegreesToRadians;
         rotation.y += offset.y * kDegreesToRadians;
@@ -330,15 +330,15 @@ void SkinningEditorKrakenMotionPreview::ApplyCurrentPose() {
         return;
     }
     switch (mode_) {
-    case Mode::Manual:
+    case Mode::kManual:
         ApplyManualPose();
         break;
-    case Mode::IdleSway:
+    case Mode::kIdleSway:
         if (hierarchyValid_) {
             ApplyIdleSwayPose();
         }
         break;
-    case Mode::AttackSlamPreview:
+    case Mode::kAttackSlamPreview:
         if (hierarchyValid_) {
             ApplyAttackPose();
         }
@@ -363,7 +363,7 @@ bool SkinningEditorKrakenMotionPreview::ValidateCurrentPose() const {
     if (!skeleton_) {
         return false;
     }
-    for (const Joint& joint : skeleton_->GetJoints()) {
+    for (const ReepEngine::Joint& joint : skeleton_->GetJoints()) {
         if (!IsFiniteVector(joint.localTranslate) ||
             !IsFiniteVector(joint.localRotate) ||
             !IsFiniteVector(joint.localScale) ||
@@ -377,16 +377,16 @@ bool SkinningEditorKrakenMotionPreview::ValidateCurrentPose() const {
 void SkinningEditorKrakenMotionPreview::Update(
     float unscaledDeltaTime,
     int selectedJointIndex,
-    const Matrix4x4& previewWorldMatrix) {
+    const ReepEngine::Matrix4x4& previewWorldMatrix) {
     if (!IsTarget(skeleton_)) {
         return;
     }
 
     previewWorldMatrix_ = previewWorldMatrix;
-    if (mode_ != Mode::AttackSlamPreview) {
+    if (mode_ != Mode::kAttackSlamPreview) {
         UpdateSelectedChainFromJoint(selectedJointIndex);
     }
-    if (mode_ == Mode::IdleSway) {
+    if (mode_ == Mode::kIdleSway) {
         if (!hierarchyValid_) {
             SwitchToManual();
         } else if (!isPaused_) {
@@ -398,7 +398,7 @@ void SkinningEditorKrakenMotionPreview::Update(
                 0.1f);
             motionTime_ += safeDeltaTime;
         }
-    } else if (mode_ == Mode::AttackSlamPreview) {
+    } else if (mode_ == Mode::kAttackSlamPreview) {
         if (!hierarchyValid_) {
             SwitchToManual();
         } else {
@@ -412,7 +412,7 @@ void SkinningEditorKrakenMotionPreview::Update(
 
 void SkinningEditorKrakenMotionPreview::UpdateSelectedChainFromJoint(
     int selectedJointIndex) {
-    if (mode_ == Mode::AttackSlamPreview) {
+    if (mode_ == Mode::kAttackSlamPreview) {
         return;
     }
     for (std::size_t chainIndex = 0;
@@ -439,7 +439,7 @@ void SkinningEditorKrakenMotionPreview::SwitchToManual() {
     if (attackMotion_) {
         attackMotion_->Stop();
     }
-    mode_ = Mode::Manual;
+    mode_ = Mode::kManual;
     isPaused_ = true;
     motionTime_ = 0.0f;
 }
@@ -451,7 +451,7 @@ void SkinningEditorKrakenMotionPreview::StartIdleSway() {
     if (attackMotion_) {
         attackMotion_->Stop();
     }
-    mode_ = Mode::IdleSway;
+    mode_ = Mode::kIdleSway;
     isPaused_ = false;
     motionTime_ = 0.0f;
 }
@@ -474,8 +474,8 @@ void SkinningEditorKrakenMotionPreview::ReturnToBindPose(
     std::fill(
         manualRotationDegrees_.begin(),
         manualRotationDegrees_.end(),
-        Vector3{});
-    mode_ = Mode::Manual;
+        ReepEngine::Vector3{});
+    mode_ = Mode::kManual;
     isPaused_ = true;
     motionTime_ = 0.0f;
     RestoreBindLocals();

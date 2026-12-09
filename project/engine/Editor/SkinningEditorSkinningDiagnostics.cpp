@@ -8,13 +8,13 @@ namespace {
     constexpr float kMatrixDifferenceTolerance = 0.0001f;
     constexpr float kMaximumBoundsRatio = 100.0f;
 
-    bool IsFiniteVector(const Vector3& value) {
+    bool IsFiniteVector(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
     }
 
-    bool MatrixDiffers(const Matrix4x4& lhs, const Matrix4x4& rhs) {
+    bool MatrixDiffers(const ReepEngine::Matrix4x4& lhs, const ReepEngine::Matrix4x4& rhs) {
         for (int row = 0; row < 4; ++row) {
             for (int column = 0; column < 4; ++column) {
                 if (std::fabs(lhs.m[row][column] - rhs.m[row][column]) >
@@ -35,7 +35,7 @@ namespace {
     }
 
     SkinningEditorKrakenMotionPreview::BoundsSnapshot ToBoundsSnapshot(
-        const GltfSkinnedModel::Bounds& bounds) {
+        const ReepEngine::GltfSkinnedModel::Bounds& bounds) {
         SkinningEditorKrakenMotionPreview::BoundsSnapshot result{};
         result.isValid = bounds.isValid;
         result.min = bounds.min;
@@ -54,7 +54,7 @@ void SkinningEditorKrakenMotionPreview::CaptureBindPalette() {
 }
 
 uint32_t SkinningEditorKrakenMotionPreview::CountChangedPaletteMatrices(
-    const std::vector<Matrix4x4>& palette) const {
+    const std::vector<ReepEngine::Matrix4x4>& palette) const {
     uint32_t changedCount = 0;
     const std::size_t sharedCount =
         (std::min)(bindPalette_.size(), palette.size());
@@ -114,7 +114,7 @@ void SkinningEditorKrakenMotionPreview::RefreshDiagnostics() {
         return;
     }
 
-    const GltfSkinnedModel::SkinningDiagnostics source =
+    const ReepEngine::GltfSkinnedModel::SkinningDiagnostics source =
         model_->GetSkinningDiagnostics();
     diagnostics_.paletteMatrixCount = source.paletteCount;
     diagnostics_.nonFinitePaletteMatrixCount =

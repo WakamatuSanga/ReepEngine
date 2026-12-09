@@ -1,6 +1,8 @@
 #pragma once
 #include "Matrix4x4.h"
 
+namespace ReepEngine {
+
 class Camera {
 public:
 	Camera();
@@ -60,3 +62,5 @@ private:
 	float nearClip_;
 	float farClip_;
 };
+
+} // namespace ReepEngine

@@ -17,31 +17,31 @@ namespace {
 #ifdef USE_IMGUI
     const char* GetStateLabel(KrakenTentacleMidbossState state) {
         switch (state) {
-        case KrakenTentacleMidbossState::Hidden:
+        case KrakenTentacleMidbossState::kHidden:
             return "非表示";
-        case KrakenTentacleMidbossState::Idle:
+        case KrakenTentacleMidbossState::kIdle:
             return "待機";
-        case KrakenTentacleMidbossState::Windup:
+        case KrakenTentacleMidbossState::kWindup:
             return "振りかぶり";
-        case KrakenTentacleMidbossState::WindupHold:
+        case KrakenTentacleMidbossState::kWindupHold:
             return "振りかぶり保持";
-        case KrakenTentacleMidbossState::Slam:
+        case KrakenTentacleMidbossState::kSlam:
             return "叩きつけ";
-        case KrakenTentacleMidbossState::ImpactHold:
+        case KrakenTentacleMidbossState::kImpactHold:
             return "衝撃保持";
-        case KrakenTentacleMidbossState::Recovery:
+        case KrakenTentacleMidbossState::kRecovery:
             return "復帰";
-        case KrakenTentacleMidbossState::SweepPull: return "横薙ぎ引き込み";
-        case KrakenTentacleMidbossState::SweepWarning: return "横薙ぎ予告";
-        case KrakenTentacleMidbossState::SweepStrike: return "横薙ぎ";
-        case KrakenTentacleMidbossState::SweepWithdraw: return "横薙ぎ後の退避";
-        case KrakenTentacleMidbossState::SweepCounter: return "横薙ぎ後の反撃";
-        case KrakenTentacleMidbossState::SweepReturn: return "横薙ぎ復帰";
-        case KrakenTentacleMidbossState::Defeated:
+        case KrakenTentacleMidbossState::kSweepPull: return "横薙ぎ引き込み";
+        case KrakenTentacleMidbossState::kSweepWarning: return "横薙ぎ予告";
+        case KrakenTentacleMidbossState::kSweepStrike: return "横薙ぎ";
+        case KrakenTentacleMidbossState::kSweepWithdraw: return "横薙ぎ後の退避";
+        case KrakenTentacleMidbossState::kSweepCounter: return "横薙ぎ後の反撃";
+        case KrakenTentacleMidbossState::kSweepReturn: return "横薙ぎ復帰";
+        case KrakenTentacleMidbossState::kDefeated:
             return "撃破直後停止";
-        case KrakenTentacleMidbossState::Retreating:
+        case KrakenTentacleMidbossState::kRetreating:
             return "下方退避中";
-        case KrakenTentacleMidbossState::RetreatCompleted:
+        case KrakenTentacleMidbossState::kRetreatCompleted:
             return "撃破退避完了";
         default:
             return "不明";
@@ -50,27 +50,27 @@ namespace {
 
     const char* GetPhaseLabel(KrakenTentacleMidbossState state) {
         switch (state) {
-        case KrakenTentacleMidbossState::Windup:
+        case KrakenTentacleMidbossState::kWindup:
             return "振りかぶり";
-        case KrakenTentacleMidbossState::WindupHold:
+        case KrakenTentacleMidbossState::kWindupHold:
             return "振りかぶり保持";
-        case KrakenTentacleMidbossState::Slam:
+        case KrakenTentacleMidbossState::kSlam:
             return "叩きつけ";
-        case KrakenTentacleMidbossState::ImpactHold:
+        case KrakenTentacleMidbossState::kImpactHold:
             return "衝撃保持";
-        case KrakenTentacleMidbossState::Recovery:
+        case KrakenTentacleMidbossState::kRecovery:
             return "復帰";
-        case KrakenTentacleMidbossState::SweepPull: return "横薙ぎ引き込み";
-        case KrakenTentacleMidbossState::SweepWarning: return "横薙ぎ予告";
-        case KrakenTentacleMidbossState::SweepStrike: return "横薙ぎ";
-        case KrakenTentacleMidbossState::SweepWithdraw: return "横薙ぎ後の退避";
-        case KrakenTentacleMidbossState::SweepCounter: return "横薙ぎ後の反撃";
-        case KrakenTentacleMidbossState::SweepReturn: return "横薙ぎ復帰";
-        case KrakenTentacleMidbossState::Hidden:
-        case KrakenTentacleMidbossState::Idle:
-        case KrakenTentacleMidbossState::Defeated:
-        case KrakenTentacleMidbossState::Retreating:
-        case KrakenTentacleMidbossState::RetreatCompleted:
+        case KrakenTentacleMidbossState::kSweepPull: return "横薙ぎ引き込み";
+        case KrakenTentacleMidbossState::kSweepWarning: return "横薙ぎ予告";
+        case KrakenTentacleMidbossState::kSweepStrike: return "横薙ぎ";
+        case KrakenTentacleMidbossState::kSweepWithdraw: return "横薙ぎ後の退避";
+        case KrakenTentacleMidbossState::kSweepCounter: return "横薙ぎ後の反撃";
+        case KrakenTentacleMidbossState::kSweepReturn: return "横薙ぎ復帰";
+        case KrakenTentacleMidbossState::kHidden:
+        case KrakenTentacleMidbossState::kIdle:
+        case KrakenTentacleMidbossState::kDefeated:
+        case KrakenTentacleMidbossState::kRetreating:
+        case KrakenTentacleMidbossState::kRetreatCompleted:
         default:
             return "なし";
         }
@@ -78,49 +78,49 @@ namespace {
 
     const char* GetPhaseReasonLabel(KrakenColliderPhaseReason reason) {
         switch (reason) {
-        case KrakenColliderPhaseReason::DamageAlwaysActive:
+        case KrakenColliderPhaseReason::kDamageAlwaysActive:
             return "ダメージ判定は常時有効";
-        case KrakenColliderPhaseReason::WeakPointAlwaysActive:
+        case KrakenColliderPhaseReason::kWeakPointAlwaysActive:
             return "弱点判定は常時有効";
-        case KrakenColliderPhaseReason::AttackSlamLateActive:
+        case KrakenColliderPhaseReason::kAttackSlamLateActive:
             return "叩きつけ後半で攻撃判定有効";
-        case KrakenColliderPhaseReason::AttackImpactHoldActive:
+        case KrakenColliderPhaseReason::kAttackImpactHoldActive:
             return "衝撃保持中で攻撃判定有効";
-        case KrakenColliderPhaseReason::ColliderDisabled:
+        case KrakenColliderPhaseReason::kColliderDisabled:
             return "コライダー無効";
-        case KrakenColliderPhaseReason::ColliderInvalid:
+        case KrakenColliderPhaseReason::kColliderInvalid:
             return "コライダー値不正";
-        case KrakenColliderPhaseReason::MotionStateInvalid:
+        case KrakenColliderPhaseReason::kMotionStateInvalid:
             return "モーション状態不正";
-        case KrakenColliderPhaseReason::PreviewDisconnected:
+        case KrakenColliderPhaseReason::kPreviewDisconnected:
             return "実行時非表示";
-        case KrakenColliderPhaseReason::SafetyRecovery:
+        case KrakenColliderPhaseReason::kSafetyRecovery:
             return "安全停止中";
-        case KrakenColliderPhaseReason::NotAttackMotionMode:
+        case KrakenColliderPhaseReason::kNotAttackMotionMode:
             return "攻撃モーション外";
-        case KrakenColliderPhaseReason::AttackChainOutOfRange:
+        case KrakenColliderPhaseReason::kAttackChainOutOfRange:
             return "攻撃チェーン範囲外";
-        case KrakenColliderPhaseReason::DifferentAttackChain:
+        case KrakenColliderPhaseReason::kDifferentAttackChain:
             return "攻撃対象外チェーン";
-        case KrakenColliderPhaseReason::WindupInactive:
+        case KrakenColliderPhaseReason::kWindupInactive:
             return "振りかぶり中は無効";
-        case KrakenColliderPhaseReason::WindupHoldInactive:
+        case KrakenColliderPhaseReason::kWindupHoldInactive:
             return "振りかぶり保持中は無効";
-        case KrakenColliderPhaseReason::SlamBeforeThreshold:
+        case KrakenColliderPhaseReason::kSlamBeforeThreshold:
             return "叩きつけ有効開始前";
-        case KrakenColliderPhaseReason::InvalidSlamDuration:
+        case KrakenColliderPhaseReason::kInvalidSlamDuration:
             return "叩きつけ時間不正";
-        case KrakenColliderPhaseReason::ImpactHoldDisabled:
+        case KrakenColliderPhaseReason::kImpactHoldDisabled:
             return "衝撃保持判定無効";
-        case KrakenColliderPhaseReason::LoopWaitInactive:
+        case KrakenColliderPhaseReason::kLoopWaitInactive:
             return "ループ待機中";
-        case KrakenColliderPhaseReason::RecoveryInactive:
+        case KrakenColliderPhaseReason::kRecoveryInactive:
             return "復帰中は無効";
-        case KrakenColliderPhaseReason::CompletedInactive:
+        case KrakenColliderPhaseReason::kCompletedInactive:
             return "攻撃完了後は無効";
-        case KrakenColliderPhaseReason::UnknownPhase:
+        case KrakenColliderPhaseReason::kUnknownPhase:
             return "不明なフェーズ";
-        case KrakenColliderPhaseReason::UnknownRole:
+        case KrakenColliderPhaseReason::kUnknownRole:
         default:
             return "不明な役割";
         }
@@ -130,7 +130,7 @@ namespace {
         return value ? "はい" : "いいえ";
     }
 
-    void DrawVector3Text(const char* label, const Vector3& value) {
+    void DrawVector3Text(const char* label, const ReepEngine::Vector3& value) {
         ImGui::Text(
             "%s: (%.3f, %.3f, %.3f)",
             label, value.x, value.y, value.z);
@@ -154,10 +154,10 @@ namespace {
 
 void KrakenTentacleMidbossController::Impl::DrawImGui() {
 #ifdef USE_IMGUI
-    if (!DebugUiWorkspace::BeginPanel(
+    if (!ReepEngine::debugUiWorkspace::BeginPanel(
             "クラーケン触手中ボス実行時デバッグ"
             "###KrakenTentacleMidbossRuntimeDebug")) {
-        DebugUiWorkspace::EndPanel();
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -305,7 +305,7 @@ void KrakenTentacleMidbossController::Impl::DrawImGui() {
         if (ImGui::Button(
                 "攻撃到達診断をリセット##ResetAttackReachDiagnostics")) {
             pendingCommand = KrakenTentacleMidbossPendingCommand::
-                ResetAttackReachDiagnostics;
+                kResetAttackReachDiagnostics;
         }
     }
 
@@ -371,7 +371,7 @@ void KrakenTentacleMidbossController::Impl::DrawImGui() {
         for (const KrakenTentacleMidbossCapsuleSnapshot& collider :
             capsuleSnapshots) {
             if (collider.chainIndex == selectedAttackChainIndex &&
-                collider.role == KrakenColliderPreviewRole::Attack) {
+                collider.role == KrakenColliderPreviewRole::kAttack) {
                 selectedAttackActive = collider.phaseActive;
                 break;
             }
@@ -389,38 +389,38 @@ void KrakenTentacleMidbossController::Impl::DrawImGui() {
     if (ImGui::CollapsingHeader(
             "操作##Operations", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (ImGui::Button("中ボスを表示##ShowMidboss")) {
-            pendingCommand = KrakenTentacleMidbossPendingCommand::Show;
+            pendingCommand = KrakenTentacleMidbossPendingCommand::kShow;
         }
         ImGui::SameLine();
         if (ImGui::Button("中ボスを非表示##HideMidboss")) {
-            pendingCommand = KrakenTentacleMidbossPendingCommand::Hide;
+            pendingCommand = KrakenTentacleMidbossPendingCommand::kHide;
         }
         if (ImGui::Button("待機へ戻す##ReturnToIdle")) {
             pendingCommand =
-                KrakenTentacleMidbossPendingCommand::ReturnToIdle;
+                KrakenTentacleMidbossPendingCommand::kReturnToIdle;
         }
         ImGui::SameLine();
         if (ImGui::Button("攻撃を1回再生##PlayAttackOnce")) {
             pendingCommand =
-                KrakenTentacleMidbossPendingCommand::StartAttack;
+                KrakenTentacleMidbossPendingCommand::kStartAttack;
         }
         if (ImGui::Button("攻撃を停止##StopAttack")) {
             pendingCommand =
-                KrakenTentacleMidbossPendingCommand::StopAttack;
+                KrakenTentacleMidbossPendingCommand::kStopAttack;
         }
         ImGui::SameLine();
         if (ImGui::Button("バインドポーズへ戻す##ReturnToBindPose")) {
             pendingCommand =
-                KrakenTentacleMidbossPendingCommand::ReturnToBindPose;
+                KrakenTentacleMidbossPendingCommand::kReturnToBindPose;
         }
         if (ImGui::Button("状態をリセット##ResetState")) {
             pendingCommand =
-                KrakenTentacleMidbossPendingCommand::ResetState;
+                KrakenTentacleMidbossPendingCommand::kResetState;
         }
         ImGui::SameLine();
         if (ImGui::Button("実行時全体をリセット##ResetRuntime")) {
             pendingCommand =
-                KrakenTentacleMidbossPendingCommand::ResetRuntime;
+                KrakenTentacleMidbossPendingCommand::kResetRuntime;
         }
     }
 
@@ -505,6 +505,6 @@ void KrakenTentacleMidbossController::Impl::DrawImGui() {
         DrawBounds("元モデル境界", diagnostics.sourceBounds);
         DrawBounds("スキニング後境界", diagnostics.skinnedBounds);
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

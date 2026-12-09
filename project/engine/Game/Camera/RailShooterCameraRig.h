@@ -1,5 +1,5 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -7,44 +7,48 @@
 #include <string>
 
 class BoostController;
+namespace ReepEngine {
 class Camera;
 class LevelRailRuntime;
 class LevelSceneRuntime;
+}
 class Player;
+namespace ReepEngine {
 class RailPathRuntimeV2;
 struct LevelRailEvaluation;
+}
 
 class RailShooterCameraRig {
 public:
     enum class Mode {
-        Disabled,
-        Straight,
-        Rail,
-        RailFinishedStraight,
-        RailEndStopped,
+        kDisabled,
+        kStraight,
+        kRail,
+        kRailFinishedStraight,
+        kRailEndStopped,
     };
 
     enum class CameraRailStartMode {
-        FromRailStart,
-        ClosestPointFromCurrentCamera,
-        BlendFromCurrentCameraToRail,
+        kFromRailStart,
+        kClosestPointFromCurrentCamera,
+        kBlendFromCurrentCameraToRail,
     };
 
     enum class RailEndBehavior {
-        StopAtEnd,
-        ContinueStraight,
-        RestoreCamera,
+        kStopAtEnd,
+        kContinueStraight,
+        kRestoreCamera,
     };
 
     enum class ClosestPointFallback {
-        DoNotStart,
-        FromRailStart,
+        kDoNotStart,
+        kFromRailStart,
     };
 
     struct RailFlightPoseSnapshot {
-        Vector3 currentForward{ 0.0f, 0.0f, 1.0f };
-        Vector3 aheadForward{ 0.0f, 0.0f, 1.0f };
-        Vector3 up{ 0.0f, 1.0f, 0.0f };
+        ReepEngine::Vector3 currentForward{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 aheadForward{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 up{ 0.0f, 1.0f, 0.0f };
         float railDistance = 0.0f;
         uint64_t railRevision = 0;
         int railIndex = -1;
@@ -54,10 +58,10 @@ public:
     };
 
     struct ProjectileRailFrame {
-        Vector3 position{ 0.0f, 0.0f, 0.0f };
-        Vector3 right{ 1.0f, 0.0f, 0.0f };
-        Vector3 up{ 0.0f, 1.0f, 0.0f };
-        Vector3 forward{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 position{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 right{ 1.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 up{ 0.0f, 1.0f, 0.0f };
+        ReepEngine::Vector3 forward{ 0.0f, 0.0f, 1.0f };
         float railDistance = 0.0f;
         uint64_t railRevision = 0;
         uint64_t continuityRevision = 0;
@@ -72,13 +76,13 @@ public:
     RailShooterCameraRig();
     ~RailShooterCameraRig();
 
-    void Initialize(Camera* camera, LevelRailRuntime* railRuntime);
-    void SetLevelSceneRuntime(const LevelSceneRuntime* levelSceneRuntime);
+    void Initialize(ReepEngine::Camera* camera, ReepEngine::LevelRailRuntime* railRuntime);
+    void SetLevelSceneRuntime(const ReepEngine::LevelSceneRuntime* levelSceneRuntime);
     void SetRuntimeContext(Player* player, BoostController* boostController, bool gameModeActive,
         bool presentationOverrideActive = false, bool suppressPlayerAttitude = false);
     bool UsesGameplayComposition() const;
-    const Vector3& GetBaseForward() const { return currentForward_; }
-    const Matrix4x4& GetGameplayReferenceFrame() const { return gameplayReferenceFrame_; }
+    const ReepEngine::Vector3& GetBaseForward() const { return currentForward_; }
+    const ReepEngine::Matrix4x4& GetGameplayReferenceFrame() const { return gameplayReferenceFrame_; }
     bool IsGameplayPresentationActive() const;
     void SetStageStartPresentationActive(bool active) { stageStartPresentationActive_ = active; }
     void UpdatePlayerFollow(float deltaTime, float unscaledDeltaTime = -1.0f);
@@ -90,11 +94,11 @@ public:
 
     // Read-only scenery sampling; never changes rail progression or camera pose.
     float GetSceneryDistance() const;
-    Matrix4x4 SampleSceneryFrame(float absoluteDistance) const;
+    ReepEngine::Matrix4x4 SampleSceneryFrame(float absoluteDistance) const;
     void StartConfiguredGameplayRail();
     bool IsConfiguredGameplayRailActive() const { return gameplayStartRailActive_; }
     bool HasGameplayRail() const {
-        return IsCameraRigActive() && (GetMode() == Mode::Rail || GetMode() == Mode::RailFinishedStraight || GetMode() == Mode::RailEndStopped);
+        return IsCameraRigActive() && (GetMode() == Mode::kRail || GetMode() == Mode::kRailFinishedStraight || GetMode() == Mode::kRailEndStopped);
     }
     bool IsCameraRigActive() const;
     RailFlightPoseSnapshot GetRailFlightPoseSnapshot(float lookAheadDistance) const;
@@ -133,10 +137,10 @@ private:
     void SetMode(Mode mode);
 
     struct RailCameraPose {
-        Vector3 position{ 0.0f, 0.0f, 0.0f };
-        Vector3 aheadPosition{ 0.0f, 0.0f, 0.0f };
-        Vector3 forward{ 0.0f, 0.0f, 1.0f };
-        Vector3 up{ 0.0f, 1.0f, 0.0f };
+        ReepEngine::Vector3 position{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 aheadPosition{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 forward{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 up{ 0.0f, 1.0f, 0.0f };
         float railDistance = 0.0f;
         bool valid = false;
     };
@@ -154,7 +158,7 @@ private:
     void CaptureDebugHomeCamera();
     void RestoreDebugHomeCamera();
     void SaveDebugHomeCameraIfNeeded();
-    Vector3 SmoothCameraForward(const Vector3& targetForward, float deltaTime);
+    ReepEngine::Vector3 SmoothCameraForward(const ReepEngine::Vector3& targetForward, float deltaTime);
     void ResetCameraRig();
     void ResetCameraRigAndRestoreCamera();
     void StartRail();
@@ -166,9 +170,9 @@ private:
         std::string& resultMessage);
     bool EnsureRuntimeV2Trial();
     RailCameraPose BuildRailCameraPose(
-        float railDistance, bool loopEnabled, const LevelRailEvaluation& legacyEvaluation);
+        float railDistance, bool loopEnabled, const ReepEngine::LevelRailEvaluation& legacyEvaluation);
     bool ApplyRuntimeV2Pose(
-        const LevelRailEvaluation& legacyEvaluation, float deltaTime, bool loopEnabled);
+        const ReepEngine::LevelRailEvaluation& legacyEvaluation, float deltaTime, bool loopEnabled);
     bool BuildRuntimeV2VisualPose();
     bool BuildGameplayVisualPose(float followDeltaTime);
     void ResetRuntimeV2PoseState(bool clearRuntime);
@@ -179,52 +183,52 @@ private:
     void ClearRuntimeV2ForceTests();
     void DrawRuntimeV2TrialImGui();
     float GetActiveRailTotalLength() const;
-    static float ComputePitchDegrees(const Vector3& forward);
+    static float ComputePitchDegrees(const ReepEngine::Vector3& forward);
 
     bool stageStartPresentationActive_ = false;
     bool gameplayStartRailAttempted_ = false;
     bool gameplayStartRailActive_ = false;
-    Camera* camera_ = nullptr;
-    LevelRailRuntime* railRuntime_ = nullptr;
-    const LevelSceneRuntime* levelSceneRuntime_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
+    ReepEngine::LevelRailRuntime* railRuntime_ = nullptr;
+    const ReepEngine::LevelSceneRuntime* levelSceneRuntime_ = nullptr;
     Player* player_ = nullptr;
     BoostController* boostController_ = nullptr;
-    std::unique_ptr<RailPathRuntimeV2> runtimeV2Trial_;
+    std::unique_ptr<ReepEngine::RailPathRuntimeV2> runtimeV2Trial_;
     RailCameraPose railCameraPose_{};
     std::string selectedRailId_;
     std::string selectedRailName_;
     std::string selectedRailType_;
     std::string previousRailId_;
-    Vector3 currentPosition_{ 0.0f, 0.0f, -10.0f };
-    Vector3 currentForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 currentUp_{ 0.0f, 1.0f, 0.0f };
-    Vector3 currentRight_{ 1.0f, 0.0f, 0.0f };
-    Vector3 projectileRailPosition_{ 0.0f, 0.0f, -10.0f };
-    Vector3 projectileRailForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 projectileRailUp_{ 0.0f, 1.0f, 0.0f };
-    Vector3 projectileRailRight_{ 1.0f, 0.0f, 0.0f };
-    Vector3 savedCameraPosition_{ 0.0f, 0.0f, -10.0f };
-    Vector3 savedCameraRotation_{ 0.0f, 0.0f, 0.0f };
-    Vector3 blendStartPosition_{ 0.0f, 0.0f, -10.0f };
-    Vector3 blendStartForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 blendTargetPosition_{ 0.0f, 0.0f, -10.0f };
-    Vector3 blendTargetForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 lastClosestWorldPosition_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastBlendStartCameraPosition_{ 0.0f, 0.0f, -10.0f };
-    Vector3 lastBlendTargetRailPosition_{ 0.0f, 0.0f, -10.0f };
-    Vector3 visualCameraPosition_{ 0.0f, 0.0f, -10.0f };
-    Vector3 visualCameraForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 gameplayCameraRotation_{};
-    Matrix4x4 gameplayReferenceFrame_{};
-    Vector2 playerFollowOffset_{};
-    Vector2 playerLookInput_{};
-    struct PilotInputSample { double time = 0; Vector2 input{}; };
+    ReepEngine::Vector3 currentPosition_{ 0.0f, 0.0f, -10.0f };
+    ReepEngine::Vector3 currentForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 currentUp_{ 0.0f, 1.0f, 0.0f };
+    ReepEngine::Vector3 currentRight_{ 1.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 projectileRailPosition_{ 0.0f, 0.0f, -10.0f };
+    ReepEngine::Vector3 projectileRailForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 projectileRailUp_{ 0.0f, 1.0f, 0.0f };
+    ReepEngine::Vector3 projectileRailRight_{ 1.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 savedCameraPosition_{ 0.0f, 0.0f, -10.0f };
+    ReepEngine::Vector3 savedCameraRotation_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 blendStartPosition_{ 0.0f, 0.0f, -10.0f };
+    ReepEngine::Vector3 blendStartForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 blendTargetPosition_{ 0.0f, 0.0f, -10.0f };
+    ReepEngine::Vector3 blendTargetForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 lastClosestWorldPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastBlendStartCameraPosition_{ 0.0f, 0.0f, -10.0f };
+    ReepEngine::Vector3 lastBlendTargetRailPosition_{ 0.0f, 0.0f, -10.0f };
+    ReepEngine::Vector3 visualCameraPosition_{ 0.0f, 0.0f, -10.0f };
+    ReepEngine::Vector3 visualCameraForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 gameplayCameraRotation_{};
+    ReepEngine::Matrix4x4 gameplayReferenceFrame_{};
+    ReepEngine::Vector2 playerFollowOffset_{};
+    ReepEngine::Vector2 playerLookInput_{};
+    struct PilotInputSample { double time = 0; ReepEngine::Vector2 input{}; };
     std::array<PilotInputSample, 128> pilotInputHistory_{};
     size_t pilotHistoryBegin_ = 0;
     size_t pilotHistoryCount_ = 0;
     double pilotInputClock_ = 0;
-    Vector2 pilotLastInput_{};
-    Vector2 pilotDelayedInput_{};
+    ReepEngine::Vector2 pilotLastInput_{};
+    ReepEngine::Vector2 pilotDelayedInput_{};
     bool playerFollowInitialized_ = false;
     bool gameplayBaseInitialized_ = false;
     bool presentationOverrideActive_ = false;
@@ -342,9 +346,9 @@ private:
     float playerScreenYOffset_ = -0.2f;
     float compositionLookAhead_ = 10.0f;
     const ModeState* modeState_;
-    CameraRailStartMode railStartMode_ = CameraRailStartMode::BlendFromCurrentCameraToRail;
-    RailEndBehavior railEndBehavior_ = RailEndBehavior::StopAtEnd;
-    ClosestPointFallback closestPointFallback_ = ClosestPointFallback::FromRailStart;
+    CameraRailStartMode railStartMode_ = CameraRailStartMode::kBlendFromCurrentCameraToRail;
+    RailEndBehavior railEndBehavior_ = RailEndBehavior::kStopAtEnd;
+    ClosestPointFallback closestPointFallback_ = ClosestPointFallback::kFromRailStart;
     std::array<char, 128> manualStartRailKeyBuffer_{};
     std::string lastStartCameraRailTarget_ = "(none)";
     std::string lastResolvedRailId_ = "(none)";
@@ -360,7 +364,7 @@ private:
     std::string runtimeV2BuildResult_ = "未構築";
     std::string forwardFallbackReason_ = "未評価";
     std::string activePoseSource_ = "未評価";
-    Vector3 previousRailForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 cameraLookTarget_{ 0.0f, 0.0f, 0.0f };
-    Vector3 playerDisplayForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 previousRailForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 cameraLookTarget_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 playerDisplayForward_{ 0.0f, 0.0f, 1.0f };
 };

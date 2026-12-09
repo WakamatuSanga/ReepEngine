@@ -5,23 +5,25 @@
 #include <cstddef>
 #include <string>
 
+namespace ReepEngine {
+
 struct GltfNodeMatrixDiagnostics;
 
 enum class GltfNodeTransformError {
-    None,
-    MatrixAndTrsConflict,
-    MatrixNotArray,
-    MatrixElementCount,
-    MatrixNonNumeric,
-    MatrixNonFinite,
-    MatrixPerspective,
-    MatrixNearZeroScale,
-    MatrixInvalidDeterminant,
-    MatrixShear,
-    MatrixDecompositionFailed,
-    MatrixInvalidQuaternion,
-    MatrixReconstructionError,
-    TrsNonFinite,
+    kNone,
+    kMatrixAndTrsConflict,
+    kMatrixNotArray,
+    kMatrixElementCount,
+    kMatrixNonNumeric,
+    kMatrixNonFinite,
+    kMatrixPerspective,
+    kMatrixNearZeroScale,
+    kMatrixInvalidDeterminant,
+    kMatrixShear,
+    kMatrixDecompositionFailed,
+    kMatrixInvalidQuaternion,
+    kMatrixReconstructionError,
+    kTrsNonFinite,
 };
 
 struct GltfNodeTransformInput {
@@ -48,7 +50,7 @@ struct GltfNodeTransformParseResult {
     Vector3 scale{ 1.0f, 1.0f, 1.0f };
     Matrix4x4 localMatrix{};
     Matrix4x4 reconstructedMatrix{};
-    GltfNodeTransformError error = GltfNodeTransformError::None;
+    GltfNodeTransformError error = GltfNodeTransformError::kNone;
     bool usedMatrix = false;
     bool usedTrs = false;
     bool usedIdentity = false;
@@ -64,3 +66,5 @@ void AccumulateGltfNodeTransformDiagnostics(
     const GltfNodeTransformInput& input,
     const GltfNodeTransformParseResult& result,
     GltfNodeMatrixDiagnostics& diagnostics);
+
+} // namespace ReepEngine

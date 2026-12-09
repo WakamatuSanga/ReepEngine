@@ -35,7 +35,7 @@ private:
     };
 
     static void ApplyTuning(Tuning next);
-    static Tuning tuning_;
+    static Tuning sTuning;
     void AddScore(uint64_t amount);
     void DefeatReward();
     PlayerBulletManager* bullets_ = nullptr;

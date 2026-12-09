@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
+
 class Camera;
 class LevelEventRuntime;
 class Object3dCommon;
@@ -67,3 +69,5 @@ private:
     uint64_t lastRebuildFrame_ = 0;
     uint64_t lastMatrixUpdateFrame_ = 0;
 };
+
+} // namespace ReepEngine

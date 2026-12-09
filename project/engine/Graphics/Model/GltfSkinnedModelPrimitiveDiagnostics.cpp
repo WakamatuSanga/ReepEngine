@@ -7,12 +7,14 @@
 #include <memory>
 #include <utility>
 
+namespace ReepEngine {
+
 const GltfSkinnedPrimitiveDiagnostics&
 GltfSkinnedModel::GetPrimitiveDiagnostics() const {
-    static const GltfSkinnedPrimitiveDiagnostics emptyDiagnostics{};
+    static const GltfSkinnedPrimitiveDiagnostics kEmptyDiagnostics{};
     return primitiveState_
         ? primitiveState_->diagnostics
-        : emptyDiagnostics;
+        : kEmptyDiagnostics;
 }
 
 void GltfSkinnedModel::ResetLoadedState() {
@@ -92,3 +94,5 @@ bool GltfSkinnedModel::FailPrimitiveLoad(
     }
     return false;
 }
+
+} // namespace ReepEngine

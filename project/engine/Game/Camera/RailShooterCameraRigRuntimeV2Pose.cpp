@@ -19,41 +19,41 @@ constexpr float kMinimumRailLength = 0.0001f;
 constexpr float kRadiansToDegrees = 180.0f / 3.14159265358979323846f;
 constexpr float kGameplayReferenceCameraDistance = 3.30f;
 
-Vector3 Add(const Vector3& a, const Vector3& b) {
+ReepEngine::Vector3 Add(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return { a.x + b.x, a.y + b.y, a.z + b.z };
 }
 
-Vector3 Subtract(const Vector3& a, const Vector3& b) {
+ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return { a.x - b.x, a.y - b.y, a.z - b.z };
 }
 
-Vector3 Scale(const Vector3& value, float scale) {
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
     return { value.x * scale, value.y * scale, value.z * scale };
 }
 
-float LengthSquared(const Vector3& value) {
+float LengthSquared(const ReepEngine::Vector3& value) {
     return value.x * value.x + value.y * value.y + value.z * value.z;
 }
 
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
 }
 
-bool IsUsableForward(const Vector3& value) {
+bool IsUsableForward(const ReepEngine::Vector3& value) {
     return IsFinite(value) && LengthSquared(value) > kMinimumVectorLengthSquared;
 }
 
-Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
     if (!IsUsableForward(value)) return fallback;
     const float inverseLength = 1.0f / std::sqrt(LengthSquared(value));
     return Scale(value, inverseLength);
 }
 
-float Dot(const Vector3& a, const Vector3& b) {
+float Dot(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
-Vector3 Cross(const Vector3& a, const Vector3& b) {
+ReepEngine::Vector3 Cross(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return {
         a.y * b.z - a.z * b.y,
         a.z * b.x - a.x * b.z,
@@ -61,9 +61,9 @@ Vector3 Cross(const Vector3& a, const Vector3& b) {
     };
 }
 
-void BuildBasis(const Vector3& forward, Vector3& outRight, Vector3& outUp) {
-    const Vector3 safeForward = Normalize(forward, { 0.0f, 0.0f, 1.0f });
-    Vector3 preferredUp{ 0.0f, 1.0f, 0.0f };
+void BuildBasis(const ReepEngine::Vector3& forward, ReepEngine::Vector3& outRight, ReepEngine::Vector3& outUp) {
+    const ReepEngine::Vector3 safeForward = Normalize(forward, { 0.0f, 0.0f, 1.0f });
+    ReepEngine::Vector3 preferredUp{ 0.0f, 1.0f, 0.0f };
     if (std::fabs(Dot(safeForward, preferredUp)) > 0.98f) {
         preferredUp = { 0.0f, 0.0f, 1.0f };
     }
@@ -90,22 +90,22 @@ bool RailShooterCameraRig::EnsureRuntimeV2Trial() {
         runtimeV2BuildResult_ = "確認対象Railを解決できません。";
         return false;
     }
-    if (!runtimeV2Trial_) runtimeV2Trial_ = std::make_unique<RailPathRuntimeV2>();
+    if (!runtimeV2Trial_) runtimeV2Trial_ = std::make_unique<ReepEngine::RailPathRuntimeV2>();
     const uint64_t rebuildCount = railRuntime_->GetRebuildCount();
     if (runtimeV2BuildSucceeded_ && runtimeV2Trial_->IsValid() &&
         runtimeV2BuiltRailId_ == selectedRailId_ && runtimeV2BuiltRebuildCount_ == rebuildCount) {
         return true;
     }
 
-    std::vector<Vector3> points;
-    LevelRailSampleTable sampleTable;
+    std::vector<ReepEngine::Vector3> points;
+    ReepEngine::LevelRailSampleTable sampleTable;
     if (!railRuntime_->CopyRailBuildInput(static_cast<size_t>(selectedRailIndex_), points, sampleTable)) {
         runtimeV2Trial_->Clear();
         runtimeV2BuildSucceeded_ = false;
         runtimeV2BuildResult_ = "LevelRailRuntimeから変換済みRailを取得できません。";
         return false;
     }
-    runtimeV2BuildSucceeded_ = RailPathRuntimeV2Adapter::BuildFromWaypointPositions(
+    runtimeV2BuildSucceeded_ = ReepEngine::RailPathRuntimeV2Adapter::BuildFromWaypointPositions(
         *runtimeV2Trial_, points, sampleTable, "Camera試験接続（座標変換・反転適用後）");
     runtimeV2BuiltRailId_ = selectedRailId_;
     runtimeV2BuiltRebuildCount_ = rebuildCount;
@@ -118,7 +118,7 @@ bool RailShooterCameraRig::EnsureRuntimeV2Trial() {
 }
 
 RailShooterCameraRig::RailCameraPose RailShooterCameraRig::BuildRailCameraPose(
-    float railDistance, bool loopEnabled, const LevelRailEvaluation& legacyEvaluation) {
+    float railDistance, bool loopEnabled, const ReepEngine::LevelRailEvaluation& legacyEvaluation) {
     RailCameraPose pose;
     if (!EnsureRuntimeV2Trial() || !runtimeV2Trial_ || !runtimeV2Trial_->IsValid()) {
         forwardFallbackReason_ = runtimeV2BuildResult_;
@@ -133,14 +133,14 @@ RailShooterCameraRig::RailCameraPose RailShooterCameraRig::BuildRailCameraPose(
     const float aheadDistance = loopEnabled
         ? WrapDistance(aheadRawDistance, totalLength)
         : std::clamp(aheadRawDistance, 0.0f, totalLength);
-    const RailPathSample currentSample = runtimeV2Trial_->SampleByDistance(currentDistance);
-    const RailPathSample aheadSample = runtimeV2Trial_->SampleByDistance(aheadDistance);
+    const ReepEngine::RailPathSample currentSample = runtimeV2Trial_->SampleByDistance(currentDistance);
+    const ReepEngine::RailPathSample aheadSample = runtimeV2Trial_->SampleByDistance(aheadDistance);
     if (!currentSample.valid || !IsFinite(currentSample.position)) {
         forwardFallbackReason_ = "Current Sampleを取得できないためLegacy Railへ復帰しました。";
         return pose;
     }
 
-    Vector3 forward{};
+    ReepEngine::Vector3 forward{};
     if (aheadSample.valid) {
         forward = Subtract(aheadSample.position, currentSample.position);
         forwardFallbackReason_ = "なし（Current / Ahead位置差を使用）";
@@ -178,7 +178,7 @@ RailShooterCameraRig::RailCameraPose RailShooterCameraRig::BuildRailCameraPose(
 }
 
 bool RailShooterCameraRig::ApplyRuntimeV2Pose(
-    const LevelRailEvaluation& legacyEvaluation, float deltaTime, bool loopEnabled) {
+    const ReepEngine::LevelRailEvaluation& legacyEvaluation, float deltaTime, bool loopEnabled) {
     if (forceLegacyForward_) {
         runtimeV2PoseValid_ = false;
         forwardFallbackReason_ = "デバッグ指定によりLegacy Railへ復帰しました。";
@@ -245,7 +245,7 @@ void RailShooterCameraRig::ForceResyncRuntimeV2Pose() {
     InvalidateProjectileRailContinuity();
     hasPreviousRailForward_ = false;
     hasSmoothedForward_ = false;
-    if (GetMode() == Mode::Rail && IsCameraRigActive()) UpdateRail(0.0f);
+    if (GetMode() == Mode::kRail && IsCameraRigActive()) UpdateRail(0.0f);
 }
 
 float RailShooterCameraRig::GetActiveRailTotalLength() const {
@@ -255,8 +255,8 @@ float RailShooterCameraRig::GetActiveRailTotalLength() const {
     return selectedRailTotalLength_;
 }
 
-float RailShooterCameraRig::ComputePitchDegrees(const Vector3& forward) {
-    const Vector3 safe = Normalize(forward, { 0.0f, 0.0f, 1.0f });
+float RailShooterCameraRig::ComputePitchDegrees(const ReepEngine::Vector3& forward) {
+    const ReepEngine::Vector3 safe = Normalize(forward, { 0.0f, 0.0f, 1.0f });
     const float horizontal = std::sqrt(safe.x * safe.x + safe.z * safe.z);
     return std::atan2(-safe.y, horizontal) * kRadiansToDegrees;
 }
@@ -287,9 +287,9 @@ void RailShooterCameraRig::UpdatePlayerFollow(float deltaTime, float unscaledDel
         return;
     }
     const bool presentation = IsGameplayPresentationActive();
-    const Vector2 offset = player_->GetPresentationOffset();
-    const Vector2 followTarget = presentationOverrideActive_ ? offset : Vector2{};
-    Vector2 input = presentation ? Vector2{} : player_->GetMoveInput();
+    const ReepEngine::Vector2 offset = player_->GetPresentationOffset();
+    const ReepEngine::Vector2 followTarget = presentationOverrideActive_ ? offset : ReepEngine::Vector2{};
+    ReepEngine::Vector2 input = presentation ? ReepEngine::Vector2{} : player_->GetMoveInput();
     const float length = (std::max)(1.0f, std::sqrt(input.x * input.x + input.y * input.y));
     input.x /= length;
     input.y /= length;
@@ -361,9 +361,9 @@ void RailShooterCameraRig::UpdatePlayerFollow(float deltaTime, float unscaledDel
 
 bool RailShooterCameraRig::BuildGameplayVisualPose([[maybe_unused]] float followDeltaTime) {
     if (!UsesGameplayComposition()) return false;
-    const Vector3 anchor = Add(Add(currentPosition_, Scale(currentUp_, cameraHeightOffset_)),
+    const ReepEngine::Vector3 anchor = Add(Add(currentPosition_, Scale(currentUp_, cameraHeightOffset_)),
         Scale(currentForward_, player_->GetDistanceFromCamera()));
-    player_->SetBaseMode(Player::BaseMode::Rail);
+    player_->SetBaseMode(Player::BaseMode::kRail);
     player_->SetExternalBasePosition(anchor);
     player_->SetExternalBaseForward(currentForward_);
     player_->SetExternalBaseUp(currentUp_);
@@ -375,18 +375,18 @@ bool RailShooterCameraRig::BuildGameplayVisualPose([[maybe_unused]] float follow
     const float distance = tuning.cameraDistance * distanceScale;
     // 距離と高さを同じ比率で変え、近接時も自機が画面下側の同じ位置に映るようにする。
     const float height = referenceHeight * (tuning.cameraDistance / kGameplayReferenceCameraDistance);
-    const Vector3 basePosition = Add(Add(anchor, Scale(currentForward_, -distance)), Scale(currentUp_, height));
+    const ReepEngine::Vector3 basePosition = Add(Add(anchor, Scale(currentForward_, -distance)), Scale(currentUp_, height));
     // 敵ウェーブなどの配置基準を保持し、カメラ調整による位置ずれを防ぐ。
-    const Vector3 referencePosition = Add(Add(anchor, Scale(currentForward_,
+    const ReepEngine::Vector3 referencePosition = Add(Add(anchor, Scale(currentForward_,
         -kGameplayReferenceCameraDistance * distanceScale)), Scale(currentUp_, referenceHeight));
-    gameplayReferenceFrame_ = MatrixMath::MakeIdentity4x4();
-    const Vector3 axes[] = { currentRight_, currentUp_, currentForward_, referencePosition };
+    gameplayReferenceFrame_ = ReepEngine::matrixMath::MakeIdentity4x4();
+    const ReepEngine::Vector3 axes[] = { currentRight_, currentUp_, currentForward_, referencePosition };
     for (int row = 0; row < 4; ++row) {
         gameplayReferenceFrame_.m[row][0] = axes[row].x;
         gameplayReferenceFrame_.m[row][1] = axes[row].y;
         gameplayReferenceFrame_.m[row][2] = axes[row].z;
     }
-    constexpr float radians = 3.14159265358979323846f / 180.0f;
+    constexpr float kRadians = 3.14159265358979323846f / 180.0f;
     const float renderFov = 2.0f * std::atan(std::tan(gameplayBaseFovY_ * 0.5f) * tuning.viewExpansion);
     if (!IsGameplayPresentationActive()) camera_->SetFovY(renderFov);
     // Full logical Gameplay projection, never the shaken final view matrix.
@@ -394,17 +394,17 @@ bool RailShooterCameraRig::BuildGameplayVisualPose([[maybe_unused]] float follow
 
     visualCameraPosition_ = Add(Add(basePosition, Scale(currentRight_, playerFollowOffset_.x)),
         Scale(currentUp_, playerFollowOffset_.y));
-    const float pitch = gameplayCameraPitchDegrees_ * radians;
+    const float pitch = gameplayCameraPitchDegrees_ * kRadians;
     visualCameraForward_ = Normalize(Add(Scale(currentForward_, std::cos(pitch)),
         Scale(currentUp_, -std::sin(pitch))), currentForward_);
-    gameplayCameraRotation_ = { ComputePitchDegrees(visualCameraForward_) * radians,
+    gameplayCameraRotation_ = { ComputePitchDegrees(visualCameraForward_) * kRadians,
         std::atan2(visualCameraForward_.x, visualCameraForward_.z), 0.0f };
-    const Vector3 pilotRotation{ -playerLookInput_.y * tuning.cameraPitch,
+    const ReepEngine::Vector3 pilotRotation{ -playerLookInput_.y * tuning.cameraPitch,
         0.0f, playerLookInput_.x * tuning.cameraRoll };
     camera_->SetViewRotationOffset(pilotRotation);
     // Presentation mapping keeps fixed normalized controls at the visible edges.
     // This explicit, unshaken pose precedes event shake; bounds remain logical.
-    player_->SetGameplayViewportPose(MatrixMath::MakeAffine({ 1, 1, 1 },
+    player_->SetGameplayViewportPose(ReepEngine::matrixMath::MakeAffine({ 1, 1, 1 },
         gameplayCameraRotation_, basePosition), pilotRotation);
     cameraLookTarget_ = Add(visualCameraPosition_, Scale(visualCameraForward_, cameraLookDistance_));
     return true;

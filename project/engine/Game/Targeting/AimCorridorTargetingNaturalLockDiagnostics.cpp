@@ -15,13 +15,13 @@ const char* BoolText(bool value) {
 const char* LockStateText(
     AimCorridorTargetingController::AimLockState state) {
     switch (state) {
-    case AimCorridorTargetingController::AimLockState::Candidate:
+    case AimCorridorTargetingController::AimLockState::kCandidate:
         return "候補";
-    case AimCorridorTargetingController::AimLockState::Acquiring:
+    case AimCorridorTargetingController::AimLockState::kAcquiring:
         return "取得中";
-    case AimCorridorTargetingController::AimLockState::Locked:
+    case AimCorridorTargetingController::AimLockState::kLocked:
         return "ロック完了";
-    case AimCorridorTargetingController::AimLockState::None:
+    case AimCorridorTargetingController::AimLockState::kNone:
     default:
         return "対象なし";
     }
@@ -65,8 +65,8 @@ DrawKrakenNaturalLockDiagnosticsImGui() const {
         softRect_.center.y - softRect_.halfSize.y,
         softRect_.center.y + softRect_.halfSize.y);
     if (!krakenNaturalLockDiagnostics_.empty()) {
-        Vector2 minimum = krakenNaturalLockDiagnostics_.front().screenUv;
-        Vector2 maximum = minimum;
+        ReepEngine::Vector2 minimum = krakenNaturalLockDiagnostics_.front().screenUv;
+        ReepEngine::Vector2 maximum = minimum;
         for (const KrakenNaturalLockTargetDiagnostic& diagnostic :
              krakenNaturalLockDiagnostics_) {
             minimum.x = (std::min)(minimum.x, diagnostic.screenUv.x);
@@ -190,7 +190,7 @@ DrawKrakenNaturalLockDiagnosticsImGui() const {
     ImGui::Text("候補対象識別子: %s",
         candidateTargetId_.empty() ? "なし" : candidateTargetId_.c_str());
     ImGui::Text("取得中対象識別子: %s",
-        GetLockState() == AimLockState::Acquiring
+        GetLockState() == AimLockState::kAcquiring
             ? candidateTargetId_.c_str() : "なし");
     ImGui::Text("ロック済み対象識別子: %s",
         lockedTargetId_.empty() ? "なし" : lockedTargetId_.c_str());

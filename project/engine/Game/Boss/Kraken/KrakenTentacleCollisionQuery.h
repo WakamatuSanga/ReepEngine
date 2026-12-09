@@ -3,7 +3,7 @@
 #include "Matrix4x4.h"
 
 struct KrakenTentacleCollisionQueryResult {
-    Vector3 closestPoint{};
+    ReepEngine::Vector3 closestPoint{};
     float centerDistance = 0.0f;
     float radiusSum = 0.0f;
     bool valid = false;
@@ -13,30 +13,30 @@ struct KrakenTentacleCollisionQueryResult {
 // Let an incoming projectile reach a weak sphere recessed inside a damage capsule.
 bool ShouldDeferKrakenBodyHitForWeakPoint(
     const KrakenTentacleCollisionQueryResult& bodyHit,
-    const Vector3& projectilePosition,
-    const Vector3& projectileVelocity,
+    const ReepEngine::Vector3& projectilePosition,
+    const ReepEngine::Vector3& projectileVelocity,
     float projectileRadius,
-    const Vector3& weakPointCenter,
+    const ReepEngine::Vector3& weakPointCenter,
     float weakPointRadius);
 
 KrakenTentacleCollisionQueryResult QueryKrakenCapsuleSphereIntersection(
-    const Vector3& capsuleStart,
-    const Vector3& capsuleEnd,
+    const ReepEngine::Vector3& capsuleStart,
+    const ReepEngine::Vector3& capsuleEnd,
     float capsuleRadius,
-    const Vector3& sphereCenter,
+    const ReepEngine::Vector3& sphereCenter,
     float sphereRadius);
 
 KrakenTentacleCollisionQueryResult QueryKrakenSphereSphereIntersection(
-    const Vector3& firstCenter,
+    const ReepEngine::Vector3& firstCenter,
     float firstRadius,
-    const Vector3& secondCenter,
+    const ReepEngine::Vector3& secondCenter,
     float secondRadius);
 
 KrakenTentacleCollisionQueryResult QueryKrakenCapsuleSweptSphereIntersection(
-    const Vector3& capsuleStart, const Vector3& capsuleEnd, float capsuleRadius,
-    const Vector3& sweepStart, const Vector3& sweepEnd, float sphereRadius);
+    const ReepEngine::Vector3& capsuleStart, const ReepEngine::Vector3& capsuleEnd, float capsuleRadius,
+    const ReepEngine::Vector3& sweepStart, const ReepEngine::Vector3& sweepEnd, float sphereRadius);
 
 KrakenTentacleCollisionQueryResult QueryKrakenMovingCapsuleSphereIntersection(
-    const Vector3& previousStart, const Vector3& previousEnd,
-    const Vector3& currentStart, const Vector3& currentEnd, float capsuleRadius,
-    const Vector3& previousSphere, const Vector3& currentSphere, float sphereRadius);
+    const ReepEngine::Vector3& previousStart, const ReepEngine::Vector3& previousEnd,
+    const ReepEngine::Vector3& currentStart, const ReepEngine::Vector3& currentEnd, float capsuleRadius,
+    const ReepEngine::Vector3& previousSphere, const ReepEngine::Vector3& currentSphere, float sphereRadius);

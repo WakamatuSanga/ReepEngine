@@ -14,26 +14,26 @@
 namespace {
 constexpr float kMinimumVectorLength = 0.00001f;
 
-Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
 }
 
-Vector3 Scale(const Vector3& value, float scale) {
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
     return { value.x * scale, value.y * scale, value.z * scale };
 }
 
-float Length(const Vector3& value) {
+float Length(const ReepEngine::Vector3& value) {
     return std::sqrt(
         value.x * value.x + value.y * value.y + value.z * value.z);
 }
 
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x)
         && std::isfinite(value.y)
         && std::isfinite(value.z);
 }
 
-bool TryNormalize(const Vector3& value, Vector3& normalized) {
+bool TryNormalize(const ReepEngine::Vector3& value, ReepEngine::Vector3& normalized) {
     const float length = Length(value);
     if (!IsFinite(value) || !std::isfinite(length)
         || length <= kMinimumVectorLength) {
@@ -60,13 +60,13 @@ const char* ToJapaneseBool(bool value) {
 const char* ToJapanesePhase(
     PlayerBulletManager::LockedWingLaunchPhase phase) {
     switch (phase) {
-    case PlayerBulletManager::LockedWingLaunchPhase::EjectionDrop:
+    case PlayerBulletManager::LockedWingLaunchPhase::kEjectionDrop:
         return "下方分離";
-    case PlayerBulletManager::LockedWingLaunchPhase::PreIgnitionHold:
+    case PlayerBulletManager::LockedWingLaunchPhase::kPreIgnitionHold:
         return "点火前待機";
-    case PlayerBulletManager::LockedWingLaunchPhase::IgnitionRamp:
+    case PlayerBulletManager::LockedWingLaunchPhase::kIgnitionRamp:
         return "点火加速";
-    case PlayerBulletManager::LockedWingLaunchPhase::Cruise:
+    case PlayerBulletManager::LockedWingLaunchPhase::kCruise:
         return "巡航";
     default:
         return "不明";
@@ -76,7 +76,7 @@ const char* ToJapanesePhase(
 
 void PlayerBulletManager::UpdateLockedWingShot(
     PlayerBulletInstance& instance, float scaledDeltaTime) {
-    if (instance.projectileType != PlayerProjectileType::LockedWingShot
+    if (instance.projectileType != PlayerProjectileType::kLockedWingShot
         || !instance.lockedWingLaunch || !instance.bullet) {
         return;
     }
@@ -97,14 +97,14 @@ void PlayerBulletManager::UpdateLockedWingShot(
         return;
     }
 
-    Vector3 flightDirection{};
+    ReepEngine::Vector3 flightDirection{};
     if (!TryNormalize(state.currentFlightDirection, flightDirection)) {
         ++lockedWingDirectionFallbackCount_;
         if (!TryNormalize(bullet.GetVisualForwardOverride(), flightDirection)) {
             flightDirection = { 0.0f, 0.0f, 1.0f };
         }
     }
-    Vector3 ejectionDownDirection{};
+    ReepEngine::Vector3 ejectionDownDirection{};
     if (!TryNormalize(
             state.currentEjectionDownDirection, ejectionDownDirection)) {
         ++lockedWingDirectionFallbackCount_;
@@ -128,20 +128,20 @@ void PlayerBulletManager::UpdateLockedWingShot(
     const float ignitionEnd = holdEnd + rampDuration;
 
     const LockedWingLaunchPhase previousPhase = state.phase;
-    Vector3 endVelocity{};
+    ReepEngine::Vector3 endVelocity{};
     float speedRate = 0.0f;
     if (state.totalElapsed < dropDuration) {
-        state.phase = LockedWingLaunchPhase::EjectionDrop;
+        state.phase = LockedWingLaunchPhase::kEjectionDrop;
         const float dropSpeed = state.ejectionDropDistance / dropDuration;
         endVelocity = Scale(ejectionDownDirection, dropSpeed);
     } else if (state.totalElapsed < holdEnd) {
-        state.phase = LockedWingLaunchPhase::PreIgnitionHold;
+        state.phase = LockedWingLaunchPhase::kPreIgnitionHold;
     } else if (state.totalElapsed < ignitionEnd) {
-        state.phase = LockedWingLaunchPhase::IgnitionRamp;
+        state.phase = LockedWingLaunchPhase::kIgnitionRamp;
         const float ignitionElapsed = state.totalElapsed - holdEnd;
         speedRate = SmoothStep(ignitionElapsed / rampDuration);
     } else {
-        state.phase = LockedWingLaunchPhase::Cruise;
+        state.phase = LockedWingLaunchPhase::kCruise;
         speedRate = 1.0f;
     }
 
@@ -159,10 +159,10 @@ void PlayerBulletManager::UpdateLockedWingShot(
     const float cruiseOverlap = (std::max)(
         state.totalElapsed - (std::max)(previousElapsed, ignitionEnd),
         0.0f);
-    if (state.phase == LockedWingLaunchPhase::IgnitionRamp) {
+    if (state.phase == LockedWingLaunchPhase::kIgnitionRamp) {
         endVelocity = Scale(flightDirection, state.baseBulletSpeed * speedRate);
     }
-    Vector3 frameDisplacement = Scale(
+    ReepEngine::Vector3 frameDisplacement = Scale(
         ejectionDownDirection,
         (state.ejectionDropDistance / dropDuration) * dropOverlap);
     frameDisplacement = Add(
@@ -177,18 +177,18 @@ void PlayerBulletManager::UpdateLockedWingShot(
         && launchOverlap > 0.0f && safeDeltaTime > kMinimumVectorLength) {
         const float railWeight = std::clamp(
             (launchOverlap - ignitionTravelTime) / safeDeltaTime, 0.0f, 1.0f);
-        const Vector3 railDisplacement =
+        const ReepEngine::Vector3 railDisplacement =
             projectileRailMotionAdapter_->GetLockedWingLaunchRailDisplacement(bullet.GetPosition());
         frameDisplacement = Add(frameDisplacement, Scale(railDisplacement, railWeight));
     }
     state.firstUpdate = false;
-    const Vector3 startPosition = bullet.GetPosition();
-    Vector3 endPosition = Add(startPosition, frameDisplacement);
+    const ReepEngine::Vector3 startPosition = bullet.GetPosition();
+    ReepEngine::Vector3 endPosition = Add(startPosition, frameDisplacement);
     state.sweep.count = 0;
     state.sweep.points[state.sweep.count++] = startPosition;
-    state.homingReady = state.phase == LockedWingLaunchPhase::Cruise;
+    state.homingReady = state.phase == LockedWingLaunchPhase::kCruise;
     if (state.homingReady) {
-        if (previousPhase != LockedWingLaunchPhase::Cruise) {
+        if (previousPhase != LockedWingLaunchPhase::kCruise) {
             state.centerPosition = endPosition;
             if (Length(frameDisplacement) > kMinimumVectorLength) {
                 state.sweep.points[state.sweep.count++] = endPosition;
@@ -206,28 +206,28 @@ void PlayerBulletManager::UpdateLockedWingShot(
         state.sweep.points[state.sweep.count++] = endPosition;
     }
     frameDisplacement = {endPosition.x - startPosition.x, endPosition.y - startPosition.y, endPosition.z - startPosition.z};
-    Vector3 movementVelocity = safeDeltaTime > kMinimumVectorLength
+    ReepEngine::Vector3 movementVelocity = safeDeltaTime > kMinimumVectorLength
         ? Scale(frameDisplacement, 1.0f / safeDeltaTime)
-        : Vector3{};
+        : ReepEngine::Vector3{};
 
-    if (previousPhase == LockedWingLaunchPhase::EjectionDrop
-        && state.phase != LockedWingLaunchPhase::EjectionDrop) {
+    if (previousPhase == LockedWingLaunchPhase::kEjectionDrop
+        && state.phase != LockedWingLaunchPhase::kEjectionDrop) {
         ++lockedWingPreIgnitionHoldStartCount_;
     }
     if (static_cast<uint8_t>(previousPhase)
-            < static_cast<uint8_t>(LockedWingLaunchPhase::IgnitionRamp)
+            < static_cast<uint8_t>(LockedWingLaunchPhase::kIgnitionRamp)
         && static_cast<uint8_t>(state.phase)
-            >= static_cast<uint8_t>(LockedWingLaunchPhase::IgnitionRamp)) {
+            >= static_cast<uint8_t>(LockedWingLaunchPhase::kIgnitionRamp)) {
         ++lockedWingIgnitionStartCount_;
     }
-    if (previousPhase != LockedWingLaunchPhase::Cruise
-        && state.phase == LockedWingLaunchPhase::Cruise) {
+    if (previousPhase != LockedWingLaunchPhase::kCruise
+        && state.phase == LockedWingLaunchPhase::kCruise) {
         ++lockedWingCruiseTransitionCount_;
     }
 
     const bool shouldIgnite =
-        state.phase == LockedWingLaunchPhase::IgnitionRamp
-        || state.phase == LockedWingLaunchPhase::Cruise;
+        state.phase == LockedWingLaunchPhase::kIgnitionRamp
+        || state.phase == LockedWingLaunchPhase::kCruise;
     if (shouldIgnite && !state.ignitionStarted) {
         state.ignitionStarted = true;
         if (lockedWingMissileExhaustController_) {
@@ -263,16 +263,16 @@ void PlayerBulletManager::UpdateLockedWingShot(
         lastLockedWingHomingReady_ = state.homingReady;
         lastLockedWingHomingEnabled_ = state.homingEnabled;
         switch (state.phase) {
-        case LockedWingLaunchPhase::EjectionDrop:
+        case LockedWingLaunchPhase::kEjectionDrop:
             lastLockedWingStatus_ = "翼下から下方向へ分離中です";
             break;
-        case LockedWingLaunchPhase::PreIgnitionHold:
+        case LockedWingLaunchPhase::kPreIgnitionHold:
             lastLockedWingStatus_ = "レール基準で点火前待機中です";
             break;
-        case LockedWingLaunchPhase::IgnitionRamp:
+        case LockedWingLaunchPhase::kIgnitionRamp:
             lastLockedWingStatus_ = "噴射炎を点火し、加速中です";
             break;
-        case LockedWingLaunchPhase::Cruise:
+        case LockedWingLaunchPhase::kCruise:
             if (state.homingEnabled) {
                 lastLockedWingStatus_ = "保存した対象へ追尾巡航中です";
             } else if (state.targetLost) {
@@ -287,7 +287,7 @@ void PlayerBulletManager::UpdateLockedWingShot(
 
 void PlayerBulletManager::UpdateLockedWingMissileExhaust(
     PlayerBulletInstance& instance) {
-    if (instance.projectileType != PlayerProjectileType::LockedWingShot
+    if (instance.projectileType != PlayerProjectileType::kLockedWingShot
         || !instance.lockedWingLaunch) {
         return;
     }

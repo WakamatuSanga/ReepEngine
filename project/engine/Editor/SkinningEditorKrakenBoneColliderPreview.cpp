@@ -29,7 +29,7 @@ bool SkinningEditorKrakenBoneColliderPreview::Rebuild(
     const std::vector<int>& chainJoints,
     int skeletonRootJointIndex,
     std::size_t skeletonJointCount,
-    const Vector3& bindTipSkeletonPosition) {
+    const ReepEngine::Vector3& bindTipSkeletonPosition) {
     capsules_.clear();
     tipSphere_ = {};
     chainJoints_.clear();
@@ -94,8 +94,8 @@ bool SkinningEditorKrakenBoneColliderPreview::Rebuild(
 }
 
 void SkinningEditorKrakenBoneColliderPreview::Update(
-    const Skeleton& skeleton,
-    const Matrix4x4& previewWorldMatrix) {
+    const ReepEngine::Skeleton& skeleton,
+    const ReepEngine::Matrix4x4& previewWorldMatrix) {
     ++diagnostics_.currentPoseUpdateCount;
     const float globalRadiusScale = settings_.globalRadiusScale;
     for (KrakenBoneColliderPreview& collider : capsules_) {
@@ -147,9 +147,9 @@ bool SkinningEditorKrakenBoneColliderPreview::MatchesChain(
 
 namespace {
 bool IsEditableRole(KrakenColliderPreviewRole role) {
-    return role == KrakenColliderPreviewRole::Attack ||
-        role == KrakenColliderPreviewRole::Damage ||
-        role == KrakenColliderPreviewRole::WeakPoint;
+    return role == KrakenColliderPreviewRole::kAttack ||
+        role == KrakenColliderPreviewRole::kDamage ||
+        role == KrakenColliderPreviewRole::kWeakPoint;
 }
 }
 
@@ -281,11 +281,11 @@ void SkinningEditorKrakenBoneColliderPreview::SetRebuildError(
 const char* GetKrakenColliderPreviewRoleJapaneseLabel(
     KrakenColliderPreviewRole role) {
     switch (role) {
-    case KrakenColliderPreviewRole::Attack:
+    case KrakenColliderPreviewRole::kAttack:
         return "攻撃";
-    case KrakenColliderPreviewRole::Damage:
+    case KrakenColliderPreviewRole::kDamage:
         return "ダメージ";
-    case KrakenColliderPreviewRole::WeakPoint:
+    case KrakenColliderPreviewRole::kWeakPoint:
         return "弱点";
     default:
         return "不明";

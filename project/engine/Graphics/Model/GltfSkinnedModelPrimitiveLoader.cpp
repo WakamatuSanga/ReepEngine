@@ -6,6 +6,8 @@
 #include <string>
 #include <utility>
 
+namespace ReepEngine {
+
 namespace {
     constexpr std::uint32_t kTrianglePrimitiveMode = 4;
 
@@ -476,3 +478,5 @@ bool BuildGltfSkinnedModelPrimitiveState(
     outState = std::move(state);
     return true;
 }
+
+} // namespace ReepEngine

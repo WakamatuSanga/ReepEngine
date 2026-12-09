@@ -1,46 +1,48 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstdint>
+
+namespace ReepEngine {
 
 // User-editable cloud rendering configuration. No device, scene, or frame state.
 struct VolumetricCloudSettings {
     static constexpr float kMaxBaseFlowSpeed = 120.0f;
 
     enum class DebugViewMode : uint32_t {
-        Final = 0,
-        AlphaOnly = 1,
-        DensityOnly = 2,
-        LightOnly = 3,
-        FarCloudOnly = 4,
-        VolumetricOnly = 5,
-        NoiseDebug = 6,
-        CloudSeaOnly = 7,
+        kFinal = 0,
+        kAlphaOnly = 1,
+        kDensityOnly = 2,
+        kLightOnly = 3,
+        kFarCloudOnly = 4,
+        kVolumetricOnly = 5,
+        kNoiseDebug = 6,
+        kCloudSeaOnly = 7,
     };
 
     enum class ForceMode : uint32_t {
-        None = 0,
-        ForceSkip = 1,
-        ForceFullscreen = 2,
-        ForceScissor = 3,
-        ForceMaxQuality = 4,
-        ForceAggressiveLod = 5,
+        kNone = 0,
+        kForceSkip = 1,
+        kForceFullscreen = 2,
+        kForceScissor = 3,
+        kForceMaxQuality = 4,
+        kForceAggressiveLod = 5,
     };
 
     enum class CloudFlowDirectionMode : uint32_t {
-        Fixed = 0,
-        TowardCamera = 1,
-        AwayFromCamera = 2,
-        CameraForward = 3,
-        NegativeCameraForward = 4,
+        kFixed = 0,
+        kTowardCamera = 1,
+        kAwayFromCamera = 2,
+        kCameraForward = 3,
+        kNegativeCameraForward = 4,
     };
 
-    enum class AppearanceMode : uint32_t { Legacy, ShapeOnly, ShapeAndLighting };
-    enum class QualityPreset { High, Balanced, Light, UltraLight, Direct };
+    enum class AppearanceMode : uint32_t { kLegacy, kShapeOnly, kShapeAndLighting };
+    enum class QualityPreset { kHigh, kBalanced, kLight, kUltraLight, kDirect };
     void ApplyStartupDefaults();
     bool ResetDefaults();
     bool ApplyUserPreferredPreset();
     bool ApplyTunedCandidate();
-    bool ApplyAppearanceCandidate(AppearanceMode mode = AppearanceMode::ShapeAndLighting);
+    bool ApplyAppearanceCandidate(AppearanceMode mode = AppearanceMode::kShapeAndLighting);
     bool ApplyQualityPreset(QualityPreset preset);
     bool ApplyUnderCloudPreset();
     bool ApplyCloudSeaPreset();
@@ -49,88 +51,90 @@ struct VolumetricCloudSettings {
     void ConfigureTitleForegroundCopy();
     bool operator==(const VolumetricCloudSettings& rhs) const;
 
-    AppearanceMode appearanceMode_ = AppearanceMode::Legacy;
-    DebugViewMode debugViewMode_ = DebugViewMode::Final;
-    ForceMode forceMode_ = ForceMode::None;
-    bool isEnabled_ = true;
-    bool useLowResolutionCloud_ = true;
-    bool enableCloudComposite_ = true;
-    bool enableDepthAwareUpsample_ = false;
-    bool enableGameplayObjectPreserve_ = true;
-    bool preservePlayerFromLowResCloud_ = true;
-    bool preserveEnemyFromLowResCloud_ = true;
-    bool preserveBulletFromLowResCloud_ = true;
-    bool enableCloudDepthTest_ = true;
-    bool enableGameplayObjectMask_ = false;
-    bool showCloudBufferPreview_ = false;
-    bool enableCloudFlow_ = true;
-    CloudFlowDirectionMode cloudFlowDirectionMode_ = CloudFlowDirectionMode::TowardCamera;
-    bool invertCloudFlowDirection_ = false;
-    bool useBoostFlowMultiplier_ = true;
-    bool useCameraRelativeCloudVolume_ = true;
-    bool enableNearCameraCloudFade_ = true;
-    bool keepCameraBelowClouds_ = true;
-    bool enableCloudBottomShaping_ = true;
-    bool enableVolumeEdgeFade_ = true;
-    bool enableFarCloudLayer_ = true;
-    bool farCloudUseProceduralNoise_ = true;
-    bool enableCloudSeaLayer_ = true;
-    bool cloudSeaUseCameraRelative_ = true;
-    Vector3 fixedCloudFlowDirection_{ 1.0f, 0.0f, 0.2f };
-    float cloudResolutionScale_ = 0.5f;
-    float depthThreshold_ = 0.005f;
-    float cloudOverGameplayObjectStrength_ = 0.2f;
-    float foregroundCloudAlphaReduction_ = 0.8f;
-    int cloudCompositeDebugMode_ = 0;
-    float viewStepScale_ = 1.0f;
-    float lightStepScale_ = 1.0f;
-    float cloudBaseFlowSpeed_ = 10.0f;
-    float cloudNearDistance_ = -5.0f;
-    float cloudFarDistance_ = 200.0f;
-    float cloudBehindCameraDistance_ = 5.0f;
-    float cloudHeightOffset_ = 0.0f;
-    float cloudVolumeWidth_ = 200.0f;
-    float cloudVolumeHeight_ = 80.0f;
-    float cloudVolumeDepth_ = 205.0f;
-    float cameraToCloudBottom_ = 16.0f;
-    float cloudLayerThickness_ = 90.0f;
-    float cloudBottomFade_ = 40.0f;
-    float cloudTopFade_ = 20.0f;
-    float nearFadeStart_ = 0.0f;
-    float nearFadeEnd_ = 20.0f;
-    float nearDensityScale_ = 0.3f;
-    float cloudBottomFlattenStrength_ = 0.15f;
-    float cloudBottomSmoothness_ = 0.5f;
-    float cloudBottomNoiseSuppression_ = 0.15f;
-    float cloudBottomDensity_ = 0.8f;
-    float cloudBottomUndulationStrength_ = 8.0f;
-    float cloudBottomUndulationScale_ = 0.02f;
-    float cloudBoundarySoftness_ = 0.5f;
-    float cloudDetailNoiseNearBottom_ = 0.4f;
-    float volumeEdgeFadeDistance_ = 20.0f;
-    float farCloudDistance_ = 250.0f;
-    float farCloudHeight_ = 40.0f;
-    float farCloudScale_ = 0.012f;
-    float farCloudAlpha_ = 0.45f;
-    float farCloudFlowSpeed_ = 0.35f;
-    float cloudSeaDistance_ = 180.0f;
-    float cloudSeaHeight_ = 25.0f;
-    float cloudSeaWidth_ = 360.0f;
-    float cloudSeaDepth_ = 260.0f;
-    float cloudSeaAlpha_ = 0.35f;
-    float cloudSeaFlowSpeed_ = 10.0f;
-    float cloudSeaNoiseScale_ = 0.02f;
-    float cloudSeaSoftness_ = 0.5f;
-    Vector4 cloudSeaColor_{ 0.90f, 0.95f, 1.0f, 1.0f };
-    bool enableCloudInfluenceClear_ = true;
-    bool enableCameraForwardTunnel_ = true;
-    float cameraForwardTunnelLength_ = 18.0f;
-    float cameraForwardTunnelRadius_ = 3.0f;
-    float cameraForwardTunnelClearStrength_ = 0.45f;
-    int cloudRenderInterval_ = 1;
+    AppearanceMode appearanceMode = AppearanceMode::kLegacy;
+    DebugViewMode debugViewMode = DebugViewMode::kFinal;
+    ForceMode forceMode = ForceMode::kNone;
+    bool isEnabled = true;
+    bool useLowResolutionCloud = true;
+    bool enableCloudComposite = true;
+    bool enableDepthAwareUpsample = false;
+    bool enableGameplayObjectPreserve = true;
+    bool preservePlayerFromLowResCloud = true;
+    bool preserveEnemyFromLowResCloud = true;
+    bool preserveBulletFromLowResCloud = true;
+    bool enableCloudDepthTest = true;
+    bool enableGameplayObjectMask = false;
+    bool showCloudBufferPreview = false;
+    bool enableCloudFlow = true;
+    CloudFlowDirectionMode cloudFlowDirectionMode = CloudFlowDirectionMode::kTowardCamera;
+    bool invertCloudFlowDirection = false;
+    bool useBoostFlowMultiplier = true;
+    bool useCameraRelativeCloudVolume = true;
+    bool enableNearCameraCloudFade = true;
+    bool keepCameraBelowClouds = true;
+    bool enableCloudBottomShaping = true;
+    bool enableVolumeEdgeFade = true;
+    bool enableFarCloudLayer = true;
+    bool farCloudUseProceduralNoise = true;
+    bool enableCloudSeaLayer = true;
+    bool cloudSeaUseCameraRelative = true;
+    Vector3 fixedCloudFlowDirection{ 1.0f, 0.0f, 0.2f };
+    float cloudResolutionScale = 0.5f;
+    float depthThreshold = 0.005f;
+    float cloudOverGameplayObjectStrength = 0.2f;
+    float foregroundCloudAlphaReduction = 0.8f;
+    int cloudCompositeDebugMode = 0;
+    float viewStepScale = 1.0f;
+    float lightStepScale = 1.0f;
+    float cloudBaseFlowSpeed = 10.0f;
+    float cloudNearDistance = -5.0f;
+    float cloudFarDistance = 200.0f;
+    float cloudBehindCameraDistance = 5.0f;
+    float cloudHeightOffset = 0.0f;
+    float cloudVolumeWidth = 200.0f;
+    float cloudVolumeHeight = 80.0f;
+    float cloudVolumeDepth = 205.0f;
+    float cameraToCloudBottom = 16.0f;
+    float cloudLayerThickness = 90.0f;
+    float cloudBottomFade = 40.0f;
+    float cloudTopFade = 20.0f;
+    float nearFadeStart = 0.0f;
+    float nearFadeEnd = 20.0f;
+    float nearDensityScale = 0.3f;
+    float cloudBottomFlattenStrength = 0.15f;
+    float cloudBottomSmoothness = 0.5f;
+    float cloudBottomNoiseSuppression = 0.15f;
+    float cloudBottomDensity = 0.8f;
+    float cloudBottomUndulationStrength = 8.0f;
+    float cloudBottomUndulationScale = 0.02f;
+    float cloudBoundarySoftness = 0.5f;
+    float cloudDetailNoiseNearBottom = 0.4f;
+    float volumeEdgeFadeDistance = 20.0f;
+    float farCloudDistance = 250.0f;
+    float farCloudHeight = 40.0f;
+    float farCloudScale = 0.012f;
+    float farCloudAlpha = 0.45f;
+    float farCloudFlowSpeed = 0.35f;
+    float cloudSeaDistance = 180.0f;
+    float cloudSeaHeight = 25.0f;
+    float cloudSeaWidth = 360.0f;
+    float cloudSeaDepth = 260.0f;
+    float cloudSeaAlpha = 0.35f;
+    float cloudSeaFlowSpeed = 10.0f;
+    float cloudSeaNoiseScale = 0.02f;
+    float cloudSeaSoftness = 0.5f;
+    Vector4 cloudSeaColor{ 0.90f, 0.95f, 1.0f, 1.0f };
+    bool enableCloudInfluenceClear = true;
+    bool enableCameraForwardTunnel = true;
+    float cameraForwardTunnelLength = 18.0f;
+    float cameraForwardTunnelRadius = 3.0f;
+    float cameraForwardTunnelClearStrength = 0.45f;
+    int cloudRenderInterval = 1;
 private:
     void SetSampling(float resolution, bool depthAware, int interval, float view, float light);
     void ApplyDefaultSampling(float resolution);
     void ApplyDefaultVolume(float farDistance, float width, float depth);
     void ApplyPreferredValues(bool startup);
 };
+
+} // namespace ReepEngine

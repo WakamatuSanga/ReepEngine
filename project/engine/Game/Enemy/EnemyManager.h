@@ -1,25 +1,25 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
-class Camera;
+namespace ReepEngine { class Camera; }
 class Enemy;
-class Object3dCommon;
+namespace ReepEngine { class Object3dCommon; }
 class Player;
 
 struct EnemyTargetView {
     std::string runtimeId;
     std::string enemyType;
-    Vector3 worldPosition{};
+    ReepEngine::Vector3 worldPosition{};
     float worldRadius = 0.0f;
 };
 
 struct EnemyTargetSnapshot {
-    Vector3 worldPosition{};
+    ReepEngine::Vector3 worldPosition{};
     bool active = false;
     bool alive = false;
     bool valid = false;
@@ -30,26 +30,26 @@ public:
     EnemyManager();
     ~EnemyManager();
 
-    void Initialize(Object3dCommon* object3dCommon, Camera* camera);
+    void Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera);
     void Finalize();
     bool PrepareForPresentation();
     void Update(float deltaTime);
     void Draw();
     void DrawImGui();
 #ifdef USE_IMGUI
-    static bool IsDebugHpOneEnabled() { return debugHpOneEnabled_; }
+    static bool IsDebugHpOneEnabled() { return sDebugHpOneEnabled; }
 #endif
 
-    Enemy* SpawnEnemy(const std::string& enemyType = "Default", const Vector3& position = { 0.0f, 0.0f, 10.0f });
-    Enemy* SpawnEnemy(const std::string& enemyType, const Vector3& position, const Vector3& forward,
+    Enemy* SpawnEnemy(const std::string& enemyType = "Default", const ReepEngine::Vector3& position = { 0.0f, 0.0f, 10.0f });
+    Enemy* SpawnEnemy(const std::string& enemyType, const ReepEngine::Vector3& position, const ReepEngine::Vector3& forward,
         int hitPoints = 0, bool faceTravelDirection = false, bool animateSpawn = true);
-    Enemy* SpawnEnemyAt(const Vector3& position);
-    Enemy* SpawnEnemyAt(const Vector3& position, const std::string& enemyType);
-    Enemy* SpawnEnemyAt(const Vector3& position, const std::string& enemyType, const Vector3& forward);
+    Enemy* SpawnEnemyAt(const ReepEngine::Vector3& position);
+    Enemy* SpawnEnemyAt(const ReepEngine::Vector3& position, const std::string& enemyType);
+    Enemy* SpawnEnemyAt(const ReepEngine::Vector3& position, const std::string& enemyType, const ReepEngine::Vector3& forward);
     void DeleteAllEnemies();
     size_t GetEnemyCount() const;
     size_t GetActiveCount() const;
-    std::vector<Vector3> GetActiveEnemyPositions() const;
+    std::vector<ReepEngine::Vector3> GetActiveEnemyPositions() const;
     std::vector<const Enemy*> GetActiveEnemies() const;
     std::vector<Enemy*> GetActiveEnemiesForCombat();
     bool OwnsEnemy(const Enemy* enemy) const;
@@ -58,12 +58,12 @@ public:
         const std::string_view& enemyId,
         EnemyTargetSnapshot& outSnapshot) const;
     void SetDefaultHitRadius(float hitRadius);
-    void SetDefaultHitScale(const Vector3& hitScale);
+    void SetDefaultHitScale(const ReepEngine::Vector3& hitScale);
     void SetUseEllipsoidHitShape(bool enabled);
     void ApplyDefaultHitRadiusToAllEnemies();
     void ApplyDefaultHitShapeToAllEnemies();
     float GetDefaultHitRadius() const { return defaultHitRadius_; }
-    const Vector3& GetDefaultHitScale() const { return defaultHitScale_; }
+    const ReepEngine::Vector3& GetDefaultHitScale() const { return defaultHitScale_; }
     bool IsUsingEllipsoidHitShape() const { return useEllipsoidHitShape_; }
     void SetUseLightweightEnemyVisual(bool useLightweightVisual);
     void SetPlayer(Player* player);
@@ -71,12 +71,12 @@ public:
 private:
     std::string MakeEnemyId();
     void RemoveDeadEnemies();
-    Vector3 GetDefaultSpawnForward() const;
-    Vector3 GetSpawnLookTarget() const;
-    Vector3 BuildSpawnStartPosition(const Vector3& targetPosition) const;
+    ReepEngine::Vector3 GetDefaultSpawnForward() const;
+    ReepEngine::Vector3 GetSpawnLookTarget() const;
+    ReepEngine::Vector3 BuildSpawnStartPosition(const ReepEngine::Vector3& targetPosition) const;
 
-    Object3dCommon* object3dCommon_ = nullptr;
-    Camera* camera_ = nullptr;
+    ReepEngine::Object3dCommon* object3dCommon_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     Player* player_ = nullptr;
     std::vector<std::unique_ptr<Enemy>> enemies_;
     uint32_t nextEnemySerial_ = 1;
@@ -84,14 +84,14 @@ private:
     bool autoRemoveDeadEnemies_ = false;
 #ifdef USE_IMGUI
     // Process-local only: preserve the checkbox across scene restarts.
-    inline static bool debugHpOneEnabled_ = false;
+    inline static bool sDebugHpOneEnabled = false;
 #endif
     bool debugSpawnFaceCameraOpposite_ = true;
-    Vector3 debugSpawnPosition_{ 0.0f, 0.0f, 10.0f };
-    Vector3 debugSpawnRotation_{ 0.0f, 0.0f, 0.0f };
-    Vector3 debugSpawnScale_{ 0.8f, 0.8f, 0.8f };
+    ReepEngine::Vector3 debugSpawnPosition_{ 0.0f, 0.0f, 10.0f };
+    ReepEngine::Vector3 debugSpawnRotation_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 debugSpawnScale_{ 0.8f, 0.8f, 0.8f };
     float defaultHitRadius_ = 0.6f;
-    Vector3 defaultHitScale_{ 1.6f, 1.0f, 1.0f };
+    ReepEngine::Vector3 defaultHitScale_{ 1.6f, 1.0f, 1.0f };
     bool useEllipsoidHitShape_ = true;
     float spawnEntryHeight_ = 12.0f;
     float spawnEntryDepth_ = 8.0f;

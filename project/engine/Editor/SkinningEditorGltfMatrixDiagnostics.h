@@ -4,11 +4,13 @@
 #include "SkinningEditorSkeletonComparison.h"
 #include "Engine/Graphics/Model/GltfNodeMatrixDiagnostics.h"
 
+namespace ReepEngine {
+
 struct SkinningEditorGltfMatrixDiagnosticsState {
     KrakenPreviewAssetMode assetMode =
-        KrakenPreviewAssetMode::OriginalMatrix;
+        KrakenPreviewAssetMode::kOriginalMatrix;
     KrakenPreviewAssetMode requestedAssetMode =
-        KrakenPreviewAssetMode::OriginalMatrix;
+        KrakenPreviewAssetMode::kOriginalMatrix;
     GltfNodeMatrixDiagnostics nodeDiagnostics{};
     SkinningEditorSkeletonSnapshot originalSnapshot{};
     SkinningEditorSkeletonSnapshot compatibleSnapshot{};
@@ -16,3 +18,5 @@ struct SkinningEditorGltfMatrixDiagnosticsState {
     bool hasNodeDiagnostics = false;
     bool hasPendingLoadRequest = false;
 };
+
+} // namespace ReepEngine

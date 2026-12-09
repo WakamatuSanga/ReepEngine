@@ -8,7 +8,9 @@
 #include <utility>
 #include <vector>
 
-namespace GpuParticle {
+namespace ReepEngine {
+
+namespace gpuParticle {
 
 struct ParticleEffectRuntimeSettings {
 	bool randomEnabled = true;
@@ -176,5 +178,6 @@ inline void ApplyParticleEffectDataToState(const ParticleEffectData& effectData,
 	ResetTransientStateForEffect(state);
 }
 
-} // namespace GpuParticle
+} // namespace gpuParticle
 
+} // namespace ReepEngine

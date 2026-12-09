@@ -5,6 +5,8 @@
 #include <string>
 #include <string_view>
 
+namespace ReepEngine {
+
 class JsonTextCursor {
 protected:
     explicit JsonTextCursor(std::string_view source) : source_(source) {}
@@ -104,3 +106,5 @@ protected:
     std::string_view source_;
     std::size_t position_ = 0;
 };
+
+} // namespace ReepEngine
