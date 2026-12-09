@@ -12,11 +12,11 @@ constexpr float kRadiansToDegrees = 180.0f / kPi;
 constexpr float kDegreesToRadians = kPi / 180.0f;
 constexpr float kMinimumDirectionLengthSquared = 0.0000001f;
 
-float Dot(const Vector3& a, const Vector3& b) {
+float Dot(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
-Vector3 Cross(const Vector3& a, const Vector3& b) {
+ReepEngine::Vector3 Cross(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return {
         a.y * b.z - a.z * b.y,
         a.z * b.x - a.x * b.z,
@@ -24,34 +24,34 @@ Vector3 Cross(const Vector3& a, const Vector3& b) {
     };
 }
 
-Vector3 Subtract(const Vector3& a, const Vector3& b) {
+ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return { a.x - b.x, a.y - b.y, a.z - b.z };
 }
 
-Vector3 Scale(const Vector3& value, float scale) {
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
     return { value.x * scale, value.y * scale, value.z * scale };
 }
 
-float LengthSquared(const Vector3& value) {
+float LengthSquared(const ReepEngine::Vector3& value) {
     return Dot(value, value);
 }
 
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
 }
 
-bool IsUsableDirection(const Vector3& value) {
+bool IsUsableDirection(const ReepEngine::Vector3& value) {
     return IsFinite(value) && LengthSquared(value) > kMinimumDirectionLengthSquared;
 }
 
-Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
     if (!IsUsableDirection(value)) return fallback;
     const float inverseLength = 1.0f / std::sqrt(LengthSquared(value));
     return Scale(value, inverseLength);
 }
 
-float ComputePitchDegrees(const Vector3& forward) {
-    const Vector3 safe = Normalize(forward, { 0.0f, 0.0f, 1.0f });
+float ComputePitchDegrees(const ReepEngine::Vector3& forward) {
+    const ReepEngine::Vector3 safe = Normalize(forward, { 0.0f, 0.0f, 1.0f });
     const float horizontal = std::sqrt(safe.x * safe.x + safe.z * safe.z);
     return std::atan2(-safe.y, horizontal) * kRadiansToDegrees;
 }
@@ -102,7 +102,7 @@ void PlayerRailFlightVisualTiltController::Update(
         ResetBankState(true);
     }
     if (debugModeStarted) {
-        forcedBankMode_ = ForcedBankMode::None;
+        forcedBankMode_ = ForcedBankMode::kNone;
     }
 
     ClampSettings();
@@ -134,7 +134,7 @@ bool PlayerRailFlightVisualTiltController::CalculateRailBankTarget() {
     railPoseValid_ = false;
     runtimeV2Active_ = false;
     horizontalForwardValid_ = false;
-    curveDirection_ = CurveDirection::Straight;
+    curveDirection_ = CurveDirection::kStraight;
     signedTurnDegrees_ = 0.0f;
 
     if (!initialized_ || !player_ || !railCameraRig_) {
@@ -167,7 +167,7 @@ bool PlayerRailFlightVisualTiltController::CalculateRailBankTarget() {
         bankDisabledReason_ = "レールカーブBankが無効です";
         return false;
     }
-    if (forcedBankMode_ != ForcedBankMode::None) {
+    if (forcedBankMode_ != ForcedBankMode::kNone) {
         if (!playerAlive_) {
             bankDisabledReason_ = "死亡演出またはGameOver中です";
             return false;
@@ -178,19 +178,19 @@ bool PlayerRailFlightVisualTiltController::CalculateRailBankTarget() {
         }
 
         switch (forcedBankMode_) {
-        case ForcedBankMode::Right:
+        case ForcedBankMode::kRight:
             targetRailBankDegrees_ = -maxRailBankDegrees_;
-            curveDirection_ = CurveDirection::Right;
+            curveDirection_ = CurveDirection::kRight;
             break;
-        case ForcedBankMode::Left:
+        case ForcedBankMode::kLeft:
             targetRailBankDegrees_ = maxRailBankDegrees_;
-            curveDirection_ = CurveDirection::Left;
+            curveDirection_ = CurveDirection::kLeft;
             break;
-        case ForcedBankMode::Zero:
+        case ForcedBankMode::kZero:
             targetRailBankDegrees_ = 0.0f;
-            curveDirection_ = CurveDirection::Straight;
+            curveDirection_ = CurveDirection::kStraight;
             break;
-        case ForcedBankMode::None:
+        case ForcedBankMode::kNone:
         default:
             break;
         }
@@ -218,11 +218,11 @@ bool PlayerRailFlightVisualTiltController::CalculateRailBankTarget() {
         return false;
     }
 
-    const Vector3 safeUp = Normalize(railUp_, { 0.0f, 1.0f, 0.0f });
-    Vector3 currentHorizontal = Subtract(
+    const ReepEngine::Vector3 safeUp = Normalize(railUp_, { 0.0f, 1.0f, 0.0f });
+    ReepEngine::Vector3 currentHorizontal = Subtract(
         currentRailForward_,
         Scale(safeUp, Dot(currentRailForward_, safeUp)));
-    Vector3 aheadHorizontal = Subtract(
+    ReepEngine::Vector3 aheadHorizontal = Subtract(
         aheadRailForward_,
         Scale(safeUp, Dot(aheadRailForward_, safeUp)));
     if (!IsUsableDirection(currentHorizontal) || !IsUsableDirection(aheadHorizontal)) {
@@ -244,9 +244,9 @@ bool PlayerRailFlightVisualTiltController::CalculateRailBankTarget() {
 
     signedTurnDegrees_ = signedTurnRadians * kRadiansToDegrees;
     if (signedTurnDegrees_ > railBankSnapEpsilonDegrees_) {
-        curveDirection_ = CurveDirection::Right;
+        curveDirection_ = CurveDirection::kRight;
     } else if (signedTurnDegrees_ < -railBankSnapEpsilonDegrees_) {
-        curveDirection_ = CurveDirection::Left;
+        curveDirection_ = CurveDirection::kLeft;
     }
 
     targetRailBankDegrees_ = std::clamp(
@@ -313,8 +313,8 @@ void PlayerRailFlightVisualTiltController::ResetBankState(bool clearForcedState)
     currentRailBankDegrees_ = 0.0f;
     horizontalForwardValid_ = false;
     visualTiltApplying_ = false;
-    curveDirection_ = CurveDirection::Straight;
-    if (clearForcedState) forcedBankMode_ = ForcedBankMode::None;
+    curveDirection_ = CurveDirection::kStraight;
+    if (clearForcedState) forcedBankMode_ = ForcedBankMode::kNone;
 }
 
 void PlayerRailFlightVisualTiltController::UpdatePlayerDiagnostics() {

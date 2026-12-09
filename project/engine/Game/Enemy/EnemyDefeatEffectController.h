@@ -1,29 +1,31 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstdint>
 #include <memory>
 #include <vector>
 
-class Camera;
+namespace ReepEngine { class Camera; }
 class CameraShakeController;
-class DirectXCommon;
+namespace ReepEngine { class DirectXCommon; }
 class EnemyBreakupEffect;
+namespace ReepEngine {
 class LockedWingSmokePass;
 class Object3dCommon;
+}
 class PlayerJetExhaustBeamRenderer;
-class SrvManager;
+namespace ReepEngine { class SrvManager; }
 struct EnemyBreakupPose;
 
 enum class EnemyDefeatEffectSpawnResult : std::uint8_t {
-    UnknownFailure,
-    Spawned,
-    Disabled,
-    NotInitialized,
-    InvalidRequest,
-    FrameLimitReached,
-    PoolExhausted,
+    kUnknownFailure,
+    kSpawned,
+    kDisabled,
+    kNotInitialized,
+    kInvalidRequest,
+    kFrameLimitReached,
+    kPoolExhausted,
 };
 
 class EnemyDefeatEffectController {
@@ -31,7 +33,7 @@ public:
     EnemyDefeatEffectController();
     ~EnemyDefeatEffectController();
 
-    bool Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, Camera* camera, Object3dCommon* objects);
+    bool Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::SrvManager* srvManager, ReepEngine::Camera* camera, ReepEngine::Object3dCommon* objects);
     void Finalize();
     void SetCameraShakeController(CameraShakeController* controller) { cameraShakeController_ = controller; }
     void BeginFrame();
@@ -41,15 +43,15 @@ public:
     void DrawImGui();
     bool PrepareBreakup();
     bool PlayStage1Defeat(const EnemyBreakupPose& pose);
-    void SetBreakupWind(const Vector3& direction);
+    void SetBreakupWind(const ReepEngine::Vector3& direction);
 
     EnemyDefeatEffectSpawnResult TrySpawnDefeatEffect(
-        const Vector3& position, float scale = 1.0f);
-    void SpawnDefeatEffect(const Vector3& position, float scale = 1.0f);
+        const ReepEngine::Vector3& position, float scale = 1.0f);
+    void SpawnDefeatEffect(const ReepEngine::Vector3& position, float scale = 1.0f);
 
 private:
     struct DefeatEffect {
-        Vector3 center{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 center{ 0.0f, 0.0f, 0.0f };
         float age = 0.0f;
         float lifetime = 0.35f;
         float scale = 1.0f;
@@ -58,18 +60,18 @@ private:
     };
 
     void DrawLayer(bool afterCloudLayer);
-    Vector3 ResolveCameraForward() const;
-    Vector3 ResolveCameraRight() const;
-    Vector3 ResolveCameraUp() const;
+    ReepEngine::Vector3 ResolveCameraForward() const;
+    ReepEngine::Vector3 ResolveCameraRight() const;
+    ReepEngine::Vector3 ResolveCameraUp() const;
     void ClampSettings();
     void EnsureEffectSlots();
     int CountActiveEffects() const;
 
     std::unique_ptr<PlayerJetExhaustBeamRenderer> renderer_;
     std::unique_ptr<EnemyBreakupEffect> breakup_;
-    std::unique_ptr<LockedWingSmokePass> defeatSmoke_;
+    std::unique_ptr<ReepEngine::LockedWingSmokePass> defeatSmoke_;
     std::vector<DefeatEffect> effects_;
-    Camera* camera_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     CameraShakeController* cameraShakeController_ = nullptr;
     bool initialized_ = false;
     bool enableDefeatEffect_ = true;
@@ -92,5 +94,5 @@ private:
     float effectAlpha_ = 0.75f;
     float effectBrightness_ = 1.20f;
     float time_ = 0.0f;
-    Vector3 lastEffectPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastEffectPosition_{ 0.0f, 0.0f, 0.0f };
 };

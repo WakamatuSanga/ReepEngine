@@ -3,26 +3,26 @@
 #include <string>
 #include <vector>
 
-class LevelEventRuntime;
+namespace ReepEngine { class LevelEventRuntime; }
 class RailShooterCameraRig;
-struct FiredEventAction;
+namespace ReepEngine { struct FiredEventAction; }
 
 class RailShooterEventActionBridge {
 public:
     RailShooterEventActionBridge();
     ~RailShooterEventActionBridge();
 
-    void Initialize(LevelEventRuntime* eventRuntime, RailShooterCameraRig* cameraRig);
+    void Initialize(ReepEngine::LevelEventRuntime* eventRuntime, RailShooterCameraRig* cameraRig);
     void Finalize();
     void Update();
     void DrawImGui();
-    bool HandleAction(const FiredEventAction& action, std::string& resultMessage);
+    bool HandleAction(const ReepEngine::FiredEventAction& action, std::string& resultMessage);
 
 private:
     void AddLog(const std::string& message);
     static bool IsStartCameraRailAction(const std::string& actionType);
 
-    LevelEventRuntime* eventRuntime_ = nullptr;
+    ReepEngine::LevelEventRuntime* eventRuntime_ = nullptr;
     RailShooterCameraRig* cameraRig_ = nullptr;
     std::vector<std::string> actionLog_;
     std::string lastActionType_ = "(none)";

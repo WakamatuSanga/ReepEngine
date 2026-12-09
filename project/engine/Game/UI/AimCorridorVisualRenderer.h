@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <array>
 #include <cstddef>
@@ -9,15 +9,17 @@
 #include <string>
 #include <wrl.h>
 
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
+}
 
 class AimCorridorVisualRenderer {
 public:
     struct FrameDraw {
-        Vector3 center{};
-        Vector3 right{ 1.0f, 0.0f, 0.0f };
-        Vector3 up{ 0.0f, 1.0f, 0.0f };
+        ReepEngine::Vector3 center{};
+        ReepEngine::Vector3 right{ 1.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 up{ 0.0f, 1.0f, 0.0f };
         float width = 0.0f;
         float height = 0.0f;
         float alpha = 0.0f;
@@ -26,8 +28,8 @@ public:
         float glowAlpha = 0.0f;
         float glowRadiusTexels = 1.0f;
         float pulseScale = 1.0f;
-        Vector3 coreTint{ 1.0f, 1.0f, 1.0f };
-        Vector3 glowTint{ 1.0f, 1.0f, 1.0f };
+        ReepEngine::Vector3 coreTint{ 1.0f, 1.0f, 1.0f };
+        ReepEngine::Vector3 glowTint{ 1.0f, 1.0f, 1.0f };
         float tintAmount = 0.0f;
     };
 
@@ -35,12 +37,12 @@ public:
     ~AimCorridorVisualRenderer();
 
     bool Initialize(
-        DirectXCommon* dxCommon,
+        ReepEngine::DirectXCommon* dxCommon,
         const std::string& nearTexturePath,
         const std::string& farTexturePath);
     void Finalize();
     uint32_t Draw(
-        const Camera* camera,
+        const ReepEngine::Camera* camera,
         const FrameDraw& farFrame,
         const FrameDraw& nearFrame,
         bool drawFar,
@@ -57,17 +59,17 @@ public:
 
 private:
     struct Vertex {
-        Vector3 position{};
-        Vector2 uv{};
+        ReepEngine::Vector3 position{};
+        ReepEngine::Vector2 uv{};
     };
 
     struct Constants {
-        Matrix4x4 viewProjection{};
-        Vector4 appearance{};
-        Vector4 sampling{};
-        Vector4 flags{};
-        Vector4 coreTint{};
-        Vector4 glowTint{};
+        ReepEngine::Matrix4x4 viewProjection{};
+        ReepEngine::Vector4 appearance{};
+        ReepEngine::Vector4 sampling{};
+        ReepEngine::Vector4 flags{};
+        ReepEngine::Vector4 coreTint{};
+        ReepEngine::Vector4 glowTint{};
     };
 
     struct TextureState {
@@ -88,13 +90,13 @@ private:
     void BuildFrameVertices(uint32_t frameIndex, const FrameDraw& frame);
     void WriteConstants(
         uint32_t frameIndex,
-        const Camera& camera,
+        const ReepEngine::Camera& camera,
         const FrameDraw& frame,
         const TextureState& texture,
         bool disableGlow,
         bool showCoreOnly);
 
-    DirectXCommon* dxCommon_ = nullptr;
+    ReepEngine::DirectXCommon* dxCommon_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
     Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;

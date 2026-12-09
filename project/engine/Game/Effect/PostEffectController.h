@@ -2,16 +2,18 @@
 #include <memory>
 #include <string>
 
+namespace ReepEngine {
 class DirectXCommon;
 class Sprite;
 class SpriteCommon;
+}
 
 class PostEffectController {
 public:
     PostEffectController();
     ~PostEffectController();
 
-    void Initialize(DirectXCommon* dxCommon, SpriteCommon* spriteCommon);
+    void Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::SpriteCommon* spriteCommon);
     void Finalize();
     void Update(float deltaTime, float unscaledDeltaTime = -1.0f);
     void ClearBoostEffects();
@@ -39,10 +41,10 @@ private:
     float previousVignetteIntensity_ = 1;
     float currentVignettePower_ = 0;
 
-    DirectXCommon* dxCommon_ = nullptr;
-    SpriteCommon* spriteCommon_ = nullptr;
-    std::unique_ptr<Sprite> flashSprite_;
-    std::unique_ptr<Sprite> fadeSprite_;
+    ReepEngine::DirectXCommon* dxCommon_ = nullptr;
+    ReepEngine::SpriteCommon* spriteCommon_ = nullptr;
+    std::unique_ptr<ReepEngine::Sprite> flashSprite_;
+    std::unique_ptr<ReepEngine::Sprite> fadeSprite_;
 
     bool enabled_ = true;
     bool diagnosticSuppressed_ = false;

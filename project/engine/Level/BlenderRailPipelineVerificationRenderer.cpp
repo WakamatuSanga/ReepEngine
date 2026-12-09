@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace ReepEngine {
+
 namespace {
 constexpr float kMinimumLength = 0.000001f;
 
@@ -246,3 +248,5 @@ void BlenderRailPipelineVerificationRenderer::Draw() {
         endMarker_->Draw();
     }
 }
+
+} // namespace ReepEngine

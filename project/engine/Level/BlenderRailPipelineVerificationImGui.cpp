@@ -11,6 +11,8 @@
 #include <cmath>
 #include <cstdio>
 
+namespace ReepEngine {
+
 namespace {
 float Distance(const Vector3& a, const Vector3& b) {
     const float x = a.x - b.x;
@@ -34,7 +36,11 @@ void DrawUnknown(const char* text) {
     ImGui::TextColored(ImVec4(0.55f, 0.55f, 0.55f, 1.0f), "[未確認] %s", text);
 }
 }
+
+} // namespace ReepEngine
 #endif
+
+namespace ReepEngine {
 
 void BlenderRailPipelineVerification::DrawImGui(
     const LevelSceneData& sceneData,
@@ -289,3 +295,5 @@ void BlenderRailPipelineVerification::DrawImGui(
     static_cast<void>(axisConversionEnabled);
 #endif
 }
+
+} // namespace ReepEngine

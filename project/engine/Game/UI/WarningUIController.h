@@ -4,21 +4,23 @@
 #include <memory>
 #include <string>
 
+namespace ReepEngine {
 class Sprite;
 class SpriteCommon;
 struct FiredEventAction;
+}
 
 class WarningUIController {
 public:
     enum class GlowMode {
-        None,
-        SimpleSpriteGlow,
+        kNone,
+        kSimpleSpriteGlow,
     };
 
     WarningUIController();
     ~WarningUIController();
 
-    void Initialize(SpriteCommon* spriteCommon);
+    void Initialize(ReepEngine::SpriteCommon* spriteCommon);
     void Finalize();
     void Update(float deltaTime);
     void Draw();
@@ -28,7 +30,7 @@ public:
     void ShowWarning(const std::string& text, float duration);
     void ShowWarning(const std::string& text, float duration, const std::string& source);
     void HideWarning();
-    bool HandleAction(const FiredEventAction& action, std::string& resultMessage);
+    bool HandleAction(const ReepEngine::FiredEventAction& action, std::string& resultMessage);
 
     bool IsActive() const { return isActive_; }
 
@@ -39,12 +41,12 @@ private:
     float CalculateBlinkAlpha() const;
     float CalculateGlowPulse() const;
     float CalculateScalePulse() const;
-    void ApplySpriteLayout(Sprite& sprite, float width, float height, float alpha, const std::array<float, 4>& color);
+    void ApplySpriteLayout(ReepEngine::Sprite& sprite, float width, float height, float alpha, const std::array<float, 4>& color);
 
-    SpriteCommon* spriteCommon_ = nullptr;
-    std::unique_ptr<Sprite> textSprite_;
-    std::array<std::unique_ptr<Sprite>, 3> glowSprites_;
-    std::unique_ptr<Sprite> debugSolidSprite_;
+    ReepEngine::SpriteCommon* spriteCommon_ = nullptr;
+    std::unique_ptr<ReepEngine::Sprite> textSprite_;
+    std::array<std::unique_ptr<ReepEngine::Sprite>, 3> glowSprites_;
+    std::unique_ptr<ReepEngine::Sprite> debugSolidSprite_;
 
     bool enabled_ = true;
     bool isActive_ = false;
@@ -65,7 +67,7 @@ private:
     float fadeOutTime_ = 0.25f;
     float scaleBase_ = 1.0f;
     float scalePulse_ = 0.035f;
-    GlowMode glowMode_ = GlowMode::SimpleSpriteGlow;
+    GlowMode glowMode_ = GlowMode::kSimpleSpriteGlow;
     std::string currentText_ = "WARNING";
     std::string lastShowSource_ = "Debug";
     uint64_t showCount_ = 0;

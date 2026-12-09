@@ -13,11 +13,11 @@ namespace {
 const char* ToJapaneseSlotState(
     LockedWingMissileExhaustController::SlotState state) {
     switch (state) {
-    case LockedWingMissileExhaustController::SlotState::Emitting:
+    case LockedWingMissileExhaustController::SlotState::kEmitting:
         return "Emission中";
-    case LockedWingMissileExhaustController::SlotState::Draining:
+    case LockedWingMissileExhaustController::SlotState::kDraining:
         return "自然消滅待ち";
-    case LockedWingMissileExhaustController::SlotState::Free:
+    case LockedWingMissileExhaustController::SlotState::kFree:
     default:
         return "空き";
     }
@@ -80,13 +80,13 @@ void LockedWingMissileExhaustController::DrawImGui() {
     for (uint32_t index = 0; index < kHardSlotCapacity; ++index) {
         const Slot& slot = slots_[index];
         switch (slot.state) {
-        case SlotState::Emitting:
+        case SlotState::kEmitting:
             ++emittingCount;
             break;
-        case SlotState::Draining:
+        case SlotState::kDraining:
             ++drainingCount;
             break;
-        case SlotState::Free:
+        case SlotState::kFree:
         default:
             if (static_cast<int>(index) < allocationLimit) {
                 ++freeCount;

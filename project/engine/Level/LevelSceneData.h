@@ -1,10 +1,12 @@
 #pragma once
 #include "Engine/Level/LevelEventData.h"
 #include "Engine/Level/LevelRailData.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstddef>
 #include <string>
 #include <vector>
+
+namespace ReepEngine {
 
 struct LevelTransform {
     Vector3 translation{ 0.0f, 0.0f, 0.0f };
@@ -59,3 +61,5 @@ struct LevelSceneData {
     size_t GetObjectCount() const;
     size_t GetRailPointCount() const;
 };
+
+} // namespace ReepEngine

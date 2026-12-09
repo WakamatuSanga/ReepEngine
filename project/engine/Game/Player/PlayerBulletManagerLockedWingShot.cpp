@@ -20,36 +20,36 @@
 namespace {
 constexpr float kMinimumVectorLength = 0.00001f;
 constexpr float kPreviousLockedWingCruiseSpeed = 28.0f;
-constexpr Vector3 kRecommendedLeftWingOffset{ -1.0f, -0.35f, -0.33f };
-constexpr Vector3 kRecommendedRightWingOffset{ 1.0f, -0.35f, -0.33f };
+constexpr ReepEngine::Vector3 kRecommendedLeftWingOffset{ -1.0f, -0.35f, -0.33f };
+constexpr ReepEngine::Vector3 kRecommendedRightWingOffset{ 1.0f, -0.35f, -0.33f };
 
-Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
 }
 
-Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
 }
 
-Vector3 Scale(const Vector3& value, float scale) {
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
     return { value.x * scale, value.y * scale, value.z * scale };
 }
 
-float Dot(const Vector3& lhs, const Vector3& rhs) {
+float Dot(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
 }
 
-float Length(const Vector3& value) {
+float Length(const ReepEngine::Vector3& value) {
     return std::sqrt(Dot(value, value));
 }
 
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x)
         && std::isfinite(value.y)
         && std::isfinite(value.z);
 }
 
-bool TryNormalize(const Vector3& value, Vector3& normalized) {
+bool TryNormalize(const ReepEngine::Vector3& value, ReepEngine::Vector3& normalized) {
     const float length = Length(value);
     if (!IsFinite(value) || !std::isfinite(length)
         || length <= kMinimumVectorLength) {
@@ -59,8 +59,8 @@ bool TryNormalize(const Vector3& value, Vector3& normalized) {
     return IsFinite(normalized);
 }
 
-Vector3 MakeRotationFromForward(const Vector3& forward) {
-    Vector3 normalized{};
+ReepEngine::Vector3 MakeRotationFromForward(const ReepEngine::Vector3& forward) {
+    ReepEngine::Vector3 normalized{};
     if (!TryNormalize(forward, normalized)) {
         normalized = { 0.0f, 0.0f, 1.0f };
     }
@@ -74,9 +74,9 @@ Vector3 MakeRotationFromForward(const Vector3& forward) {
 }
 
 PlayerBulletManager::WingSide OppositeWing(PlayerBulletManager::WingSide wing) {
-    return wing == PlayerBulletManager::WingSide::Left
-        ? PlayerBulletManager::WingSide::Right
-        : PlayerBulletManager::WingSide::Left;
+    return wing == PlayerBulletManager::WingSide::kLeft
+        ? PlayerBulletManager::WingSide::kRight
+        : PlayerBulletManager::WingSide::kLeft;
 }
 
 const char* ToJapaneseBool(bool value) {
@@ -84,19 +84,19 @@ const char* ToJapaneseBool(bool value) {
 }
 
 const char* ToJapaneseWing(PlayerBulletManager::WingSide wing) {
-    return wing == PlayerBulletManager::WingSide::Left ? "左翼" : "右翼";
+    return wing == PlayerBulletManager::WingSide::kLeft ? "左翼" : "右翼";
 }
 
 const char* ToJapaneseLockState(
     AimCorridorTargetingController::AimLockState state) {
     switch (state) {
-    case AimCorridorTargetingController::AimLockState::Candidate:
+    case AimCorridorTargetingController::AimLockState::kCandidate:
         return "候補";
-    case AimCorridorTargetingController::AimLockState::Acquiring:
+    case AimCorridorTargetingController::AimLockState::kAcquiring:
         return "ロック中";
-    case AimCorridorTargetingController::AimLockState::Locked:
+    case AimCorridorTargetingController::AimLockState::kLocked:
         return "ロック完了";
-    case AimCorridorTargetingController::AimLockState::None:
+    case AimCorridorTargetingController::AimLockState::kNone:
     default:
         return "なし";
     }
@@ -114,7 +114,7 @@ PlayerBulletManager::ValidateLockedTarget() const {
 
     validation.lockStateLocked =
         aimCorridorTargetingController_->GetLockState()
-        == AimCorridorTargetingController::AimLockState::Locked;
+        == AimCorridorTargetingController::AimLockState::kLocked;
     validation.targetId = aimCorridorTargetingController_->GetLockedTargetId();
     validation.targetIdValid = !validation.targetId.empty();
     if (!validation.lockStateLocked || !validation.targetIdValid
@@ -130,11 +130,11 @@ PlayerBulletManager::ValidateLockedTarget() const {
     }
     validation.alive = targetSnapshot.alive;
     validation.targetable = targetSnapshot.targetable;
-    const Vector3 targetPosition = targetSnapshot.worldPosition;
+    const ReepEngine::Vector3 targetPosition = targetSnapshot.worldPosition;
 
     if (validation.targetable && camera_) {
-        const Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
-        Vector3 cameraForward{};
+        const ReepEngine::Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
+        ReepEngine::Vector3 cameraForward{};
         if (TryNormalize(
                 { cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2] },
                 cameraForward)) {
@@ -156,13 +156,13 @@ PlayerBulletManager::ValidateLockedTarget() const {
     return validation;
 }
 
-Vector3 PlayerBulletManager::ResolveLockedWingLaunchDirection() const {
-    Vector3 direction{};
+ReepEngine::Vector3 PlayerBulletManager::ResolveLockedWingLaunchDirection() const {
+    ReepEngine::Vector3 direction{};
     if (player_ && TryNormalize(player_->GetBaseForward(), direction)) {
         return direction;
     }
     if (camera_) {
-        const Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
+        const ReepEngine::Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
         if (TryNormalize(
                 { cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2] },
                 direction)) {
@@ -172,13 +172,13 @@ Vector3 PlayerBulletManager::ResolveLockedWingLaunchDirection() const {
     return { 0.0f, 0.0f, 1.0f };
 }
 
-Vector3 PlayerBulletManager::ResolveLockedWingEjectionDownDirection() const {
+ReepEngine::Vector3 PlayerBulletManager::ResolveLockedWingEjectionDownDirection() const {
     if (player_) {
-        const Vector3 visualOrigin =
+        const ReepEngine::Vector3 visualOrigin =
             player_->TransformVisualModelPointToWorld({ 0.0f, 0.0f, 0.0f });
-        const Vector3 visualUpPoint =
+        const ReepEngine::Vector3 visualUpPoint =
             player_->TransformVisualModelPointToWorld({ 0.0f, 1.0f, 0.0f });
-        Vector3 visualDown{};
+        ReepEngine::Vector3 visualDown{};
         if (TryNormalize(Subtract(visualOrigin, visualUpPoint), visualDown)) {
             return visualDown;
         }
@@ -198,9 +198,9 @@ void PlayerBulletManager::UpdateLockedWingShotDiagnostics() {
 }
 
 PlayerBulletManager::LockedWingShotResult
-PlayerBulletManager::TrySpawnLockedWingShot(std::string_view onlyTarget) {
+PlayerBulletManager::TrySpawnLockedWingShot(const std::string_view& onlyTarget) {
     if (!lockedWingShotEnabled_) {
-        return LockedWingShotResult::NotRequested;
+        return LockedWingShotResult::kNotRequested;
     }
 
     const bool forcedTest =
@@ -213,24 +213,24 @@ PlayerBulletManager::TrySpawnLockedWingShot(std::string_view onlyTarget) {
     }
     if (!aimGameModeActive_ || !aimPlayerAlive_ || !player_ || !camera_
         || !aimCorridorTargetingController_) {
-        return LockedWingShotResult::NotRequested;
+        return LockedWingShotResult::kNotRequested;
     }
     const auto targets = aimCorridorTargetingController_->GetLockedTargetSnapshots();
-    LockedWingShotResult result = LockedWingShotResult::NotRequested;
+    LockedWingShotResult result = LockedWingShotResult::kNotRequested;
     for (const auto& target : targets) {
         if (!onlyTarget.empty() && target.id != onlyTarget) continue;
-        const Matrix4x4& world = camera_->GetWorldMatrix();
-        const Vector3 forward{ world.m[2][0], world.m[2][1], world.m[2][2] };
+        const ReepEngine::Matrix4x4& world = camera_->GetWorldMatrix();
+        const ReepEngine::Vector3 forward{ world.m[2][0], world.m[2][1], world.m[2][2] };
         if (Dot(Subtract(target.worldPosition, camera_->GetTranslate()), forward) <= 0.0f) {
             ++lockedWingTargetInvalidFallbackCount_;
             continue;
         }
         const auto shot = SpawnLockedWingShot(nextLockedShotWing_, target.id, false);
-        if (shot == LockedWingShotResult::Spawned) {
+        if (shot == LockedWingShotResult::kSpawned) {
             aimCorridorTargetingController_->ReleaseFiredTarget(target.id);
             if (!onlyTarget.empty()) return shot;
             result = shot;
-        } else if (result != LockedWingShotResult::Spawned) {
+        } else if (result != LockedWingShotResult::kSpawned) {
             result = shot;
         }
     }
@@ -240,33 +240,33 @@ PlayerBulletManager::TrySpawnLockedWingShot(std::string_view onlyTarget) {
 PlayerBulletManager::LockedWingShotResult
 PlayerBulletManager::SpawnLockedWingShot(
     WingSide wing, const std::string& targetId, bool forcedTest) {
-    if (lockAmmo_ <= 0) return LockedWingShotResult::SpawnFailed;
+    if (lockAmmo_ <= 0) return LockedWingShotResult::kSpawnFailed;
     if (!player_ || !camera_) {
         ++lockedWingSpawnFailureCount_;
         lastLockedWingStatus_ =
             "プレイヤーまたはカメラが無効で生成できませんでした";
-        return LockedWingShotResult::SpawnFailed;
+        return LockedWingShotResult::kSpawnFailed;
     }
 
-    const Vector3 launchPosition = wing == WingSide::Left
+    const ReepEngine::Vector3 launchPosition = wing == WingSide::kLeft
         ? player_->TransformVisualModelPointToWorld(leftLockedWingLocalOffset_)
         : player_->TransformVisualModelPointToWorld(rightLockedWingLocalOffset_);
-    const Vector3 launchDirection = ResolveLockedWingLaunchDirection();
-    const Vector3 ejectionDownDirection =
+    const ReepEngine::Vector3 launchDirection = ResolveLockedWingLaunchDirection();
+    const ReepEngine::Vector3 ejectionDownDirection =
         ResolveLockedWingEjectionDownDirection();
     const float ejectionDropDuration =
-        std::clamp(lockedWingEjectionDropDuration_, 0.01f, 0.30f);
+        std::clamp(lockedWingEjectionDropDuration_, kMinWingDropSeconds, kMaxWingDropSeconds);
     const float ejectionDropDistance =
-        std::clamp(lockedWingEjectionDropDistance_, 0.01f, 2.0f);
+        std::clamp(lockedWingEjectionDropDistance_, kMinWingDropDistance, kMaxWingDropDistance);
     const float ejectionDropSpeed =
         ejectionDropDistance / (std::max)(ejectionDropDuration, 0.001f);
-    const Vector3 relativeVelocity =
+    const ReepEngine::Vector3 relativeVelocity =
         Scale(ejectionDownDirection, ejectionDropSpeed);
     if (!IsFinite(launchPosition) || !IsFinite(launchDirection)
         || !IsFinite(ejectionDownDirection) || !IsFinite(relativeVelocity)) {
         ++lockedWingSpawnFailureCount_;
         lastLockedWingStatus_ = "翼下位置または発射方向が無効で生成できませんでした";
-        return LockedWingShotResult::SpawnFailed;
+        return LockedWingShotResult::kSpawnFailed;
     }
 
     EnemyBullet* bullet =
@@ -274,11 +274,11 @@ PlayerBulletManager::SpawnLockedWingShot(
     if (!bullet || bullets_.empty() || bullets_.back().bullet.get() != bullet) {
         ++lockedWingSpawnFailureCount_;
         lastLockedWingStatus_ = "弾の生成に失敗しました";
-        return LockedWingShotResult::SpawnFailed;
+        return LockedWingShotResult::kSpawnFailed;
     }
 
     PlayerBulletInstance& instance = bullets_.back();
-    instance.projectileType = PlayerProjectileType::LockedWingShot;
+    instance.projectileType = PlayerProjectileType::kLockedWingShot;
     instance.lockedWingLaunch = std::make_unique<LockedWingLaunchState>();
     LockedWingLaunchState& launchState = *instance.lockedWingLaunch;
     launchState.lockedTargetId = targetId;
@@ -291,13 +291,13 @@ PlayerBulletManager::SpawnLockedWingShot(
     launchState.ejectionDropDuration = ejectionDropDuration;
     launchState.ejectionDropDistance = ejectionDropDistance;
     launchState.preIgnitionHoldDuration =
-        std::clamp(lockedWingPreIgnitionHoldDuration_, 0.15f, 0.50f);
+        std::clamp(lockedWingPreIgnitionHoldDuration_, kMinWingHoldSeconds, kMaxWingHoldSeconds);
     launchState.ignitionRampDuration =
-        std::clamp(lockedWingIgnitionRampDuration_, 0.01f, 0.50f);
+        std::clamp(lockedWingIgnitionRampDuration_, kMinWingIgnitionRampSeconds, kMaxWingIgnitionRampSeconds);
     launchState.baseBulletSpeed = kPreviousLockedWingCruiseSpeed * kLockedWingCruiseSpeedMultiplier;
     launchState.currentSpeedRate = 0.0f;
     launchState.launchWing = wing;
-    launchState.phase = LockedWingLaunchPhase::EjectionDrop;
+    launchState.phase = LockedWingLaunchPhase::kEjectionDrop;
     launchState.exhaustEnabled = false;
     launchState.ignitionStarted = false;
     launchState.homingReady = false;
@@ -313,7 +313,7 @@ PlayerBulletManager::SpawnLockedWingShot(
     nextLockedShotWing_ = OppositeWing(wing);
     lastLockedWingShotSequence_ = launchState.sequence;
     lastLockedWingTargetId_ = targetId;
-    lastLockedWingLaunchPhase_ = LockedWingLaunchPhase::EjectionDrop;
+    lastLockedWingLaunchPhase_ = LockedWingLaunchPhase::kEjectionDrop;
     hasLastLockedWingLaunchPhase_ = true;
     lastLockedWingLaunchElapsed_ = 0.0f;
     lastLockedWingSpeedRate_ = 0.0f;
@@ -333,7 +333,7 @@ PlayerBulletManager::SpawnLockedWingShot(
     if (aimCorridorTargetingController_) aimCorridorTargetingController_->SetLockAmmoAvailable(lockAmmo_ > 0);
     ++lockedWingShotCount_;
     ++lockedWingEjectionDropStartCount_;
-    if (wing == WingSide::Left) {
+    if (wing == WingSide::kLeft) {
         ++leftLockedWingShotCount_;
     } else {
         ++rightLockedWingShotCount_;
@@ -342,7 +342,7 @@ PlayerBulletManager::SpawnLockedWingShot(
     const float diagnosticDistance = std::isfinite(aimDistance_)
         ? (std::max)(aimDistance_, 1.0f)
         : 1.0f;
-    lastUsedAimMode_ = AimMode::AimCorridor;
+    lastUsedAimMode_ = AimMode::kAimCorridor;
     lastAimFallbackUsed_ = false;
     lastShotFallbackReason_ = "なし";
     lastShotSpawnDataValid_ = true;
@@ -362,22 +362,22 @@ PlayerBulletManager::SpawnLockedWingShot(
     RecordAimShot();
     if (projectileRailMotionAdapter_) {
         projectileRailMotionAdapter_->RecordShot(
-            ProjectileRailMotionAdapter::ProjectileKind::Player,
+            ProjectileRailMotionAdapter::ProjectileKind::kPlayer,
             launchPosition,
             lastAimPoint_,
             launchDirection,
             relativeVelocity);
     }
     bullet->SetVisualForwardOverride(launchDirection, true);
-    if (cameraShakeController_) cameraShakeController_->RequestGameplayShake(CameraShakeController::GameplayEvent::Shot);
-    return LockedWingShotResult::Spawned;
+    if (cameraShakeController_) cameraShakeController_->RequestGameplayShake(CameraShakeController::GameplayEvent::kShot);
+    return LockedWingShotResult::kSpawned;
 }
 
 void PlayerBulletManager::ResetLockedWingShotState(bool resetStatistics) {
     ResetLockedWingHomingDiagnostics(resetStatistics);
-    nextLockedShotWing_ = WingSide::Left;
-    lastLockedShotWing_ = WingSide::Left;
-    forcedLockedShotWing_ = WingSide::Left;
+    nextLockedShotWing_ = WingSide::kLeft;
+    lastLockedShotWing_ = WingSide::kLeft;
+    forcedLockedShotWing_ = WingSide::kLeft;
     hasLastLockedShotWing_ = false;
     lockedWingForceTestPending_ = false;
     lockedTargetValidation_ = {};
@@ -388,7 +388,7 @@ void PlayerBulletManager::ResetLockedWingShotState(bool resetStatistics) {
     lastLockedWingRelativeVelocity_ = {};
     lastLockedWingTargetId_.clear();
     lastLockedWingStatus_ = "未実行";
-    lastLockedWingLaunchPhase_ = LockedWingLaunchPhase::EjectionDrop;
+    lastLockedWingLaunchPhase_ = LockedWingLaunchPhase::kEjectionDrop;
     hasLastLockedWingLaunchPhase_ = false;
     lastLockedWingLaunchElapsed_ = 0.0f;
     lastLockedWingSpeedRate_ = 0.0f;
@@ -427,7 +427,7 @@ void PlayerBulletManager::ResetLockedWingShotState(bool resetStatistics) {
 
 void PlayerBulletManager::ClearLockedWingShotForceState() {
     lockedWingForceTestPending_ = false;
-    forcedLockedShotWing_ = WingSide::Left;
+    forcedLockedShotWing_ = WingSide::kLeft;
 }
 
 void PlayerBulletManager::DrawLockedWingShotImGui() {
@@ -439,7 +439,7 @@ void PlayerBulletManager::DrawLockedWingShotImGui() {
 
     const auto lockState = aimCorridorTargetingController_
         ? aimCorridorTargetingController_->GetLockState()
-        : AimCorridorTargetingController::AimLockState::None;
+        : AimCorridorTargetingController::AimLockState::kNone;
     const std::string lockedTargetId = aimCorridorTargetingController_
         ? aimCorridorTargetingController_->GetLockedTargetId()
         : std::string{};
@@ -527,7 +527,7 @@ void PlayerBulletManager::DrawLockedWingShotImGui() {
 
     ImGui::BeginDisabled(aimGameModeActive_ || !lockedWingShotEnabled_);
     if (ImGui::Button("左翼下発射をテスト##TestLeftLockedWing")) {
-        forcedLockedShotWing_ = WingSide::Left;
+        forcedLockedShotWing_ = WingSide::kLeft;
         lockedWingForceTestPending_ = true;
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
@@ -537,7 +537,7 @@ void PlayerBulletManager::DrawLockedWingShotImGui() {
     }
     ImGui::SameLine();
     if (ImGui::Button("右翼下発射をテスト##TestRightLockedWing")) {
-        forcedLockedShotWing_ = WingSide::Right;
+        forcedLockedShotWing_ = WingSide::kRight;
         lockedWingForceTestPending_ = true;
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
@@ -551,11 +551,11 @@ void PlayerBulletManager::DrawLockedWingShotImGui() {
         "翼下テスト待機中: %s",
         ToJapaneseBool(lockedWingForceTestPending_));
     if (ImGui::Button("次の翼を左へ設定##SetNextLockedWingLeft")) {
-        nextLockedShotWing_ = WingSide::Left;
+        nextLockedShotWing_ = WingSide::kLeft;
     }
     ImGui::SameLine();
     if (ImGui::Button("次の翼を右へ設定##SetNextLockedWingRight")) {
-        nextLockedShotWing_ = WingSide::Right;
+        nextLockedShotWing_ = WingSide::kRight;
     }
     if (ImGui::Button("翼下オフセットを推奨値へ戻す##ResetWingOffsets")) {
         leftLockedWingLocalOffset_ = kRecommendedLeftWingOffset;

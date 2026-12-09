@@ -3,19 +3,21 @@
 #include <cstdint>
 #include <memory>
 
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
+}
 class PlayerSonicBoostRingController;
-struct Transform;
+namespace ReepEngine { struct Transform; }
 
 // Title-owned effects; no gameplay boost state or input is used.
 class TitleSortieEffects {
 public:
     TitleSortieEffects();
     ~TitleSortieEffects();
-    void Initialize(DirectXCommon* dx, Camera* camera);
+    void Initialize(ReepEngine::DirectXCommon* dx, ReepEngine::Camera* camera);
     void Finalize();
-    void Update(float dt, const Transform* aircraft, bool flying, float visibility, float flightProgress);
+    void Update(float dt, const ReepEngine::Transform* aircraft, bool flying, float visibility, float flightProgress);
     void Draw();
 private:
     struct BlurState {
@@ -33,6 +35,6 @@ private:
     float ringTimer_ = 0.0f;
     float blurStartProgress_ = -1.0f;
     float blurReleaseElapsed_ = -1.0f;
-    DirectXCommon* dx_ = nullptr;
-    Camera* camera_ = nullptr;
+    ReepEngine::DirectXCommon* dx_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
 };

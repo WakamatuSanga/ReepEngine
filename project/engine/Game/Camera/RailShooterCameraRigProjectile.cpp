@@ -5,7 +5,7 @@
 #include <cmath>
 
 namespace {
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) &&
         std::isfinite(value.y) &&
         std::isfinite(value.z);
@@ -25,11 +25,11 @@ RailShooterCameraRig::GetProjectileRailFrame() const {
     frame.railIndex = selectedRailIndex_;
     frame.railActive = HasGameplayRail();
     frame.running = frame.railActive && gameModeActive_ && externalEncounterRailSpeedMultiplier_ > 0.0f &&
-        ((GetMode() == Mode::Rail && autoPlay_) || GetMode() == Mode::RailFinishedStraight);
+        ((GetMode() == Mode::kRail && autoPlay_) || GetMode() == Mode::kRailFinishedStraight);
     frame.runtimeV2Active = frame.railActive && runtimeV2PoseValid_ && !forceLegacyForward_;
     frame.gameModeActive = gameModeActive_;
     frame.valid = frame.railActive &&
-        (currentEvaluationValid_ || GetMode() == Mode::RailFinishedStraight) &&
+        (currentEvaluationValid_ || GetMode() == Mode::kRailFinishedStraight) &&
         IsFinite(frame.position) &&
         IsFinite(frame.right) &&
         IsFinite(frame.up) &&

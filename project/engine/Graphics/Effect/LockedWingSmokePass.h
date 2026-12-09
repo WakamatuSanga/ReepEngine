@@ -1,9 +1,11 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <deque>
 #include <memory>
+
+namespace ReepEngine {
 
 class Camera;
 class DirectXCommon;
@@ -11,9 +13,9 @@ class SrvManager;
 
 class LockedWingSmokePass {
 public:
-    enum class Style { Exhaust, Burst, CloudWake, HeavyBurst, FlameBurst };
+    enum class Style { kExhaust, kBurst, kCloudWake, kHeavyBurst, kFlameBurst };
 
-    LockedWingSmokePass(DirectXCommon& dx, SrvManager& srv, Style style = Style::Exhaust);
+    LockedWingSmokePass(DirectXCommon& dx, SrvManager& srv, Style style = Style::kExhaust);
     ~LockedWingSmokePass();
 
     bool IsEnabled() const { return enabled_ && !renderInitFailed_; }
@@ -53,3 +55,5 @@ private:
     bool enabled_ = true;
     bool renderInitFailed_ = false;
 };
+
+} // namespace ReepEngine

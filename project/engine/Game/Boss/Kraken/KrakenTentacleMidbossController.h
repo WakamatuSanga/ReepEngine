@@ -8,12 +8,14 @@
 #include <memory>
 #include <vector>
 
-class Camera;
+namespace ReepEngine { class Camera; }
 class CombatEffectController;
 class EnemyDefeatEffectController;
 class ImpactDistortionController;
+namespace ReepEngine {
 class ModelCommon;
 class Object3dCommon;
+}
 class Player;
 class PlayerBulletManager;
 class PlayerDamageFeedbackController;
@@ -21,25 +23,25 @@ class PlayerDeathSequenceController;
 struct KrakenTentacleWeakPointAnchorSnapshot;
 struct KrakenTentacleLockOnGeometrySnapshot;
 struct KrakenTentacleFramingSnapshot;
-struct Vector3;
+namespace ReepEngine { struct Vector3; }
 
 enum class KrakenTentacleMidbossState : std::uint8_t {
-    Hidden,
-    Idle,
-    Windup,
-    WindupHold,
-    Slam,
-    ImpactHold,
-    Recovery,
-    Defeated,
-    Retreating,
-    RetreatCompleted,
-    SweepWarning,
-    SweepStrike,
-    SweepCounter,
-    SweepReturn,
-    SweepPull,
-    SweepWithdraw,
+    kHidden,
+    kIdle,
+    kWindup,
+    kWindupHold,
+    kSlam,
+    kImpactHold,
+    kRecovery,
+    kDefeated,
+    kRetreating,
+    kRetreatCompleted,
+    kSweepWarning,
+    kSweepStrike,
+    kSweepCounter,
+    kSweepReturn,
+    kSweepPull,
+    kSweepWithdraw,
 };
 
 class KrakenTentacleMidbossController {
@@ -53,9 +55,9 @@ public:
         const KrakenTentacleMidbossController&) = delete;
 
     bool Initialize(
-        ModelCommon* modelCommon,
-        Object3dCommon* object3dCommon);
-    void SetCamera(Camera* camera);
+        ReepEngine::ModelCommon* modelCommon,
+        ReepEngine::Object3dCommon* object3dCommon);
+    void SetCamera(ReepEngine::Camera* camera);
     void SetCollisionQueryContext(
         const Player* player,
         const PlayerBulletManager* playerBulletManager,
@@ -123,7 +125,7 @@ public:
     bool TryGetFramingSnapshot(
         KrakenTentacleFramingSnapshot& outSnapshot) const;
     std::size_t GetSelectedAttackChain() const;
-    Vector3 GetWorldPosition() const;
+    ReepEngine::Vector3 GetWorldPosition() const;
     float GetCameraForwardOffset() const;
     float GetCameraRightOffset() const;
     float GetCameraUpOffset() const;

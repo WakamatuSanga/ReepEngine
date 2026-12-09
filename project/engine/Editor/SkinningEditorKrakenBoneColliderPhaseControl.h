@@ -10,14 +10,14 @@ class SkinningEditorKrakenBoneColliderPreviewCollection;
 enum class KrakenTentacleAttackPreviewPhase : std::uint8_t;
 
 enum class KrakenColliderPhaseMotionMode : std::uint8_t {
-    Manual,
-    IdleSway,
-    AttackSlamPreview,
+    kManual,
+    kIdleSway,
+    kAttackSlamPreview,
 };
 
 struct KrakenColliderPhaseMotionSnapshot {
     KrakenColliderPhaseMotionMode motionMode =
-        KrakenColliderPhaseMotionMode::Manual;
+        KrakenColliderPhaseMotionMode::kManual;
     KrakenTentacleAttackPreviewPhase phase =
         static_cast<KrakenTentacleAttackPreviewPhase>(0);
     std::size_t selectedChainIndex = 0;

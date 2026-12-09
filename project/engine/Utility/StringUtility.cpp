@@ -1,11 +1,11 @@
 #include "StringUtility.h"
 #include <Windows.h>
 
-namespace StringUtility
-{
+namespace ReepEngine {
+
+namespace stringUtility {
     // string → wstring
-    std::wstring ConvertString(const std::string& str)
-    {
+    std::wstring ConvertString(const std::string& str) {
         // 文字列長が 0 の場合は空文字を返す
         if (str.empty()) { return std::wstring(); }
 
@@ -23,8 +23,7 @@ namespace StringUtility
             &result[0], sizeNeeded);
 
         // 終端の '\0' を削除
-        if (!result.empty() && result.back() == L'\0')
-        {
+        if (!result.empty() && result.back() == L'\0') {
             result.pop_back();
         }
 
@@ -32,8 +31,7 @@ namespace StringUtility
     }
 
     // wstring → string
-    std::string ConvertString(const std::wstring& str)
-    {
+    std::string ConvertString(const std::wstring& str) {
         // 文字列長が 0 の場合は空文字を返す
         if (str.empty()) { return std::string(); }
 
@@ -53,11 +51,12 @@ namespace StringUtility
             nullptr, nullptr);
 
         // 終端の '\0' を削除
-        if (!result.empty() && result.back() == '\0')
-        {
+        if (!result.empty() && result.back() == '\0') {
             result.pop_back();
         }
 
         return result;
     }
 }
+
+} // namespace ReepEngine

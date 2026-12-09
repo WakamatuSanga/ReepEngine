@@ -1,11 +1,13 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+namespace ReepEngine {
 
 class Camera;
 class Model;
@@ -28,9 +30,9 @@ struct FiredEventAction {
 };
 
 enum class LevelEventTriggerSource {
-    DebugActor,
-    Player,
-    Both,
+    kDebugActor,
+    kPlayer,
+    kBoth,
 };
 
 class LevelEventRuntime {
@@ -88,8 +90,10 @@ private:
     bool isPlayerInsideEventFlag_ = false;
     float debugActorRadius_ = 0.18f;
     float playerTriggerRadius_ = 0.25f;
-    LevelEventTriggerSource triggerSource_ = LevelEventTriggerSource::DebugActor;
+    LevelEventTriggerSource triggerSource_ = LevelEventTriggerSource::kDebugActor;
     std::string lastTriggeredBy_ = "(none)";
     uint64_t lastUpdateFrame_ = 0;
     uint64_t lastMatrixUpdateFrame_ = 0;
 };
+
+} // namespace ReepEngine

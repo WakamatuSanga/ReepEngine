@@ -2,6 +2,8 @@
 #include "Engine/Core/DirectXCommon.h"
 #include <wrl.h>
 
+namespace ReepEngine {
+
 class SkyboxCommon {
 public:
     void Initialize(DirectXCommon* dxCommon);
@@ -19,3 +21,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
 };
+
+} // namespace ReepEngine

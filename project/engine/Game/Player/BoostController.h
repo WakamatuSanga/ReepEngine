@@ -3,30 +3,30 @@
 #include <cstdint>
 #include <string>
 
-class Camera;
+namespace ReepEngine { class Camera; }
 class Player;
 class PostEffectController;
-class VolumetricCloudPass;
+namespace ReepEngine { class VolumetricCloudPass; }
 
 class BoostController {
 public:
     enum class State {
-        Idle,
-        Boosting,
-        Cooldown,
+        kIdle,
+        kBoosting,
+        kCooldown,
     };
 
     enum class InputKey {
-        LeftShift,
-        RightShift,
-        B,
+        kLeftShift,
+        kRightShift,
+        kB,
     };
 
 public:
     BoostController();
     ~BoostController();
 
-    void Initialize(VolumetricCloudPass* cloudPass);
+    void Initialize(ReepEngine::VolumetricCloudPass* cloudPass);
     void Finalize();
     void BeginFrame(float unscaledDeltaTime, bool ordinaryGameplay, float realDeltaTime = -1.0f);
     float GetEvadeSweepFraction() const { return boostFrameFraction_; }
@@ -38,15 +38,15 @@ public:
     void DrawEvadeSettingsImGui();
 
     void SetGameViewInputActive(bool isActive) { gameViewInputActive_ = isActive; }
-    void SetCloudPass(VolumetricCloudPass* cloudPass) { cloudPass_ = cloudPass; }
-    void SetPostEffectContext(Player* player, Camera* camera, PostEffectController* postEffectController);
+    void SetCloudPass(ReepEngine::VolumetricCloudPass* cloudPass) { cloudPass_ = cloudPass; }
+    void SetPostEffectContext(Player* player, ReepEngine::Camera* camera, PostEffectController* postEffectController);
 
     State GetState() const;
-    bool IsBoosting() const { return GetState() == State::Boosting; }
-    bool IsCoolingDown() const { return GetState() == State::Cooldown; }
+    bool IsBoosting() const { return GetState() == State::kBoosting; }
+    bool IsCoolingDown() const { return GetState() == State::kCooldown; }
     bool IsEvadeActive() const { return IsBoosting(); }
     float GetCooldownRemaining() const { return boostCooldownTimer_; }
-    float GetCooldownDuration() const { return boostCooldown_; }
+    float GetCooldownDuration() const;
     float GetCurrentBoostPower() const { return currentBoostPower_; }
     float GetCurrentCloudBoostExtraSpeed() const { return currentCloudBoostExtraSpeed_; }
     float GetBoostGaugeRate() const;
@@ -68,20 +68,19 @@ private:
     static float Saturate(float value);
 
 private:
-    VolumetricCloudPass* cloudPass_ = nullptr;
+    ReepEngine::VolumetricCloudPass* cloudPass_ = nullptr;
     Player* player_ = nullptr;
-    Camera* camera_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     PostEffectController* postEffectController_ = nullptr;
 
     const Phase* phase_;
-    InputKey boostInputKey_ = InputKey::LeftShift;
+    InputKey boostInputKey_ = InputKey::kLeftShift;
     bool enableBoost_ = true;
     bool gameViewInputActive_ = false;
     bool lastInputTriggered_ = false;
     bool lastCanBoost_ = false;
 
     float boostDuration_ = 0.20f;
-    float boostCooldown_ = 3.0f;
     float boostTimer_ = 0.0f;
     float boostFrameFraction_ = 0.0f;
     float frameAccelerationPower_ = 0.0f;

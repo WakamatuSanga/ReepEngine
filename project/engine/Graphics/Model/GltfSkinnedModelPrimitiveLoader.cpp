@@ -1,19 +1,20 @@
 #include "GltfSkinnedModelPrimitiveLoader.h"
+#include "Engine/Graphics/Model/GltfBinaryLayoutReader.h"
+
 
 #include <limits>
 #include <string>
 #include <utility>
 
+namespace ReepEngine {
+
 namespace {
     constexpr std::uint32_t kTrianglePrimitiveMode = 4;
-    constexpr std::uint32_t kUnsignedByteComponent = 5121;
-    constexpr std::uint32_t kUnsignedShortComponent = 5123;
-    constexpr std::uint32_t kUnsignedIntComponent = 5125;
 
     bool IsSupportedIndexComponent(std::uint32_t componentType) {
-        return componentType == kUnsignedByteComponent ||
-            componentType == kUnsignedShortComponent ||
-            componentType == kUnsignedIntComponent;
+        return componentType == GltfBinaryLayoutReader::kUnsignedByteComponent ||
+            componentType == GltfBinaryLayoutReader::kUnsignedShortComponent ||
+            componentType == GltfBinaryLayoutReader::kUnsignedIntComponent;
     }
 
     bool IsRequiredAccessorSetValid(
@@ -477,3 +478,5 @@ bool BuildGltfSkinnedModelPrimitiveState(
     outState = std::move(state);
     return true;
 }
+
+} // namespace ReepEngine

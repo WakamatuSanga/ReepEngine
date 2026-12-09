@@ -1,4 +1,5 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
+#include "Engine/Utility/ResourcePath.h"
 #include "Engine/Core/DebugUiWorkspace.h"
 #include "Player.h"
 #include "Engine/Graphics/Camera/Camera.h"
@@ -13,7 +14,6 @@
 #include "PlayerAfterimageController.h"
 #include "MyGame.h"
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <filesystem>
 
@@ -28,13 +28,13 @@ namespace {
 
     const char* ToModelForwardAxisLabel(Player::ModelForwardAxis axis) {
         switch (axis) {
-        case Player::ModelForwardAxis::NegativeZ:
+        case Player::ModelForwardAxis::kNegativeZ:
             return "-Z";
-        case Player::ModelForwardAxis::PositiveX:
+        case Player::ModelForwardAxis::kPositiveX:
             return "+X";
-        case Player::ModelForwardAxis::NegativeX:
+        case Player::ModelForwardAxis::kNegativeX:
             return "-X";
-        case Player::ModelForwardAxis::PositiveZ:
+        case Player::ModelForwardAxis::kPositiveZ:
         default:
             return "+Z";
         }
@@ -42,28 +42,6 @@ namespace {
 
     std::string ToGenericString(const std::filesystem::path& path) {
         return path.lexically_normal().generic_string();
-    }
-
-    std::string ResolveResourcePath(const std::string& path) {
-        const std::array<std::filesystem::path, 6> basePaths = {
-            std::filesystem::path{},
-            std::filesystem::path{ "project" },
-            std::filesystem::path{ ".." } / "project",
-            std::filesystem::path{ ".." } / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / ".." / "project",
-        };
-
-        for (const std::filesystem::path& basePath : basePaths) {
-            const std::filesystem::path candidate = basePath.empty()
-                ? std::filesystem::path(path)
-                : basePath / path;
-            if (std::filesystem::exists(candidate)) {
-                return ToGenericString(candidate);
-            }
-        }
-
-        return {};
     }
 
     bool IsEditingImGuiText() {
@@ -81,13 +59,13 @@ Player::Player() = default;
 
 Player::~Player() = default;
 
-void Player::Initialize(Object3dCommon* object3dCommon, Camera* camera) {
+void Player::Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera) {
     object3dCommon_ = object3dCommon;
     camera_ = camera;
-    object_ = std::make_unique<Object3d>();
+    object_ = std::make_unique<ReepEngine::Object3d>();
     object_->Initialize(object3dCommon_);
     object_->SetCamera(camera_);
-    object_->SetStyleTarget(RenderStyleComparison::Target::Player);
+    object_->SetStyleTarget(renderStyleComparison::Target::kPlayer);
     object_->SetEnvironmentMapEnabled(false);
     actionController_ = std::make_unique<PlayerActionController>();
     actionController_->Initialize(object3dCommon_, camera_);
@@ -130,15 +108,16 @@ void Player::Update(float deltaTime) {
         return;
     }
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
-    Input* input = MyGame::GetInstance()->GetInput();
+    constexpr float kMaxPlayerStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxPlayerStepSeconds);
+    ReepEngine::Input* input = MyGame::GetInstance()->GetInput();
     if (input) {
         lastAPressed_ = input->PushKey(DIK_A);
         lastDPressed_ = input->PushKey(DIK_D);
         lastWPressed_ = input->PushKey(DIK_W);
         lastSPressed_ = input->PushKey(DIK_S);
-        lastLeftMouseDown_ = input->MouseDown(Input::MouseLeft);
-        lastRightMouseDown_ = input->MouseDown(Input::MouseRight);
+        lastLeftMouseDown_ = input->MouseDown(ReepEngine::Input::kMouseLeft);
+        lastRightMouseDown_ = input->MouseDown(ReepEngine::Input::kMouseRight);
 
         if (lastAPressed_) {
             lastRawMoveInput_.x -= 1.0f;
@@ -156,7 +135,7 @@ void Player::Update(float deltaTime) {
         inputBlockedReason_ = "Input is missing";
     }
 
-    Vector2 moveDirection{};
+    ReepEngine::Vector2 moveDirection{};
     lastImGuiTextInputActive_ = IsEditingImGuiText();
     if (!enablePlayer_) {
         inputBlockedReason_ = "Player disabled";
@@ -165,7 +144,7 @@ void Player::Update(float deltaTime) {
     } else if (lastImGuiTextInputActive_) {
         inputBlockedReason_ = "ImGui text input is active";
     } else if (input) {
-        Vector3 moveInput = lastRawMoveInput_;
+        ReepEngine::Vector3 moveInput = lastRawMoveInput_;
         const float inputLength = std::sqrt(moveInput.x * moveInput.x + moveInput.y * moveInput.y);
         if (inputLength > kMinVectorLength) {
             if (moveSpeed_ <= 0.0f) {
@@ -221,7 +200,7 @@ void Player::Draw() {
         return;
     }
 
-    object3dCommon_->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
+    object3dCommon_->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kNormal);
     object_->Draw();
     if (actionController_) {
         actionController_->DrawDebugVisuals();
@@ -245,8 +224,8 @@ void Player::DrawHitRadiusToggleImGui() {
 void Player::DrawImGui(PlayerDamageFeedbackController* damageFeedbackController) {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(360.0f, 420.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("プレイヤー情報 (Player Debug)###プレイヤー確認 (Player Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("プレイヤー情報 (Player Debug)###プレイヤー確認 (Player Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -291,7 +270,7 @@ void Player::DrawImGui(PlayerDamageFeedbackController* damageFeedbackController)
         lastDPressed_ ? "true" : "false");
     ImGui::Text("Raw Move Input: %.1f, %.1f", lastRawMoveInput_.x, lastRawMoveInput_.y);
     ImGui::Text("Input Applied: %s", lastInputApplied_ ? "true" : "false");
-    ImGui::Text("Base Mode: %s", baseMode_ == BaseMode::Rail ? "Rail" : "CameraFront");
+    ImGui::Text("Base Mode: %s", baseMode_ == BaseMode::kRail ? "Rail" : "CameraFront");
     ImGui::Text("External Base Valid: %s", hasExternalBase_ ? "true" : "false");
     if (ImGui::Button("Load / Reload Model")) {
         LoadModel();
@@ -333,21 +312,21 @@ void Player::DrawImGui(PlayerDamageFeedbackController* damageFeedbackController)
         modelForwardAxis_ = static_cast<ModelForwardAxis>(forwardAxisIndex);
     }
     if (ImGui::Button("Forward +Z")) {
-        modelForwardAxis_ = ModelForwardAxis::PositiveZ;
+        modelForwardAxis_ = ModelForwardAxis::kPositiveZ;
         modelRotationOffset_ = { 0.0f, 0.0f, 0.0f };
     }
     ImGui::SameLine();
     if (ImGui::Button("Forward -Z")) {
-        modelForwardAxis_ = ModelForwardAxis::NegativeZ;
+        modelForwardAxis_ = ModelForwardAxis::kNegativeZ;
         modelRotationOffset_ = { 0.0f, 0.0f, 0.0f };
     }
     if (ImGui::Button("Forward +X")) {
-        modelForwardAxis_ = ModelForwardAxis::PositiveX;
+        modelForwardAxis_ = ModelForwardAxis::kPositiveX;
         modelRotationOffset_ = { 0.0f, 0.0f, 0.0f };
     }
     ImGui::SameLine();
     if (ImGui::Button("Forward -X")) {
-        modelForwardAxis_ = ModelForwardAxis::NegativeX;
+        modelForwardAxis_ = ModelForwardAxis::kNegativeX;
         modelRotationOffset_ = { 0.0f, 0.0f, 0.0f };
     }
     if (ImGui::Button("Yaw 180")) {
@@ -422,7 +401,7 @@ void Player::DrawImGui(PlayerDamageFeedbackController* damageFeedbackController)
     }
     ImGui::DragFloat2("Local Offset", &localOffsetX_, 0.03f, -50.0f, 50.0f, "%.2f");
     if (normalFlightPresentation_) {
-        const Vector2 visible = GetPresentationOffset();
+        const ReepEngine::Vector2 visible = GetPresentationOffset();
         ImGui::Text("Visible XY: %.3f, %.3f", visible.x, visible.y);
         ImGui::Text("Fixed-frame bounds X: %.3f..%.3f Y: %.3f..%.3f",
             gameplayMovementMin_.x, gameplayMovementMax_.x, gameplayMovementMin_.y, gameplayMovementMax_.y);
@@ -450,7 +429,7 @@ void Player::DrawImGui(PlayerDamageFeedbackController* damageFeedbackController)
         visualFinalRotation_.x,
         visualFinalRotation_.y,
         visualFinalRotation_.z);
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #else
     (void)damageFeedbackController;
 #endif
@@ -497,16 +476,16 @@ void Player::SetBaseMode(BaseMode baseMode) {
     baseMode_ = baseMode;
 }
 
-void Player::SetExternalBasePosition(const Vector3& position) {
+void Player::SetExternalBasePosition(const ReepEngine::Vector3& position) {
     externalBasePosition_ = position;
     hasExternalBase_ = true;
 }
 
-void Player::SetExternalBaseForward(const Vector3& forward) {
+void Player::SetExternalBaseForward(const ReepEngine::Vector3& forward) {
     externalBaseForward_ = forward;
 }
 
-void Player::SetExternalBaseUp(const Vector3& up) {
+void Player::SetExternalBaseUp(const ReepEngine::Vector3& up) {
     externalBaseUp_ = up;
 }
 
@@ -536,10 +515,10 @@ float Player::GetBarrelRollClearBulletRadius() const {
 
 void Player::LoadModel() {
     useFallbackModel_ = false;
-    resolvedModelPath_ = ResolveResourcePath(modelPath_);
+    resolvedModelPath_ = ReepEngine::resourcePath::ResolveModelPath(modelPath_);
     texturePath_.clear();
 
-    ModelManager* modelManager = ModelManager::GetInstance();
+    ReepEngine::ModelManager* modelManager = ReepEngine::ModelManager::GetInstance();
     if (useLightweightVisual_) {
         model_ = modelManager->CreateBox("PlayerLightweightBox");
         useFallbackModel_ = true;
@@ -551,11 +530,11 @@ void Player::LoadModel() {
             const std::filesystem::path modelPath(resolvedModelPath_);
             texturePath_ = ToGenericString(modelPath.parent_path() / "textures" / "material_0_baseColor.png");
             if (!std::filesystem::exists(std::filesystem::path(texturePath_))) {
-                texturePath_ = ResolveResourcePath("resources/obj/axis/uvChecker.png");
+                texturePath_ = ReepEngine::resourcePath::ResolveModelPath("resources/obj/axis/uvChecker.png");
             }
             if (!texturePath_.empty()) {
-                TextureManager::GetInstance()->LoadTexture(texturePath_);
-                model_->SetTextureIndex(TextureManager::GetInstance()->GetTextureIndexByFilePath(texturePath_));
+                ReepEngine::TextureManager::GetInstance()->LoadTexture(texturePath_);
+                model_->SetTextureIndex(ReepEngine::TextureManager::GetInstance()->GetTextureIndexByFilePath(texturePath_));
             }
             loadStatus_ =
                 !texturePath_.empty() && std::filesystem::path(texturePath_).filename().string() == "material_0_baseColor.png"

@@ -1,4 +1,5 @@
 #include "GpuParticleEffectSerializer.h"
+#include "Engine/Utility/JsonText.h"
 
 #include "GpuParticleEffectData.h"
 
@@ -16,6 +17,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+namespace ReepEngine {
 
 namespace {
 
@@ -62,25 +65,25 @@ const char* ToJsonBool(bool value) {
 	return value ? "true" : "false";
 }
 
-const char* ToEmitterShapeJsonString(GpuParticle::EmitterShape shape) {
-	switch (GpuParticle::ClampEmitterShape(shape)) {
-	case GpuParticle::EmitterShape::Box:
+const char* ToEmitterShapeJsonString(gpuParticle::EmitterShape shape) {
+	switch (gpuParticle::ClampEmitterShape(shape)) {
+	case gpuParticle::EmitterShape::kBox:
 		return "Box";
-	case GpuParticle::EmitterShape::Cone:
+	case gpuParticle::EmitterShape::kCone:
 		return "Cone";
-	case GpuParticle::EmitterShape::Sphere:
+	case gpuParticle::EmitterShape::kSphere:
 	default:
 		return "Sphere";
 	}
 }
 
-class JsonReader {
+class JsonReader : private JsonTextCursor {
 public:
 	explicit JsonReader(std::string_view source)
-		: source_(source) {
+		: JsonTextCursor(source) {
 	}
 
-	bool Parse(GpuParticle::ParticleEffectData& effectData) {
+	bool Parse(gpuParticle::ParticleEffectData& effectData) {
 		SkipWhitespace();
 		if (!Consume('{')) {
 			return false;
@@ -126,97 +129,6 @@ public:
 	}
 
 private:
-	void SkipWhitespace() {
-		while (position_ < source_.size() && std::isspace(static_cast<unsigned char>(source_[position_]))) {
-			++position_;
-		}
-	}
-
-	bool Consume(char expected) {
-		SkipWhitespace();
-		if (position_ >= source_.size() || source_[position_] != expected) {
-			return false;
-		}
-		++position_;
-		return true;
-	}
-
-	bool ConsumeKeyword(std::string_view keyword) {
-		SkipWhitespace();
-		if (source_.substr(position_, keyword.size()) != keyword) {
-			return false;
-		}
-		position_ += keyword.size();
-		return true;
-	}
-
-	bool ParseString(std::string& value) {
-		value.clear();
-		if (!Consume('"')) {
-			return false;
-		}
-
-		while (position_ < source_.size()) {
-			const char ch = source_[position_++];
-			if (ch == '"') {
-				return true;
-			}
-			if (ch != '\\') {
-				value.push_back(ch);
-				continue;
-			}
-			if (position_ >= source_.size()) {
-				return false;
-			}
-
-			const char escaped = source_[position_++];
-			switch (escaped) {
-			case '"':
-			case '\\':
-			case '/':
-				value.push_back(escaped);
-				break;
-			case 'b':
-				value.push_back('\b');
-				break;
-			case 'f':
-				value.push_back('\f');
-				break;
-			case 'n':
-				value.push_back('\n');
-				break;
-			case 'r':
-				value.push_back('\r');
-				break;
-			case 't':
-				value.push_back('\t');
-				break;
-			case 'u':
-				if (!SkipUnicodeEscape()) {
-					return false;
-				}
-				value.push_back('?');
-				break;
-			default:
-				return false;
-			}
-		}
-		return false;
-	}
-
-	bool SkipUnicodeEscape() {
-		if (position_ + 4 > source_.size()) {
-			return false;
-		}
-		for (int count = 0; count < 4; ++count) {
-			if (!std::isxdigit(static_cast<unsigned char>(source_[position_ + count]))) {
-				return false;
-			}
-		}
-		position_ += 4;
-		return true;
-	}
-
 	bool ParseNumber(double& value) {
 		SkipWhitespace();
 		const size_t begin = position_;
@@ -288,7 +200,7 @@ private:
 		return false;
 	}
 
-	bool ParseEmitterShape(GpuParticle::EmitterShape& value) {
+	bool ParseEmitterShape(gpuParticle::EmitterShape& value) {
 		SkipWhitespace();
 		if (position_ < source_.size() && source_[position_] == '"') {
 			std::string shapeName;
@@ -296,15 +208,15 @@ private:
 				return false;
 			}
 			if (shapeName == "Sphere" || shapeName == "sphere") {
-				value = GpuParticle::EmitterShape::Sphere;
+				value = gpuParticle::EmitterShape::kSphere;
 				return true;
 			}
 			if (shapeName == "Box" || shapeName == "box") {
-				value = GpuParticle::EmitterShape::Box;
+				value = gpuParticle::EmitterShape::kBox;
 				return true;
 			}
 			if (shapeName == "Cone" || shapeName == "cone") {
-				value = GpuParticle::EmitterShape::Cone;
+				value = gpuParticle::EmitterShape::kCone;
 				return true;
 			}
 			return false;
@@ -314,9 +226,9 @@ private:
 		if (!ParseUint(shapeIndex)) {
 			return false;
 		}
-		value = shapeIndex < GpuParticle::kEmitterShapeCount
-			? static_cast<GpuParticle::EmitterShape>(shapeIndex)
-			: GpuParticle::EmitterShape::Sphere;
+		value = shapeIndex < gpuParticle::kEmitterShapeCount
+			? static_cast<gpuParticle::EmitterShape>(shapeIndex)
+			: gpuParticle::EmitterShape::kSphere;
 		return true;
 	}
 
@@ -338,8 +250,8 @@ private:
 		return true;
 	}
 
-	bool ParseEmitters(std::vector<GpuParticle::Emitter>& emitters) {
-		std::vector<GpuParticle::Emitter> parsedEmitters;
+	bool ParseEmitters(std::vector<gpuParticle::Emitter>& emitters) {
+		std::vector<gpuParticle::Emitter> parsedEmitters;
 		if (!Consume('[')) {
 			return false;
 		}
@@ -350,7 +262,7 @@ private:
 				return true;
 			}
 
-			GpuParticle::Emitter emitter;
+			gpuParticle::Emitter emitter;
 			if (!ParseEmitter(emitter)) {
 				return false;
 			}
@@ -367,14 +279,14 @@ private:
 		}
 	}
 
-	bool ParseEmitter(GpuParticle::Emitter& emitter) {
+	bool ParseEmitter(gpuParticle::Emitter& emitter) {
 		if (!Consume('{')) {
 			return false;
 		}
 		while (true) {
 			SkipWhitespace();
 			if (Consume('}')) {
-				GpuParticle::NormalizeParticleEffectEmitter(emitter);
+				gpuParticle::NormalizeParticleEffectEmitter(emitter);
 				return true;
 			}
 
@@ -437,7 +349,7 @@ private:
 
 			SkipWhitespace();
 			if (Consume('}')) {
-				GpuParticle::NormalizeParticleEffectEmitter(emitter);
+				gpuParticle::NormalizeParticleEffectEmitter(emitter);
 				return true;
 			}
 			if (!Consume(',')) {
@@ -446,8 +358,8 @@ private:
 		}
 	}
 
-	bool ParseParticleTypes(std::vector<GpuParticle::ParticleType>& particleTypes) {
-		std::vector<GpuParticle::ParticleType> parsedTypes;
+	bool ParseParticleTypes(std::vector<gpuParticle::ParticleType>& particleTypes) {
+		std::vector<gpuParticle::ParticleType> parsedTypes;
 		if (!Consume('[')) {
 			return false;
 		}
@@ -458,8 +370,8 @@ private:
 				return true;
 			}
 
-			if (parsedTypes.size() < GpuParticle::kMaxParticleTypes) {
-				GpuParticle::ParticleType type = GpuParticle::MakeDefaultParticleEffectType(parsedTypes.size());
+			if (parsedTypes.size() < gpuParticle::kMaxParticleTypes) {
+				gpuParticle::ParticleType type = gpuParticle::MakeDefaultParticleEffectType(parsedTypes.size());
 				if (!ParseParticleType(type)) {
 					return false;
 				}
@@ -479,7 +391,7 @@ private:
 		}
 	}
 
-	bool ParseParticleType(GpuParticle::ParticleType& type) {
+	bool ParseParticleType(gpuParticle::ParticleType& type) {
 		if (!Consume('{')) {
 			return false;
 		}
@@ -500,7 +412,7 @@ private:
 			if (!hasDrag) {
 				type.drag = 0.0f;
 			}
-			GpuParticle::NormalizeParticleEffectType(type);
+			gpuParticle::NormalizeParticleEffectType(type);
 		};
 		while (true) {
 			SkipWhitespace();
@@ -709,7 +621,7 @@ private:
 		}
 	}
 
-	bool ParseRuntime(GpuParticle::ParticleEffectRuntimeSettings& runtime) {
+	bool ParseRuntime(gpuParticle::ParticleEffectRuntimeSettings& runtime) {
 		if (!Consume('{')) {
 			return false;
 		}
@@ -841,13 +753,11 @@ private:
 		}
 	}
 
-	std::string_view source_;
-	size_t position_ = 0;
 };
 
 } // namespace
 
-bool GpuParticle::GpuParticleEffectSerializer::Save(const ParticleEffectData& effectData, const std::string& filePath) {
+bool gpuParticle::GpuParticleEffectSerializer::Save(const ParticleEffectData& effectData, const std::string& filePath) {
 	try {
 		ParticleEffectData outputData = effectData;
 		NormalizeParticleEffectData(outputData);
@@ -973,7 +883,7 @@ bool GpuParticle::GpuParticleEffectSerializer::Save(const ParticleEffectData& ef
 	}
 }
 
-bool GpuParticle::GpuParticleEffectSerializer::Load(const std::string& filePath, ParticleEffectData& effectData) {
+bool gpuParticle::GpuParticleEffectSerializer::Load(const std::string& filePath, ParticleEffectData& effectData) {
 	try {
 		std::ifstream stream{ std::filesystem::path(filePath) };
 		if (!stream.is_open()) {
@@ -998,11 +908,11 @@ bool GpuParticle::GpuParticleEffectSerializer::Load(const std::string& filePath,
 	}
 }
 
-bool GpuParticle::GpuParticleEffectSerializer::Save(const State& state, const std::string& filePath) {
+bool gpuParticle::GpuParticleEffectSerializer::Save(const State& state, const std::string& filePath) {
 	return Save(CreateParticleEffectDataFromState(state), filePath);
 }
 
-bool GpuParticle::GpuParticleEffectSerializer::Load(const std::string& filePath, State& state) {
+bool gpuParticle::GpuParticleEffectSerializer::Load(const std::string& filePath, State& state) {
 	ParticleEffectData effectData;
 	if (!Load(filePath, effectData)) {
 		return false;
@@ -1012,3 +922,4 @@ bool GpuParticle::GpuParticleEffectSerializer::Load(const std::string& filePath,
 	return true;
 }
 
+} // namespace ReepEngine

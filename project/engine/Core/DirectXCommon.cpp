@@ -18,6 +18,8 @@
 #include "externals/DirectXTex/DirectXTex.h"
 #include "externals/DirectXTex/d3dx12.h"
 
+namespace ReepEngine {
+
 // ライブラリリンク
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -25,40 +27,43 @@
 
 using namespace Microsoft::WRL;
 
+namespace {
+constexpr size_t PostEffectParameterStride() {
+    constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+    return (sizeof(DirectXCommon::PostEffectParameters) + kAlignmentMask) & ~kAlignmentMask;
+}
+}
+
 DirectXCommon::DirectXCommon() : gpuProfiler_(std::make_unique<GpuTimestampProfiler>()) {}
 
 // ======================================
 // 深度ステンシル用テクスチャ生成ヘルパ
 // ======================================
-static std::string FormatHResult(HRESULT hr)
-{
+static std::string FormatHResult(HRESULT hr) {
     std::ostringstream stream;
     stream << "0x" << std::hex << std::uppercase << static_cast<uint32_t>(hr);
     return stream.str();
 }
 
-static std::string GetCurrentWorkingDirectoryForLog()
-{
+static std::string GetCurrentWorkingDirectoryForLog() {
     std::error_code error;
     const std::filesystem::path currentPath = std::filesystem::current_path(error);
     if (error) {
         return std::string("<failed: ") + error.message() + ">";
     }
-    return StringUtility::ConvertString(currentPath.wstring());
+    return stringUtility::ConvertString(currentPath.wstring());
 }
 
-static void LogShaderLoadFailure(const std::wstring& filePath, HRESULT hr)
-{
-    Logger::Log("[Shader Load Failed]\n");
-    Logger::Log("path: " + StringUtility::ConvertString(filePath) + "\n");
-    Logger::Log("HRESULT: " + FormatHResult(hr) + "\n");
-    Logger::Log("current working directory: " + GetCurrentWorkingDirectoryForLog() + "\n");
+static void LogShaderLoadFailure(const std::wstring& filePath, HRESULT hr) {
+    logger::Log("[Shader Load Failed]\n");
+    logger::Log("path: " + stringUtility::ConvertString(filePath) + "\n");
+    logger::Log("HRESULT: " + FormatHResult(hr) + "\n");
+    logger::Log("current working directory: " + GetCurrentWorkingDirectoryForLog() + "\n");
 }
 static ID3D12Resource* CreateDepthStencilTextureResource(
     ID3D12Device* device,
     int32_t width,
-    int32_t height)
-{
+    int32_t height) {
     D3D12_RESOURCE_DESC resourceDesc{};
     resourceDesc.Width = width;
     resourceDesc.Height = height;
@@ -90,8 +95,7 @@ static ID3D12Resource* CreateRenderTextureResource(
     int32_t width,
     int32_t height,
     DXGI_FORMAT format,
-    const float clearColor[4])
-{
+    const float clearColor[4]) {
     D3D12_RESOURCE_DESC resourceDesc{};
     resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
     resourceDesc.Width = width;
@@ -125,42 +129,40 @@ static ID3D12Resource* CreateRenderTextureResource(
     return resource;
 }
 
-void DirectXCommon::PrepareSwapChainForImGui()
-{
-    UINT backBufferIndex = swapChain->GetCurrentBackBufferIndex();
+void DirectXCommon::PrepareSwapChainForImGui() {
+    UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();
 
     D3D12_RESOURCE_BARRIER barrier{};
     barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
     barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-    barrier.Transition.pResource = swapChainResources[backBufferIndex].Get();
+    barrier.Transition.pResource = swapChainResources_[backBufferIndex].Get();
     barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
     barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-    commandList->ResourceBarrier(1, &barrier);
+    commandList_->ResourceBarrier(1, &barrier);
 
-    D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = rtvHandles[backBufferIndex];
-    commandList->OMSetRenderTargets(1, &rtvHandle, FALSE, nullptr);
+    D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = rtvHandles_[backBufferIndex];
+    commandList_->OMSetRenderTargets(1, &rtvHandle, FALSE, nullptr);
     const float clearColor[4] = { 0.1f, 0.25f, 0.5f, 1.0f };
-    commandList->ClearRenderTargetView(rtvHandle, clearColor, 0, nullptr);
-    commandList->RSSetViewports(1, &viewport);
-    commandList->RSSetScissorRects(1, &scissorRect);
+    commandList_->ClearRenderTargetView(rtvHandle, clearColor, 0, nullptr);
+    commandList_->RSSetViewports(1, &viewport_);
+    commandList_->RSSetScissorRects(1, &scissorRect_);
 }
 
-void DirectXCommon::CopyRenderTextureToSwapChain()
-{
+void DirectXCommon::CopyRenderTextureToSwapChain() {
     assert(renderTextureResource_);
     assert(normalTextureResource_);
     assert(finalOutputTextureResource_);
-    assert(depthBuffer);
+    assert(depthBuffer_);
     assert(dissolveNoiseTextureSRVHandleGPU_.ptr != 0);
     assert(copyRootSignature_);
     assert(copyPipelineState_);
     assert(postEffectResource_);
     assert(postEffectData_);
 
-    const auto postToken = gpuProfiler_->Begin(commandList.Get(), GpuTimestampProfiler::Stage::Post, {});
+    const auto postToken = gpuProfiler_->Begin(commandList_.Get(), GpuTimestampProfiler::Stage::kPost, {});
     D3D12_RESOURCE_BARRIER barrier{};
-    constexpr size_t parameterStride = (sizeof(PostEffectParameters) + 0xff) & ~static_cast<size_t>(0xff);
+    constexpr size_t kParameterStride = PostEffectParameterStride();
     const bool departureBlur = departureRadialBlur_.strength > 0.0001f;
     *postEffectData_ = postEffectParameters_;
     if (departureBlur) {
@@ -173,87 +175,85 @@ void DirectXCommon::CopyRenderTextureToSwapChain()
         postEffectData_->radialBlurAspectScale = departureRadialBlur_.aspect;
     }
 
-    auto TransitionResource = [&](ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after) {
+    auto transitionResource = [&](ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after) {
         barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
         barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
         barrier.Transition.pResource = resource;
         barrier.Transition.StateBefore = before;
         barrier.Transition.StateAfter = after;
         barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-        commandList->ResourceBarrier(1, &barrier);
+        commandList_->ResourceBarrier(1, &barrier);
         };
 
-    auto DrawFullscreenPass = [&](ID3D12PipelineState* pipelineState,
+    auto drawFullscreenPass = [&](ID3D12PipelineState* pipelineState,
         D3D12_GPU_DESCRIPTOR_HANDLE sourceSRV,
         D3D12_CPU_DESCRIPTOR_HANDLE targetRTV,
         const D3D12_VIEWPORT& targetViewport,
         const D3D12_RECT& targetScissor, size_t parameterOffset = 0) {
-        ID3D12DescriptorHeap* descriptorHeaps[] = { srvDescriptorHeap.Get() };
-        commandList->SetDescriptorHeaps(1, descriptorHeaps);
-        commandList->OMSetRenderTargets(1, &targetRTV, FALSE, nullptr);
-        commandList->RSSetViewports(1, &targetViewport);
-        commandList->RSSetScissorRects(1, &targetScissor);
-        commandList->SetGraphicsRootSignature(copyRootSignature_.Get());
-        commandList->SetPipelineState(pipelineState);
-        commandList->SetGraphicsRootDescriptorTable(0, sourceSRV);
-        commandList->SetGraphicsRootDescriptorTable(1, depthTextureSRVHandleGPU_);
-        commandList->SetGraphicsRootDescriptorTable(2, normalTextureSRVHandleGPU_);
-        commandList->SetGraphicsRootDescriptorTable(3, dissolveNoiseTextureSRVHandleGPU_);
-        commandList->SetGraphicsRootConstantBufferView(4, postEffectResource_->GetGPUVirtualAddress() + parameterOffset);
-        commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        commandList->DrawInstanced(3, 1, 0, 0);
+        ID3D12DescriptorHeap* descriptorHeaps[] = { srvDescriptorHeap_.Get() };
+        commandList_->SetDescriptorHeaps(1, descriptorHeaps);
+        commandList_->OMSetRenderTargets(1, &targetRTV, FALSE, nullptr);
+        commandList_->RSSetViewports(1, &targetViewport);
+        commandList_->RSSetScissorRects(1, &targetScissor);
+        commandList_->SetGraphicsRootSignature(copyRootSignature_.Get());
+        commandList_->SetPipelineState(pipelineState);
+        commandList_->SetGraphicsRootDescriptorTable(0, sourceSRV);
+        commandList_->SetGraphicsRootDescriptorTable(1, depthTextureSRVHandleGPU_);
+        commandList_->SetGraphicsRootDescriptorTable(2, normalTextureSRVHandleGPU_);
+        commandList_->SetGraphicsRootDescriptorTable(3, dissolveNoiseTextureSRVHandleGPU_);
+        commandList_->SetGraphicsRootConstantBufferView(4, postEffectResource_->GetGPUVirtualAddress() + parameterOffset);
+        commandList_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        commandList_->DrawInstanced(3, 1, 0, 0);
         };
 
-    UINT backBufferIndex = swapChain->GetCurrentBackBufferIndex();
-    D3D12_CPU_DESCRIPTOR_HANDLE backBufferRTV = rtvHandles[backBufferIndex];
+    UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();
+    D3D12_CPU_DESCRIPTOR_HANDLE backBufferRTV = rtvHandles_[backBufferIndex];
     const std::array<float, 4>& sceneClearColor = renderScaleClearColorTestEnabled_
         ? renderScaleClearColorTest_
         : renderTextureClearColor_;
-    commandList->ClearRenderTargetView(finalOutputTextureRTVHandle_, sceneClearColor.data(), 0, nullptr);
+    commandList_->ClearRenderTargetView(finalOutputTextureRTVHandle_, sceneClearColor.data(), 0, nullptr);
 
     if (postEffectParameters_.gaussianEnabled != 0) {
         assert(gaussianIntermediateResource_);
         assert(gaussianBlurXPipelineState_);
         assert(gaussianBlurYPipelineState_);
 
-        TransitionResource(renderTextureResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-        TransitionResource(normalTextureResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-        TransitionResource(depthBuffer.Get(), D3D12_RESOURCE_STATE_DEPTH_WRITE, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-        DrawFullscreenPass(gaussianBlurXPipelineState_.Get(), renderTextureSRVHandleGPU_, gaussianIntermediateRTVHandle_, offscreenViewport_, offscreenScissorRect_);
-        TransitionResource(renderTextureResource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        transitionResource(renderTextureResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        transitionResource(normalTextureResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        transitionResource(depthBuffer_.Get(), D3D12_RESOURCE_STATE_DEPTH_WRITE, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        drawFullscreenPass(gaussianBlurXPipelineState_.Get(), renderTextureSRVHandleGPU_, gaussianIntermediateRTVHandle_, offscreenViewport_, offscreenScissorRect_);
+        transitionResource(renderTextureResource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
 
-        TransitionResource(gaussianIntermediateResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-        DrawFullscreenPass(gaussianBlurYPipelineState_.Get(), gaussianIntermediateSRVHandleGPU_, finalOutputTextureRTVHandle_, offscreenViewport_, offscreenScissorRect_);
-        TransitionResource(gaussianIntermediateResource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        transitionResource(gaussianIntermediateResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        drawFullscreenPass(gaussianBlurYPipelineState_.Get(), gaussianIntermediateSRVHandleGPU_, finalOutputTextureRTVHandle_, offscreenViewport_, offscreenScissorRect_);
+        transitionResource(gaussianIntermediateResource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
     } else {
-        TransitionResource(renderTextureResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-        TransitionResource(normalTextureResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-        TransitionResource(depthBuffer.Get(), D3D12_RESOURCE_STATE_DEPTH_WRITE, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-        DrawFullscreenPass(copyPipelineState_.Get(), renderTextureSRVHandleGPU_, finalOutputTextureRTVHandle_, offscreenViewport_, offscreenScissorRect_);
-        TransitionResource(renderTextureResource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        transitionResource(renderTextureResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        transitionResource(normalTextureResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        transitionResource(depthBuffer_.Get(), D3D12_RESOURCE_STATE_DEPTH_WRITE, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        drawFullscreenPass(copyPipelineState_.Get(), renderTextureSRVHandleGPU_, finalOutputTextureRTVHandle_, offscreenViewport_, offscreenScissorRect_);
+        transitionResource(renderTextureResource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
     }
 
     // Keep the post-effected image available to both the swapchain present path and the ImGui Game View.
-    TransitionResource(finalOutputTextureResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    transitionResource(finalOutputTextureResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     // The departure blur is sampled once, in the scene pass. Keep its clean copy
     // in a separate CBV so recording it cannot overwrite the scene parameters.
-    DrawFullscreenPass(copyPipelineState_.Get(), finalOutputTextureSRVHandleGPU_, backBufferRTV,
-        viewport, scissorRect, departureBlur ? parameterStride : 0);
-    TransitionResource(normalTextureResource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
-    TransitionResource(depthBuffer.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_DEPTH_WRITE);
-    gpuProfiler_->End(commandList.Get(), postToken);
+    drawFullscreenPass(copyPipelineState_.Get(), finalOutputTextureSRVHandleGPU_, backBufferRTV,
+        viewport_, scissorRect_, departureBlur ? kParameterStride : 0);
+    transitionResource(normalTextureResource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    transitionResource(depthBuffer_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+    gpuProfiler_->End(commandList_.Get(), postToken);
 }
 
 // --------------------
 // 初期化
 // --------------------
-void DirectXCommon::PrepareRenderTextureForImGui()
-{
+void DirectXCommon::PrepareRenderTextureForImGui() {
     // Final output is already PIXEL_SHADER_RESOURCE after CopyRenderTextureToSwapChain().
 }
 
-void DirectXCommon::RestoreRenderTextureAfterImGui()
-{
+void DirectXCommon::RestoreRenderTextureAfterImGui() {
     assert(finalOutputTextureResource_);
 
     D3D12_RESOURCE_BARRIER barrier{};
@@ -263,13 +263,12 @@ void DirectXCommon::RestoreRenderTextureAfterImGui()
     barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
     barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-    commandList->ResourceBarrier(1, &barrier);
+    commandList_->ResourceBarrier(1, &barrier);
 }
 
-void DirectXCommon::Initialize(WinApp* winApp)
-{
+void DirectXCommon::Initialize(WinApp* winApp) {
     assert(winApp);
-    this->winApp = winApp;
+    this->winApp_ = winApp;
 
     // FPS固定初期化
     InitializeFixFPS();
@@ -285,7 +284,7 @@ void DirectXCommon::Initialize(WinApp* winApp)
     // Renderer reinitialization follows its existing queue-finished lifetime contract.
     // Query slots must never migrate to another device/queue/fence.
     gpuProfiler_ = std::make_unique<GpuTimestampProfiler>();
-    gpuProfiler_->Initialize(device.Get(), commandQueue.Get(), fence.Get());
+    gpuProfiler_->Initialize(device_.Get(), commandQueue_.Get(), fence_.Get());
     InitializeViewport();         // ビューポート
     InitializeScissorRect();      // シザー矩形
     CreateDXCCompiler();          // DXC コンパイラ
@@ -298,24 +297,27 @@ void DirectXCommon::Initialize(WinApp* winApp)
 // --------------------
 // 終了処理
 // --------------------
-void DirectXCommon::Finalize()
-{
+void DirectXCommon::Finalize() {
     FinalizeFixFPS();
     // GPU がコマンドを全部処理するまで待つ
-    if (commandQueue && fence) {
-        ++fenceValue;
-        HRESULT hr = commandQueue->Signal(fence.Get(), fenceValue);
-        if (SUCCEEDED(hr) && fence->GetCompletedValue() < fenceValue) {
-            hr = fence->SetEventOnCompletion(fenceValue, fenceEvent);
+    if (commandQueue_ && fence_) {
+        ++fenceValue_;
+        HRESULT hr = commandQueue_->Signal(fence_.Get(), fenceValue_);
+        if (SUCCEEDED(hr) && fence_->GetCompletedValue() < fenceValue_) {
+            hr = fence_->SetEventOnCompletion(fenceValue_, fenceEvent_);
             if (SUCCEEDED(hr)) {
-                WaitForSingleObject(fenceEvent, INFINITE);
+                WaitForSingleObject(fenceEvent_, INFINITE);
             }
         }
     }
 
-    if (fenceEvent) {
-        CloseHandle(fenceEvent);
-        fenceEvent = nullptr;
+    // Shutdown will not submit the open recording. Drop it before releasing its owners.
+    commandList_.Reset();
+    CollectCompletedGpuOwners();
+
+    if (fenceEvent_) {
+        CloseHandle(fenceEvent_);
+        fenceEvent_ = nullptr;
     }
 
     // ComPtr が自動で Release してくれるので何もしなくてOK
@@ -324,11 +326,10 @@ void DirectXCommon::Finalize()
 // --------------------
 // 描画前処理
 // --------------------
-void DirectXCommon::PreDraw()
-{
+void DirectXCommon::PreDraw() {
     // The ordinary game starts timestamps before Update's GPU dispatches.
     // Draw-only presentation/tests can begin here without starting a second span.
-    if (!gpuProfiler_->HasBegunFrame()) gpuProfiler_->BeginFrame(commandList.Get(), renderTextureWidth_, renderTextureHeight_);
+    if (!gpuProfiler_->HasBegunFrame()) gpuProfiler_->BeginFrame(commandList_.Get(), renderTextureWidth_, renderTextureHeight_);
     gpuProfiler_->SetFrameOutputSize(renderTextureWidth_, renderTextureHeight_);
     assert(renderTextureResource_);
     assert(normalTextureResource_);
@@ -348,97 +349,110 @@ void DirectXCommon::PreDraw()
     // RTV / DSV 設定
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[] = { sceneRTVHandle, normalRTVHandle };
     D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle =
-        dsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
-    commandList->OMSetRenderTargets(_countof(rtvHandles), rtvHandles, FALSE, &dsvHandle);
+        dsvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart();
+    commandList_->OMSetRenderTargets(_countof(rtvHandles), rtvHandles, FALSE, &dsvHandle);
 
     // 画面クリア
     const std::array<float, 4>& sceneClearColor = renderScaleClearColorTestEnabled_
         ? renderScaleClearColorTest_
         : renderTextureClearColor_;
-    commandList->ClearRenderTargetView(sceneRTVHandle, sceneClearColor.data(), 0, nullptr);
-    commandList->ClearRenderTargetView(normalRTVHandle, normalTextureClearColor_.data(), 0, nullptr);
+    commandList_->ClearRenderTargetView(sceneRTVHandle, sceneClearColor.data(), 0, nullptr);
+    commandList_->ClearRenderTargetView(normalRTVHandle, normalTextureClearColor_.data(), 0, nullptr);
 
     // 深度クリア
-    commandList->ClearDepthStencilView(
+    commandList_->ClearDepthStencilView(
         dsvHandle, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, nullptr);
 
     // SRV ヒープをセット
-    ID3D12DescriptorHeap* descriptorHeaps[] = { srvDescriptorHeap.Get() };
-    commandList->SetDescriptorHeaps(1, descriptorHeaps);
+    ID3D12DescriptorHeap* descriptorHeaps[] = { srvDescriptorHeap_.Get() };
+    commandList_->SetDescriptorHeaps(1, descriptorHeaps);
 
     // ビューポート / シザー設定
-    commandList->RSSetViewports(1, &offscreenViewport_);
-    commandList->RSSetScissorRects(1, &offscreenScissorRect_);
+    commandList_->RSSetViewports(1, &offscreenViewport_);
+    commandList_->RSSetScissorRects(1, &offscreenScissorRect_);
 }
 
 // --------------------
 // 描画後処理
 // --------------------
-void DirectXCommon::PostDraw()
-{
+void DirectXCommon::PostDraw() {
     HRESULT hr;
     {
-        FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::SubmitMs);
-        UINT backBufferIndex = swapChain->GetCurrentBackBufferIndex();
+        FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::kSubmitMs);
+        UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();
 
         // RENDER_TARGET → PRESENT
         D3D12_RESOURCE_BARRIER barrier{};
         barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
         barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-        barrier.Transition.pResource = swapChainResources[backBufferIndex].Get();
+        barrier.Transition.pResource = swapChainResources_[backBufferIndex].Get();
         barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
         barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
         barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-        commandList->ResourceBarrier(1, &barrier);
+        commandList_->ResourceBarrier(1, &barrier);
 
-        gpuProfiler_->Resolve(commandList.Get());
+        gpuProfiler_->Resolve(commandList_.Get());
 
         // コマンドリストを閉じて実行
-        hr = commandList->Close();
+        hr = commandList_->Close();
         assert(SUCCEEDED(hr));
-        ID3D12CommandList* commandLists[] = { commandList.Get() };
-        commandQueue->ExecuteCommandLists(1, commandLists);
+        ID3D12CommandList* commandLists[] = { commandList_.Get() };
+        commandQueue_->ExecuteCommandLists(1, commandLists);
     }
 
     // 画面の入れ替え
     {
-        FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::PresentMs);
-        hr = swapChain->Present(presentInterval_, 0);
+        FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::kPresentMs);
+        hr = swapChain_->Present(presentInterval_, 0);
         assert(SUCCEEDED(hr));
     }
 
     // Fence 更新 & 待ち
     {
-        FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::GpuWaitMs);
-        ++fenceValue;
-        hr = commandQueue->Signal(fence.Get(), fenceValue);
+        FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::kGpuWaitMs);
+        ++fenceValue_;
+        hr = commandQueue_->Signal(fence_.Get(), fenceValue_);
         assert(SUCCEEDED(hr));
-        if (SUCCEEDED(hr)) gpuProfiler_->OnSubmitted(fenceValue);
+        if (SUCCEEDED(hr)) gpuProfiler_->OnSubmitted(fenceValue_);
 
-        if (fence->GetCompletedValue() < fenceValue) {
-            hr = fence->SetEventOnCompletion(fenceValue, fenceEvent);
+        if (fence_->GetCompletedValue() < fenceValue_) {
+            hr = fence_->SetEventOnCompletion(fenceValue_, fenceEvent_);
             assert(SUCCEEDED(hr));
-            WaitForSingleObject(fenceEvent, INFINITE);
+            WaitForSingleObject(fenceEvent_, INFINITE);
         }
+        CollectCompletedGpuOwners();
     }
 
     // VSync待ちの直後に 60fps 固定処理
     if (fixedFpsWaitEnabled_) {
-        FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::FixedFpsMs);
+        FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::kFixedFpsMs);
         UpdateFixFPS();
     }
 
     // 次フレーム用リセット
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::CommandResetMs);
-    hr = commandAllocator->Reset();
+    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::kCommandResetMs);
+    hr = commandAllocator_->Reset();
     assert(SUCCEEDED(hr));
-    hr = commandList->Reset(commandAllocator.Get(), nullptr);
+    hr = commandList_->Reset(commandAllocator_.Get(), nullptr);
     assert(SUCCEEDED(hr));
 }
 
-void DirectXCommon::TransitionDepthBuffer(D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after)
-{
-    assert(depthBuffer);
+void DirectXCommon::RetainUntilGraphicsFence(uint64_t lastUse, std::shared_ptr<void> owner) {
+    if (lastUse != 0 && fence_ && fence_->GetCompletedValue() < lastUse) {
+        pendingGpuOwners_.push_back({lastUse, std::move(owner)});
+    }
+}
+
+void DirectXCommon::CollectCompletedGpuOwners() {
+    if (pendingGpuOwners_.empty() || !fence_) return;
+    const uint64_t completed = fence_->GetCompletedValue();
+    std::erase_if(pendingGpuOwners_, [completed](const PendingGpuOwner& entry) {
+        return entry.lastUse <= completed;
+    });
+}
+
+void DirectXCommon::TransitionDepthBuffer(D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after) {
+    assert(depthBuffer_);
 
     if (before == after) {
         return;
@@ -447,15 +461,14 @@ void DirectXCommon::TransitionDepthBuffer(D3D12_RESOURCE_STATES before, D3D12_RE
     D3D12_RESOURCE_BARRIER barrier{};
     barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
     barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-    barrier.Transition.pResource = depthBuffer.Get();
+    barrier.Transition.pResource = depthBuffer_.Get();
     barrier.Transition.StateBefore = before;
     barrier.Transition.StateAfter = after;
     barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-    commandList->ResourceBarrier(1, &barrier);
+    commandList_->ResourceBarrier(1, &barrier);
 }
 
-void DirectXCommon::CreateCopyRootSignature()
-{
+void DirectXCommon::CreateCopyRootSignature() {
     HRESULT hr = S_OK;
 
     D3D12_DESCRIPTOR_RANGE descriptorRanges[4]{};
@@ -531,12 +544,12 @@ void DirectXCommon::CreateCopyRootSignature()
         &errorBlob);
     if (FAILED(hr)) {
         if (errorBlob) {
-            Logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
+            logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
         }
         assert(false);
     }
 
-    hr = device->CreateRootSignature(
+    hr = device_->CreateRootSignature(
         0,
         signatureBlob->GetBufferPointer(),
         signatureBlob->GetBufferSize(),
@@ -544,8 +557,7 @@ void DirectXCommon::CreateCopyRootSignature()
     assert(SUCCEEDED(hr));
 }
 
-void DirectXCommon::CreateCopyPipelineState()
-{
+void DirectXCommon::CreateCopyPipelineState() {
     if (copyPipelineState_) {
         return;
     }
@@ -554,7 +566,7 @@ void DirectXCommon::CreateCopyPipelineState()
 
     ComPtr<IDxcBlob> vs = CompileShader(L"resources/shaders/CopyImage.VS.hlsl", L"vs_6_0");
     if (!vs) {
-        Logger::Log("[Shader Pipeline Failed]\nCopyImage vertex shader is unavailable. Copy pipeline creation was skipped.\n");
+        logger::Log("[Shader Pipeline Failed]\nCopyImage vertex shader is unavailable. Copy pipeline creation was skipped.\n");
         return;
     }
 
@@ -582,29 +594,31 @@ void DirectXCommon::CreateCopyPipelineState()
     pipelineStateDesc.SampleDesc.Count = 1;
     pipelineStateDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 
-    auto CreatePostEffectPipelineState = [&](const std::wstring& pixelShaderPath, Microsoft::WRL::ComPtr<ID3D12PipelineState>& pipelineState) {
+    auto createPostEffectPipelineState = [&](const std::wstring& pixelShaderPath, Microsoft::WRL::ComPtr<ID3D12PipelineState>& pipelineState) {
         ComPtr<IDxcBlob> ps = CompileShader(pixelShaderPath, L"ps_6_0");
         if (!ps) {
-            Logger::Log("[Shader Pipeline Failed]\nPixel shader is unavailable: " + StringUtility::ConvertString(pixelShaderPath) + "\n");
+            logger::Log("[Shader Pipeline Failed]\nPixel shader is unavailable: " + stringUtility::ConvertString(pixelShaderPath) + "\n");
             return;
         }
         pipelineStateDesc.PS = { ps->GetBufferPointer(), ps->GetBufferSize() };
-        HRESULT hr = device->CreateGraphicsPipelineState(
+        HRESULT hr = device_->CreateGraphicsPipelineState(
             &pipelineStateDesc,
             IID_PPV_ARGS(&pipelineState));
         assert(SUCCEEDED(hr));
         };
 
-    CreatePostEffectPipelineState(L"resources/shaders/CopyImage.PS.hlsl", copyPipelineState_);
-    CreatePostEffectPipelineState(L"resources/shaders/GaussianBlurX.PS.hlsl", gaussianBlurXPipelineState_);
-    CreatePostEffectPipelineState(L"resources/shaders/GaussianBlurY.PS.hlsl", gaussianBlurYPipelineState_);
+    createPostEffectPipelineState(L"resources/shaders/CopyImage.PS.hlsl", copyPipelineState_);
+    createPostEffectPipelineState(L"resources/shaders/GaussianBlurX.PS.hlsl", gaussianBlurXPipelineState_);
+    createPostEffectPipelineState(L"resources/shaders/GaussianBlurY.PS.hlsl", gaussianBlurYPipelineState_);
 }
 
-void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
-{
-    assert(device);
-    assert(rtvDescriptorHeap);
+bool DirectXCommon::CreateRenderTexture(SrvManager* srvManager) {
+    assert(device_);
+    assert(rtvDescriptorHeap_);
     assert(srvManager);
+    constexpr uint32_t kRenderTextureAndDepthSlots = 5;
+    const uint32_t requiredSlots = kRenderTextureAndDepthSlots + (sceneStencilSRVGPU_.ptr == 0 ? 1u : 0u);
+    if (!srvManager->CanAllocate(requiredSlots)) return false;
     srvManager_ = srvManager;
 
     CreateCopyPipelineState();
@@ -616,7 +630,7 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
     D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
     rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-    auto CreateOffscreenTexture = [&](Microsoft::WRL::ComPtr<ID3D12Resource>& resource,
+    auto createOffscreenTexture = [&](Microsoft::WRL::ComPtr<ID3D12Resource>& resource,
         D3D12_CPU_DESCRIPTOR_HANDLE& rtvHandle,
         D3D12_CPU_DESCRIPTOR_HANDLE& srvHandleCPU,
         D3D12_GPU_DESCRIPTOR_HANDLE& srvHandleGPU,
@@ -624,20 +638,18 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
         uint32_t rtvIndex,
         DXGI_FORMAT format,
         const std::array<float, 4>& clearColor) {
-            assert(srvManager->CanAllocate());
-
             resource.Reset();
             resource.Attach(CreateRenderTextureResource(
-                device.Get(),
+                device_.Get(),
                 static_cast<int32_t>(renderTextureWidth_),
                 static_cast<int32_t>(renderTextureHeight_),
                 format,
                 clearColor.data()));
 
-            rtvHandle = rtvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
-            rtvHandle.ptr += static_cast<SIZE_T>(descriptorSizeRTV) * rtvIndex;
+            rtvHandle = rtvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart();
+            rtvHandle.ptr += static_cast<SIZE_T>(descriptorSizeRtv_) * rtvIndex;
             rtvDesc.Format = format;
-            device->CreateRenderTargetView(resource.Get(), &rtvDesc, rtvHandle);
+            device_->CreateRenderTargetView(resource.Get(), &rtvDesc, rtvHandle);
 
             srvIndex = srvManager->Allocate();
             srvHandleCPU = srvManager->GetCPUDescriptorHandle(srvIndex);
@@ -649,58 +661,56 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
                 1);
         };
 
-    CreateOffscreenTexture(
+    createOffscreenTexture(
         renderTextureResource_,
         renderTextureRTVHandle_,
         renderTextureSRVHandleCPU_,
         renderTextureSRVHandleGPU_,
         renderTextureSRVIndex_,
-        2,
+        kSceneColorRtvSlot,
         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
         renderTextureClearColor_);
 
-    CreateOffscreenTexture(
+    createOffscreenTexture(
         normalTextureResource_,
         normalTextureRTVHandle_,
         normalTextureSRVHandleCPU_,
         normalTextureSRVHandleGPU_,
         normalTextureSRVIndex_,
-        3,
+        kSceneNormalRtvSlot,
         DXGI_FORMAT_R8G8B8A8_UNORM,
         normalTextureClearColor_);
 
-    CreateOffscreenTexture(
+    createOffscreenTexture(
         gaussianIntermediateResource_,
         gaussianIntermediateRTVHandle_,
         gaussianIntermediateSRVHandleCPU_,
         gaussianIntermediateSRVHandleGPU_,
         gaussianIntermediateSRVIndex_,
-        4,
+        kGaussianIntermediateRtvSlot,
         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
         renderTextureClearColor_);
 
-    CreateOffscreenTexture(
+    createOffscreenTexture(
         finalOutputTextureResource_,
         finalOutputTextureRTVHandle_,
         finalOutputTextureSRVHandleCPU_,
         finalOutputTextureSRVHandleGPU_,
         finalOutputTextureSRVIndex_,
-        5,
+        kFinalOutputRtvSlot,
         DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
         renderTextureClearColor_);
 
-    assert(srvManager->CanAllocate());
     depthTextureSRVIndex_ = srvManager->Allocate();
     depthTextureSRVHandleCPU_ = srvManager->GetCPUDescriptorHandle(depthTextureSRVIndex_);
     depthTextureSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(depthTextureSRVIndex_);
     srvManager->CreateSRVforTexture2D(
         depthTextureSRVIndex_,
-        depthBuffer.Get(),
+        depthBuffer_.Get(),
         DXGI_FORMAT_R24_UNORM_X8_TYPELESS,
         1);
 
     if (sceneStencilSRVGPU_.ptr == 0) {
-        assert(srvManager->CanAllocate());
         const auto index = srvManager->Allocate();
         sceneStencilSRVCPU_ = srvManager->GetCPUDescriptorHandle(index);
         sceneStencilSRVGPU_ = srvManager->GetGPUDescriptorHandle(index);
@@ -711,9 +721,9 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
     stencilView.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
     stencilView.Texture2D.MipLevels = 1;
     stencilView.Texture2D.PlaneSlice = 1;
-    device->CreateShaderResourceView(depthBuffer.Get(), &stencilView, sceneStencilSRVCPU_);
+    device_->CreateShaderResourceView(depthBuffer_.Get(), &stencilView, sceneStencilSRVCPU_);
 
-    const size_t postEffectBufferSize = (sizeof(PostEffectParameters) + 0xff) & ~static_cast<size_t>(0xff);
+    const size_t postEffectBufferSize = PostEffectParameterStride();
     postEffectResource_ = CreateBufferResource(postEffectBufferSize * 2);
     HRESULT hr = postEffectResource_->Map(0, nullptr, reinterpret_cast<void**>(&postEffectData_));
     assert(SUCCEEDED(hr));
@@ -721,6 +731,7 @@ void DirectXCommon::CreateRenderTexture(SrvManager* srvManager)
     auto* passthrough = reinterpret_cast<PostEffectParameters*>(reinterpret_cast<std::byte*>(postEffectData_) + postEffectBufferSize);
     *passthrough = {};
     UpdateOffscreenViewportAndScissor();
+    return true;
 }
 
 // FPS固定 初期化
@@ -760,15 +771,15 @@ void DirectXCommon::SetGrayscale(uint32_t enabled, float intensity) {
     postEffectParameters_.grayscaleIntensity = intensity;
 }
 
-void DirectXCommon::SetDissolveNoiseTextureIndex(uint32_t textureIndex)
-{
+void DirectXCommon::SetDissolveNoiseTextureIndex(uint32_t textureIndex) {
+    const auto cpu = GetSRVCPUDescriptorHandle(textureIndex);
+    const auto gpu = GetSRVGPUDescriptorHandle(textureIndex);
     dissolveNoiseTextureSRVIndex_ = textureIndex;
-    dissolveNoiseTextureSRVHandleCPU_ = GetSRVCPUDescriptorHandle(textureIndex);
-    dissolveNoiseTextureSRVHandleGPU_ = GetSRVGPUDescriptorHandle(textureIndex);
+    dissolveNoiseTextureSRVHandleCPU_ = cpu;
+    dissolveNoiseTextureSRVHandleGPU_ = gpu;
 }
 
-void DirectXCommon::SetOffscreenRenderScale(float scale)
-{
+void DirectXCommon::SetOffscreenRenderScale(float scale) {
     if (!std::isfinite(scale)) {
         return;
     }
@@ -777,9 +788,10 @@ void DirectXCommon::SetOffscreenRenderScale(float scale)
         return;
     }
 
+    const float previousScale = offscreenRenderScale_;
     offscreenRenderScale_ = scale;
-    if (srvManager_ && device && depthBuffer) {
-        CreateRenderTexture(srvManager_);
+    if (srvManager_ && device_ && depthBuffer_) {
+        if (!CreateRenderTexture(srvManager_)) offscreenRenderScale_ = previousScale;
     } else {
         UpdateOffscreenViewportAndScissor();
     }
@@ -809,7 +821,7 @@ void DirectXCommon::FinalizeFixFPS() {
 // Keep the existing 60 FPS period and end-of-wait reference update.
 void DirectXCommon::UpdateFixFPS() {
     using Clock = std::chrono::steady_clock;
-    using TimerTick = std::chrono::duration<long long, std::ratio<1, 10000000>>;
+    using WaitableTimerTick = std::chrono::duration<long long, std::ratio<100, std::nano::den>>;
     constexpr std::chrono::microseconds kMinTime(16666);
     const auto deadline = reference_ + kMinTime;
     auto now = Clock::now();
@@ -820,7 +832,7 @@ void DirectXCommon::UpdateFixFPS() {
         const auto remaining = deadline - now;
         LARGE_INTEGER dueTime{};
         // Negative means relative time; ceil keeps sub-100ns values nonzero.
-        dueTime.QuadPart = -std::chrono::ceil<TimerTick>(remaining).count();
+        dueTime.QuadPart = -std::chrono::ceil<WaitableTimerTick>(remaining).count();
         if (!SetWaitableTimer(fixedFpsTimer_, &dueTime, 0, nullptr, nullptr, FALSE)) {
             FinalizeFixFPS();
             break;
@@ -848,20 +860,18 @@ void DirectXCommon::UpdateFixFPS() {
 // --------------------
 // デバイス生成
 // --------------------
-void DirectXCommon::CreateDevice()
-{
+void DirectXCommon::CreateDevice() {
     HRESULT hr = S_OK;
 
-    hr = CreateDXGIFactory(IID_PPV_ARGS(dxgiFactory.GetAddressOf()));
+    hr = CreateDXGIFactory(IID_PPV_ARGS(dxgiFactory_.GetAddressOf()));
     assert(SUCCEEDED(hr));
 
     ComPtr<IDXGIAdapter4> useAdapter;
     for (UINT i = 0;
-        dxgiFactory->EnumAdapterByGpuPreference(
+        dxgiFactory_->EnumAdapterByGpuPreference(
             i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
             IID_PPV_ARGS(useAdapter.ReleaseAndGetAddressOf())) != DXGI_ERROR_NOT_FOUND;
-        ++i)
-    {
+        ++i) {
         DXGI_ADAPTER_DESC3 adapterDesc{};
         hr = useAdapter->GetDesc3(&adapterDesc);
         assert(SUCCEEDED(hr));
@@ -879,17 +889,17 @@ void DirectXCommon::CreateDevice()
         D3D_FEATURE_LEVEL_12_0,
     };
 
-    device.Reset();
+    device_.Reset();
     for (auto fl : featureLevels) {
         hr = D3D12CreateDevice(useAdapter.Get(), fl,
-            IID_PPV_ARGS(device.GetAddressOf()));
+            IID_PPV_ARGS(device_.GetAddressOf()));
         if (SUCCEEDED(hr)) break;
     }
-    assert(device);
+    assert(device_);
 
 #ifdef _DEBUG
     Microsoft::WRL::ComPtr<ID3D12InfoQueue> infoQueue;
-    if (SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&infoQueue)))) {
+    if (SUCCEEDED(device_->QueryInterface(IID_PPV_ARGS(&infoQueue)))) {
         infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, TRUE);
         infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, TRUE);
         infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, TRUE);
@@ -913,25 +923,24 @@ void DirectXCommon::CreateDevice()
 // --------------------
 // コマンド関連の初期化
 // --------------------
-void DirectXCommon::InitializeCommand()
-{
+void DirectXCommon::InitializeCommand() {
     D3D12_COMMAND_QUEUE_DESC commandQueueDesc{};
-    HRESULT hr = device->CreateCommandQueue(
+    HRESULT hr = device_->CreateCommandQueue(
         &commandQueueDesc,
-        IID_PPV_ARGS(commandQueue.GetAddressOf()));
+        IID_PPV_ARGS(commandQueue_.GetAddressOf()));
     assert(SUCCEEDED(hr));
 
-    hr = device->CreateCommandAllocator(
+    hr = device_->CreateCommandAllocator(
         D3D12_COMMAND_LIST_TYPE_DIRECT,
-        IID_PPV_ARGS(commandAllocator.GetAddressOf()));
+        IID_PPV_ARGS(commandAllocator_.GetAddressOf()));
     assert(SUCCEEDED(hr));
 
-    hr = device->CreateCommandList(
+    hr = device_->CreateCommandList(
         0,
         D3D12_COMMAND_LIST_TYPE_DIRECT,
-        commandAllocator.Get(),
+        commandAllocator_.Get(),
         nullptr,
-        IID_PPV_ARGS(commandList.GetAddressOf()));
+        IID_PPV_ARGS(commandList_.GetAddressOf()));
     assert(SUCCEEDED(hr));
 
     // ★ ここは Close しない！
@@ -943,41 +952,38 @@ void DirectXCommon::InitializeCommand()
 // --------------------
 // スワップチェーン生成
 // --------------------
-void DirectXCommon::CreateSwapChain()
-{
+void DirectXCommon::CreateSwapChain() {
     DXGI_SWAP_CHAIN_DESC1 swapChainDesc{};
     swapChainDesc.Width = WinApp::kClientWidth;
     swapChainDesc.Height = WinApp::kClientHeight;
     swapChainDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     swapChainDesc.SampleDesc.Count = 1;
     swapChainDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    swapChainDesc.BufferCount = 2;
+    swapChainDesc.BufferCount = kSwapChainBufferCount;
     swapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 
-    HRESULT hr = dxgiFactory->CreateSwapChainForHwnd(
-        commandQueue.Get(),
-        winApp->GetHwnd(),
+    HRESULT hr = dxgiFactory_->CreateSwapChainForHwnd(
+        commandQueue_.Get(),
+        winApp_->GetHwnd(),
         &swapChainDesc,
         nullptr, nullptr,
-        reinterpret_cast<IDXGISwapChain1**>(swapChain.GetAddressOf()));
+        reinterpret_cast<IDXGISwapChain1**>(swapChain_.GetAddressOf()));
     assert(SUCCEEDED(hr));
 
-    // バックバッファ 2 枚取得だけここでやる
-    hr = swapChain->GetBuffer(0, IID_PPV_ARGS(swapChainResources[0].GetAddressOf()));
-    assert(SUCCEEDED(hr));
-    hr = swapChain->GetBuffer(1, IID_PPV_ARGS(swapChainResources[1].GetAddressOf()));
-    assert(SUCCEEDED(hr));
+    for (UINT i = 0; i < kSwapChainBufferCount; ++i) {
+        hr = swapChain_->GetBuffer(i, IID_PPV_ARGS(swapChainResources_[i].GetAddressOf()));
+        assert(SUCCEEDED(hr));
+    }
 }
 
 // --------------------
 // 深度バッファ生成
 // --------------------
-void DirectXCommon::CreateDepthBuffer()
-{
+void DirectXCommon::CreateDepthBuffer() {
     depthBufferWidth_ = (std::max)(1u, renderTextureWidth_);
     depthBufferHeight_ = (std::max)(1u, renderTextureHeight_);
-    depthBuffer = CreateDepthStencilTextureResource(
-        device.Get(),
+    depthBuffer_ = CreateDepthStencilTextureResource(
+        device_.Get(),
         static_cast<int32_t>(depthBufferWidth_),
         static_cast<int32_t>(depthBufferHeight_));
 }
@@ -987,18 +993,17 @@ const uint32_t DirectXCommon::kMaxSRVCount = 512;
 // --------------------
 // 各種デスクリプタヒープ生成
 // --------------------
-void DirectXCommon::CreateDescriptorHeaps()
-{
+void DirectXCommon::CreateDescriptorHeaps() {
     HRESULT hr = S_OK;
 
     // RTV
     {
         D3D12_DESCRIPTOR_HEAP_DESC desc{};
         desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
-        desc.NumDescriptors = 6;
+        desc.NumDescriptors = kRtvDescriptorCount;
         desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-        hr = device->CreateDescriptorHeap(&desc,
-            IID_PPV_ARGS(&rtvDescriptorHeap));
+        hr = device_->CreateDescriptorHeap(&desc,
+            IID_PPV_ARGS(&rtvDescriptorHeap_));
         assert(SUCCEEDED(hr));
     }
 
@@ -1008,8 +1013,8 @@ void DirectXCommon::CreateDescriptorHeaps()
         desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
         desc.NumDescriptors = 1;
         desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-        hr = device->CreateDescriptorHeap(&desc,
-            IID_PPV_ARGS(&dsvDescriptorHeap));
+        hr = device_->CreateDescriptorHeap(&desc,
+            IID_PPV_ARGS(&dsvDescriptorHeap_));
         assert(SUCCEEDED(hr));
     }
 
@@ -1017,102 +1022,90 @@ void DirectXCommon::CreateDescriptorHeaps()
     {
         D3D12_DESCRIPTOR_HEAP_DESC desc{};
         desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-        desc.NumDescriptors = 128;
+        desc.NumDescriptors = 512;
         desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-        hr = device->CreateDescriptorHeap(&desc,
-            IID_PPV_ARGS(&srvDescriptorHeap));
-        assert(SUCCEEDED(hr));
+        hr = device_->CreateDescriptorHeap(&desc,
+            IID_PPV_ARGS(&srvDescriptorHeap_));
+        if (FAILED(hr)) throw SrvDescriptorUnavailable("Shared SRV heap creation failed");
+        ++srvHeapGeneration_;
     }
 
-    descriptorSizeRTV = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-    descriptorSizeSRV = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-    descriptorSizeDSV = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
+    descriptorSizeRtv_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+    descriptorSizeSrv_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+    descriptorSizeDsv_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
 }
 
 // --------------------
 // RTV 初期化
 // --------------------
-void DirectXCommon::InitializeRenderTargetView()
-{
-    HRESULT hr = S_OK;
-
+void DirectXCommon::InitializeRenderTargetView() {
     D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
     rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 
     D3D12_CPU_DESCRIPTOR_HANDLE rtvStartHandle =
-        rtvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
+        rtvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart();
 
-    // 1 枚目
-    rtvHandles[0] = rtvStartHandle;
-    device->CreateRenderTargetView(
-        swapChainResources[0].Get(), &rtvDesc, rtvHandles[0]);
-
-    // 2 枚目
-    rtvHandles[1].ptr = rtvHandles[0].ptr + descriptorSizeRTV;
-    device->CreateRenderTargetView(
-        swapChainResources[1].Get(), &rtvDesc, rtvHandles[1]);
+    for (UINT i = 0; i < kSwapChainBufferCount; ++i) {
+        rtvHandles_[i].ptr = rtvStartHandle.ptr + static_cast<SIZE_T>(i) * descriptorSizeRtv_;
+        device_->CreateRenderTargetView(swapChainResources_[i].Get(), &rtvDesc, rtvHandles_[i]);
+    }
 }
 
 // --------------------
 // DSV 初期化
 // --------------------
-void DirectXCommon::InitializeDepthStencilView()
-{
+void DirectXCommon::InitializeDepthStencilView() {
     D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
     dsvDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
     dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
 
-    device->CreateDepthStencilView(
-        depthBuffer.Get(),
+    device_->CreateDepthStencilView(
+        depthBuffer_.Get(),
         &dsvDesc,
-        dsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart());
+        dsvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart());
 }
 
 // --------------------
 // フェンス生成
 // --------------------
-void DirectXCommon::CreateFence()
-{
-    fenceValue = 0;
-    HRESULT hr = device->CreateFence(
-        fenceValue,
+void DirectXCommon::CreateFence() {
+    fenceValue_ = 0;
+    HRESULT hr = device_->CreateFence(
+        fenceValue_,
         D3D12_FENCE_FLAG_NONE,
-        IID_PPV_ARGS(&fence));
+        IID_PPV_ARGS(&fence_));
     assert(SUCCEEDED(hr));
 
-    fenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-    assert(fenceEvent != nullptr);
+    fenceEvent_ = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+    assert(fenceEvent_ != nullptr);
 }
 
 // --------------------
 // ビューポート
 // --------------------
-void DirectXCommon::InitializeViewport()
-{
-    viewport.Width = static_cast<float>(WinApp::kClientWidth);
-    viewport.Height = static_cast<float>(WinApp::kClientHeight);
-    viewport.TopLeftX = 0.0f;
-    viewport.TopLeftY = 0.0f;
-    viewport.MinDepth = 0.0f;
-    viewport.MaxDepth = 1.0f;
+void DirectXCommon::InitializeViewport() {
+    viewport_.Width = static_cast<float>(WinApp::kClientWidth);
+    viewport_.Height = static_cast<float>(WinApp::kClientHeight);
+    viewport_.TopLeftX = 0.0f;
+    viewport_.TopLeftY = 0.0f;
+    viewport_.MinDepth = 0.0f;
+    viewport_.MaxDepth = 1.0f;
     UpdateOffscreenViewportAndScissor();
 }
 
 // --------------------
 // シザー矩形
 // --------------------
-void DirectXCommon::InitializeScissorRect()
-{
-    scissorRect.left = 0;
-    scissorRect.top = 0;
-    scissorRect.right = WinApp::kClientWidth;
-    scissorRect.bottom = WinApp::kClientHeight;
+void DirectXCommon::InitializeScissorRect() {
+    scissorRect_.left = 0;
+    scissorRect_.top = 0;
+    scissorRect_.right = WinApp::kClientWidth;
+    scissorRect_.bottom = WinApp::kClientHeight;
     UpdateOffscreenViewportAndScissor();
 }
 
-void DirectXCommon::UpdateOffscreenViewportAndScissor()
-{
+void DirectXCommon::UpdateOffscreenViewportAndScissor() {
     offscreenViewport_.Width = static_cast<float>((std::max)(renderTextureWidth_, 1u));
     offscreenViewport_.Height = static_cast<float>((std::max)(renderTextureHeight_, 1u));
     offscreenViewport_.TopLeftX = 0.0f;
@@ -1129,15 +1122,14 @@ void DirectXCommon::UpdateOffscreenViewportAndScissor()
 // --------------------
 // DXC コンパイラ生成
 // --------------------
-void DirectXCommon::CreateDXCCompiler()
-{
-    HRESULT hr = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&dxcUtils));
+void DirectXCommon::CreateDXCCompiler() {
+    HRESULT hr = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&dxcUtils_));
     assert(SUCCEEDED(hr));
 
-    hr = DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&dxcCompiler));
+    hr = DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&dxcCompiler_));
     assert(SUCCEEDED(hr));
 
-    hr = dxcUtils->CreateDefaultIncludeHandler(&dxcIncludeHandler);
+    hr = dxcUtils_->CreateDefaultIncludeHandler(&dxcIncludeHandler_);
     assert(SUCCEEDED(hr));
 }
 
@@ -1163,15 +1155,14 @@ void DirectXCommon::CreateDXCCompiler()
 // シェーダーコンパイル
 ComPtr<IDxcBlob> DirectXCommon::CompileShader(
     const std::wstring& filePath,
-    const wchar_t* profile)
-{
-    assert(dxcUtils);
-    assert(dxcCompiler);
-    assert(dxcIncludeHandler);
+    const wchar_t* profile) {
+    assert(dxcUtils_);
+    assert(dxcCompiler_);
+    assert(dxcIncludeHandler_);
 
     // ファイル読み込み
     ComPtr<IDxcBlobEncoding> sourceBlob;
-    HRESULT hr = dxcUtils->LoadFile(filePath.c_str(), nullptr, &sourceBlob);
+    HRESULT hr = dxcUtils_->LoadFile(filePath.c_str(), nullptr, &sourceBlob);
     if (FAILED(hr) || !sourceBlob) {
         LogShaderLoadFailure(filePath, hr);
         assert(false && "Failed to load shader file.");
@@ -1200,11 +1191,11 @@ ComPtr<IDxcBlob> DirectXCommon::CompileShader(
     arguments.push_back(L"-Zpr"); // 行優先行列
 
     ComPtr<IDxcResult> result;
-    hr = dxcCompiler->Compile(
+    hr = dxcCompiler_->Compile(
         &sourceBuffer,
         arguments.data(),
         static_cast<UINT>(arguments.size()),
-        dxcIncludeHandler.Get(),
+        dxcIncludeHandler_.Get(),
         IID_PPV_ARGS(&result));
     assert(SUCCEEDED(hr));
 
@@ -1212,7 +1203,7 @@ ComPtr<IDxcBlob> DirectXCommon::CompileShader(
     ComPtr<IDxcBlobUtf8> errors;
     result->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&errors), nullptr);
     if (errors && errors->GetStringLength() != 0) {
-        Logger::Log(errors->GetStringPointer());
+        logger::Log(errors->GetStringPointer());
         assert(false); // 開発中は止める
     }
 
@@ -1225,14 +1216,13 @@ ComPtr<IDxcBlob> DirectXCommon::CompileShader(
 }
 
 // バッファリソース生成（アップロードヒープ）
-ComPtr<ID3D12Resource> DirectXCommon::CreateBufferResource(size_t sizeInBytes)
-{
-    if (!device) {
-        Logger::Log("[DirectXCommon] CreateBufferResource failed: device is null\n");
+ComPtr<ID3D12Resource> DirectXCommon::CreateBufferResource(size_t sizeInBytes) {
+    if (!device_) {
+        logger::Log("[DirectXCommon] CreateBufferResource failed: device is null\n");
         return nullptr;
     }
     if (sizeInBytes == 0) {
-        Logger::Log("[DirectXCommon] CreateBufferResource failed: sizeInBytes is 0\n");
+        logger::Log("[DirectXCommon] CreateBufferResource failed: sizeInBytes is 0\n");
         return nullptr;
     }
 
@@ -1255,7 +1245,7 @@ ComPtr<ID3D12Resource> DirectXCommon::CreateBufferResource(size_t sizeInBytes)
     resourceDesc.Flags = D3D12_RESOURCE_FLAG_NONE;
 
     ComPtr<ID3D12Resource> resource;
-    HRESULT hr = device->CreateCommittedResource(
+    HRESULT hr = device_->CreateCommittedResource(
         &heapProps,
         D3D12_HEAP_FLAG_NONE,
         &resourceDesc,
@@ -1263,7 +1253,7 @@ ComPtr<ID3D12Resource> DirectXCommon::CreateBufferResource(size_t sizeInBytes)
         nullptr,
         IID_PPV_ARGS(resource.GetAddressOf()));
     if (FAILED(hr) || !resource) {
-        Logger::Log("[DirectXCommon] CreateBufferResource failed: hr=" + FormatHResult(hr) + " size=" + std::to_string(sizeInBytes) + "\n");
+        logger::Log("[DirectXCommon] CreateBufferResource failed: hr=" + FormatHResult(hr) + " size=" + std::to_string(sizeInBytes) + "\n");
         return nullptr;
     }
 
@@ -1272,8 +1262,7 @@ ComPtr<ID3D12Resource> DirectXCommon::CreateBufferResource(size_t sizeInBytes)
 
 // テクスチャリソース生成（Default ヒープ）
 ComPtr<ID3D12Resource> DirectXCommon::CreateTextureResource(
-    const DirectX::TexMetadata& metadata)
-{
+    const DirectX::TexMetadata& metadata) {
     D3D12_HEAP_PROPERTIES heapProps{};
     heapProps.Type = D3D12_HEAP_TYPE_DEFAULT;
     heapProps.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN;
@@ -1295,7 +1284,7 @@ ComPtr<ID3D12Resource> DirectXCommon::CreateTextureResource(
     resourceDesc.Flags = D3D12_RESOURCE_FLAG_NONE;
 
     ComPtr<ID3D12Resource> texture;
-    HRESULT hr = device->CreateCommittedResource(
+    HRESULT hr = device_->CreateCommittedResource(
         &heapProps,
         D3D12_HEAP_FLAG_NONE,
         &resourceDesc,
@@ -1310,8 +1299,7 @@ ComPtr<ID3D12Resource> DirectXCommon::CreateTextureResource(
 // テクスチャデータ転送
 ComPtr<ID3D12Resource> DirectXCommon::UploadTextureData(
     const ComPtr<ID3D12Resource>& texture,
-    const DirectX::ScratchImage& mipImages)
-{
+    const DirectX::ScratchImage& mipImages) {
     assert(texture);
 
     // ScratchImage → D3D12_SUBRESOURCE_DATA 列へ変換
@@ -1334,7 +1322,7 @@ ComPtr<ID3D12Resource> DirectXCommon::UploadTextureData(
 
     // コピー
     UpdateSubresources(
-        commandList.Get(),
+        commandList_.Get(),
         texture.Get(),
         intermediate.Get(),
         0, 0,
@@ -1349,17 +1337,16 @@ ComPtr<ID3D12Resource> DirectXCommon::UploadTextureData(
     barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_GENERIC_READ;
     barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-    commandList->ResourceBarrier(1, &barrier);
+    commandList_->ResourceBarrier(1, &barrier);
 
     return intermediate;
 }
 
 // テクスチャファイル読み込み（static）
-DirectX::ScratchImage DirectXCommon::LoadTexture(const std::string& filePath)
-{
+DirectX::ScratchImage DirectXCommon::LoadTexture(const std::string& filePath) {
     using namespace DirectX;
 
-    std::wstring filePathW = StringUtility::ConvertString(filePath);
+    std::wstring filePathW = stringUtility::ConvertString(filePath);
 
     ScratchImage image;
     HRESULT hr = LoadFromWICFile(
@@ -1377,8 +1364,7 @@ DirectX::ScratchImage DirectXCommon::LoadTexture(const std::string& filePath)
 D3D12_CPU_DESCRIPTOR_HANDLE DirectXCommon::GetCPUDescriptorHandle(
     const ComPtr<ID3D12DescriptorHeap>& descriptorHeap,
     uint32_t descriptorSize,
-    uint32_t index)
-{
+    uint32_t index) {
     D3D12_CPU_DESCRIPTOR_HANDLE handle =
         descriptorHeap->GetCPUDescriptorHandleForHeapStart();
     handle.ptr += static_cast<SIZE_T>(descriptorSize) * index;
@@ -1388,20 +1374,25 @@ D3D12_CPU_DESCRIPTOR_HANDLE DirectXCommon::GetCPUDescriptorHandle(
 D3D12_GPU_DESCRIPTOR_HANDLE DirectXCommon::GetGPUDescriptorHandle(
     const ComPtr<ID3D12DescriptorHeap>& descriptorHeap,
     uint32_t descriptorSize,
-    uint32_t index)
-{
+    uint32_t index) {
     D3D12_GPU_DESCRIPTOR_HANDLE handle =
         descriptorHeap->GetGPUDescriptorHandleForHeapStart();
     handle.ptr += static_cast<UINT64>(descriptorSize) * index;
     return handle;
 }
 
-D3D12_CPU_DESCRIPTOR_HANDLE DirectXCommon::GetSRVCPUDescriptorHandle(uint32_t index)
-{
-    return GetCPUDescriptorHandle(srvDescriptorHeap, descriptorSizeSRV, index);
+uint32_t DirectXCommon::GetSrvDescriptorCapacity() const {
+    return srvDescriptorHeap_ ? srvDescriptorHeap_->GetDesc().NumDescriptors : 0;
 }
 
-D3D12_GPU_DESCRIPTOR_HANDLE DirectXCommon::GetSRVGPUDescriptorHandle(uint32_t index)
-{
-    return GetGPUDescriptorHandle(srvDescriptorHeap, descriptorSizeSRV, index);
+D3D12_CPU_DESCRIPTOR_HANDLE DirectXCommon::GetSRVCPUDescriptorHandle(uint32_t index) {
+    if (index >= GetSrvDescriptorCapacity()) throw SrvDescriptorUnavailable("Shared SRV CPU handle index out of range");
+    return GetCPUDescriptorHandle(srvDescriptorHeap_, descriptorSizeSrv_, index);
 }
+
+D3D12_GPU_DESCRIPTOR_HANDLE DirectXCommon::GetSRVGPUDescriptorHandle(uint32_t index) {
+    if (index >= GetSrvDescriptorCapacity()) throw SrvDescriptorUnavailable("Shared SRV GPU handle index out of range");
+    return GetGPUDescriptorHandle(srvDescriptorHeap_, descriptorSizeSrv_, index);
+}
+
+} // namespace ReepEngine

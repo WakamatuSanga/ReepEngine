@@ -18,32 +18,36 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
 class BeamBatchRenderer;
 class Camera;
+}
 class CombatEffectController;
 class EnemyDefeatEffectController;
+namespace ReepEngine {
 class GltfSkinnedModel;
 class ModelCommon;
 class Object3d;
 class Object3dCommon;
+}
 class ImpactDistortionController;
 class Player;
 class PlayerBulletManager;
 class PlayerDamageFeedbackController;
 class PlayerDeathSequenceController;
-struct Skeleton;
+namespace ReepEngine { struct Skeleton; }
 
 struct KrakenTentacleMidbossBindLocalPose {
-    Vector3 translate{};
-    Vector3 rotate{};
-    Vector3 scale{ 1.0f, 1.0f, 1.0f };
+    ReepEngine::Vector3 translate{};
+    ReepEngine::Vector3 rotate{};
+    ReepEngine::Vector3 scale{ 1.0f, 1.0f, 1.0f };
 };
 
 struct KrakenTentacleMidbossBoneSnapshot {
     int jointIndex = -1;
     int parentIndex = -1;
     std::size_t chainIndex = static_cast<std::size_t>(-1);
-    Vector3 worldPosition{};
+    ReepEngine::Vector3 worldPosition{};
     bool isRoot = false;
     bool valid = false;
 };
@@ -54,12 +58,12 @@ struct KrakenTentacleMidbossCapsuleSnapshot {
     std::uint64_t registrationGeneration = 0;
     std::uint32_t chainIndex = 0;
     std::uint32_t colliderIndex = 0;
-    KrakenColliderPreviewRole role = KrakenColliderPreviewRole::Damage;
+    KrakenColliderPreviewRole role = KrakenColliderPreviewRole::kDamage;
     int startJointIndex = -1;
     int endJointIndex = -1;
-    Vector3 worldStart{};
-    Vector3 worldEnd{};
-    Vector3 worldCenter{};
+    ReepEngine::Vector3 worldStart{};
+    ReepEngine::Vector3 worldEnd{};
+    ReepEngine::Vector3 worldCenter{};
     float worldRadius = 0.0f;
     float worldLength = 0.0f;
     bool enabled = true;
@@ -70,7 +74,7 @@ struct KrakenTentacleMidbossCapsuleSnapshot {
     bool gameplayRegistered = false;
     bool registrationFailed = false;
     KrakenColliderPhaseReason phaseReason =
-        KrakenColliderPhaseReason::MotionStateInvalid;
+        KrakenColliderPhaseReason::kMotionStateInvalid;
 };
 
 struct KrakenTentacleMidbossTipSnapshot {
@@ -78,11 +82,11 @@ struct KrakenTentacleMidbossTipSnapshot {
     std::uint64_t lastRegisteredFrame = 0;
     std::uint64_t registrationGeneration = 0;
     std::uint32_t chainIndex = 0;
-    KrakenColliderPreviewRole role = KrakenColliderPreviewRole::WeakPoint;
+    KrakenColliderPreviewRole role = KrakenColliderPreviewRole::kWeakPoint;
     int jointIndex = -1;
-    Vector3 worldPosition{};
-    Vector3 chainTipWorldPosition{}; // Bone tip for reach/effect diagnostics, not a weak point.
-    Vector3 bindWorldPosition{};
+    ReepEngine::Vector3 worldPosition{};
+    ReepEngine::Vector3 chainTipWorldPosition{}; // Bone tip for reach/effect diagnostics, not a weak point.
+    ReepEngine::Vector3 bindWorldPosition{};
     float worldRadius = 0.0f;
     float distanceFromBind = 0.0f;
     bool enabled = true;
@@ -92,15 +96,15 @@ struct KrakenTentacleMidbossTipSnapshot {
     bool gameplayRegistered = false;
     bool registrationFailed = false;
     KrakenColliderPhaseReason phaseReason =
-        KrakenColliderPhaseReason::MotionStateInvalid;
+        KrakenColliderPhaseReason::kMotionStateInvalid;
 };
 
 struct KrakenTentacleMidbossBoundsSnapshot {
     bool valid = false;
-    Vector3 minimum{};
-    Vector3 maximum{};
-    Vector3 size{};
-    Vector3 center{};
+    ReepEngine::Vector3 minimum{};
+    ReepEngine::Vector3 maximum{};
+    ReepEngine::Vector3 size{};
+    ReepEngine::Vector3 center{};
 };
 
 struct KrakenTentaclePlacementSettings {
@@ -113,14 +117,14 @@ struct KrakenTentaclePlacementSettings {
 
 struct KrakenTentaclePlacementDiagnostics {
     KrakenTentacleMidbossBoundsSnapshot worldBounds{};
-    Vector3 modelForward{};
-    Vector3 cameraForward{};
-    Vector3 bossToPlayerDirection{};
-    Vector3 screenBoundsMinimum{};
-    Vector3 screenBoundsMaximum{};
-    Vector3 attackCapsuleStart{};
-    Vector3 attackCapsuleEnd{};
-    Vector3 playerSphereCenter{};
+    ReepEngine::Vector3 modelForward{};
+    ReepEngine::Vector3 cameraForward{};
+    ReepEngine::Vector3 bossToPlayerDirection{};
+    ReepEngine::Vector3 screenBoundsMinimum{};
+    ReepEngine::Vector3 screenBoundsMaximum{};
+    ReepEngine::Vector3 attackCapsuleStart{};
+    ReepEngine::Vector3 attackCapsuleEnd{};
+    ReepEngine::Vector3 playerSphereCenter{};
     float lastFacingYaw = 0.0f;
     float forwardDot = 0.0f;
     float bossPlayerDistance = 0.0f;
@@ -143,26 +147,26 @@ struct KrakenTentaclePlacementDiagnostics {
 };
 
 enum class KrakenTentacleCollisionTargetKind : std::uint8_t {
-    Player,
-    PlayerBullet,
+    kPlayer,
+    kPlayerBullet,
 };
 
 enum class KrakenTentacleCollisionTransition : std::uint8_t {
-    Enter,
-    Stay,
-    Exit,
+    kEnter,
+    kStay,
+    kExit,
 };
 
 enum class KrakenTentacleCollisionProjectileType : std::uint8_t {
-    None,
-    NormalShot,
-    LockedWingShot,
+    kNone,
+    kNormalShot,
+    kLockedWingShot,
 };
 
 struct KrakenTentacleCollisionPairKey {
-    KrakenColliderPreviewRole role = KrakenColliderPreviewRole::Damage;
+    KrakenColliderPreviewRole role = KrakenColliderPreviewRole::kDamage;
     KrakenTentacleCollisionTargetKind targetKind =
-        KrakenTentacleCollisionTargetKind::PlayerBullet;
+        KrakenTentacleCollisionTargetKind::kPlayerBullet;
     std::uint32_t chainIndex = 0;
     std::uint32_t colliderIndex = 0;
     std::uint64_t targetRuntimeId = 0;
@@ -171,10 +175,10 @@ struct KrakenTentacleCollisionPairKey {
 struct KrakenTentacleCollisionPairSnapshot {
     KrakenTentacleCollisionPairKey key{};
     KrakenTentacleCollisionProjectileType projectileType =
-        KrakenTentacleCollisionProjectileType::None;
+        KrakenTentacleCollisionProjectileType::kNone;
     float projectileDamage = 0.0f;
-    Vector3 colliderClosestPosition{};
-    Vector3 targetWorldPosition{};
+    ReepEngine::Vector3 colliderClosestPosition{};
+    ReepEngine::Vector3 targetWorldPosition{};
     float centerDistance = 0.0f;
     float radiusSum = 0.0f;
 };
@@ -182,11 +186,11 @@ struct KrakenTentacleCollisionPairSnapshot {
 struct KrakenTentacleCollisionEventSnapshot {
     KrakenTentacleCollisionPairSnapshot pair{};
     KrakenTentacleCollisionTransition transition =
-        KrakenTentacleCollisionTransition::Enter;
+        KrakenTentacleCollisionTransition::kEnter;
 };
 
 struct KrakenTentacleAttackDamageDiagnostics {
-    KrakenAttackDamageResult lastResult = KrakenAttackDamageResult::None;
+    KrakenAttackDamageResult lastResult = KrakenAttackDamageResult::kNone;
     std::uint64_t attackStartCount = 0;
     std::uint64_t damageAttemptCount = 0;
     std::uint64_t damageAppliedCount = 0;
@@ -209,7 +213,7 @@ struct KrakenTentacleAttackDamageDiagnostics {
     std::uint32_t maximumDamageCountPerAttack = 0;
     std::uint32_t currentDamageCount = 0;
     float lastPenetrationDepth = 0.0f;
-    Vector3 lastClosestPoint{};
+    ReepEngine::Vector3 lastClosestPoint{};
     int hpBefore = -1;
     int hpAfter = -1;
     bool playerConnected = false;
@@ -239,7 +243,7 @@ struct KrakenTentacleCollisionRoleDiagnostics {
     float lastIntersectionRuntimeTime = 0.0f;
     float lastPenetrationDepth = 0.0f;
     KrakenTentacleCollisionProjectileType lastProjectileType =
-        KrakenTentacleCollisionProjectileType::None;
+        KrakenTentacleCollisionProjectileType::kNone;
     bool hasLastIntersection = false;
 };
 
@@ -321,7 +325,7 @@ struct KrakenTentacleMidbossDiagnostics {
     std::size_t attackStartRejectedCount = 0;
     std::size_t outOfRangeChainCount = 0;
     KrakenColliderPhaseReason lastPhaseReason =
-        KrakenColliderPhaseReason::MotionStateInvalid;
+        KrakenColliderPhaseReason::kMotionStateInvalid;
     KrakenTentacleMidbossBoundsSnapshot sourceBounds{};
     KrakenTentacleMidbossBoundsSnapshot skinnedBounds{};
     bool boundsAbnormal = false;
@@ -331,40 +335,40 @@ struct KrakenTentacleMidbossDiagnostics {
     bool playerCollisionEnabled = false;
     bool bulletSnapshotUnchanged = true;
     bool gameplayRegistrationObserved = false;
-    Vector3 playerCollisionCenter{};
+    ReepEngine::Vector3 playerCollisionCenter{};
     float playerCollisionRadius = 0.0f;
 };
 
 enum class KrakenTentacleMidbossPendingCommand : std::uint8_t {
-    None,
-    Show,
-    Hide,
-    ReturnToIdle,
-    StartAttack,
-    StopAttack,
-    ReturnToBindPose,
-    ResetState,
-    ResetRuntime,
-    ForceDefeat,
-    RecoverDefeat,
-    RestoreDefeatPosition,
-    TestBodyHitEffect,
-    TestWeakPointHitEffect,
-    TestDefeatEffect,
-    FacePlayer,
-    PlaceInFrontOfCamera,
-    ResetAttackReachDiagnostics,
-    ApplyRecommendedAttackPose,
-    ResetDefeatVisibilityDiagnostics,
+    kNone,
+    kShow,
+    kHide,
+    kReturnToIdle,
+    kStartAttack,
+    kStopAttack,
+    kReturnToBindPose,
+    kResetState,
+    kResetRuntime,
+    kForceDefeat,
+    kRecoverDefeat,
+    kRestoreDefeatPosition,
+    kTestBodyHitEffect,
+    kTestWeakPointHitEffect,
+    kTestDefeatEffect,
+    kFacePlayer,
+    kPlaceInFrontOfCamera,
+    kResetAttackReachDiagnostics,
+    kApplyRecommendedAttackPose,
+    kResetDefeatVisibilityDiagnostics,
 };
 
 struct KrakenTentacleMidbossController::Impl {
     Impl();
     ~Impl();
 
-    bool Initialize(ModelCommon* modelCommon, Object3dCommon* object3dCommon);
+    bool Initialize(ReepEngine::ModelCommon* modelCommon, ReepEngine::Object3dCommon* object3dCommon);
     bool FailInitialization(const std::string& message);
-    void SetCamera(Camera* camera);
+    void SetCamera(ReepEngine::Camera* camera);
     void SetCollisionQueryContext(
         const Player* playerValue,
         const PlayerBulletManager* playerBulletManagerValue,
@@ -444,7 +448,7 @@ struct KrakenTentacleMidbossController::Impl {
     void EnterHidden(const std::string& errorMessage, bool safetyRecovery);
     bool Show();
     void Hide();
-    bool StartAttack(KrakenTentacleMidbossState initialState = KrakenTentacleMidbossState::Windup);
+    bool StartAttack(KrakenTentacleMidbossState initialState = KrakenTentacleMidbossState::kWindup);
     bool StartSweep();
     bool IsSweepState() const;
     bool SuppressSweepTarget(std::size_t chainIndex) const;
@@ -467,11 +471,11 @@ struct KrakenTentacleMidbossController::Impl {
     void ClearAttackTargetSnapshot();
     void ResetWholeSlamDiagnostics();
     bool ApplyWholeSlamPoseToSkeleton(
-        Skeleton& targetSkeleton,
+        ReepEngine::Skeleton& targetSkeleton,
         std::size_t chainIndex,
         KrakenTentacleAttackPreviewPhase phase, float phaseTime, float poseIdleTime,
         const KrakenTentacleAttackPoseTotals& totals,
-        const Vector3& attackTarget,
+        const ReepEngine::Vector3& attackTarget,
         KrakenTentacleWholeSlamPoseDiagnostics* poseDiagnostics) const;
     void ResetDefeatVisibilityDiagnostics();
 
@@ -485,12 +489,12 @@ struct KrakenTentacleMidbossController::Impl {
 
     // Ownership order is intentional. Reverse destruction releases Object,
     // then Model, then the Skeleton borrowed by the model.
-    std::unique_ptr<Skeleton> skeleton;
-    std::unique_ptr<GltfSkinnedModel> model;
-    std::unique_ptr<Object3d> object;
+    std::unique_ptr<ReepEngine::Skeleton> skeleton;
+    std::unique_ptr<ReepEngine::GltfSkinnedModel> model;
+    std::unique_ptr<ReepEngine::Object3d> object;
 
-    Object3dCommon* object3dCommon = nullptr;
-    Camera* camera = nullptr;
+    ReepEngine::Object3dCommon* object3dCommon = nullptr;
+    ReepEngine::Camera* camera = nullptr;
     const Player* collisionPlayer = nullptr;
     const PlayerBulletManager* collisionPlayerBulletManager = nullptr;
     PlayerBulletManager* projectileDamageBulletManager = nullptr;
@@ -500,8 +504,8 @@ struct KrakenTentacleMidbossController::Impl {
     bool collisionPlayerAlive = false;
 
     std::vector<KrakenTentacleMidbossBindLocalPose> bindPose;
-    std::vector<Vector3> bindLocalEulerRadians;
-    std::vector<Vector3> attackEntryPose;
+    std::vector<ReepEngine::Vector3> bindLocalEulerRadians;
+    std::vector<ReepEngine::Vector3> attackEntryPose;
     std::vector<KrakenTentacleChain> chains;
     std::vector<KrakenTentacleColliderDefinitionResult> colliderDefinitions;
     std::vector<KrakenTentacleMidbossBoneSnapshot> boneSnapshots;
@@ -526,7 +530,7 @@ struct KrakenTentacleMidbossController::Impl {
     KrakenProjectileDamageDiagnostics projectileDamageDiagnostics{};
     KrakenTentacleDefeatSettings defeatSettings{};
     struct ClearRetreatArm {
-        Vector3 localSink{};
+        ReepEngine::Vector3 localSink{};
         float delay = 0.0f;
         bool visible = false;
     };
@@ -535,8 +539,8 @@ struct KrakenTentacleMidbossController::Impl {
     float clearRetreatElapsed = 0.0f;
     KrakenTentacleDefeatDiagnostics defeatDiagnostics{};
     // Session-only tuning survives Restart, including controller recreation.
-    inline static KrakenTentaclePlacementSettings placementSettings{};
-    Matrix4x4 placementBaseCameraWorld{};
+    inline static KrakenTentaclePlacementSettings sPlacementSettings{};
+    ReepEngine::Matrix4x4 placementBaseCameraWorld{};
     bool placementBaseValid = false;
     bool placementChangePending = false;
     KrakenTentaclePlacementDiagnostics placementDiagnostics{};
@@ -551,16 +555,16 @@ struct KrakenTentacleMidbossController::Impl {
         float restore = 0.28f;
         float bandHalfHeight = 0.48f;
     };
-    static SweepSettings sweepSettings;
+    static SweepSettings sSweepSettings;
     struct SweepRuntime {
         struct WarningEdge {
             float ndcY = 0.0f;
             float ndcDepth = 0.0f;
         };
         SweepSettings settings{};
-        Vector3 bandCenter{};
-        Vector3 right{};
-        Vector3 up{};
+        ReepEngine::Vector3 bandCenter{};
+        ReepEngine::Vector3 right{};
+        ReepEngine::Vector3 up{};
         WarningEdge warningTop{};
         WarningEdge warningBottom{};
         float entrySide = 1.0f;
@@ -569,15 +573,15 @@ struct KrakenTentacleMidbossController::Impl {
         float withdrawOffsetX = 0.0f;
         float damageStart = 0.0f;
         float damageEnd = 0.0f;
-        Vector3 previousStart{}, previousEnd{}, previousPlayer{};
+        ReepEngine::Vector3 previousStart{}, previousEnd{}, previousPlayer{};
         bool hasPreviousContactPose = false;
     } sweep;
-    std::unique_ptr<BeamBatchRenderer> sweepWarningRenderer;
+    std::unique_ptr<ReepEngine::BeamBatchRenderer> sweepWarningRenderer;
     KrakenTentacleMidbossEffectController effectController{};
     KrakenTentacleMidbossPendingCommand pendingCommand =
-        KrakenTentacleMidbossPendingCommand::None;
+        KrakenTentacleMidbossPendingCommand::kNone;
 
-    KrakenTentacleMidbossState state = KrakenTentacleMidbossState::Hidden;
+    KrakenTentacleMidbossState state = KrakenTentacleMidbossState::kHidden;
     std::size_t selectedAttackChainIndex = 0;
     float stateElapsedTime = 0.0f;
     float totalActiveTime = 0.0f;
@@ -585,13 +589,13 @@ struct KrakenTentacleMidbossController::Impl {
     float attackElapsedTime = 0.0f;
     float lastScaledDeltaTime = 0.0f;
 
-    Vector3 worldPosition{};
-    Vector3 worldRotation{};
+    ReepEngine::Vector3 worldPosition{};
+    ReepEngine::Vector3 worldRotation{};
     float entranceVisualOffsetY = 0.0f;
     float entranceRiseDistance = 0.0f;
     bool entranceActive = false;
-    Vector3 worldScale{ 1.0f, 1.0f, 1.0f };
-    Matrix4x4 worldMatrix{};
+    ReepEngine::Vector3 worldScale{ 1.0f, 1.0f, 1.0f };
+    ReepEngine::Matrix4x4 worldMatrix{};
     float colliderRadiusScale = 1.0f;
     float colliderGlobalRadiusScale = 1.0f;
     std::uint64_t collisionRegistrationGeneration = 1;
@@ -614,7 +618,7 @@ struct KrakenTentacleMidbossController::Impl {
         aggregatedProjectileEventsThisFrame;
     std::vector<KrakenTentacleMidbossBindLocalPose> defeatFrozenPose;
 
-    Vector3 defeatStartWorldPosition{};
+    ReepEngine::Vector3 defeatStartWorldPosition{};
     std::uint64_t defeatSequenceId = 0;
 
     bool initialized = false;

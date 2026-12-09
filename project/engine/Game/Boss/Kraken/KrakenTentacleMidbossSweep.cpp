@@ -14,31 +14,31 @@
 #endif
 
 namespace {
-Vector3 Add(const Vector3& a, const Vector3& b) {
+ReepEngine::Vector3 Add(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return {a.x + b.x, a.y + b.y, a.z + b.z};
 }
 
-Vector3 Subtract(const Vector3& a, const Vector3& b) {
+ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return {a.x - b.x, a.y - b.y, a.z - b.z};
 }
 
-Vector3 Scale(const Vector3& v, float factor) {
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& v, float factor) {
     return {v.x * factor, v.y * factor, v.z * factor};
 }
 
-float Dot(const Vector3& a, const Vector3& b) {
+float Dot(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
-Vector3 Normalize(const Vector3& v, const Vector3& fallback) {
+ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& v, const ReepEngine::Vector3& fallback) {
     const float length = std::sqrt(Dot(v, v));
     return std::isfinite(length) && length > 0.00001f ? Scale(v, 1.0f / length) : fallback;
 }
 
-bool TryGetBandXAtNdc(const Matrix4x4& viewProjection, const Vector3& center,
-    const Vector3& right, float ndc, float& bandX) {
-    const Vector3 clipX{viewProjection.m[0][0], viewProjection.m[1][0], viewProjection.m[2][0]};
-    const Vector3 clipW{viewProjection.m[0][3], viewProjection.m[1][3], viewProjection.m[2][3]};
+bool TryGetBandXAtNdc(const ReepEngine::Matrix4x4& viewProjection, const ReepEngine::Vector3& center,
+    const ReepEngine::Vector3& right, float ndc, float& bandX) {
+    const ReepEngine::Vector3 clipX{viewProjection.m[0][0], viewProjection.m[1][0], viewProjection.m[2][0]};
+    const ReepEngine::Vector3 clipW{viewProjection.m[0][3], viewProjection.m[1][3], viewProjection.m[2][3]};
     const float centerClipX = Dot(center, clipX) + viewProjection.m[3][0];
     const float centerClipW = Dot(center, clipW) + viewProjection.m[3][3];
     const float rightClipW = Dot(right, clipW);
@@ -51,15 +51,15 @@ bool TryGetBandXAtNdc(const Matrix4x4& viewProjection, const Vector3& center,
 }
 
 KrakenTentacleMidbossController::Impl::SweepSettings
-    KrakenTentacleMidbossController::Impl::sweepSettings{};
+    KrakenTentacleMidbossController::Impl::sSweepSettings{};
 
 bool KrakenTentacleMidbossController::Impl::IsSweepState() const {
-    return state == KrakenTentacleMidbossState::SweepPull ||
-        state == KrakenTentacleMidbossState::SweepWarning ||
-        state == KrakenTentacleMidbossState::SweepStrike ||
-        state == KrakenTentacleMidbossState::SweepWithdraw ||
-        state == KrakenTentacleMidbossState::SweepCounter ||
-        state == KrakenTentacleMidbossState::SweepReturn;
+    return state == KrakenTentacleMidbossState::kSweepPull ||
+        state == KrakenTentacleMidbossState::kSweepWarning ||
+        state == KrakenTentacleMidbossState::kSweepStrike ||
+        state == KrakenTentacleMidbossState::kSweepWithdraw ||
+        state == KrakenTentacleMidbossState::kSweepCounter ||
+        state == KrakenTentacleMidbossState::kSweepReturn;
 }
 
 bool KrakenTentacleMidbossController::Impl::SuppressSweepTarget(std::size_t chainIndex) const {
@@ -67,21 +67,21 @@ bool KrakenTentacleMidbossController::Impl::SuppressSweepTarget(std::size_t chai
 }
 
 bool KrakenTentacleMidbossController::Impl::StartSweep() {
-    if (state != KrakenTentacleMidbossState::Idle || !collisionPlayer ||
+    if (state != KrakenTentacleMidbossState::kIdle || !collisionPlayer ||
         !collisionPlayerAlive || chains.empty() || !camera) {
         return false;
     }
 
-    static std::minstd_rand random{std::random_device{}()};
+    static std::minstd_rand sRandom{std::random_device{}()};
     std::uniform_int_distribution<std::size_t> chooseChain(0, chains.size() - 1);
     const auto previousChain = selectedAttackChainIndex;
-    selectedAttackChainIndex = chooseChain(random);
-    if (!StartAttack(KrakenTentacleMidbossState::SweepPull)) {
+    selectedAttackChainIndex = chooseChain(sRandom);
+    if (!StartAttack(KrakenTentacleMidbossState::kSweepPull)) {
         selectedAttackChainIndex = previousChain;
         return false;
     }
     sweep = {};
-    sweep.settings = sweepSettings;
+    sweep.settings = sSweepSettings;
     // The authored idle order across the screen is 04, 03, 02, 01.
     sweep.entrySide = selectedAttackChainIndex < chains.size() / 2 ? 1.0f : -1.0f;
     return true;
@@ -92,18 +92,18 @@ bool KrakenTentacleMidbossController::Impl::CaptureSweepBand() {
         return false;
     }
     const Player& player = *collisionPlayer;
-    const Matrix4x4& cameraWorld = camera->GetWorldMatrix();
-    const Vector3 cameraUp{cameraWorld.m[1][0], cameraWorld.m[1][1], cameraWorld.m[1][2]};
-    const Vector3 forward = player.GetBaseForward();
+    const ReepEngine::Matrix4x4& cameraWorld = camera->GetWorldMatrix();
+    const ReepEngine::Vector3 cameraUp{cameraWorld.m[1][0], cameraWorld.m[1][1], cameraWorld.m[1][2]};
+    const ReepEngine::Vector3 forward = player.GetBaseForward();
     const float depth = player.GetGameplayReferenceDistance();
     const bool viewport = player.UsesGameplayViewport();
-    const Vector3 center = viewport ? player.GetGameplayViewportPoint({}, depth) : player.GetBasePosition();
-    const Vector3 vertical = viewport
+    const ReepEngine::Vector3 center = viewport ? player.GetGameplayViewportPoint({}, depth) : player.GetBasePosition();
+    const ReepEngine::Vector3 vertical = viewport
         ? Subtract(player.GetGameplayViewportPoint({0.0f, 1.0f}, depth),
             player.GetGameplayViewportPoint({0.0f, -1.0f}, depth))
         : cameraUp;
-    const Vector3 right = Normalize(MatrixMath::Cross(vertical, forward), {1.0f, 0.0f, 0.0f});
-    const Vector3 up = Normalize(MatrixMath::Cross(forward, right), {0.0f, 1.0f, 0.0f});
+    const ReepEngine::Vector3 right = Normalize(ReepEngine::matrixMath::Cross(vertical, forward), {1.0f, 0.0f, 0.0f});
+    const ReepEngine::Vector3 up = Normalize(ReepEngine::matrixMath::Cross(forward, right), {0.0f, 1.0f, 0.0f});
 
     float left = -player.GetMoveLimitX(), rightEdge = player.GetMoveLimitX();
     float bottom = -player.GetMoveLimitY(), top = player.GetMoveLimitY();
@@ -112,7 +112,7 @@ bool KrakenTentacleMidbossController::Impl::CaptureSweepBand() {
         rightEdge = top = 0.0f;
         for (float x : {-1.0f, 1.0f}) {
             for (float y : {-1.0f, 1.0f}) {
-                const Vector3 offset = Subtract(player.GetGameplayViewportPoint({x, y}, depth), center);
+                const ReepEngine::Vector3 offset = Subtract(player.GetGameplayViewportPoint({x, y}, depth), center);
                 left = (std::min)(left, Dot(offset, right));
                 rightEdge = (std::max)(rightEdge, Dot(offset, right));
                 bottom = (std::min)(bottom, Dot(offset, up));
@@ -131,10 +131,10 @@ bool KrakenTentacleMidbossController::Impl::CaptureSweepBand() {
     sweep.up = up;
     // Project the attack capsule's vertical bounds once, at the start of the warning.
     const auto& viewProjection = camera->GetViewProjectionMatrix();
-    const Vector3 halfHeight = Scale(up, sweep.settings.bandHalfHeight);
-    if (!BeamBatchRenderer::TryProjectWarningEdge(viewProjection, Add(sweep.bandCenter, halfHeight),
+    const ReepEngine::Vector3 halfHeight = Scale(up, sweep.settings.bandHalfHeight);
+    if (!ReepEngine::BeamBatchRenderer::TryProjectWarningEdge(viewProjection, Add(sweep.bandCenter, halfHeight),
             sweep.warningTop.ndcY, sweep.warningTop.ndcDepth) ||
-        !BeamBatchRenderer::TryProjectWarningEdge(viewProjection, Subtract(sweep.bandCenter, halfHeight),
+        !ReepEngine::BeamBatchRenderer::TryProjectWarningEdge(viewProjection, Subtract(sweep.bandCenter, halfHeight),
             sweep.warningBottom.ndcY, sweep.warningBottom.ndcDepth) ||
         sweep.warningTop.ndcY <= sweep.warningBottom.ndcY) {
         return false;
@@ -148,8 +148,8 @@ bool KrakenTentacleMidbossController::Impl::CaptureSweepBand() {
         launchEdge = fromRight ? (std::max)(launchEdge, projectedEdge)
             : (std::min)(launchEdge, projectedEdge);
     }
-    constexpr float launchClearance = 0.65f;
-    sweep.launchX = launchEdge + sweep.entrySide * launchClearance;
+    constexpr float kLaunchClearance = 0.65f;
+    sweep.launchX = launchEdge + sweep.entrySide * kLaunchClearance;
     sweep.strikeEndX = fromRight ? left : rightEdge;
     return true;
 }
@@ -159,12 +159,12 @@ void KrakenTentacleMidbossController::DrawAfterCloud() {
 }
 
 void KrakenTentacleMidbossController::Impl::DrawSweepWarning() {
-    if (state != KrakenTentacleMidbossState::SweepWarning || !IsVisible() ||
+    if (state != KrakenTentacleMidbossState::kSweepWarning || !IsVisible() ||
         health.IsDefeatPending() || !camera || !object3dCommon) {
         return;
     }
     if (!sweepWarningRenderer) {
-        sweepWarningRenderer = std::make_unique<BeamBatchRenderer>();
+        sweepWarningRenderer = std::make_unique<ReepEngine::BeamBatchRenderer>();
         sweepWarningRenderer->Initialize(object3dCommon->GetDxCommon(), true, true, 6);
     }
 
@@ -177,13 +177,13 @@ void KrakenTentacleMidbossController::Impl::DrawSweepWarning() {
 void KrakenTentacleMidbossController::Impl::DrawSweepImGui() {
 #ifdef USE_IMGUI
     if (ImGui::CollapsingHeader("横薙ぎ")) {
-        ImGui::SliderFloat("引き込み時間", &sweepSettings.pull, 0.15f, 0.50f, "%.2f 秒");
-        ImGui::SliderFloat("予告時間", &sweepSettings.warning, 0.65f, 1.5f, "%.2f 秒");
-        ImGui::SliderFloat("薙ぎ時間", &sweepSettings.strike, 0.22f, 0.65f, "%.2f 秒");
-        ImGui::SliderFloat("薙ぎ後に隠れる時間", &sweepSettings.withdraw, 0.15f, 0.50f, "%.2f 秒");
-        ImGui::SliderFloat("反撃時間", &sweepSettings.counter, 0.70f, 2.50f, "%.2f 秒");
-        ImGui::SliderFloat("待機姿勢への復帰時間", &sweepSettings.restore, 0.15f, 0.55f, "%.2f 秒");
-        ImGui::SliderFloat("予告帯の半幅", &sweepSettings.bandHalfHeight, 0.34f, 0.52f, "%.2f");
+        ImGui::SliderFloat("引き込み時間", &sSweepSettings.pull, 0.15f, 0.50f, "%.2f 秒");
+        ImGui::SliderFloat("予告時間", &sSweepSettings.warning, 0.65f, 1.5f, "%.2f 秒");
+        ImGui::SliderFloat("薙ぎ時間", &sSweepSettings.strike, 0.22f, 0.65f, "%.2f 秒");
+        ImGui::SliderFloat("薙ぎ後に隠れる時間", &sSweepSettings.withdraw, 0.15f, 0.50f, "%.2f 秒");
+        ImGui::SliderFloat("反撃時間", &sSweepSettings.counter, 0.70f, 2.50f, "%.2f 秒");
+        ImGui::SliderFloat("待機姿勢への復帰時間", &sSweepSettings.restore, 0.15f, 0.55f, "%.2f 秒");
+        ImGui::SliderFloat("予告帯の半幅", &sSweepSettings.bandHalfHeight, 0.34f, 0.52f, "%.2f");
         ImGui::TextUnformatted("調整は次の横薙ぎから反映されます。");
     }
 #endif

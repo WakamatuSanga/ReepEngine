@@ -70,7 +70,7 @@
 #include "Engine/Level/LevelSceneRuntime.h"
 
 GameScene::GameScene(bool particleContest)
-    : particleContest_(particleContest), skinningPreviewAssetMode_(KrakenPreviewAssetMode::OriginalMatrix) {}
+    : particleContest_(particleContest), skinningPreviewAssetMode_(KrakenPreviewAssetMode::kOriginalMatrix) {}
 
 GameScene::~GameScene() = default;
 

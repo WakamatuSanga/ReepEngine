@@ -9,10 +9,12 @@
 #include <sstream>
 #include <cmath>
 
-using namespace std;
-using namespace MatrixMath;
+namespace ReepEngine {
 
-bool Model::globalPbrLightingDisabled_ = false;
+using namespace std;
+using namespace matrixMath;
+
+bool Model::sGlobalPbrLightingDisabled = false;
 
 namespace {
     constexpr float kPi = 3.14159265359f;
@@ -241,9 +243,10 @@ void Model::Initialize(ModelCommon* modelCommon, const ModelData& modelData) {
     std::memcpy(indexData_, modelData_.indices.data(), sizeof(uint32_t) * modelData_.indices.size());
 
     // --- マテリアルリソース作成 ---
+    constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
     materialResource_ = modelCommon_->GetDxCommon()->CreateBufferResource(
-        (sizeof(Material) + 0xffu) &
-        ~static_cast<size_t>(0xffu));
+        (sizeof(Material) + kAlignmentMask) &
+        ~kAlignmentMask);
     materialData_ = nullptr;
     if (!materialResource_) {
         return;
@@ -272,14 +275,15 @@ void Model::Initialize(ModelCommon* modelCommon, const ModelData& modelData) {
 }
 
 void Model::Draw(D3D12_GPU_VIRTUAL_ADDRESS materialOverride) {
-    ID3D12GraphicsCommandList* commandList = modelCommon_->GetDxCommon()->GetCommandList();
+    DirectXCommon* dxCommon = modelCommon_->GetDxCommon();
+    ID3D12GraphicsCommandList* commandList = dxCommon->GetCommandList();
 
     if (!commandList) {
         return;
     }
     if (materialData_) {
         const MaterialData& material = modelData_.material;
-        materialData_->usePBR = (material.usePBR && !globalPbrLightingDisabled_) ? 1 : 0;
+        materialData_->usePBR = (material.usePBR && !sGlobalPbrLightingDisabled) ? 1 : 0;
         materialData_->metallicFactor = material.metallicFactor;
         materialData_->roughnessFactor = material.roughnessFactor;
         materialData_->normalScale = material.normalScale;
@@ -290,6 +294,7 @@ void Model::Draw(D3D12_GPU_VIRTUAL_ADDRESS materialOverride) {
 
     const D3D12_VERTEX_BUFFER_VIEW& activeVertexBufferView =
         vertexBufferViewOverride_ ? *vertexBufferViewOverride_ : vertexBufferView_;
+    if (vertexBufferViewOverride_) vertexBufferOverrideLastUse_ = dxCommon->GetRecordingFenceValue();
     commandList->IASetVertexBuffers(0, 1, &activeVertexBufferView);
     commandList->IASetIndexBuffer(&indexBufferView_);
 
@@ -316,11 +321,11 @@ void Model::SetTextureIndex(uint32_t index) {
 }
 
 void Model::SetGlobalPbrLightingDisabled(bool isDisabled) {
-    globalPbrLightingDisabled_ = isDisabled;
+    sGlobalPbrLightingDisabled = isDisabled;
 }
 
 bool Model::IsGlobalPbrLightingDisabled() {
-    return globalPbrLightingDisabled_;
+    return sGlobalPbrLightingDisabled;
 }
 
 void Model::SetVertices(const std::vector<VertexData>& vertices) {
@@ -427,7 +432,7 @@ Model::ModelData Model::CreateTorusData(uint32_t majorSubdivision, uint32_t mino
     minorSubdivision = (minorSubdivision < 3) ? 3 : minorSubdivision;
     UsePrimitiveDebugTexture(data.material);
 
-    auto MakeTorusVertex = [majorRadius, minorRadius](float theta, float phi, float u, float v) {
+    auto makeTorusVertex = [majorRadius, minorRadius](float theta, float phi, float u, float v) {
         float cosTheta = std::cos(theta);
         float sinTheta = std::sin(theta);
         float cosPhi = std::cos(phi);
@@ -454,10 +459,10 @@ Model::ModelData Model::CreateTorusData(uint32_t majorSubdivision, uint32_t mino
             float v1 = static_cast<float>(minor + 1) / static_cast<float>(minorSubdivision);
 
             PushQuad(data,
-                MakeTorusVertex(theta0, phi0, u0, v0),
-                MakeTorusVertex(theta1, phi0, u1, v0),
-                MakeTorusVertex(theta0, phi1, u0, v1),
-                MakeTorusVertex(theta1, phi1, u1, v1));
+                makeTorusVertex(theta0, phi0, u0, v0),
+                makeTorusVertex(theta1, phi0, u1, v0),
+                makeTorusVertex(theta0, phi1, u0, v1),
+                makeTorusVertex(theta1, phi1, u1, v1));
         }
     }
 
@@ -698,3 +703,5 @@ Model::ModelData Model::LoadObjFile(const std::string& directoryPath, const std:
     }
     return modelData;
 }
+
+} // namespace ReepEngine

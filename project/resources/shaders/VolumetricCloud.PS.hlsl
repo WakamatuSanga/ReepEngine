@@ -1,4 +1,19 @@
 #include "CloudDepthField.hlsli"
+// Matches the CPU influence-field limit in InfluenceField.h.
+static const uint kMaxInfluenceFields = 16u;
+static const float kBackgroundDepth = 0.99999f;
+static const float kDistantCloudMinRayY = 0.002f;
+// The debug IDs match VolumetricCloudSettings::DebugViewMode.
+
+static const uint kCloudViewFinal = 0u;
+static const uint kCloudViewAlphaOnly = 1u;
+static const uint kCloudViewDensityOnly = 2u;
+static const uint kCloudViewLightOnly = 3u;
+static const uint kCloudViewFarCloudOnly = 4u;
+static const uint kCloudViewVolumetricOnly = 5u;
+static const uint kCloudViewNoiseDebug = 6u;
+static const uint kCloudViewCloudSeaOnly = 7u;
+
 Texture2D<float> gDepthTexture : register(t0);
 SamplerState gSampler : register(s0);
 
@@ -47,8 +62,8 @@ struct CloudPassConstants
     float4 cloudSeaShape;
     float4 cloudSeaFlow;
     float4 cloudSeaColor;
-    float4 influenceCentersAndRadius[16];
-    float4 influenceParams[16];
+    float4 influenceCentersAndRadius[kMaxInfluenceFields];
+    float4 influenceParams[kMaxInfluenceFields];
     float4 influenceSettings; // x:count y:enableCloudClear z:enableTunnel w:tunnelClearStrength
     float4 cameraTunnelStartLength; // xyz:start w:length
     float4 cameraTunnelDirectionRadius; // xyz:direction w:radius
@@ -71,7 +86,7 @@ struct VertexShaderOutput
 static const uint kInfluenceFieldFlagAffectCloud = 1u << 2;
 
 float3 ApplyCloudComparison(float3 color,float lighting,float visibility) {
-    if(gCloudPass.comparisonShadow.w<=0 || gCloudPass.debugViewMode!=0)return color;
+    if(gCloudPass.comparisonShadow.w<=0 || gCloudPass.debugViewMode!=kCloudViewFinal)return color;
     float form=gCloudPass.comparisonHighlight.w>0?pow(saturate(visibility),gCloudPass.comparisonHighlight.w):smoothstep(.2,.95,lighting);
     float3 tint=lerp(gCloudPass.comparisonShadow.rgb,gCloudPass.comparisonHighlight.rgb,form);
     if(gCloudPass.comparisonSun.w>0)tint*=gCloudPass.comparisonSunColor.rgb;
@@ -125,7 +140,7 @@ float ComputeInfluenceClearFactor(float3 worldPosition)
     float clearFactor = 0.0f;
     if (gCloudPass.influenceSettings.y > 0.5f)
     {
-        uint fieldCount = min((uint)(gCloudPass.influenceSettings.x + 0.5f), 16u);
+        uint fieldCount = min((uint)(gCloudPass.influenceSettings.x + 0.5f), kMaxInfluenceFields);
         [loop]
         for (uint index = 0u; index < fieldCount; ++index)
         {
@@ -419,7 +434,7 @@ float4 CompositePremultiplied(float4 underLayer, float4 overLayer)
 
 float4 ComputeFarCloudLayer(float2 uv, float3 rayDirection, float depth)
 {
-    if (gCloudPass.farCloudLayer.x <= 0.5f || gCloudPass.farCloudLayerExtra.x <= 0.0001f || depth < 0.99999f || rayDirection.y <= 0.002f)
+    if (gCloudPass.farCloudLayer.x <= 0.5f || gCloudPass.farCloudLayerExtra.x <= 0.0001f || depth < kBackgroundDepth || rayDirection.y <= kDistantCloudMinRayY)
     {
         return float4(0.0f, 0.0f, 0.0f, 0.0f);
     }
@@ -452,7 +467,7 @@ float4 ComputeFarCloudLayer(float2 uv, float3 rayDirection, float depth)
 
 float4 ComputeCloudSeaLayer(float2 uv, float3 rayDirection, float depth)
 {
-    if (gCloudPass.cloudSeaLayer.x <= 0.5f || gCloudPass.cloudSeaLayer.w <= 0.0001f || depth < 0.99999f || rayDirection.y <= 0.002f)
+    if (gCloudPass.cloudSeaLayer.x <= 0.5f || gCloudPass.cloudSeaLayer.w <= 0.0001f || depth < kBackgroundDepth || rayDirection.y <= kDistantCloudMinRayY)
     {
         return float4(0.0f, 0.0f, 0.0f, 0.0f);
     }
@@ -556,9 +571,9 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
     float4 farCloud = ComputeFarCloudLayer(input.texcoord, rayDirection, depth);
     float4 cloudSea = ComputeCloudSeaLayer(input.texcoord, rayDirection, depth);
     float4 distantCloud = CompositePremultiplied(cloudSea, farCloud);
-    if (gCloudPass.debugViewMode == 4u) { return farCloud; }
-    if (gCloudPass.debugViewMode == 7u) { return cloudSea; }
-    if (gCloudPass.debugViewMode == 6u) { return ComputeCloudNoiseDebug(input.texcoord, rayDirection, depth); }
+    if (gCloudPass.debugViewMode == kCloudViewFarCloudOnly) { return farCloud; }
+    if (gCloudPass.debugViewMode == kCloudViewCloudSeaOnly) { return cloudSea; }
+    if (gCloudPass.debugViewMode == kCloudViewNoiseDebug) { return ComputeCloudNoiseDebug(input.texcoord, rayDirection, depth); }
 
     float3 boxMin = gCloudPass.volumeCenter - gCloudPass.volumeHalfExtents;
     float3 boxMax = gCloudPass.volumeCenter + gCloudPass.volumeHalfExtents;
@@ -567,7 +582,7 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
     float boxFar = 0.0f;
     if (!RayBoxIntersect(gCloudPass.cameraPosition, rayDirection, boxMin, boxMax, boxNear, boxFar))
     {
-        return (gCloudPass.debugViewMode == 5u) ? float4(0.0f, 0.0f, 0.0f, 0.0f) : distantCloud;
+        return (gCloudPass.debugViewMode == kCloudViewVolumetricOnly) ? float4(0.0f, 0.0f, 0.0f, 0.0f) : distantCloud;
     }
 
     float marchStart = max(boxNear, 0.0f);
@@ -575,7 +590,7 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
     const CloudOpening opening = SampleCloudOpening(rayDirection);
     float innerCloud = 0.0f;
 
-    if (depth < 0.99999f)
+    if (depth < kBackgroundDepth)
     {
         float4 opaqueWorld = ReconstructWorldPosition(input.texcoord, depth);
         float opaqueDistance = dot(opaqueWorld.xyz - gCloudPass.cameraPosition, rayDirection);
@@ -588,7 +603,7 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
 
     if (marchEnd <= marchStart)
     {
-        return (gCloudPass.debugViewMode == 5u) ? float4(0.0f, 0.0f, 0.0f, 0.0f) : distantCloud;
+        return (gCloudPass.debugViewMode == kCloudViewVolumetricOnly) ? float4(0.0f, 0.0f, 0.0f, 0.0f) : distantCloud;
     }
 
     float stepScale = 1.0f;
@@ -600,7 +615,7 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
     float stepSize = (marchEnd - marchStart) / float(viewSteps);
     if (stepSize <= 0.0f)
     {
-        return (gCloudPass.debugViewMode == 5u) ? float4(0.0f, 0.0f, 0.0f, 0.0f) : distantCloud;
+        return (gCloudPass.debugViewMode == kCloudViewVolumetricOnly) ? float4(0.0f, 0.0f, 0.0f, 0.0f) : distantCloud;
     }
 
     float3 lightDirection = normalize(-gCloudPass.sunDirection);
@@ -700,7 +715,7 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
 
         float alpha = 1.0f - exp(-density * gCloudPass.absorption * sampleStep);
         float3 sampleColor = ApplyCloudComparison(gCloudPass.cloudColor.rgb * lighting,lighting,lightTransmittance);
-        if(gCloudPass.seaRefinement.w>0 && gCloudPass.debugViewMode==0) {
+        if(gCloudPass.seaRefinement.w>0 && gCloudPass.debugViewMode==kCloudViewFinal) {
             // An absolute blue shadow palette avoids multiplying already-dark gray.
             float sunlit=pow(saturate(lightTransmittance*.30+formLighting*.70),2);
             float spacing=clamp(1/max(gCloudPass.noiseScale,.001),5,18);
@@ -725,20 +740,20 @@ float4 main(VertexShaderOutput input) : SV_TARGET0
     float densityView = saturate(maxDensity / max(gCloudPass.density, 0.0001f));
     float lightView = (accumulatedDensity > 0.0001f) ? saturate(weightedLight / accumulatedDensity) : 0.0f;
 
-    if (gCloudPass.debugViewMode == 1u)
+    if (gCloudPass.debugViewMode == kCloudViewAlphaOnly)
     {
         return float4(finalAlpha.xxx, 1.0f);
     }
-    if (gCloudPass.debugViewMode == 2u)
+    if (gCloudPass.debugViewMode == kCloudViewDensityOnly)
     {
         return float4(densityView.xxx, 1.0f);
     }
-    if (gCloudPass.debugViewMode == 3u)
+    if (gCloudPass.debugViewMode == kCloudViewLightOnly)
     {
         return float4(lightView.xxx, 1.0f);
     }
 
-    if (gCloudPass.debugViewMode == 5u)
+    if (gCloudPass.debugViewMode == kCloudViewVolumetricOnly)
     {
         return float4(accumulatedColor, finalAlpha);
     }

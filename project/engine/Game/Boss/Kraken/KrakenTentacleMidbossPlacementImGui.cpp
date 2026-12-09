@@ -33,13 +33,13 @@ void KrakenTentacleMidbossController::Impl::DrawPlacementImGui() {
             }
         }
     };
-    edit("前後位置", placementSettings.forwardOffset, 0.1f, -1000.0f, 1000.0f);
+    edit("前後位置", sPlacementSettings.forwardOffset, 0.1f, -1000.0f, 1000.0f);
     ImGui::TextWrapped("増やすと基準カメラの前方（奥）、減らすと後方（手前）へ移動します。");
-    edit("左右位置", placementSettings.rightOffset, 0.1f, -1000.0f, 1000.0f);
+    edit("左右位置", sPlacementSettings.rightOffset, 0.1f, -1000.0f, 1000.0f);
     ImGui::TextWrapped("増やすと基準カメラの右、減らすと左へ移動します。");
-    edit("上下位置", placementSettings.upOffset, 0.1f, -1000.0f, 1000.0f);
+    edit("上下位置", sPlacementSettings.upOffset, 0.1f, -1000.0f, 1000.0f);
     ImGui::TextWrapped("増やすと基準カメラの上、減らすと下へ移動します。");
-    edit("全体の大きさ（倍率）", placementSettings.uniformScale, 0.01f, 0.01f, 100.0f);
+    edit("全体の大きさ（倍率）", sPlacementSettings.uniformScale, 0.01f, 0.01f, 100.0f);
     ImGui::TextWrapped("増やすと拡大、減らすと縮小します。攻撃到達距離にも影響します。");
     if (ImGui::Button("配置を初期値に戻す")) {
         ApplyRecommendedPlacementSettings();
@@ -53,7 +53,7 @@ void KrakenTentacleMidbossController::Impl::DrawPlacementImGui() {
         ImGui::BeginDisabled(waveEncounterControlActive || entranceActive || IsAttackState());
         ImGui::DragFloat3("ワールド位置##WorldPosition",
             &worldPosition.x, 0.1f, -10000.0f, 10000.0f, "%.3f");
-        Vector3 rotationDegrees = {
+        ReepEngine::Vector3 rotationDegrees = {
             worldRotation.x * 180.0f / std::numbers::pi_v<float>,
             worldRotation.y * 180.0f / std::numbers::pi_v<float>,
             worldRotation.z * 180.0f / std::numbers::pi_v<float> };
@@ -64,18 +64,18 @@ void KrakenTentacleMidbossController::Impl::DrawPlacementImGui() {
                 rotationDegrees.y * std::numbers::pi_v<float> / 180.0f,
                 rotationDegrees.z * std::numbers::pi_v<float> / 180.0f };
         }
-        float facingDegrees = placementSettings.modelFacingYawOffset * 180.0f /
+        float facingDegrees = sPlacementSettings.modelFacingYawOffset * 180.0f /
             std::numbers::pi_v<float>;
         if (ImGui::DragFloat("モデル正面の左右回転補正（度）",
                 &facingDegrees, 0.5f, -180.0f, 180.0f, "%.2f")) {
-            placementSettings.modelFacingYawOffset = facingDegrees *
+            sPlacementSettings.modelFacingYawOffset = facingDegrees *
                 std::numbers::pi_v<float> / 180.0f;
         }
         if (ImGui::Button("プレイヤー方向へ向け直す##FacePlayer")) {
-            pendingCommand = KrakenTentacleMidbossPendingCommand::FacePlayer;
+            pendingCommand = KrakenTentacleMidbossPendingCommand::kFacePlayer;
         }
         if (ImGui::Button("現在カメラ前方へ配置##PlaceInFrontOfCamera")) {
-            pendingCommand = KrakenTentacleMidbossPendingCommand::PlaceInFrontOfCamera;
+            pendingCommand = KrakenTentacleMidbossPendingCommand::kPlaceInFrontOfCamera;
         }
         ImGui::EndDisabled();
         ImGui::TreePop();

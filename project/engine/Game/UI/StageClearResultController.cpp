@@ -2,6 +2,7 @@
 
 #include "Engine/Core/GameViewport.h"
 #include "Engine/Core/SrvManager.h"
+#include "Engine/Game/GameState/StageCombatState.h"
 #include "Engine/Graphics/Sprite/Sprite.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Input/Input.h"
@@ -23,13 +24,13 @@ constexpr std::array<Rect, 3> kButtonRects{{
 }};
 
 struct Layout {
-    explicit Layout(Vector2 canvasSize) : canvas(canvasSize),
+    explicit Layout(ReepEngine::Vector2 canvasSize) : canvas(canvasSize),
         scale((std::min)(canvas.x / kWidth, canvas.y / kHeight)),
         offset{(canvas.x - kWidth * scale) * 0.5f, (canvas.y - kHeight * scale) * 0.5f} {}
 
-    Vector2 canvas;
+    ReepEngine::Vector2 canvas;
     float scale;
-    Vector2 offset;
+    ReepEngine::Vector2 offset;
 };
 
 float Fade(float elapsed, float start, float time) {
@@ -37,15 +38,15 @@ float Fade(float elapsed, float start, float time) {
     return t * t * (3.0f - 2.0f * t);
 }
 
-std::unique_ptr<Sprite> MakeSprite(SpriteCommon* common, const char* texture) {
-    auto sprite = std::make_unique<Sprite>();
+std::unique_ptr<ReepEngine::Sprite> MakeSprite(ReepEngine::SpriteCommon* common, const char* texture) {
+    auto sprite = std::make_unique<ReepEngine::Sprite>();
     sprite->Initialize(common);
     if (texture) sprite->SetTexture(texture);
     sprite->SetTextureSampling(true);
     return sprite;
 }
 
-void DrawSprite(Sprite& sprite, const Layout& layout, Rect rect, Vector4 color) {
+void DrawSprite(ReepEngine::Sprite& sprite, const Layout& layout, const Rect& rect, const ReepEngine::Vector4& color) {
     sprite.SetCanvasSize(layout.canvas);
     sprite.SetPosition({layout.offset.x + rect.x * layout.scale, layout.offset.y + rect.y * layout.scale});
     sprite.SetSize({rect.width * layout.scale, rect.height * layout.scale});
@@ -58,7 +59,7 @@ void DrawSprite(Sprite& sprite, const Layout& layout, Rect rect, Vector4 color) 
 StageClearResultController::StageClearResultController() = default;
 StageClearResultController::~StageClearResultController() = default;
 
-void StageClearResultController::Initialize(SpriteCommon* sprites, GameViewport* viewport, Input* input) {
+void StageClearResultController::Initialize(ReepEngine::SpriteCommon* sprites, ReepEngine::GameViewport* viewport, ReepEngine::Input* input) {
     sprites_ = sprites;
     viewport_ = viewport;
     input_ = input;
@@ -71,7 +72,7 @@ void StageClearResultController::Initialize(SpriteCommon* sprites, GameViewport*
     const char* buttonPaths[]{"resources/ui/stage_clear/clear-retry.png",
         "resources/ui/stage_clear/clear-return-title.png", "resources/ui/stage_clear/clear-next-stage.png"};
     for (size_t i = 0; i < buttons_.size(); ++i) buttons_[i] = MakeSprite(sprites, buttonPaths[i]);
-    auto* textures = TextureManager::GetInstance();
+    auto* textures = ReepEngine::TextureManager::GetInstance();
     for (size_t i = 0; i < digitTextures_.size(); ++i) {
         const std::string path = "resources/ui/hud/parts/digits-score/" + std::to_string(i) + ".png";
         textures->LoadTexture(path);
@@ -81,7 +82,7 @@ void StageClearResultController::Initialize(SpriteCommon* sprites, GameViewport*
 }
 
 void StageClearResultController::Begin(int score, std::uint32_t defeats) {
-    score_ = std::clamp(score, 0, 99999);
+    score_ = std::clamp(score, 0, StageCombatState::kMaxScore);
     defeats_ = defeats;
     elapsed_ = 0;
     selected_ = 0;
@@ -97,18 +98,18 @@ StageClearResultController::Choice StageClearResultController::Update(float delt
         inputArmed_ = false;
         hovered_ = -1;
         keyboardSelection_ = false;
-        return Choice::None;
+        return Choice::kNone;
     }
     return UpdateSelection(viewport_->GetMouseScreenPosition(), viewport_->IsMouseInGameViewport(), viewport_->GetClientSize());
 }
 
-StageClearResultController::Choice StageClearResultController::UpdateSelection(Vector2 mouse, bool insideViewport, Vector2 clientSize) {
+StageClearResultController::Choice StageClearResultController::UpdateSelection(ReepEngine::Vector2 mouse, bool insideViewport, ReepEngine::Vector2 clientSize) {
     const bool moved = mouse.x != previousMouse_.x || mouse.y != previousMouse_.y;
     previousMouse_ = mouse;
     const Layout layout(clientSize);
     int hovered = -1;
     if (insideViewport && layout.scale > 0.0f) {
-        const Vector2 point{(mouse.x - layout.offset.x) / layout.scale, (mouse.y - layout.offset.y) / layout.scale};
+        const ReepEngine::Vector2 point{(mouse.x - layout.offset.x) / layout.scale, (mouse.y - layout.offset.y) / layout.scale};
         for (size_t i = 0; i < kButtonRects.size(); ++i) {
             const auto& rect = kButtonRects[i];
             if (point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height) {
@@ -123,11 +124,11 @@ StageClearResultController::Choice StageClearResultController::UpdateSelection(V
     }
     hovered_ = hovered;
     if (!inputArmed_) {
-        inputArmed_ = input_->IsMouseStateValid() && !input_->MouseDown(Input::MouseLeft) &&
-            !input_->MouseDown(Input::MouseRight) && !input_->PushKey(DIK_RETURN) && !input_->PushKey(DIK_SPACE);
-        return Choice::None;
+        inputArmed_ = input_->IsMouseStateValid() && !input_->MouseDown(ReepEngine::Input::kMouseLeft) &&
+            !input_->MouseDown(ReepEngine::Input::kMouseRight) && !input_->PushKey(DIK_RETURN) && !input_->PushKey(DIK_SPACE);
+        return Choice::kNone;
     }
-    if (hovered_ >= 0 && input_->IsMouseStateValid() && input_->MouseTrigger(Input::MouseLeft)) {
+    if (hovered_ >= 0 && input_->IsMouseStateValid() && input_->MouseTrigger(ReepEngine::Input::kMouseLeft)) {
         keyboardSelection_ = false;
         selected_ = hovered_;
         return static_cast<Choice>(selected_ + 1);
@@ -142,7 +143,7 @@ StageClearResultController::Choice StageClearResultController::UpdateSelection(V
         keyboardSelection_ = true;
     }
     return input_->TriggerKey(DIK_RETURN) || input_->TriggerKey(DIK_SPACE)
-        ? static_cast<Choice>(selected_ + 1) : Choice::None;
+        ? static_cast<Choice>(selected_ + 1) : Choice::kNone;
 }
 
 void StageClearResultController::Draw() {
@@ -155,7 +156,7 @@ void StageClearResultController::Draw() {
     auto* command = dx->GetCommandList();
     command->RSSetViewports(1, &viewport);
     command->RSSetScissorRects(1, &scissor);
-    SrvManager::GetInstance()->PreDraw();
+    ReepEngine::SrvManager::GetInstance()->PreDraw();
     sprites_->CommonDrawSetting(true);
 
     const float headingAlpha = Fade(elapsed_, 0, kHeadingFade);
@@ -168,9 +169,9 @@ void StageClearResultController::Draw() {
         size_t slot = 0;
         auto drawNumber = [&](const std::string& number, float x, float advance, float height) {
             for (char digit : number) {
-                Sprite& sprite = *digits_[slot++];
+                ReepEngine::Sprite& sprite = *digits_[slot++];
                 const auto texture = digitTextures_[digit - '0'];
-                const auto& metadata = TextureManager::GetInstance()->GetMetaData(texture);
+                const auto& metadata = ReepEngine::TextureManager::GetInstance()->GetMetaData(texture);
                 sprite.SetTextureIndex(texture);
                 sprite.SetTextureSize({static_cast<float>(metadata.width), static_cast<float>(metadata.height)});
                 const float width = height * static_cast<float>(metadata.width) / static_cast<float>(metadata.height);
@@ -183,8 +184,14 @@ void StageClearResultController::Draw() {
         score.insert(0, 5 - score.size(), '0');
         drawNumber(score, 115, 30, 48);
         const std::string kills = std::to_string(defeats_);
-        const float advance = (std::min)(32.0f, 215.0f / static_cast<float>(kills.size()));
-        const float x = drawNumber(kills, 398, advance, 48 * advance / 32);
+        constexpr float kDefeatCountWidthPixels = 215.0f;
+        constexpr int kDefeatCountBaseAdvancePixels = 32;
+        constexpr int kDefeatCountBaseHeightPixels = 48;
+        constexpr int kDefeatCountX = 398;
+        const float advance = (std::min)(static_cast<float>(kDefeatCountBaseAdvancePixels),
+            kDefeatCountWidthPixels / static_cast<float>(kills.size()));
+        const float x = drawNumber(kills, kDefeatCountX, advance,
+            kDefeatCountBaseHeightPixels * advance / kDefeatCountBaseAdvancePixels);
         DrawSprite(*unit_, layout, {x + 13, 501, 26, 27}, {1, 1, 1, panelAlpha});
     }
 

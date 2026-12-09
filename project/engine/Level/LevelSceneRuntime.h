@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 
+namespace ReepEngine {
+
 class Camera;
 class BlenderRailPipelineVerification;
 class LevelEventConnectionVisualizer;
@@ -108,3 +110,5 @@ private:
     std::string lastApplySource_ = "(none)";
     std::string pendingRebuildSource_;
 };
+
+} // namespace ReepEngine

@@ -2,10 +2,11 @@
 #include <cassert>
 #include <d3dcompiler.h>
 
+namespace ReepEngine {
+
 using namespace Microsoft::WRL;
 
-void SpriteCommon::Initialize(DirectXCommon* dxCommon)
-{
+void SpriteCommon::Initialize(DirectXCommon* dxCommon) {
 	assert(dxCommon);
 	dxCommon_ = dxCommon;
 
@@ -13,8 +14,7 @@ void SpriteCommon::Initialize(DirectXCommon* dxCommon)
 	CreateGraphicsPipelineState();
 }
 
-void SpriteCommon::CommonDrawSetting(bool compositeAlpha)
-{
+void SpriteCommon::CommonDrawSetting(bool compositeAlpha) {
 	assert(dxCommon_);
 	ID3D12GraphicsCommandList* commandList = dxCommon_->GetCommandList();
 
@@ -26,8 +26,7 @@ void SpriteCommon::CommonDrawSetting(bool compositeAlpha)
 	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
-void SpriteCommon::CreateRootSignature()
-{
+void SpriteCommon::CreateRootSignature() {
 	HRESULT hr = S_OK;
 
 	// ルートパラメータの設定
@@ -95,8 +94,7 @@ void SpriteCommon::CreateRootSignature()
 	assert(SUCCEEDED(hr));
 }
 
-void SpriteCommon::CreateGraphicsPipelineState()
-{
+void SpriteCommon::CreateGraphicsPipelineState() {
 	HRESULT hr = S_OK;
 
 	// ★スライト用シェーダーをコンパイル
@@ -168,3 +166,5 @@ void SpriteCommon::CreateGraphicsPipelineState()
     hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&compositeAlphaPipelineState_));
     assert(SUCCEEDED(hr));
 }
+
+} // namespace ReepEngine

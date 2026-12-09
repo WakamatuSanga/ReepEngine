@@ -4,6 +4,8 @@
 #include <cmath>
 #include <limits>
 
+namespace ReepEngine {
+
 namespace {
 constexpr float kMinimumDistance = 0.000001f;
 
@@ -219,3 +221,5 @@ void RailPathRuntimeV2::RunLegacyComparison() {
     }
     comparisonAverageDifference_ = sum / static_cast<float>(count);
 }
+
+} // namespace ReepEngine

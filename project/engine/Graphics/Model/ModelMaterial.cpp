@@ -7,6 +7,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     std::string ToGenericString(const std::filesystem::path& path) {
         return path.generic_string();
@@ -79,7 +81,7 @@ Model::Material Model::MakeSkinnedMaterial(
     Material material{};
     material.color = color;
     material.enableLighting = 1;
-    material.uvTransform = MatrixMath::MakeIdentity4x4();
+    material.uvTransform = matrixMath::MakeIdentity4x4();
     material.alphaReference = alphaReference;
     material.metallicFactor = metallic;
     material.roughnessFactor = roughness;
@@ -187,3 +189,4 @@ Model::MaterialData Model::LoadMaterialTemplateFile(const std::string& directory
     return materialData;
 }
 
+} // namespace ReepEngine

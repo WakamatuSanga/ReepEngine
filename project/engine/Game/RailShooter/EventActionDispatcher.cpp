@@ -25,7 +25,7 @@ namespace {
         return text;
     }
 
-    std::string PickTargetLabel(const FiredEventAction& action) {
+    std::string PickTargetLabel(const ReepEngine::FiredEventAction& action) {
         if (!action.targetObjectId.empty()) {
             return action.targetObjectId;
         }
@@ -47,7 +47,7 @@ public:
     };
 
     virtual ~ActionHandler() = default;
-    virtual Result Execute(const FiredEventAction& action, std::string& message) = 0;
+    virtual Result Execute(const ReepEngine::FiredEventAction& action, std::string& message) = 0;
 };
 
 template<class Target, auto HandleAction>
@@ -55,7 +55,7 @@ class EventActionDispatcher::BridgeActionHandler final : public ActionHandler {
 public:
     explicit BridgeActionHandler(Target* target) : target_(target) {}
 
-    Result Execute(const FiredEventAction& action, std::string& message) override {
+    Result Execute(const ReepEngine::FiredEventAction& action, std::string& message) override {
         return { target_ && (target_->*HandleAction)(action, message), false };
     }
 
@@ -65,14 +65,14 @@ private:
 
 class EventActionDispatcher::PlayEffectHandler final : public ActionHandler {
 public:
-    PlayEffectHandler(PrimitiveEffectSystem* effects, const LevelSceneRuntime* level)
+    PlayEffectHandler(ReepEngine::PrimitiveEffectSystem* effects, const ReepEngine::LevelSceneRuntime* level)
         : effects_(effects), level_(level) {}
 
-    Result Execute(const FiredEventAction& action, std::string& message) override;
+    Result Execute(const ReepEngine::FiredEventAction& action, std::string& message) override;
 
 private:
-    PrimitiveEffectSystem* effects_;
-    const LevelSceneRuntime* level_;
+    ReepEngine::PrimitiveEffectSystem* effects_;
+    const ReepEngine::LevelSceneRuntime* level_;
 };
 
 EventActionDispatcher::EventActionDispatcher() = default;
@@ -80,13 +80,13 @@ EventActionDispatcher::EventActionDispatcher() = default;
 EventActionDispatcher::~EventActionDispatcher() = default;
 
 void EventActionDispatcher::Initialize(
-    LevelEventRuntime* eventRuntime,
+    ReepEngine::LevelEventRuntime* eventRuntime,
     RailShooterEventActionBridge* cameraRailBridge,
     EnemySpawnActionBridge* enemySpawnBridge,
     EnemyWaveManager* enemyWaveManager,
     PostEffectActionBridge* postEffectBridge,
-    PrimitiveEffectSystem* primitiveEffectSystem,
-    LevelSceneRuntime* levelSceneRuntime,
+    ReepEngine::PrimitiveEffectSystem* primitiveEffectSystem,
+    ReepEngine::LevelSceneRuntime* levelSceneRuntime,
     WarningUIController* warningUIController) {
     eventRuntime_ = eventRuntime;
     handlers_["startcamerarail"] = std::make_unique<
@@ -113,9 +113,9 @@ void EventActionDispatcher::Update() {
         return;
     }
 
-    std::vector<FiredEventAction> actions = eventRuntime_->ConsumePendingActions();
+    std::vector<ReepEngine::FiredEventAction> actions = eventRuntime_->ConsumePendingActions();
     consumedActionCount_ += actions.size();
-    for (const FiredEventAction& action : actions) {
+    for (const ReepEngine::FiredEventAction& action : actions) {
         lastActionType_ = action.actionType.empty() ? "(none)" : action.actionType;
         lastTarget_ = PickTargetLabel(action);
         std::string result;
@@ -144,8 +144,8 @@ void EventActionDispatcher::Update() {
 void EventActionDispatcher::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 360.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("イベントアクション振り分け (Event Action Dispatcher)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("イベントアクション振り分け (Event Action Dispatcher)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -170,7 +170,7 @@ void EventActionDispatcher::DrawImGui() {
         }
         ImGui::TreePop();
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -182,7 +182,7 @@ void EventActionDispatcher::AddLog(const std::string& message) {
 }
 
 EventActionDispatcher::ActionHandler::Result EventActionDispatcher::PlayEffectHandler::Execute(
-    const FiredEventAction& action, std::string& resultMessage) {
+    const ReepEngine::FiredEventAction& action, std::string& resultMessage) {
     if (!effects_) {
         resultMessage = "PrimitiveEffectSystem is missing.";
         return {};
@@ -192,7 +192,7 @@ EventActionDispatcher::ActionHandler::Result EventActionDispatcher::PlayEffectHa
         return {};
     }
 
-    Vector3 targetPosition{};
+    ReepEngine::Vector3 targetPosition{};
     if (!level_->TryFindObjectWorldPosition(
         action.targetObjectId,
         action.targetObjectId.empty() ? action.targetObjectName : std::string{},

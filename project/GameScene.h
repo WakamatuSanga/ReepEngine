@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Engine/Animation/AnimationClip.h"
 #include "Engine/Scene/IScene.h"
 #include "Engine/Graphics/Cloud/VolumetricCloudPass.h"
@@ -9,16 +9,20 @@
 #include <vector>
 
 enum class KrakenPreviewAssetMode : std::uint8_t;
-class GltfSkinnedModel;
+namespace ReepEngine { class GltfSkinnedModel; }
 class AimCorridorTargetingController;
 class AimCorridorVisualController;
-class BlenderLiveSync;
+namespace ReepEngine { class BlenderLiveSync; }
 class BoostController;
+namespace ReepEngine {
 class Camera;
 class CloudVolume;
+}
 class CameraShakeController;
+namespace ReepEngine {
 class DirectXCommon;
 class EditorCameraController;
+}
 class CombatEffectController;
 class ImpactDistortionController;
 class KrakenTentacleMidbossController;
@@ -37,14 +41,16 @@ class EnemyWaveManager;
 class EventActionDispatcher;
 class GameOverFlowController;
 class GpuParticleEffectPlayer;
-class GpuParticleSystem;
+namespace ReepEngine { class GpuParticleSystem; }
 class GameplaySpeedLineController;
 class InfluenceFieldManager;
-class GameViewport;
+namespace ReepEngine { class GameViewport; }
 class GameSceneDebugGui;
+namespace ReepEngine {
 class LevelSceneRuntime;
 class Model;
 class Object3d;
+}
 class Player;
 class PlayerDeathSequenceController;
 class PlayerDamageFeedbackController;
@@ -62,23 +68,23 @@ class PlayerEventTriggerBridge;
 class PlayerHudController;
 class PostEffectActionBridge;
 class PostEffectController;
-class PrimitiveEffectSystem;
+namespace ReepEngine { class PrimitiveEffectSystem; }
 class ProjectileRailMotionAdapter;
 class RailShooterEventActionBridge;
 class RailShooterCameraRig;
-class RuntimeModeController;
+namespace ReepEngine { class RuntimeModeController; }
 class ScreenSpaceFakeShadowPass;
 class SkinningEditor;
-class Skybox;
+namespace ReepEngine { class Skybox; }
 class StartupEnemySpawnController;
 class StageStartSequenceController;
 class StageCombatState;
 class StageClearSequenceController;
-class Sprite;
+namespace ReepEngine { class Sprite; }
 class WarningUIController;
-struct Skeleton;
+namespace ReepEngine { struct Skeleton; }
 
-class GameScene : public IScene {
+class GameScene : public ReepEngine::IScene {
 public:
     explicit GameScene(bool particleContest = false);
     ~GameScene() override;
@@ -124,7 +130,7 @@ private:
     void DrawKrakenTentacleWaveEncounterImGui();
     void ResetKrakenTentacleWaveEncounter();
     bool TryBeginKrakenChaseAfterMidboss();
-    bool StartKrakenChasePreview(const Vector3* carrierEmergence = nullptr, bool damageTrial = false);
+    bool StartKrakenChasePreview(const ReepEngine::Vector3* carrierEmergence = nullptr, bool damageTrial = false);
     void UpdateCarrierCapturePresentation(float deltaTime);
     bool IsKrakenChasePreviewActive() const;
     void BeginKrakenBodyBattle();
@@ -140,21 +146,21 @@ private:
     void DrawSceneRender();
     void FinalizeSceneResources();
 
-    std::unique_ptr<Camera> camera_;
-    std::unique_ptr<CloudVolume> cloudVolume_;
-    std::unique_ptr<Skybox> skybox_;
-    std::unique_ptr<Object3d> object3d_;       // フェンス用
-    std::unique_ptr<Object3d> object3dSphere_; // 球用
-    std::unique_ptr<PrimitiveEffectSystem> primitiveEffectSystem_;
-    std::unique_ptr<GpuParticleSystem> gpuParticleSystem_;
+    std::unique_ptr<ReepEngine::Camera> camera_;
+    std::unique_ptr<ReepEngine::CloudVolume> cloudVolume_;
+    std::unique_ptr<ReepEngine::Skybox> skybox_;
+    std::unique_ptr<ReepEngine::Object3d> object3d_;       // フェンス用
+    std::unique_ptr<ReepEngine::Object3d> object3dSphere_; // 球用
+    std::unique_ptr<ReepEngine::PrimitiveEffectSystem> primitiveEffectSystem_;
+    std::unique_ptr<ReepEngine::GpuParticleSystem> gpuParticleSystem_;
     std::unique_ptr<GameplaySpeedLineController> gameplaySpeedLineController_;
     std::unique_ptr<SkinningEditor> skinningEditor_;
-    std::unique_ptr<RuntimeModeController> runtimeModeController_;
-    std::unique_ptr<GameViewport> gameViewport_;
+    std::unique_ptr<ReepEngine::RuntimeModeController> runtimeModeController_;
+    std::unique_ptr<ReepEngine::GameViewport> gameViewport_;
     std::unique_ptr<GameSceneDebugGui> debugGui_;
-    std::unique_ptr<EditorCameraController> editorCameraController_;
-    std::unique_ptr<LevelSceneRuntime> levelSceneRuntime_;
-    std::unique_ptr<BlenderLiveSync> blenderLiveSync_;
+    std::unique_ptr<ReepEngine::EditorCameraController> editorCameraController_;
+    std::unique_ptr<ReepEngine::LevelSceneRuntime> levelSceneRuntime_;
+    std::unique_ptr<ReepEngine::BlenderLiveSync> blenderLiveSync_;
     std::unique_ptr<Player> player_;
     std::unique_ptr<PlayerDamageFeedbackController> playerDamageFeedbackController_;
     std::unique_ptr<PlayerHudController> playerHudController_;
@@ -206,17 +212,17 @@ private:
     std::unique_ptr<RailShooterEventActionBridge> railShooterEventActionBridge_;
     std::unique_ptr<ScreenSpaceFakeShadowPass> screenSpaceFakeShadowPass_;
     std::unique_ptr<StartupEnemySpawnController> startupEnemySpawnController_;
-    std::unique_ptr<Skeleton> skinningPreviewSkeleton_;
-    std::unique_ptr<GltfSkinnedModel> skinningPreviewModel_;
-    std::unique_ptr<Object3d> skinningPreviewObject_;
+    std::unique_ptr<ReepEngine::Skeleton> skinningPreviewSkeleton_;
+    std::unique_ptr<ReepEngine::GltfSkinnedModel> skinningPreviewModel_;
+    std::unique_ptr<ReepEngine::Object3d> skinningPreviewObject_;
     KrakenPreviewAssetMode skinningPreviewAssetMode_;
-    std::unique_ptr<GltfSkinnedModel> animatedCubeModel_;
-    std::unique_ptr<Object3d> animatedCubeObject_;
-    std::unique_ptr<Sprite> debugSprite_;
-    std::vector<std::unique_ptr<Object3d>> primitivePreviewObjects_;
+    std::unique_ptr<ReepEngine::GltfSkinnedModel> animatedCubeModel_;
+    std::unique_ptr<ReepEngine::Object3d> animatedCubeObject_;
+    std::unique_ptr<ReepEngine::Sprite> debugSprite_;
+    std::vector<std::unique_ptr<ReepEngine::Object3d>> primitivePreviewObjects_;
 
-    Model* modelFence_ = nullptr;
-    Model* modelSphere_ = nullptr;
+    ReepEngine::Model* modelFence_ = nullptr;
+    ReepEngine::Model* modelSphere_ = nullptr;
     uint32_t texIndexUvChecker_ = 0;
     uint32_t texIndexFence_ = 0;
     uint32_t texIndexMonsterBall_ = 0;
@@ -239,8 +245,8 @@ private:
     bool isDebugSpriteVisible_ = true;
     bool isSkyboxFollowCamera_ = true;
     std::string skyboxTexturePath_ = "resources/skybox/skybox.dds";
-    Vector3 skyboxScale_ = { 100.0f, 100.0f, 100.0f };
-    Vector3 skyboxTranslate_ = { 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 skyboxScale_ = { 100.0f, 100.0f, 100.0f };
+    ReepEngine::Vector3 skyboxTranslate_ = { 0.0f, 0.0f, 0.0f };
     std::string particleTexturePath_ = "resources/obj/axis/uvChecker.png";
     std::string objectDissolveMaskTexturePath_ = "resources/postEffect/noise0.png";
     bool isSphereEnvironmentMapEnabled_ = true;
@@ -256,7 +262,7 @@ private:
     float objectRandomIntensity_ = 1.0f;
     float objectRandomTime_ = 0.0f;
     bool isPrimitivePreviewVisible_ = true;
-    AnimationClip animatedCubeClip_{};
+    ReepEngine::AnimationClip animatedCubeClip_{};
     float animatedCubeAnimationTime_ = 0.0f;
     bool hasAnimatedCubeAnimation_ = false;
 
@@ -266,7 +272,7 @@ private:
     float layoutStepX_ = 0.22f;
     float layoutStepY_ = 0.11f;
     float layoutStepZ_ = 0.05f;
-    VolumetricCloudPass::ProjectedBounds cloudProjectedBounds_{};
+    ReepEngine::VolumetricCloudPass::ProjectedBounds cloudProjectedBounds_{};
 
 #ifdef USE_IMGUI
     const char* blendModeNames_[6] = { "Normal", "Add", "Subtract", "Multiply", "Screen", "None" };

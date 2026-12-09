@@ -1,26 +1,26 @@
 ﻿#pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
-class Camera;
+namespace ReepEngine { class Camera; }
 
 class CameraShakeController {
 public:
-    enum class GameplayEvent { Shot, EnemyDefeat, Explosion, BulletCancel };
+    enum class GameplayEvent { kShot, kEnemyDefeat, kExplosion, kBulletCancel };
     CameraShakeController();
     ~CameraShakeController();
 
     void Initialize();
     void Finalize();
-    void BeginFrame(Camera* camera);
+    void BeginFrame(ReepEngine::Camera* camera);
     void Start(float duration, float amplitude, float frequency);
     void SetGameplayEventsEnabled(bool enabled);
     void RequestGameplayShake(GameplayEvent event, float strength = 1.0f);
-    void UpdateAndApply(float deltaTime, Camera* camera, bool viewOnly = false);
-    void Reset(Camera* camera);
+    void UpdateAndApply(float deltaTime, ReepEngine::Camera* camera, bool viewOnly = false);
+    void Reset(ReepEngine::Camera* camera);
     void DrawImGui();
 
     bool IsPlaying() const { return isPlaying_; }
-    const Vector3& GetCurrentOffset() const { return currentOffset_; }
+    const ReepEngine::Vector3& GetCurrentOffset() const { return currentOffset_; }
 
 private:
     struct RotationPulse {
@@ -28,8 +28,8 @@ private:
         float duration = 0.0f;
         float amplitudeDegrees = 0.0f;
     };
-    void UpdateGameplayShake(float deltaTime, Camera* camera);
-    void RemoveAppliedOffset(Camera* camera);
+    void UpdateGameplayShake(float deltaTime, ReepEngine::Camera* camera);
+    void RemoveAppliedOffset(ReepEngine::Camera* camera);
 
     bool isPlaying_ = false;
     bool hasAppliedOffset_ = false;
@@ -38,10 +38,10 @@ private:
     float duration_ = 0.7f;
     float amplitude_ = 0.08f;
     float frequency_ = 24.0f;
-    Vector3 currentOffset_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 currentOffset_{ 0.0f, 0.0f, 0.0f };
     RotationPulse shotPulse_{};
     RotationPulse impactPulse_{};
-    Vector3 currentRotationOffset_{};
+    ReepEngine::Vector3 currentRotationOffset_{};
     bool gameplayEventsEnabled_ = false;
     bool hasAppliedRotation_ = false;
     float rotationClock_ = 0.0f;

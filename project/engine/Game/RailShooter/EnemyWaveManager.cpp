@@ -1,4 +1,5 @@
 #include "EnemyWaveManager.h"
+#include "EnemyWaveData.h"
 #include "Engine/Game/Camera/RailShooterCameraRig.h"
 #include "Engine/Game/Enemy/Enemy.h"
 #include "Engine/Game/Enemy/EnemyManager.h"
@@ -24,6 +25,13 @@
 #endif
 
 namespace {
+    constexpr float kOvertakeStartingLane = 0.32f;
+    constexpr float kOvertakeStartingY = -0.085f;
+    constexpr float kOvertakeTravelInitialGain = 1.45f;
+    constexpr float kOvertakeTravelFalloff = 0.45f;
+    constexpr float kOvertakeVerticalBobAmplitude = 0.008f;
+    constexpr float kOvertakeVerticalBobRate = 1.9f;
+
     constexpr size_t kMaxWaveLogCount = 128;
     constexpr float kMinVectorLength = 0.00001f;
     constexpr std::string_view kRailOvertakePattern = "RailOvertake";
@@ -31,30 +39,31 @@ namespace {
     constexpr float kOvertakeWarningEnd = 1.16f;
 
     float GetFormationEntryLane(float screenX) {
-        return screenX < 0.0f ? -1.65f : 1.65f;
+        constexpr float kOffscreenEntryLane = 1.65f;
+        return screenX < 0.0f ? -kOffscreenEntryLane : kOffscreenEntryLane;
     }
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 SubtractVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    float Dot(const Vector3& lhs, const Vector3& rhs) {
+    float Dot(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -62,16 +71,16 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    bool TryIntersectEnemy(const Enemy& enemy, const Vector3& origin,
-        const Vector3& direction, float& distance, float aimPadding = 0.0f) {
-        const Vector3 scale = enemy.IsUsingEllipsoidHitShape()
-            ? enemy.GetHitScale() : Vector3{1.0f, 1.0f, 1.0f};
+    bool TryIntersectEnemy(const Enemy& enemy, const ReepEngine::Vector3& origin,
+        const ReepEngine::Vector3& direction, float& distance, float aimPadding = 0.0f) {
+        const ReepEngine::Vector3 scale = enemy.IsUsingEllipsoidHitShape()
+            ? enemy.GetHitScale() : ReepEngine::Vector3{1.0f, 1.0f, 1.0f};
         const float radius = enemy.GetHitRadius();
-        const Vector3 axes{scale.x * radius + aimPadding,
+        const ReepEngine::Vector3 axes{scale.x * radius + aimPadding,
             scale.y * radius + aimPadding, scale.z * radius + aimPadding};
-        const Vector3 delta = SubtractVector3(origin, enemy.GetPosition());
-        const Vector3 offset{delta.x / axes.x, delta.y / axes.y, delta.z / axes.z};
-        const Vector3 ray{direction.x / axes.x, direction.y / axes.y, direction.z / axes.z};
+        const ReepEngine::Vector3 delta = SubtractVector3(origin, enemy.GetPosition());
+        const ReepEngine::Vector3 offset{delta.x / axes.x, delta.y / axes.y, delta.z / axes.z};
+        const ReepEngine::Vector3 ray{direction.x / axes.x, direction.y / axes.y, direction.z / axes.z};
         const float a = Dot(ray, ray);
         const float b = Dot(offset, ray);
         const float discriminant = b * b - a * (Dot(offset, offset) - 1.0f);
@@ -83,85 +92,77 @@ namespace {
     }
 
     template <typename PredictPosition>
-    bool TryGetShotIntercept(const PredictPosition& predict, const Vector3& muzzle,
-        float bulletSpeed, float horizon, Vector3& aimPoint) {
+    bool TryGetShotIntercept(const PredictPosition& predict, const ReepEngine::Vector3& muzzle,
+        float bulletSpeed, float horizon, ReepEngine::Vector3& aimPoint) {
         if (horizon <= 0.0f) return false;
         const auto canReach = [&](float time) {
-            const std::optional<Vector3> point = predict(time);
+            const std::optional<ReepEngine::Vector3> point = predict(time);
             return point && Length(SubtractVector3(*point, muzzle)) <= bulletSpeed * time;
         };
         // A drone can cross the shot's reach before leaving it again during a lane change.
-        constexpr int samples = 12;
+        constexpr int kInterceptSearchSamples = 12;
+        constexpr int kInterceptRefinementSteps = 12;
         float early = 0.0f;
         float late = 0.0f;
-        for (int sample = 1; sample <= samples; ++sample) {
-            late = horizon * (static_cast<float>(sample) / samples);
+        for (int sample = 1; sample <= kInterceptSearchSamples; ++sample) {
+            late = horizon * (static_cast<float>(sample) / kInterceptSearchSamples);
             if (canReach(late)) break;
             early = late;
         }
         if (early == late) return false;
-        for (int iteration = 0; iteration < 12; ++iteration) {
+        for (int iteration = 0; iteration < kInterceptRefinementSteps; ++iteration) {
             const float time = 0.5f * (early + late);
             if (canReach(time)) late = time;
             else early = time;
         }
-        const std::optional<Vector3> point = predict(late);
+        const std::optional<ReepEngine::Vector3> point = predict(late);
         if (!point) return false;
         aimPoint = *point;
         return true;
     }
 
-    std::optional<Vector3> GetCursorPointAtEnemyDepth(const Vector3& enemyPosition,
-        const Vector3& eye, const Vector3& rayDirection, const Vector3& viewForward,
-        float depthPerUnit, const Vector3& muzzle, const Vector3& playerForward) {
+    std::optional<ReepEngine::Vector3> GetCursorPointAtEnemyDepth(const ReepEngine::Vector3& enemyPosition,
+        const ReepEngine::Vector3& eye, const ReepEngine::Vector3& rayDirection, const ReepEngine::Vector3& viewForward,
+        float depthPerUnit, const ReepEngine::Vector3& muzzle, const ReepEngine::Vector3& playerForward) {
         const float enemyDepth = Dot(SubtractVector3(enemyPosition, eye), viewForward);
         const float forwardTravel = Dot(SubtractVector3(enemyPosition, muzzle), viewForward);
         if (!std::isfinite(forwardTravel) || forwardTravel <= kMinVectorLength) return std::nullopt;
 
-        const Vector3 cursorPoint = AddVector3(eye, ScaleVector3(rayDirection, enemyDepth / depthPerUnit));
-        const Vector3 shot = SubtractVector3(cursorPoint, muzzle);
+        const ReepEngine::Vector3 cursorPoint = AddVector3(eye, ScaleVector3(rayDirection, enemyDepth / depthPerUnit));
+        const ReepEngine::Vector3 shot = SubtractVector3(cursorPoint, muzzle);
         const float forward = Dot(shot, playerForward);
-        const Vector3 side = SubtractVector3(shot, ScaleVector3(playerForward, forward));
+        const ReepEngine::Vector3 side = SubtractVector3(shot, ScaleVector3(playerForward, forward));
         const float sideLength = Length(side);
         const float angle = std::atan2(sideLength, forward);
-        constexpr float radians = std::numbers::pi_v<float> / 180.0f;
-        constexpr float softLimitStart = 22.0f * radians;
-        constexpr float maxAngle = 32.0f * radians;
-        if (angle <= softLimitStart) return cursorPoint;
+        constexpr float kRadians = std::numbers::pi_v<float> / 180.0f;
+        constexpr float kSoftLimitStart = 22.0f * kRadians;
+        constexpr float kMaxAngle = 32.0f * kRadians;
+        if (angle <= kSoftLimitStart) return cursorPoint;
         if (sideLength <= kMinVectorLength) return std::nullopt;
 
         // The tangent at the start of the limit matches the unrestricted shot.
-        const float span = maxAngle - softLimitStart;
-        const float limitedAngle = softLimitStart + span * std::tanh((angle - softLimitStart) / span);
-        const Vector3 direction = AddVector3(ScaleVector3(playerForward, std::cos(limitedAngle)),
+        const float span = kMaxAngle - kSoftLimitStart;
+        const float limitedAngle = kSoftLimitStart + span * std::tanh((angle - kSoftLimitStart) / span);
+        const ReepEngine::Vector3 direction = AddVector3(ScaleVector3(playerForward, std::cos(limitedAngle)),
             ScaleVector3(side, std::sin(limitedAngle) / sideLength));
         const float depthRate = Dot(direction, viewForward);
         if (depthRate <= kMinVectorLength) return std::nullopt;
         return AddVector3(muzzle, ScaleVector3(direction, forwardTravel / depthRate));
     }
 
-    Vector3 GetCameraForward(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraForward(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
     }
 
-    Vector3 GetCameraRight(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraRight(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[0][0], matrix.m[0][1], matrix.m[0][2] }, { 1.0f, 0.0f, 0.0f });
     }
 
-    Vector3 GetCameraUp(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraUp(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[1][0], matrix.m[1][1], matrix.m[1][2] }, { 0.0f, 1.0f, 0.0f });
-    }
-
-    std::string TrimCopy(const std::string& value) {
-        const auto begin = std::find_if_not(value.begin(), value.end(), [](unsigned char ch) { return std::isspace(ch) != 0; });
-        const auto end = std::find_if_not(value.rbegin(), value.rend(), [](unsigned char ch) { return std::isspace(ch) != 0; }).base();
-        if (begin >= end) {
-            return {};
-        }
-        return std::string(begin, end);
     }
 
     std::vector<std::filesystem::path> BuildWavePathCandidates(const std::string& waveId) {
@@ -185,11 +186,11 @@ namespace {
 
 struct EnemyWaveManager::MovementFrame {
     float deltaTime;
-    Vector3 approachTarget;
-    Vector3 cameraForward;
-    Vector3 cameraRight;
-    Vector3 cameraUp;
-    Vector3 cameraPosition;
+    ReepEngine::Vector3 approachTarget;
+    ReepEngine::Vector3 cameraForward;
+    ReepEngine::Vector3 cameraRight;
+    ReepEngine::Vector3 cameraUp;
+    ReepEngine::Vector3 cameraPosition;
 };
 
 class EnemyWaveManager::WaveMovement {
@@ -204,9 +205,9 @@ public:
         Enemy& enemy = *runtime.enemy;
         if (!enemy.CanAttack()) return;
 
-        const Vector3 enemyPosition = enemy.GetPosition();
+        const ReepEngine::Vector3 enemyPosition = enemy.GetPosition();
         if (waves.camera_) {
-            const Vector3 fromCamera = SubtractVector3(enemyPosition, frame.cameraPosition);
+            const ReepEngine::Vector3 fromCamera = SubtractVector3(enemyPosition, frame.cameraPosition);
             const float depth = Dot(fromCamera, frame.cameraForward);
             const float side = Dot(fromCamera, frame.cameraRight);
             const float height = Dot(fromCamera, frame.cameraUp);
@@ -221,8 +222,8 @@ public:
         const bool homingApproach = waves.IsHomingApproachMovePattern(runtime.movePattern);
         if (!straightApproach && !homingApproach) return;
 
-        const Vector3 fallbackForward = waves.camera_ ? ScaleVector3(frame.cameraForward, -1.0f) : enemy.GetForward();
-        Vector3 direction;
+        const ReepEngine::Vector3 fallbackForward = waves.camera_ ? ScaleVector3(frame.cameraForward, -1.0f) : enemy.GetForward();
+        ReepEngine::Vector3 direction;
         if (straightApproach) {
             if (!runtime.hasLockedApproachDirection) {
                 runtime.lockedApproachDirection = Normalize(SubtractVector3(frame.approachTarget, enemyPosition), fallbackForward);
@@ -232,7 +233,7 @@ public:
             }
             direction = runtime.lockedApproachDirection;
         } else {
-            const Vector3 toTarget = SubtractVector3(frame.approachTarget, enemyPosition);
+            const ReepEngine::Vector3 toTarget = SubtractVector3(frame.approachTarget, enemyPosition);
             if (Length(toTarget) <= (std::max)(0.0f, waves.approachStopDistance_) + kMinVectorLength) return;
             direction = Normalize(toTarget, fallbackForward);
             enemy.SetForward(direction);
@@ -268,19 +269,19 @@ public:
 
 const EnemyWaveManager::WaveMovement& EnemyWaveManager::SelectMovement(const WaveEnemyRuntime& runtime) const {
     // Only the behavior is shared. Each enemy keeps its own movement and laser timers.
-    static const ApproachMovement approach;
-    static const ScreenAnchorMovement screenAnchor(approach);
-    static const RailFormationMovement railFormation;
-    if (IsScreenAnchorMovePattern(runtime.movePattern)) return screenAnchor;
-    if (runtime.railFormation) return railFormation;
-    return approach;
+    static const ApproachMovement kApproach;
+    static const ScreenAnchorMovement kScreenAnchor(kApproach);
+    static const RailFormationMovement kRailFormation;
+    if (IsScreenAnchorMovePattern(runtime.movePattern)) return kScreenAnchor;
+    if (runtime.railFormation) return kRailFormation;
+    return kApproach;
 }
 
 EnemyWaveManager::EnemyWaveManager() = default;
 
 EnemyWaveManager::~EnemyWaveManager() = default;
 
-void EnemyWaveManager::Initialize(EnemyManager* enemyManager, const Camera* camera) {
+void EnemyWaveManager::Initialize(EnemyManager* enemyManager, const ReepEngine::Camera* camera) {
     InitializeWaveFoundationState();
     enemyManager_ = enemyManager;
     camera_ = camera;
@@ -301,10 +302,10 @@ void EnemyWaveManager::Initialize(EnemyManager* enemyManager, const Camera* came
     initialized_ = true;
 }
 
-bool EnemyWaveManager::PrepareForPresentation(const LevelSceneData& sceneData) {
+bool EnemyWaveManager::PrepareForPresentation(const ReepEngine::LevelSceneData& sceneData) {
     std::vector<std::string> pending;
     if (autoStartWaveOnGameMode_) pending.push_back(autoStartWaveId_);
-    const auto collect = [&](const auto& self, const LevelObject& object) -> void {
+    const auto collect = [&](const auto& self, const ReepEngine::LevelObject& object) -> void {
         for (const auto& action : object.eventFlag.objectActions) {
             std::string type = action.actionType;
             std::transform(type.begin(), type.end(), type.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -316,7 +317,7 @@ bool EnemyWaveManager::PrepareForPresentation(const LevelSceneData& sceneData) {
     for (const auto& object : sceneData.objects) collect(collect, object);
     std::unordered_set<std::string> visited;
     while (!pending.empty()) {
-        std::string id = TrimCopy(pending.back());
+        std::string id = TrimWaveText(pending.back());
         pending.pop_back();
         if (id.empty() || !visited.insert(id).second) continue;
         std::string result;
@@ -393,7 +394,7 @@ void EnemyWaveManager::SetGameModeActive(bool isGameMode) {
     gameModeWasActive_ = isGameMode;
 }
 
-void EnemyWaveManager::Update(float deltaTime, std::string_view heldWaveId) {
+void EnemyWaveManager::Update(float deltaTime, const std::string_view& heldWaveId) {
     if (heldWaveId_ != heldWaveId) heldWaveId_ = heldWaveId;
     if (!enabled_ || !enemyManager_) {
         return;
@@ -432,8 +433,8 @@ void EnemyWaveManager::Update(float deltaTime, std::string_view heldWaveId) {
             const bool entersFromSide = isRailFormation && spawn.formationEntryDuration > 0.0f;
             const float railDistance = followsRail ? railRig_->GetSceneryDistance() : 0.0f;
             const float spawnX = entersFromSide ? GetFormationEntryLane(spawn.screenX) : spawn.screenX;
-            Vector3 spawnForward{};
-            Vector3 spawnPosition{};
+            ReepEngine::Vector3 spawnForward{};
+            ReepEngine::Vector3 spawnPosition{};
             if (isOvertake) {
                 spawnPosition = ComputeOvertakePosition(railDistance, spawn.screenX, spawn.screenY, spawn.depth,
                     spawn.anchorHold + spawn.anchorExitDuration, 0.0f, &spawnForward);
@@ -488,7 +489,7 @@ void EnemyWaveManager::Update(float deltaTime, std::string_view heldWaveId) {
     RefreshCurrentWaveDiagnostics();
 }
 
-bool EnemyWaveManager::HandleSpawnWaveAction(const FiredEventAction& action, std::string& resultMessage) {
+bool EnemyWaveManager::HandleSpawnWaveAction(const ReepEngine::FiredEventAction& action, std::string& resultMessage) {
     if (!enabled_) {
         resultMessage = "EnemyWaveManager is disabled.";
         ++failedWaveCount_;
@@ -507,7 +508,7 @@ bool EnemyWaveManager::HandleSpawnWaveAction(const FiredEventAction& action, std
 }
 
 bool EnemyWaveManager::PlayWave(const std::string& waveId, std::string& resultMessage) {
-    const std::string trimmedWaveId = TrimCopy(waveId);
+    const std::string trimmedWaveId = TrimWaveText(waveId);
     lastWaveId_ = trimmedWaveId.empty() ? "(none)" : trimmedWaveId;
 
     if (!enemyManager_) {
@@ -605,7 +606,7 @@ bool EnemyWaveManager::IsWaveLoaded(const std::string& waveId) const {
     return waveIndexById_.find(waveId) != waveIndexById_.end();
 }
 
-std::string EnemyWaveManager::ResolveWaveIdFromAction(const FiredEventAction& action) const {
+std::string EnemyWaveManager::ResolveWaveIdFromAction(const ReepEngine::FiredEventAction& action) const {
     if (!action.waveId.empty()) {
         return action.waveId;
     }
@@ -618,12 +619,12 @@ std::string EnemyWaveManager::ResolveWaveIdFromAction(const FiredEventAction& ac
     return {};
 }
 
-Vector3 EnemyWaveManager::ComputeSpawnPosition(const EnemyWaveSpawnEntry& spawn) const {
+ReepEngine::Vector3 EnemyWaveManager::ComputeSpawnPosition(const EnemyWaveSpawnEntry& spawn) const {
     if (IsScreenAnchorMovePattern(spawn.movePattern)) return ComputeAnchorPosition(spawn.screenX, spawn.screenY, spawn.depth);
     return ComputeScreenPosition(spawn.screenX, spawn.screenY, spawn.depth);
 }
 
-Vector3 EnemyWaveManager::ComputeAnchorPosition(float screenX, float screenY, float depth, float railLag) const {
+ReepEngine::Vector3 EnemyWaveManager::ComputeAnchorPosition(float screenX, float screenY, float depth, float railLag) const {
     if (!railRig_ || !railRig_->UsesGameplayComposition()) return ComputeScreenPosition(screenX, screenY, depth);
     return TransformAnchorPosition(GetWaveAnchorFrame(railLag), screenX, screenY, depth);
 }
@@ -633,42 +634,42 @@ float EnemyWaveManager::GetBoostRailLag(const WaveEnemyRuntime& runtime) const {
         ? static_cast<float>(railRig_->GetTotalBoostRailAdvance() - runtime.boostRailAdvanceAtSpawn) : 0.0f;
 }
 
-Matrix4x4 EnemyWaveManager::GetWaveAnchorFrame(float railLag) const {
+ReepEngine::Matrix4x4 EnemyWaveManager::GetWaveAnchorFrame(float railLag) const {
     const auto& reference = railRig_->GetGameplayReferenceFrame();
     if (railLag <= 0.0f) return reference;
     // 既出機は出現後の加速分を受け取らず、配置基準の姿勢は同じレールから取得する。
     const float currentDistance = railRig_->GetSceneryDistance();
-    const auto fromRail = MatrixMath::Multipty(reference, MatrixMath::Inverse(railRig_->SampleSceneryFrame(currentDistance)));
-    return MatrixMath::Multipty(fromRail, railRig_->SampleSceneryFrame(currentDistance - railLag));
+    const auto fromRail = ReepEngine::matrixMath::Multipty(reference, ReepEngine::matrixMath::Inverse(railRig_->SampleSceneryFrame(currentDistance)));
+    return ReepEngine::matrixMath::Multipty(fromRail, railRig_->SampleSceneryFrame(currentDistance - railLag));
 }
 
-Vector3 EnemyWaveManager::TransformAnchorPosition(const Matrix4x4& frame, float screenX, float screenY, float depth) const {
-    const Vector3 right{frame.m[0][0], frame.m[0][1], frame.m[0][2]};
-    const Vector3 up{frame.m[1][0], frame.m[1][1], frame.m[1][2]};
-    const Vector3 forward{frame.m[2][0], frame.m[2][1], frame.m[2][2]};
-    const Vector3 origin{frame.m[3][0], frame.m[3][1], frame.m[3][2]};
+ReepEngine::Vector3 EnemyWaveManager::TransformAnchorPosition(const ReepEngine::Matrix4x4& frame, float screenX, float screenY, float depth) const {
+    const ReepEngine::Vector3 right{frame.m[0][0], frame.m[0][1], frame.m[0][2]};
+    const ReepEngine::Vector3 up{frame.m[1][0], frame.m[1][1], frame.m[1][2]};
+    const ReepEngine::Vector3 forward{frame.m[2][0], frame.m[2][1], frame.m[2][2]};
+    const ReepEngine::Vector3 origin{frame.m[3][0], frame.m[3][1], frame.m[3][2]};
     return AddVector3(AddVector3(origin, ScaleVector3(forward, depth)),
         AddVector3(ScaleVector3(right, screenX * spawnWidth_), ScaleVector3(up, screenY * spawnHeight_)));
 }
 
-Vector3 EnemyWaveManager::ComputeRailPosition(float distance, float screenX, float screenY, Vector3* forward) const {
+ReepEngine::Vector3 EnemyWaveManager::ComputeRailPosition(float distance, float screenX, float screenY, ReepEngine::Vector3* forward) const {
     const auto frame = railRig_->SampleSceneryFrame(distance);
     if (forward) *forward = {frame.m[2][0], frame.m[2][1], frame.m[2][2]};
-    const Vector3 right{frame.m[0][0], frame.m[0][1], frame.m[0][2]};
-    const Vector3 up{frame.m[1][0], frame.m[1][1], frame.m[1][2]};
-    const Vector3 origin{frame.m[3][0], frame.m[3][1], frame.m[3][2]};
+    const ReepEngine::Vector3 right{frame.m[0][0], frame.m[0][1], frame.m[0][2]};
+    const ReepEngine::Vector3 up{frame.m[1][0], frame.m[1][1], frame.m[1][2]};
+    const ReepEngine::Vector3 origin{frame.m[3][0], frame.m[3][1], frame.m[3][2]};
     return AddVector3(origin, AddVector3(ScaleVector3(right, screenX * spawnWidth_), ScaleVector3(up, screenY * spawnHeight_)));
 }
 
-Vector3 EnemyWaveManager::ComputeScreenPosition(float screenX, float screenY, float depth) const {
+ReepEngine::Vector3 EnemyWaveManager::ComputeScreenPosition(float screenX, float screenY, float depth) const {
     if (!camera_) {
         return { screenX * spawnWidth_, screenY * spawnHeight_, depth };
     }
 
-    const Vector3 cameraPosition = camera_->GetTranslate();
-    const Vector3 cameraForward = GetCameraForward(*camera_);
-    const Vector3 cameraRight = GetCameraRight(*camera_);
-    const Vector3 cameraUp = GetCameraUp(*camera_);
+    const ReepEngine::Vector3 cameraPosition = camera_->GetTranslate();
+    const ReepEngine::Vector3 cameraForward = GetCameraForward(*camera_);
+    const ReepEngine::Vector3 cameraRight = GetCameraRight(*camera_);
+    const ReepEngine::Vector3 cameraUp = GetCameraUp(*camera_);
 
     return AddVector3(
         AddVector3(
@@ -677,14 +678,14 @@ Vector3 EnemyWaveManager::ComputeScreenPosition(float screenX, float screenY, fl
         ScaleVector3(cameraUp, screenY * spawnHeight_));
 }
 
-Vector3 EnemyWaveManager::ComputeSpawnForward(const Vector3& spawnPosition) const {
+ReepEngine::Vector3 EnemyWaveManager::ComputeSpawnForward(const ReepEngine::Vector3& spawnPosition) const {
     if (!camera_) {
         return { 0.0f, 0.0f, -1.0f };
     }
     return Normalize(SubtractVector3(camera_->GetTranslate(), spawnPosition), ScaleVector3(GetCameraForward(*camera_), -1.0f));
 }
 
-Vector3 EnemyWaveManager::ResolveApproachTarget() const {
+ReepEngine::Vector3 EnemyWaveManager::ResolveApproachTarget() const {
     if (player_) {
         return player_->GetWorldPosition();
     }
@@ -694,7 +695,7 @@ Vector3 EnemyWaveManager::ResolveApproachTarget() const {
     return { 0.0f, 0.0f, 0.0f };
 }
 
-bool EnemyWaveManager::LaunchFormationEnemy(const Vector3& hatch, const Vector2& lane, float depth, float approachDepth) {
+bool EnemyWaveManager::LaunchFormationEnemy(const ReepEngine::Vector3& hatch, const ReepEngine::Vector2& lane, float depth, float approachDepth) {
     if (!enemyManager_ || !railRig_ || !railRig_->HasGameplayRail()) return false;
     auto* activeWave = FindActiveWave(currentWaveIndex_);
     if (!activeWave) return false;
@@ -714,8 +715,8 @@ bool EnemyWaveManager::LaunchFormationEnemy(const Vector3& hatch, const Vector2&
     spawn.shotStartDelay = .8f;
     spawn.shotInterval = 1.8f;
     const float railDistance = railRig_->GetSceneryDistance();
-    Vector3 forward{};
-    const Vector3 target = ComputeRailPosition(railDistance + depth, spawn.screenX, spawn.screenY, &forward);
+    ReepEngine::Vector3 forward{};
+    const ReepEngine::Vector3 target = ComputeRailPosition(railDistance + depth, spawn.screenX, spawn.screenY, &forward);
     auto* enemy = enemyManager_->SpawnEnemy(spawn.enemyType, target, forward, spawn.hitPoints, true);
     if (!enemy) return false;
     enemy->StartCarrierLaunch(hatch, target);
@@ -726,7 +727,7 @@ bool EnemyWaveManager::LaunchFormationEnemy(const Vector3& hatch, const Vector2&
 }
 
 void EnemyWaveManager::RegisterWaveEnemy(Enemy* enemy, const EnemyWaveSpawnEntry& spawn, size_t waveIndex,
-    float railDistance, const Vector3& spawnPosition, float formationLaneScaleFloor) {
+    float railDistance, const ReepEngine::Vector3& spawnPosition, float formationLaneScaleFloor) {
     if (!enemy) {
         return;
     }
@@ -777,7 +778,7 @@ void EnemyWaveManager::UpdateWaveEnemyMovement(float deltaTime) {
                 laserController_->ClearOwner(runtime.enemy);
             }
             const bool died = runtime.enemy && enemyManager_->OwnsEnemy(runtime.enemy) && runtime.enemy->IsDead();
-            MarkWaveEnemyEnded(runtime, died ? WaveEnemyEndReason::Dead : WaveEnemyEndReason::Escaped);
+            MarkWaveEnemyEnded(runtime, died ? WaveEnemyEndReason::kDead : WaveEnemyEndReason::kEscaped);
         }
     }
     waveEnemies_.erase(
@@ -787,10 +788,10 @@ void EnemyWaveManager::UpdateWaveEnemyMovement(float deltaTime) {
     const MovementFrame frame{
         std::clamp(deltaTime, 0.0f, 1.0f / 15.0f),
         ResolveApproachTarget(),
-        camera_ ? GetCameraForward(*camera_) : Vector3{ 0.0f, 0.0f, 1.0f },
-        camera_ ? GetCameraRight(*camera_) : Vector3{ 1.0f, 0.0f, 0.0f },
-        camera_ ? GetCameraUp(*camera_) : Vector3{ 0.0f, 1.0f, 0.0f },
-        camera_ ? camera_->GetTranslate() : Vector3{},
+        camera_ ? GetCameraForward(*camera_) : ReepEngine::Vector3{ 0.0f, 0.0f, 1.0f },
+        camera_ ? GetCameraRight(*camera_) : ReepEngine::Vector3{ 1.0f, 0.0f, 0.0f },
+        camera_ ? GetCameraUp(*camera_) : ReepEngine::Vector3{ 0.0f, 1.0f, 0.0f },
+        camera_ ? camera_->GetTranslate() : ReepEngine::Vector3{},
     };
     screenAnchorEnemyCount_ = 0;
 
@@ -802,7 +803,7 @@ void EnemyWaveManager::UpdateWaveEnemyMovement(float deltaTime) {
 
     for (WaveEnemyRuntime& runtime : waveEnemies_) {
         if (!runtime.ended && (!runtime.enemy || runtime.enemy->IsDead())) {
-            MarkWaveEnemyEnded(runtime, WaveEnemyEndReason::Dead);
+            MarkWaveEnemyEnded(runtime, WaveEnemyEndReason::kDead);
         }
     }
     waveEnemies_.erase(
@@ -821,7 +822,7 @@ EnemyWaveManager::OvertakeCue EnemyWaveManager::GetOvertakeCue() const {
 
             constexpr float kFade = 0.16f;
             const float alpha = std::clamp((std::min)(age + kOvertakeWarningLead, kOvertakeWarningEnd - age) / kFade, 0.0f, 1.0f);
-            const auto kind = spawn.screenX < 0.0f ? OvertakeCue::Kind::LeftEntry : OvertakeCue::Kind::RightEntry;
+            const auto kind = spawn.screenX < 0.0f ? OvertakeCue::Kind::kLeftEntry : OvertakeCue::Kind::kRightEntry;
             return {kind, {spawn.screenX < 0.0f ? 0.055f : 0.945f, 0.64f}, alpha};
         }
     }
@@ -833,35 +834,35 @@ EnemyWaveManager::OvertakeCue EnemyWaveManager::GetOvertakeCue() const {
         const float charge = runtime.enemy->GetRearTurretCharge();
         if (charge <= 0.0f) continue;
 
-        const Vector3 point = runtime.enemy->GetShotOrigin();
+        const ReepEngine::Vector3 point = runtime.enemy->GetShotOrigin();
         const auto clip = [&](int axis) {
             return point.x * viewProjection.m[0][axis] + point.y * viewProjection.m[1][axis]
                 + point.z * viewProjection.m[2][axis] + viewProjection.m[3][axis];
         };
         const float w = clip(3);
         if (w <= kMinVectorLength) continue;
-        const Vector2 ndc{clip(0) / w, clip(1) / w};
+        const ReepEngine::Vector2 ndc{clip(0) / w, clip(1) / w};
         if (std::fabs(ndc.x) >= 1.0f || std::fabs(ndc.y) >= 1.0f) continue;
 
-        return {OvertakeCue::Kind::RearTurret, {0.5f + ndc.x * 0.5f, 0.5f - ndc.y * 0.5f}, charge};
+        return {OvertakeCue::Kind::kRearTurret, {0.5f + ndc.x * 0.5f, 0.5f - ndc.y * 0.5f}, charge};
     }
     return {};
 }
 
-Vector3 EnemyWaveManager::ComputeOvertakePosition(float railDistance, float screenX, float screenY, float depth,
-    float travelDuration, float age, Vector3* forward) const {
+ReepEngine::Vector3 EnemyWaveManager::ComputeOvertakePosition(float railDistance, float screenX, float screenY, float depth,
+    float travelDuration, float age, ReepEngine::Vector3* forward) const {
     // 後方から前方へ抜けたあとも前進を続け、遠ざかってから退出する。
     constexpr float kRearDepth = -1.5f;
     const float t = std::clamp(age / (std::max)(0.1f, travelDuration), 0.0f, 1.0f);
-    const float travel = t * (1.45f - 0.45f * t);
+    const float travel = t * (kOvertakeTravelInitialGain - kOvertakeTravelFalloff * t);
     const float side = screenX < 0.0f ? -1.0f : 1.0f;
-    const float x = std::lerp(side * 0.32f, screenX, travel);
-    const float y = std::lerp(-0.085f, screenY, travel) + 0.008f * std::sin(age * 1.9f);
+    const float x = std::lerp(side * kOvertakeStartingLane, screenX, travel);
+    const float y = std::lerp(kOvertakeStartingY, screenY, travel) + kOvertakeVerticalBobAmplitude * std::sin(age * kOvertakeVerticalBobRate);
     const float z = std::lerp(kRearDepth, depth, travel);
 
-    Vector3 position{};
-    Vector3 railForward{};
-    Vector3 right{};
+    ReepEngine::Vector3 position{};
+    ReepEngine::Vector3 railForward{};
+    ReepEngine::Vector3 right{};
     if (railRig_ && railRig_->HasGameplayRail()) {
         // レールに沿って曲がるときも機首と進行方向をそろえる。
         const auto frame = railRig_->SampleSceneryFrame(railDistance + z);
@@ -870,18 +871,18 @@ Vector3 EnemyWaveManager::ComputeOvertakePosition(float railDistance, float scre
         right = {frame.m[0][0], frame.m[0][1], frame.m[0][2]};
     } else {
         position = ComputeAnchorPosition(x, y, z);
-        railForward = camera_ ? GetCameraForward(*camera_) : Vector3{0.0f, 0.0f, 1.0f};
-        right = camera_ ? GetCameraRight(*camera_) : Vector3{1.0f, 0.0f, 0.0f};
+        railForward = camera_ ? GetCameraForward(*camera_) : ReepEngine::Vector3{0.0f, 0.0f, 1.0f};
+        right = camera_ ? GetCameraRight(*camera_) : ReepEngine::Vector3{1.0f, 0.0f, 0.0f};
     }
     if (forward) {
-        const float lateralHeading = (screenX - side * 0.32f) * spawnWidth_ / (std::max)(1.0f, depth - kRearDepth);
+        const float lateralHeading = (screenX - side * kOvertakeStartingLane) * spawnWidth_ / (std::max)(1.0f, depth - kRearDepth);
         *forward = Normalize(AddVector3(railForward, ScaleVector3(right, lateralHeading)), railForward);
     }
     return position;
 }
 
-Vector3 EnemyWaveManager::ComputeFormationPosition(const WaveEnemyRuntime& runtime, float railDistance,
-    float age, Vector3* forward) const {
+ReepEngine::Vector3 EnemyWaveManager::ComputeFormationPosition(const WaveEnemyRuntime& runtime, float railDistance,
+    float age, ReepEngine::Vector3* forward) const {
     if (runtime.railOvertake) {
         return ComputeOvertakePosition(railDistance, runtime.screenX, runtime.screenY, runtime.depth,
             runtime.anchorHold + runtime.anchorExitDuration, age, forward);
@@ -913,7 +914,7 @@ Vector3 EnemyWaveManager::ComputeFormationPosition(const WaveEnemyRuntime& runti
     if (railRig_ && railRig_->HasGameplayRail()) {
         return ComputeRailPosition(railDistance + depth, x, y, forward);
     }
-    if (forward) *forward = camera_ ? GetCameraForward(*camera_) : Vector3{0.0f, 0.0f, 1.0f};
+    if (forward) *forward = camera_ ? GetCameraForward(*camera_) : ReepEngine::Vector3{0.0f, 0.0f, 1.0f};
     return ComputeAnchorPosition(x, y, depth);
 }
 
@@ -927,8 +928,8 @@ void EnemyWaveManager::UpdateRailFormation(WaveEnemyRuntime& runtime, float delt
     }
     runtime.railDistance = railRig_ && railRig_->HasGameplayRail()
         ? railRig_->GetSceneryDistance() - GetBoostRailLag(runtime) : 0.0f;
-    Vector3 forward{};
-    const Vector3 position = ComputeFormationPosition(runtime, runtime.railDistance, runtime.anchorAge, &forward);
+    ReepEngine::Vector3 forward{};
+    const ReepEngine::Vector3 position = ComputeFormationPosition(runtime, runtime.railDistance, runtime.anchorAge, &forward);
     if (flying && runtime.railOvertake) {
         // 追い越し後は小さなバンクと高度補正で飛行感を残す。発砲時も機首はそのまま。
         const float age = runtime.anchorAge;
@@ -944,8 +945,8 @@ void EnemyWaveManager::UpdateRailFormation(WaveEnemyRuntime& runtime, float delt
     runtime.railPosition = position;
 }
 
-bool EnemyWaveManager::TryGetFormationAimPoint(const AimReticleScreenRect& reticle, const Vector3& muzzle,
-    float bulletSpeed, float bulletLifetime, Vector3& aimPoint) const {
+bool EnemyWaveManager::TryGetFormationAimPoint(const AimReticleScreenRect& reticle, const ReepEngine::Vector3& muzzle,
+    float bulletSpeed, float bulletLifetime, ReepEngine::Vector3& aimPoint) const {
     if (!reticle.valid || reticle.halfSizeUV.x <= 0.0f || reticle.halfSizeUV.y <= 0.0f
         || !camera_ || !enemyManager_ || !railRig_ || !railRig_->HasGameplayRail()
         || !std::isfinite(bulletSpeed) || bulletSpeed <= 0.0f
@@ -957,14 +958,14 @@ bool EnemyWaveManager::TryGetFormationAimPoint(const AimReticleScreenRect& retic
     for (const auto& runtime : waveEnemies_) {
         const Enemy* enemy = runtime.enemy;
         if (!runtime.railFormation || runtime.ended || !enemy || !enemyManager_->OwnsEnemy(enemy) || !enemy->CanAttack()) continue;
-        const Vector3 position = enemy->GetPosition();
+        const ReepEngine::Vector3 position = enemy->GetPosition();
         const auto clip = [&projection, &position](int axis) {
             return position.x * projection.m[0][axis] + position.y * projection.m[1][axis]
                 + position.z * projection.m[2][axis] + projection.m[3][axis];
         };
         const float w = clip(3);
         if (w <= kMinVectorLength) continue;
-        const Vector2 uv{0.5f + 0.5f * clip(0) / w, 0.5f - 0.5f * clip(1) / w};
+        const ReepEngine::Vector2 uv{0.5f + 0.5f * clip(0) / w, 0.5f - 0.5f * clip(1) / w};
         const float score = (std::max)(std::fabs(uv.x - reticle.centerUV.x) / reticle.halfSizeUV.x,
             std::fabs(uv.y - reticle.centerUV.y) / reticle.halfSizeUV.y);
         if (!std::isfinite(score) || score >= bestScore) continue;
@@ -983,17 +984,17 @@ bool EnemyWaveManager::TryGetFormationAimPoint(const AimReticleScreenRect& retic
     return found;
 }
 
-bool EnemyWaveManager::TryGetCursorAimPoint(const Vector3& rayDirection, const Vector3& muzzle,
-    float bulletSpeed, float bulletLifetime, Vector3& aimPoint) const {
+bool EnemyWaveManager::TryGetCursorAimPoint(const ReepEngine::Vector3& rayDirection, const ReepEngine::Vector3& muzzle,
+    float bulletSpeed, float bulletLifetime, ReepEngine::Vector3& aimPoint) const {
     if (!camera_ || !enemyManager_ || !std::isfinite(bulletSpeed) || bulletSpeed <= 0.0f ||
         !std::isfinite(bulletLifetime) || bulletLifetime <= 0.0f) return false;
 
     const auto& viewWorld = camera_->GetViewWorldMatrix();
-    const Vector3 viewForward{viewWorld.m[2][0], viewWorld.m[2][1], viewWorld.m[2][2]};
+    const ReepEngine::Vector3 viewForward{viewWorld.m[2][0], viewWorld.m[2][1], viewWorld.m[2][2]};
     const float depthPerUnit = Dot(rayDirection, viewForward);
     if (!std::isfinite(depthPerUnit) || depthPerUnit <= kMinVectorLength) return false;
-    const Vector3 eye = camera_->GetViewTranslate();
-    const Vector3 rayOrigin = AddVector3(eye,
+    const ReepEngine::Vector3 eye = camera_->GetViewTranslate();
+    const ReepEngine::Vector3 rayOrigin = AddVector3(eye,
         ScaleVector3(rayDirection, camera_->GetNearClip() / depthPerUnit));
     const float rayLength = (camera_->GetFarClip() - camera_->GetNearClip()) / depthPerUnit;
     float nearest = rayLength;
@@ -1008,8 +1009,10 @@ bool EnemyWaveManager::TryGetCursorAimPoint(const Vector3& rayDirection, const V
     }
     if (!target) {
         // Convert 12 pixels at 720p to a world-space margin at each enemy's depth.
-        constexpr float aimMarginNdc = 2.0f * 12.0f / 720.0f;
-        const float marginPerDepth = aimMarginNdc / camera_->GetProjectionMatrix().m[1][1];
+        constexpr float kAimMarginPixels = 12.0f;
+        constexpr float kAimReferenceHeightPixels = 720.0f;
+        constexpr float kAimMarginNdc = 2.0f * kAimMarginPixels / kAimReferenceHeightPixels;
+        const float marginPerDepth = kAimMarginNdc / camera_->GetProjectionMatrix().m[1][1];
         float bestMarginFraction = 1.0f;
         for (const Enemy* enemy : activeEnemies) {
             if (!enemy->CanAttack()) continue;
@@ -1043,8 +1046,8 @@ bool EnemyWaveManager::TryGetCursorAimPoint(const Vector3& rayDirection, const V
     }
     const bool useEnemyDepthOnly = target == nullptr;
     if (useEnemyDepthOnly) {
-        const Vector3 viewRight{viewWorld.m[0][0], viewWorld.m[0][1], viewWorld.m[0][2]};
-        const Vector3 viewUp{viewWorld.m[1][0], viewWorld.m[1][1], viewWorld.m[1][2]};
+        const ReepEngine::Vector3 viewRight{viewWorld.m[0][0], viewWorld.m[0][1], viewWorld.m[0][2]};
+        const ReepEngine::Vector3 viewUp{viewWorld.m[1][0], viewWorld.m[1][1], viewWorld.m[1][2]};
         const auto& projection = camera_->GetProjectionMatrix();
         const float cursorX = Dot(rayDirection, viewRight) * projection.m[0][0] / depthPerUnit;
         const float cursorY = Dot(rayDirection, viewUp) * projection.m[1][1] / depthPerUnit;
@@ -1054,7 +1057,7 @@ bool EnemyWaveManager::TryGetCursorAimPoint(const Vector3& rayDirection, const V
         float bestDepth = camera_->GetFarClip();
         for (const Enemy* enemy : activeEnemies) {
             if (!enemy->CanAttack()) continue;
-            const Vector3 offset = SubtractVector3(enemy->GetPosition(), eye);
+            const ReepEngine::Vector3 offset = SubtractVector3(enemy->GetPosition(), eye);
             const float depth = Dot(offset, viewForward);
             if (depth <= (std::max)(muzzleDepth, camera_->GetNearClip()) || depth >= camera_->GetFarClip()) continue;
             const float screenX = Dot(offset, viewRight) * projection.m[0][0] / depth;
@@ -1073,7 +1076,7 @@ bool EnemyWaveManager::TryGetCursorAimPoint(const Vector3& rayDirection, const V
     }
     if (!target) return false;
 
-    const Vector3 playerForward = player_
+    const ReepEngine::Vector3 playerForward = player_
         ? Normalize(player_->GetBaseForward(), viewForward) : viewForward;
     const auto tryIntercept = [&](const auto& predict, float horizon) {
         if (!useEnemyDepthOnly) return TryGetShotIntercept(predict, muzzle, bulletSpeed, horizon, aimPoint);
@@ -1102,17 +1105,17 @@ bool EnemyWaveManager::TryGetCursorAimPoint(const Vector3& rayDirection, const V
             const bool movingFrame = railSpeed > 0.0f && railRig_->UsesGameplayComposition();
             const float lag = GetBoostRailLag(runtime);
             const float currentDistance = movingFrame ? railRig_->GetSceneryDistance() - lag : 0.0f;
-            Matrix4x4 anchorFromRail{};
+            ReepEngine::Matrix4x4 anchorFromRail{};
             if (movingFrame) {
-                anchorFromRail = MatrixMath::Multipty(GetWaveAnchorFrame(lag),
-                    MatrixMath::Inverse(railRig_->SampleSceneryFrame(currentDistance)));
+                anchorFromRail = ReepEngine::matrixMath::Multipty(GetWaveAnchorFrame(lag),
+                    ReepEngine::matrixMath::Inverse(railRig_->SampleSceneryFrame(currentDistance)));
             }
             const auto predict = [&](float time) {
-                const Vector2 lane = ComputeScreenAnchorLane(runtime, canExit ? time - timeToExit : 0.0f);
+                const ReepEngine::Vector2 lane = ComputeScreenAnchorLane(runtime, canExit ? time - timeToExit : 0.0f);
                 if (!movingFrame) return ComputeAnchorPosition(lane.x, lane.y, runtime.depth, lag);
 
                 // Carry the stable anchor frame along the future rail, including its offset.
-                const auto frame = MatrixMath::Multipty(anchorFromRail,
+                const auto frame = ReepEngine::matrixMath::Multipty(anchorFromRail,
                     railRig_->SampleSceneryFrame(currentDistance + railSpeed * time));
                 return TransformAnchorPosition(frame, lane.x, lane.y, runtime.depth);
             };
@@ -1121,9 +1124,9 @@ bool EnemyWaveManager::TryGetCursorAimPoint(const Vector3& rayDirection, const V
         }
     }
 
-    Vector3 velocity = target->GetVelocity();
+    ReepEngine::Vector3 velocity = target->GetVelocity();
     if (tracked != waveEnemies_.end() && IsStraightApproachMovePattern(tracked->movePattern)) {
-        const Vector3 direction = tracked->hasLockedApproachDirection ? tracked->lockedApproachDirection
+        const ReepEngine::Vector3 direction = tracked->hasLockedApproachDirection ? tracked->lockedApproachDirection
             : Normalize(SubtractVector3(ResolveApproachTarget(), target->GetPosition()), target->GetForward());
         velocity = AddVector3(velocity, ScaleVector3(direction, (std::max)(0.0f, approachSpeed_)));
     }
@@ -1134,7 +1137,7 @@ bool EnemyWaveManager::TryGetCursorAimPoint(const Vector3& rayDirection, const V
 }
 
 void EnemyWaveManager::EscapeWaveEnemy(WaveEnemyRuntime& runtime) {
-    MarkWaveEnemyEnded(runtime, WaveEnemyEndReason::Escaped);
+    MarkWaveEnemyEnded(runtime, WaveEnemyEndReason::kEscaped);
     if (laserController_) laserController_->ClearOwner(runtime.enemy);
     runtime.enemy->Kill();
     runtime.enemy = nullptr;
@@ -1159,19 +1162,30 @@ void EnemyWaveManager::ClearTrackedWaveEnemies() {
     waveEnemies_.clear();
 }
 
-bool EnemyWaveManager::IsHomingApproachMovePattern(const std::string& movePattern) const {
-    std::string normalized = TrimCopy(movePattern);
+std::string EnemyWaveManager::TrimWaveText(const std::string& value) {
+    const auto begin = std::find_if_not(value.begin(), value.end(), [](unsigned char ch) { return std::isspace(ch) != 0; });
+    const auto end = std::find_if_not(value.rbegin(), value.rend(), [](unsigned char ch) { return std::isspace(ch) != 0; }).base();
+    if (begin >= end) {
+        return {};
+    }
+    return std::string(begin, end);
+}
+
+std::string EnemyWaveManager::NormalizePattern(const std::string& pattern) {
+    std::string normalized = TrimWaveText(pattern);
     std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char ch) {
         return static_cast<char>(std::tolower(ch));
-        });
+    });
+    return normalized;
+}
+
+bool EnemyWaveManager::IsHomingApproachMovePattern(const std::string& movePattern) const {
+    const std::string normalized = NormalizePattern(movePattern);
     return normalized == "approachplayer" || normalized == "approach_player" || normalized == "approach-player";
 }
 
 bool EnemyWaveManager::IsStraightApproachMovePattern(const std::string& movePattern) const {
-    std::string normalized = TrimCopy(movePattern);
-    std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char ch) {
-        return static_cast<char>(std::tolower(ch));
-        });
+    const std::string normalized = NormalizePattern(movePattern);
     return normalized == "straightapproach" || normalized == "straight_approach" ||
         normalized == "forwardapproach" || normalized == "lockedforwardapproach";
 }

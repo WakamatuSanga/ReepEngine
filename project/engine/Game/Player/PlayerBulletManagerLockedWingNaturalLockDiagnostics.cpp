@@ -21,7 +21,7 @@ DrawKrakenNaturalLockHomingDiagnosticsImGui() const {
     ImGui::SeparatorText("クラーケン自然ロック追尾診断");
     const PlayerBulletInstance* selected = nullptr;
     for (const PlayerBulletInstance& instance : bullets_) {
-        if (instance.projectileType != PlayerProjectileType::LockedWingShot ||
+        if (instance.projectileType != PlayerProjectileType::kLockedWingShot ||
             !instance.lockedWingLaunch ||
             !IsKrakenTargetId(instance.lockedWingLaunch->lockedTargetId)) {
             continue;

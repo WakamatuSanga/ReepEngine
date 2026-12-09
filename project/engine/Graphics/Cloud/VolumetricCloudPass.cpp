@@ -1,4 +1,5 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "VolumetricCloudPass.h"
 #include "Engine/Core/GpuTimestampProfiler.h"
 #include "Engine/Core/RuntimeModeController.h"
@@ -15,15 +16,16 @@
 #include <cmath>
 #include <cstring>
 
-using namespace MatrixMath;
+namespace ReepEngine {
+
+using namespace matrixMath;
 
 namespace {
     struct FrustumPlane {
         Vector4 coefficients;
     };
 
-    float EvaluatePlane(const FrustumPlane& plane, const Vector3& point)
-    {
+    float EvaluatePlane(const FrustumPlane& plane, const Vector3& point) {
         return
             plane.coefficients.x * point.x +
             plane.coefficients.y * point.y +
@@ -31,8 +33,7 @@ namespace {
             plane.coefficients.w;
     }
 
-    FrustumPlane NormalizePlane(const Vector4& coefficients)
-    {
+    FrustumPlane NormalizePlane(const Vector4& coefficients) {
         const float lengthSquared =
             coefficients.x * coefficients.x +
             coefficients.y * coefficients.y +
@@ -54,8 +55,7 @@ namespace {
     }
 }
 
-void VolumetricCloudPass::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager)
-{
+void VolumetricCloudPass::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager) {
     assert(dxCommon);
     assert(srvManager);
     EndResolutionComparison();
@@ -73,18 +73,17 @@ void VolumetricCloudPass::Initialize(DirectXCommon* dxCommon, SrvManager* srvMan
     pipelineResources_ = std::move(pipelines);
     CreateConstantBuffer();
     CreateCompositeConstantBuffer();
-    passKind_ = PassKind::Game;
+    passKind_ = PassKind::kGame;
     titleUsesGameplayAppearance_ = false;
     settings_.ApplyStartupDefaults();
     externalFlowMultiplier_ = 1.0f;
-    currentCloudFlowSpeed_ = settings_.cloudBaseFlowSpeed_;
+    currentCloudFlowSpeed_ = settings_.cloudBaseFlowSpeed;
     // A new device/initialization is an explicit resource invalidation reason.
     hasValidCloudBuffer_ = false;
     recreateCloudBufferRequested_ = true;
 }
 
-VolumetricCloudPass::ProjectedBounds VolumetricCloudPass::BuildProjectedBounds(const Camera* camera, const CloudVolume* cloudVolume) const
-{
+VolumetricCloudPass::ProjectedBounds VolumetricCloudPass::BuildProjectedBounds(const Camera* camera, const CloudVolume* cloudVolume) const {
     ProjectedBounds result{};
     result.scissorRect = MakeFullScreenScissor();
     result.scissorAreaRatio = 0.0f;
@@ -95,8 +94,8 @@ VolumetricCloudPass::ProjectedBounds VolumetricCloudPass::BuildProjectedBounds(c
 
     const CloudVolume::Parameters& parameters = cloudVolume->GetParameters();
     const ResolvedCloudVolume resolvedVolume = ResolveCloudVolume(camera, cloudVolume);
-    const bool disableDistanceLod = (settings_.forceMode_ == ForceMode::ForceMaxQuality);
-    const float lodFactorScale = (settings_.forceMode_ == ForceMode::ForceAggressiveLod) ? 1.75f : 1.0f;
+    const bool disableDistanceLod = (settings_.forceMode == ForceMode::kForceMaxQuality);
+    const float lodFactorScale = (settings_.forceMode == ForceMode::kForceAggressiveLod) ? 1.75f : 1.0f;
     const float entryDistance = ComputeDistanceToAabb(camera->GetViewTranslate(), resolvedVolume);
     float densityScale = 1.0f;
     ComputeDistanceLodScales(entryDistance, resolvedVolume, lodFactorScale, disableDistanceLod, result.currentViewStepScale, densityScale);
@@ -110,7 +109,7 @@ VolumetricCloudPass::ProjectedBounds VolumetricCloudPass::BuildProjectedBounds(c
         result.useFullScreenScissor = true;
         result.isFullScreenFallback = true;
         result.scissorAreaRatio = 1.0f;
-        result.isPassSkipped = !settings_.isEnabled_ || settings_.forceMode_ == ForceMode::ForceSkip;
+        result.isPassSkipped = !settings_.isEnabled || settings_.forceMode == ForceMode::kForceSkip;
         return result;
     }
 
@@ -145,7 +144,7 @@ VolumetricCloudPass::ProjectedBounds VolumetricCloudPass::BuildProjectedBounds(c
 
     std::array<Vector4, 8> clipCorners{};
     for (size_t i = 0; i < corners.size(); ++i) {
-        clipCorners[i] = TransformPoint(corners[i], viewProjection);
+        clipCorners[i] = matrixMath::TransformPoint(corners[i], viewProjection);
 
         // TODO: If we later add edge clipping against the frustum, this fallback can become tighter.
         // For now, any vertex behind the near plane uses full-screen scissor to avoid underestimating the rect.
@@ -158,7 +157,7 @@ VolumetricCloudPass::ProjectedBounds VolumetricCloudPass::BuildProjectedBounds(c
         result.useFullScreenScissor = true;
         result.isFullScreenFallback = true;
         result.scissorAreaRatio = 1.0f;
-        result.isPassSkipped = !settings_.isEnabled_ || settings_.forceMode_ == ForceMode::ForceSkip;
+        result.isPassSkipped = !settings_.isEnabled || settings_.forceMode == ForceMode::kForceSkip;
         return result;
     }
 
@@ -214,26 +213,25 @@ VolumetricCloudPass::ProjectedBounds VolumetricCloudPass::BuildProjectedBounds(c
         result.scissorRect.right == WinApp::kClientWidth &&
         result.scissorRect.bottom == WinApp::kClientHeight;
 
-    if (settings_.forceMode_ == ForceMode::ForceFullscreen) {
+    if (settings_.forceMode == ForceMode::kForceFullscreen) {
         result.useFullScreenScissor = true;
         result.scissorRect = MakeFullScreenScissor();
         result.scissorAreaRatio = 1.0f;
-    } else if (settings_.forceMode_ == ForceMode::ForceScissor) {
+    } else if (settings_.forceMode == ForceMode::kForceScissor) {
         // TODO: For camera-inside / near-plane-crossing cases we intentionally keep the safe fullscreen fallback.
         result.useFullScreenScissor = false;
     }
 
-    result.isPassSkipped = !settings_.isEnabled_ || settings_.forceMode_ == ForceMode::ForceSkip;
+    result.isPassSkipped = !settings_.isEnabled || settings_.forceMode == ForceMode::kForceSkip;
 
     return result;
 }
 
 void VolumetricCloudPass::PrepareSceneryFlow(const Camera* camera,const CloudVolume* volume){
-    if(camera&&volume&&passKind_==PassKind::Game&&RenderStyleComparison::IsTargetBackground()&&RenderStyleComparison::GetSettings().presentation.stage>=3&&RenderStyleComparison::GetCloudSettings().depthLayout)UpdateCloudFlow(camera,volume);
+    if(camera&&volume&&passKind_==PassKind::kGame&&renderStyleComparison::IsTargetBackground()&&renderStyleComparison::GetSettings().presentation.stage>=3&&renderStyleComparison::GetCloudSettings().depthLayout)UpdateCloudFlow(camera,volume);
 }
 
-void VolumetricCloudPass::Render(const Camera* camera, const CloudVolume* cloudVolume, const ProjectedBounds& projectedBounds)
-{
+void VolumetricCloudPass::Render(const Camera* camera, const CloudVolume* cloudVolume, const ProjectedBounds& projectedBounds) {
     assert(dxCommon_);
     assert(camera);
     assert(cloudVolume);
@@ -249,16 +247,16 @@ void VolumetricCloudPass::Render(const Camera* camera, const CloudVolume* cloudV
         hasValidCloudBuffer_ = false;
     }
     if (projectedBounds.isPassSkipped || !projectedBounds.isVisible) {
-        RecordGpuSkipped(!settings_.isEnabled_ || settings_.forceMode_ == ForceMode::ForceSkip);
+        RecordGpuSkipped(!settings_.isEnabled || settings_.forceMode == ForceMode::kForceSkip);
         return;
     }
-    const auto style=UsesGameplayAppearance()?RenderStyleComparison::ResolveBackground():RenderStyleComparison::BackgroundData{};
+    const auto style=UsesGameplayAppearance()?renderStyleComparison::ResolveBackground():renderStyleComparison::BackgroundData{};
     const std::array<Vector4,14> state{style.cloudShadow,style.cloudHighlight,style.sun,style.sunColor,style.cumulus,style.cumulusExtra,style.cumulusDistribution,style.seaShape,style.cloudRelief,style.cloudLayout,style.seaRefinement,style.seaContour,style.depthControl,style.depthStyle};
     if(std::memcmp(state.data(),comparisonState_.data(),sizeof(state))!=0){comparisonState_=state;hasValidCloudBuffer_=false;}
     ++diagnosticInvocation_;
     diagnosticReallocated_ = false;
 
-    if (settings_.useLowResolutionCloud_) {
+    if (settings_.useLowResolutionCloud) {
         RenderLowResolution(camera, cloudVolume, projectedBounds);
     } else {
         RenderDirect(camera, cloudVolume, projectedBounds);
@@ -266,13 +264,12 @@ void VolumetricCloudPass::Render(const Camera* camera, const CloudVolume* cloudV
 }
 
 float VolumetricCloudPass::GetCloudResolutionScale() const {
-    if(UsesGameplayAppearance()&&!comparison_.IsActive()&&RenderStyleComparison::IsTargetBackground()&&RenderStyleComparison::GetSettings().presentation.stage>=3)
-        return std::clamp(RenderStyleComparison::GetCloudSettings().resolution,.125f,.5f);
-    return settings_.cloudResolutionScale_;
+    if(UsesGameplayAppearance()&&!comparison_.IsActive()&&renderStyleComparison::IsTargetBackground()&&renderStyleComparison::GetSettings().presentation.stage>=3)
+        return std::clamp(renderStyleComparison::GetCloudSettings().resolution,.125f,.5f);
+    return settings_.cloudResolutionScale;
 }
 
-void VolumetricCloudPass::SetExternalFlowMultiplier(float multiplier)
-{
+void VolumetricCloudPass::SetExternalFlowMultiplier(float multiplier) {
     if (!std::isfinite(multiplier)) {
         externalFlowMultiplier_ = 1.0f;
         return;
@@ -280,8 +277,7 @@ void VolumetricCloudPass::SetExternalFlowMultiplier(float multiplier)
     externalFlowMultiplier_ = std::clamp(multiplier, 0.0f, 2.0f);
 }
 
-void VolumetricCloudPass::SetExternalBoostExtraFlowSpeed(float extraSpeed)
-{
+void VolumetricCloudPass::SetExternalBoostExtraFlowSpeed(float extraSpeed) {
     if (!std::isfinite(extraSpeed)) {
         externalBoostExtraFlowSpeed_ = 0.0f;
         return;
@@ -296,9 +292,8 @@ void VolumetricCloudPass::SetTransientCloudOpening(const Vector4& centerRadius, 
     openingDirectionStrength_ = directionStrength;
 }
 
-void VolumetricCloudPass::SetInfluenceFields(const Vector4* centersAndRadius, const Vector4* params, uint32_t count)
-{
-    const uint32_t clampedCount = std::clamp(count, 0u, 16u);
+void VolumetricCloudPass::SetInfluenceFields(const Vector4* centersAndRadius, const Vector4* params, uint32_t count) {
+    const uint32_t clampedCount = std::clamp(count, 0u, kMaxInfluenceFields);
     influenceFieldCount_ = clampedCount;
     influenceCentersAndRadius_.fill({ 0.0f, 0.0f, 0.0f, 0.0f });
     influenceParams_.fill({ 0.0f, 0.0f, 1.0f, 0.0f });
@@ -312,28 +307,25 @@ void VolumetricCloudPass::SetInfluenceFields(const Vector4* centersAndRadius, co
     }
 }
 
-void VolumetricCloudPass::SetCloudInfluenceEnabled(bool enabled)
-{
-    settings_.enableCloudInfluenceClear_ = enabled;
+void VolumetricCloudPass::SetCloudInfluenceEnabled(bool enabled) {
+    settings_.enableCloudInfluenceClear = enabled;
 }
 
-void VolumetricCloudPass::SetCameraForwardTunnelSettings(bool enabled, float length, float radius, float clearStrength)
-{
-    settings_.enableCameraForwardTunnel_ = enabled;
-    settings_.cameraForwardTunnelLength_ = (std::max)(length, 0.0f);
-    settings_.cameraForwardTunnelRadius_ = (std::max)(radius, 0.0f);
-    settings_.cameraForwardTunnelClearStrength_ = std::clamp(clearStrength, 0.0f, 1.0f);
+void VolumetricCloudPass::SetCameraForwardTunnelSettings(bool enabled, float length, float radius, float clearStrength) {
+    settings_.enableCameraForwardTunnel = enabled;
+    settings_.cameraForwardTunnelLength = (std::max)(length, 0.0f);
+    settings_.cameraForwardTunnelRadius = (std::max)(radius, 0.0f);
+    settings_.cameraForwardTunnelClearStrength = std::clamp(clearStrength, 0.0f, 1.0f);
 }
 void VolumetricCloudPass::ApplyGameModePerformancePreset() {
     if (comparison_.IsActive()) return;
-    ApplyQualityPreset(VolumetricCloudSettings::QualityPreset::Light);
+    ApplyQualityPreset(VolumetricCloudSettings::QualityPreset::kLight);
 }
 void VolumetricCloudPass::ApplyQualityPreset(VolumetricCloudSettings::QualityPreset preset) {
     if (settings_.ApplyQualityPreset(preset)) hasValidCloudBuffer_ = false;
 }
 
-void VolumetricCloudPass::RenderDirect(const Camera* camera, const CloudVolume* cloudVolume, const ProjectedBounds& projectedBounds)
-{
+void VolumetricCloudPass::RenderDirect(const Camera* camera, const CloudVolume* cloudVolume, const ProjectedBounds& projectedBounds) {
     const uint32_t renderWidth = dxCommon_ ? dxCommon_->GetRenderTextureWidth() : WinApp::kClientWidth;
     const uint32_t renderHeight = dxCommon_ ? dxCommon_->GetRenderTextureHeight() : WinApp::kClientHeight;
     UpdateConstantBuffer(camera, cloudVolume, renderWidth, renderHeight);
@@ -370,8 +362,7 @@ void VolumetricCloudPass::RenderDirect(const Camera* camera, const CloudVolume* 
     commandList->RSSetScissorRects(1, &fullScreenScissor);
 }
 
-void VolumetricCloudPass::CreateConstantBuffer()
-{
+void VolumetricCloudPass::CreateConstantBuffer() {
     size_t bufferSize = AlignConstantBufferSize(sizeof(CloudPassConstants));
     constantBuffer_ = dxCommon_->CreateBufferResource(bufferSize);
 
@@ -379,11 +370,10 @@ void VolumetricCloudPass::CreateConstantBuffer()
     assert(SUCCEEDED(hr));
 }
 
-void VolumetricCloudPass::UpdateConstantBuffer(const Camera* camera, const CloudVolume* cloudVolume, uint32_t renderWidth, uint32_t renderHeight)
-{
-    const bool appearance = UsesGameplayAppearance() && settings_.appearanceMode_ != AppearanceMode::Legacy;
+void VolumetricCloudPass::UpdateConstantBuffer(const Camera* camera, const CloudVolume* cloudVolume, uint32_t renderWidth, uint32_t renderHeight) {
+    const bool appearance = UsesGameplayAppearance() && settings_.appearanceMode != AppearanceMode::kLegacy;
     const auto parameters = appearance ? cloudVolume->GetAppearanceCandidateParameters(
-        settings_.appearanceMode_ == AppearanceMode::ShapeAndLighting) : cloudVolume->GetParameters();
+        settings_.appearanceMode == AppearanceMode::kShapeAndLighting) : cloudVolume->GetParameters();
 
     constantData_->inverseViewProjection = Inverse(camera->GetViewProjectionMatrix());
     // Ray origin and inverse projection must include the same framing/shake offset.
@@ -394,9 +384,9 @@ void VolumetricCloudPass::UpdateConstantBuffer(const Camera* camera, const Cloud
     constantData_->density = parameters.density;
     constantData_->volumeHalfExtents = resolvedVolume.halfExtents;
     constantData_->absorption = parameters.absorption;
-    constantData_->windOffset = settings_.enableCloudFlow_ ? Vector3{ 0.0f, 0.0f, 0.0f } : cloudVolume->GetWindOffset();
+    constantData_->windOffset = settings_.enableCloudFlow ? Vector3{ 0.0f, 0.0f, 0.0f } : cloudVolume->GetWindOffset();
     constantData_->noiseScale = parameters.noiseScale;
-    const auto style=UsesGameplayAppearance()?RenderStyleComparison::ResolveBackground():RenderStyleComparison::BackgroundData{};
+    const auto style=UsesGameplayAppearance()?renderStyleComparison::ResolveBackground():renderStyleComparison::BackgroundData{};
     constantData_->comparisonShadow=style.cloudShadow;constantData_->comparisonHighlight=style.cloudHighlight;
     constantData_->comparisonSun=style.sun;constantData_->comparisonSunColor=style.sunColor;constantData_->targetComposition={style.cumulusDistribution.w,style.cumulusDistribution.z,0,style.cumulusDistribution.y};
     if(style.cumulusDistribution.w>0)constantData_->density*=std::clamp(style.cumulus.w,0.f,1.f);
@@ -408,12 +398,12 @@ void VolumetricCloudPass::UpdateConstantBuffer(const Camera* camera, const Cloud
     constantData_->edgeFade = parameters.edgeFade;
     constantData_->ambientLighting = parameters.ambientLighting;
     constantData_->sunIntensity = parameters.sunIntensity;
-    constantData_->viewStepCount = (std::max)(1u, static_cast<uint32_t>(static_cast<float>((std::max)(parameters.viewStepCount, 1u)) * settings_.viewStepScale_ + 0.5f));
-    constantData_->lightStepCount = (std::max)(1u, static_cast<uint32_t>(static_cast<float>((std::max)(parameters.lightStepCount, 1u)) * settings_.lightStepScale_ + 0.5f));
-    if(style.cumulusDistribution.w>0&&!comparison_.IsActive())constantData_->viewStepCount=(std::max)(1u,static_cast<uint32_t>(constantData_->viewStepCount*std::clamp(RenderStyleComparison::GetCloudSettings().viewSteps,.25f,1.f)));
-    constantData_->debugViewMode = static_cast<uint32_t>(settings_.debugViewMode_);
-    constantData_->lodFactorScale = (settings_.forceMode_ == ForceMode::ForceAggressiveLod) ? 1.75f : 1.0f;
-    constantData_->disableDistanceLod = (settings_.forceMode_ == ForceMode::ForceMaxQuality) ? 1u : 0u;
+    constantData_->viewStepCount = (std::max)(1u, static_cast<uint32_t>(static_cast<float>((std::max)(parameters.viewStepCount, 1u)) * settings_.viewStepScale + 0.5f));
+    constantData_->lightStepCount = (std::max)(1u, static_cast<uint32_t>(static_cast<float>((std::max)(parameters.lightStepCount, 1u)) * settings_.lightStepScale + 0.5f));
+    if(style.cumulusDistribution.w>0&&!comparison_.IsActive())constantData_->viewStepCount=(std::max)(1u,static_cast<uint32_t>(constantData_->viewStepCount*std::clamp(renderStyleComparison::GetCloudSettings().viewSteps,.25f,1.f)));
+    constantData_->debugViewMode = static_cast<uint32_t>(settings_.debugViewMode);
+    constantData_->lodFactorScale = (settings_.forceMode == ForceMode::kForceAggressiveLod) ? 1.75f : 1.0f;
+    constantData_->disableDistanceLod = (settings_.forceMode == ForceMode::kForceMaxQuality) ? 1u : 0u;
     static_assert(offsetof(CloudPassConstants, volumeShapeMode) == 76);
     static_assert(offsetof(CloudPassConstants, renderInfo) == 208);
     static_assert(sizeof(CloudPassConstants) % 16 == 0);
@@ -425,7 +415,7 @@ void VolumetricCloudPass::UpdateConstantBuffer(const Camera* camera, const Cloud
         constantData_->noiseScale*=std::clamp(style.seaRefinement.x,.75f,2.f);
     }
     constantData_->depthControl=style.depthControl;constantData_->depthStyle=style.depthStyle;
-    const auto& composition=RenderStyleComparison::GetCloudSettings();
+    const auto& composition=renderStyleComparison::GetCloudSettings();
     const auto scenery=CloudSceneryLayout::Build(camera,flowReferenceRig_,composition,accumulatedFlowOffset_,0.0f,sideBankTravel_);
     constantData_->bankCenters=style.depthControl.x>0?scenery.centers:std::array<Vector4,16>{};constantData_->bankRadii=style.depthControl.x>0?scenery.radii:std::array<Vector4,16>{};
     constantData_->openingCenterRadius = openingCenterRadius_;
@@ -444,50 +434,49 @@ void VolumetricCloudPass::UpdateConstantBuffer(const Camera* camera, const Cloud
 
     UpdateCloudFlow(camera, cloudVolume);
     constantData_->nearCameraFade = {
-        settings_.nearFadeStart_,
-        (std::max)(settings_.nearFadeStart_ + 0.001f, settings_.nearFadeEnd_),
-        std::clamp(settings_.nearDensityScale_, 0.0f, 1.0f),
-        settings_.enableNearCameraCloudFade_ ? 1.0f : 0.0f
+        settings_.nearFadeStart,
+        (std::max)(settings_.nearFadeStart + 0.001f, settings_.nearFadeEnd),
+        std::clamp(settings_.nearDensityScale, 0.0f, 1.0f),
+        settings_.enableNearCameraCloudFade ? 1.0f : 0.0f
     };
     constantData_->cloudLayerFade = {
-        (std::max)(settings_.cloudBottomFade_, 0.001f),
-        (std::max)(settings_.cloudTopFade_, 0.001f),
-        (std::max)(settings_.cloudLayerThickness_, 1.0f),
-        settings_.keepCameraBelowClouds_ ? 1.0f : 0.0f
+        (std::max)(settings_.cloudBottomFade, 0.001f),
+        (std::max)(settings_.cloudTopFade, 0.001f),
+        (std::max)(settings_.cloudLayerThickness, 1.0f),
+        settings_.keepCameraBelowClouds ? 1.0f : 0.0f
     };
     constantData_->cloudBottomShaping = {
-        settings_.enableCloudBottomShaping_ ? 1.0f : 0.0f,
-        std::clamp(settings_.cloudBottomFlattenStrength_, 0.0f, 1.0f),
-        std::clamp(settings_.cloudBottomSmoothness_, 0.0f, 1.0f),
-        std::clamp(settings_.cloudBottomNoiseSuppression_, 0.0f, 1.0f)
+        settings_.enableCloudBottomShaping ? 1.0f : 0.0f,
+        std::clamp(settings_.cloudBottomFlattenStrength, 0.0f, 1.0f),
+        std::clamp(settings_.cloudBottomSmoothness, 0.0f, 1.0f),
+        std::clamp(settings_.cloudBottomNoiseSuppression, 0.0f, 1.0f)
     };
     constantData_->influenceCentersAndRadius = influenceCentersAndRadius_;
     constantData_->influenceParams = influenceParams_;
     const Vector3 tunnelForward = Normalize(GetCameraForward(camera));
     constantData_->influenceSettings = {
-        static_cast<float>(std::clamp(influenceFieldCount_, 0u, 16u)),
-        settings_.enableCloudInfluenceClear_ ? 1.0f : 0.0f,
-        settings_.enableCameraForwardTunnel_ ? 1.0f : 0.0f,
-        settings_.cameraForwardTunnelClearStrength_
+        static_cast<float>(std::clamp(influenceFieldCount_, 0u, kMaxInfluenceFields)),
+        settings_.enableCloudInfluenceClear ? 1.0f : 0.0f,
+        settings_.enableCameraForwardTunnel ? 1.0f : 0.0f,
+        settings_.cameraForwardTunnelClearStrength
     };
     constantData_->cameraTunnelStartLength = {
         constantData_->cameraPosition.x,
         constantData_->cameraPosition.y,
         constantData_->cameraPosition.z,
-        settings_.cameraForwardTunnelLength_
+        settings_.cameraForwardTunnelLength
     };
     constantData_->cameraTunnelDirectionRadius = {
         tunnelForward.x,
         tunnelForward.y,
         tunnelForward.z,
-        settings_.cameraForwardTunnelRadius_
+        settings_.cameraForwardTunnelRadius
     };
     UpdateQualityConstantBuffer();
     if(style.cumulusDistribution.w>0){constantData_->farCloudLayer.x=0;constantData_->cloudSeaLayer.x=0;}
 }
 
-Vector3 VolumetricCloudPass::Normalize(const Vector3& value)
-{
+Vector3 VolumetricCloudPass::Normalize(const Vector3& value) {
     float lengthSquared =
         value.x * value.x +
         value.y * value.y +
@@ -505,28 +494,15 @@ Vector3 VolumetricCloudPass::Normalize(const Vector3& value)
     };
 }
 
-Vector4 VolumetricCloudPass::TransformPoint(const Vector3& value, const Matrix4x4& matrix)
-{
-    return {
-        value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
-        value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
-        value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2],
-        value.x * matrix.m[0][3] + value.y * matrix.m[1][3] + value.z * matrix.m[2][3] + matrix.m[3][3]
-    };
-}
-
-D3D12_RECT VolumetricCloudPass::MakeFullScreenScissor()
-{
+D3D12_RECT VolumetricCloudPass::MakeFullScreenScissor() {
     return MakeScissor(WinApp::kClientWidth, WinApp::kClientHeight);
 }
 
-D3D12_RECT VolumetricCloudPass::MakeScissor(uint32_t width, uint32_t height)
-{
+D3D12_RECT VolumetricCloudPass::MakeScissor(uint32_t width, uint32_t height) {
     return { 0, 0, static_cast<LONG>(width), static_cast<LONG>(height) };
 }
 
-D3D12_RECT VolumetricCloudPass::ScaleScissor(const D3D12_RECT& source, uint32_t width, uint32_t height)
-{
+D3D12_RECT VolumetricCloudPass::ScaleScissor(const D3D12_RECT& source, uint32_t width, uint32_t height) {
     const float scaleX = static_cast<float>(width) / static_cast<float>((std::max)(WinApp::kClientWidth, 1));
     const float scaleY = static_cast<float>(height) / static_cast<float>((std::max)(WinApp::kClientHeight, 1));
 
@@ -541,8 +517,7 @@ D3D12_RECT VolumetricCloudPass::ScaleScissor(const D3D12_RECT& source, uint32_t 
     return result;
 }
 
-D3D12_VIEWPORT VolumetricCloudPass::MakeViewport(uint32_t width, uint32_t height)
-{
+D3D12_VIEWPORT VolumetricCloudPass::MakeViewport(uint32_t width, uint32_t height) {
     D3D12_VIEWPORT viewport{};
     viewport.Width = static_cast<float>(width);
     viewport.Height = static_cast<float>(height);
@@ -551,8 +526,7 @@ D3D12_VIEWPORT VolumetricCloudPass::MakeViewport(uint32_t width, uint32_t height
     return viewport;
 }
 
-float VolumetricCloudPass::ComputeDistanceToAabb(const Vector3& point, const ResolvedCloudVolume& volume)
-{
+float VolumetricCloudPass::ComputeDistanceToAabb(const Vector3& point, const ResolvedCloudVolume& volume) {
     const Vector3 min = {
         volume.center.x - volume.halfExtents.x,
         volume.center.y - volume.halfExtents.y,
@@ -571,8 +545,7 @@ float VolumetricCloudPass::ComputeDistanceToAabb(const Vector3& point, const Res
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-void VolumetricCloudPass::ComputeDistanceLodScales(float entryDistance, const ResolvedCloudVolume& volume, float lodFactorScale, bool disableDistanceLod, float& viewStepScale, float& densityScale)
-{
+void VolumetricCloudPass::ComputeDistanceLodScales(float entryDistance, const ResolvedCloudVolume& volume, float lodFactorScale, bool disableDistanceLod, float& viewStepScale, float& densityScale) {
     const float volumeRadius =
         (std::max)(
             std::sqrt(
@@ -593,3 +566,5 @@ void VolumetricCloudPass::ComputeDistanceLodScales(float entryDistance, const Re
     viewStepScale = 1.0f + (0.45f - 1.0f) * lodFactor;
     densityScale = 1.0f + (0.65f - 1.0f) * lodFactor;
 }
+
+} // namespace ReepEngine

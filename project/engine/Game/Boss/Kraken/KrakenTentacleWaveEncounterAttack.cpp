@@ -9,7 +9,7 @@ constexpr float kDoubleSlamInterval = 0.35f;
 }
 
 void KrakenTentacleWaveEncounterController::CancelFollowupAttack() {
-    followupPhase_ = FollowupPhase::None;
+    followupPhase_ = FollowupPhase::kNone;
     firstAttackChain_ = 0;
     attackTimer_ = 0.0f;
     currentAttackDelay_ = nextAttackInterval_;
@@ -18,8 +18,8 @@ void KrakenTentacleWaveEncounterController::CancelFollowupAttack() {
 void KrakenTentacleWaveEncounterController::UpdateAttackScheduler(
     float gameplayDeltaTime) {
     if (!schedulerEnabled_ ||
-        state_ != KrakenTentacleWaveEncounterState::Active || !kraken_) {
-        if (followupPhase_ != FollowupPhase::None) {
+        state_ != KrakenTentacleWaveEncounterState::kActive || !kraken_) {
+        if (followupPhase_ != FollowupPhase::kNone) {
             CancelFollowupAttack();
         }
         return;
@@ -36,7 +36,7 @@ void KrakenTentacleWaveEncounterController::UpdateAttackScheduler(
         CancelFollowupAttack();
         return;
     }
-    if (kraken_->GetRuntimeState() != KrakenTentacleMidbossState::Idle) {
+    if (kraken_->GetRuntimeState() != KrakenTentacleMidbossState::kIdle) {
         attackTimer_ = 0.0f;
         return;
     }
@@ -47,10 +47,10 @@ void KrakenTentacleWaveEncounterController::UpdateAttackScheduler(
         return;
     }
 
-    if (followupPhase_ == FollowupPhase::AwaitRecovery) {
+    if (followupPhase_ == FollowupPhase::kAwaitRecovery) {
         // Start the gap only after Recovery has returned to Idle; none of the
         // preceding attack frame is counted toward the 0.35 second interval.
-        followupPhase_ = FollowupPhase::Interval;
+        followupPhase_ = FollowupPhase::kInterval;
         attackTimer_ = 0.0f;
         currentAttackDelay_ = kDoubleSlamInterval;
         return;
@@ -65,7 +65,7 @@ void KrakenTentacleWaveEncounterController::UpdateAttackScheduler(
         return;
     }
 
-    const bool isFollowup = followupPhase_ == FollowupPhase::Interval;
+    const bool isFollowup = followupPhase_ == FollowupPhase::kInterval;
     if (!isFollowup && nextAttackIsSweep_) {
         if (!kraken_->TryStartSweepForWaveEncounter()) {
             ++attackRejectedCount_;
@@ -120,13 +120,13 @@ void KrakenTentacleWaveEncounterController::UpdateAttackScheduler(
     attackTimer_ = 0.0f;
     currentAttackDelay_ = nextAttackInterval_;
     if (isFollowup) {
-        followupPhase_ = FollowupPhase::None;
+        followupPhase_ = FollowupPhase::kNone;
         firstAttackChain_ = 0;
         nextAttackIsSweep_ = true;
     } else {
         if (nextAttackIsDouble_) {
             firstAttackChain_ = chain;
-            followupPhase_ = FollowupPhase::AwaitRecovery;
+            followupPhase_ = FollowupPhase::kAwaitRecovery;
         } else {
             nextAttackIsSweep_ = true;
         }

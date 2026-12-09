@@ -5,6 +5,20 @@ import os
 import mathutils
 from bpy_extras.io_utils import ExportHelper
 
+from .rail_editor import DEFAULT_RAIL_SAMPLE_COUNT, MIN_RAIL_SAMPLE_COUNT, MAX_RAIL_SAMPLE_COUNT
+from .event_data import (
+    parse_event_object_actions,
+    to_string as _to_string,
+    to_bool as _to_bool,
+    split_csv as _split_csv,
+)
+
+MIN_RAIL_SAMPLE_LENGTH = 0.00001
+DEFAULT_EXPORTED_RAIL_SPEED = 1.0
+DEFAULT_CAMERA_START_FOV_DEGREES = 45.0
+DEFAULT_CAMERA_START_NEAR = 0.1
+DEFAULT_CAMERA_START_FAR = 100.0
+
 
 def write_and_print(file, text):
     print(text)
@@ -74,39 +88,6 @@ class WM_OT_level_export(bpy.types.Operator):
         return {'FINISHED'}
 
 
-def _to_string(value, default=""):
-    if value is None:
-        return default
-    return str(value)
-
-
-def _to_bool(value, default=False):
-    if value is None:
-        return default
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, (int, float)):
-        return value != 0
-    if isinstance(value, str):
-        text = value.strip().lower()
-        if text in ("true", "1", "yes", "on"):
-            return True
-        if text in ("false", "0", "no", "off"):
-            return False
-    return default
-
-
-def _split_csv(value):
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return [item.strip() for item in value.split(",") if item.strip()]
-    try:
-        return [str(item).strip() for item in value if str(item).strip()]
-    except TypeError:
-        return []
-
-
 def _normalize_action(action):
     if not isinstance(action, dict):
         return None
@@ -128,48 +109,20 @@ def _normalize_action(action):
     return result
 
 
+def _legacy_action(parts):
+    return {
+        "targetObjectName": parts[0],
+        "actionType": parts[1] if len(parts) > 1 else "",
+        "actionDescription": parts[2] if len(parts) > 2 else "",
+        "postEffectType": parts[3] if len(parts) > 3 and parts[3] else "Flash",
+    }
+
+
 def _parse_event_object_actions(value):
-    if value is None:
-        return []
-
-    if isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return []
-        if text.startswith("[") or text.startswith("{"):
-            try:
-                loaded = json.loads(text)
-                if isinstance(loaded, dict):
-                    loaded = [loaded]
-                if isinstance(loaded, list):
-                    return [
-                        action for action in (_normalize_action(item) for item in loaded)
-                        if action is not None
-                    ]
-            except json.JSONDecodeError as error:
-                print(f"[LevelEditor] event_object_actions JSON parse failed: {error}")
-
-        actions = []
-        for item in text.split(";"):
-            parts = [part.strip() for part in item.split("|")]
-            if not parts or not parts[0]:
-                continue
-            action = {
-                "targetObjectName": parts[0],
-                "actionType": parts[1] if len(parts) > 1 else "",
-                "actionDescription": parts[2] if len(parts) > 2 else "",
-                "postEffectType": parts[3] if len(parts) > 3 and parts[3] else "Flash",
-            }
-            actions.append(action)
-        return actions
-
-    if isinstance(value, list):
-        return [
-            action for action in (_normalize_action(item) for item in value)
-            if action is not None
-        ]
-
-    return []
+    return parse_event_object_actions(
+        value, _normalize_action, _legacy_action,
+        "event_object_actions JSON parse failed",
+    )
 
 
 def _custom_string(object, key, default=""):
@@ -316,7 +269,7 @@ def _resample_points(points, sample_count):
         total_length += _distance_between(points[index - 1], points[index])
         distances.append(total_length)
 
-    if total_length <= 0.00001:
+    if total_length <= MIN_RAIL_SAMPLE_LENGTH:
         return [points[0], points[-1]]
 
     result = []
@@ -375,7 +328,8 @@ def _is_curve_cyclic(object):
 
 
 def _build_rail_json(object):
-    sample_count = max(2, min(_custom_int(object, "rail_sample_count", 64), 128))
+    sample_count = max(MIN_RAIL_SAMPLE_COUNT, min(
+        _custom_int(object, "rail_sample_count", DEFAULT_RAIL_SAMPLE_COUNT), MAX_RAIL_SAMPLE_COUNT))
     points = _sample_curve_points(object, sample_count)
     if len(points) < 2:
         return None
@@ -388,7 +342,7 @@ def _build_rail_json(object):
         "loop": _to_bool(object["rail_loop"], _is_curve_cyclic(object)) if "rail_loop" in object else _is_curve_cyclic(object),
         "rail_reverse_direction": _to_bool(object["rail_reverse_direction"], False)
         if "rail_reverse_direction" in object else False,
-        "speed": _custom_float(object, "rail_speed", 1.0),
+        "speed": _custom_float(object, "rail_speed", DEFAULT_EXPORTED_RAIL_SPEED),
         "visibleInEditor": _to_bool(object["rail_visible_in_editor"], True)
         if "rail_visible_in_editor" in object else True,
         "points": [_vector_to_json(point) for point in points],
@@ -428,9 +382,9 @@ def build_camera_start_json():
         "id": _custom_string(obj, "camera_start_id", _safe_id(obj.name, "camera_start")),
         "name": _custom_string(obj, "camera_start_name", obj.name),
         "transform": _transform_json_from_matrix(obj.matrix_world),
-        "fov": _custom_float(obj, "camera_start_fov", 45.0),
-        "near": _custom_float(obj, "camera_start_near", 0.1),
-        "far": _custom_float(obj, "camera_start_far", 100.0),
+        "fov": _custom_float(obj, "camera_start_fov", DEFAULT_CAMERA_START_FOV_DEGREES),
+        "near": _custom_float(obj, "camera_start_near", DEFAULT_CAMERA_START_NEAR),
+        "far": _custom_float(obj, "camera_start_far", DEFAULT_CAMERA_START_FAR),
     }
     if obj.type == "CAMERA" and obj.data:
         camera_start["fov"] = _custom_float(obj, "camera_start_fov", math.degrees(obj.data.angle))

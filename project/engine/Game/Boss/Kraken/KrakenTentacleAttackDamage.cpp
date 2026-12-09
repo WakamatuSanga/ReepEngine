@@ -20,11 +20,11 @@ KrakenAttackDamageEventSelection SelectKrakenAttackDamageEnterEvent(
     KrakenAttackDamageEventSelection selection{};
     selection.enterEventCount = events.size();
     if (!attackDamageEnabled) {
-        selection.result = KrakenAttackDamageResult::Disabled;
+        selection.result = KrakenAttackDamageResult::kDisabled;
         return selection;
     }
     if (currentSequenceId == 0) {
-        selection.result = KrakenAttackDamageResult::SequenceUnavailable;
+        selection.result = KrakenAttackDamageResult::kSequenceUnavailable;
         return selection;
     }
 
@@ -51,19 +51,19 @@ KrakenAttackDamageEventSelection SelectKrakenAttackDamageEnterEvent(
 
     if (!selection.ready) {
         if (selection.oldFrameCount > 0) {
-            selection.result = KrakenAttackDamageResult::OldFrame;
+            selection.result = KrakenAttackDamageResult::kOldFrame;
         } else if (selection.chainMismatchCount > 0) {
-            selection.result = KrakenAttackDamageResult::ChainMismatch;
+            selection.result = KrakenAttackDamageResult::kChainMismatch;
         } else if (selection.phaseMismatchCount > 0) {
-            selection.result = KrakenAttackDamageResult::PhaseMismatch;
+            selection.result = KrakenAttackDamageResult::kPhaseMismatch;
         }
         return selection;
     }
     if (hitAttemptConsumed) {
         selection.ready = false;
-        selection.result = KrakenAttackDamageResult::HitAlreadyConsumed;
+        selection.result = KrakenAttackDamageResult::kHitAlreadyConsumed;
         return selection;
     }
-    selection.result = KrakenAttackDamageResult::None;
+    selection.result = KrakenAttackDamageResult::kNone;
     return selection;
 }

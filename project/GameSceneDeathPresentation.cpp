@@ -29,7 +29,7 @@
 #include "Engine/Graphics/Effect/PrimitiveEffectSystem.h"
 
 void GameScene::UpdateDeathPresentation() {
-    const float raw=FrameTimer::GetInstance().GetGameplayDeltaTime();
+    const float raw=ReepEngine::FrameTimer::GetInstance().GetGameplayDeltaTime();
     const float dt=playerDeathSequenceController_->GetPresentationDeltaTime(raw);
     if (stageCombatState_) stageCombatState_->SetGameplayActive(false);
     if (!deathPresentationEntered_) {

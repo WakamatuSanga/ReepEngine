@@ -6,7 +6,7 @@
 namespace {
     constexpr float kDegToRad = 3.14159265358979323846f / 180.0f;
 
-    Vector3 DegreesToRadians(const Vector3& degrees) {
+    ReepEngine::Vector3 DegreesToRadians(const ReepEngine::Vector3& degrees) {
         return {
             degrees.x * kDegToRad,
             degrees.y * kDegToRad,
@@ -29,7 +29,7 @@ void RailShooterCameraRig::ApplyInitialCameraFromLevel() {
         return;
     }
 
-    const LevelCameraStart* cameraStart = levelSceneRuntime_->GetEngineCameraStart();
+    const ReepEngine::LevelCameraStart* cameraStart = levelSceneRuntime_->GetEngineCameraStart();
     if (!cameraStart) {
         lastInitialCameraResult_ = "camera_start is not loaded.";
         return;

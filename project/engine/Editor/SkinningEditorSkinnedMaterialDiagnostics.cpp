@@ -14,7 +14,7 @@
 namespace {
 #ifdef USE_IMGUI
     const char* AssetModeLabel(KrakenPreviewAssetMode assetMode) {
-        return assetMode == KrakenPreviewAssetMode::OriginalMatrix
+        return assetMode == KrakenPreviewAssetMode::kOriginalMatrix
             ? "元アセット（matrix正式対応）"
             : "互換プレビュー（TRS比較）";
     }
@@ -27,13 +27,13 @@ namespace {
         return supported ? "対応済み" : "未対応";
     }
 
-    const char* AlphaModeLabel(GltfSkinnedAlphaMode alphaMode) {
+    const char* AlphaModeLabel(ReepEngine::GltfSkinnedAlphaMode alphaMode) {
         switch (alphaMode) {
-        case GltfSkinnedAlphaMode::Opaque:
+        case ReepEngine::GltfSkinnedAlphaMode::kOpaque:
             return "OPAQUE";
-        case GltfSkinnedAlphaMode::Mask:
+        case ReepEngine::GltfSkinnedAlphaMode::kMask:
             return "MASK";
-        case GltfSkinnedAlphaMode::Blend:
+        case ReepEngine::GltfSkinnedAlphaMode::kBlend:
             return "BLEND";
         default:
             return "不明";
@@ -52,7 +52,7 @@ namespace {
         ImGui::EndTooltip();
     }
 
-    void DrawMaterialEntry(const GltfSkinnedMaterialData& material) {
+    void DrawMaterialEntry(const ReepEngine::GltfSkinnedMaterialData& material) {
         ImGui::PushID(material.sourceMaterialIndex);
         const char* materialName = material.name.empty()
             ? "（名前なし）"
@@ -135,7 +135,7 @@ namespace {
     }
 
     void DrawBindingEntry(
-        const GltfSkinnedMaterialBindingDiagnostic& binding) {
+        const ReepEngine::GltfSkinnedMaterialBindingDiagnostic& binding) {
         ImGui::PushID(static_cast<int>(binding.drawCallIndex));
         const bool isOpen = ImGui::TreeNodeEx(
             "SkinnedMaterialBindingDiagnosticEntry",
@@ -189,14 +189,14 @@ namespace {
 }
 
 void SkinningEditor::SetKrakenSkinnedMaterialLoadResult(
-    const GltfSkinnedMaterialDiagnostics& diagnostics,
-    const GltfSkinnedModel* activeModel) {
+    const ReepEngine::GltfSkinnedMaterialDiagnostics& diagnostics,
+    const ReepEngine::GltfSkinnedModel* activeModel) {
     if (!skinnedMaterialDiagnosticsState_) {
         skinnedMaterialDiagnosticsState_ =
-            std::make_unique<SkinningEditorSkinnedMaterialDiagnosticsState>();
+            std::make_unique<ReepEngine::SkinningEditorSkinnedMaterialDiagnosticsState>();
     }
 
-    SkinningEditorSkinnedMaterialDiagnosticsState& state =
+    ReepEngine::SkinningEditorSkinnedMaterialDiagnosticsState& state =
         *skinnedMaterialDiagnosticsState_;
     state.diagnostics = diagnostics;
     state.activeModel = activeModel;
@@ -207,9 +207,9 @@ void SkinningEditor::DrawSkinnedMaterialDiagnosticsImGui() {
 #ifdef USE_IMGUI
     if (!skinnedMaterialDiagnosticsState_) {
         skinnedMaterialDiagnosticsState_ =
-            std::make_unique<SkinningEditorSkinnedMaterialDiagnosticsState>();
+            std::make_unique<ReepEngine::SkinningEditorSkinnedMaterialDiagnosticsState>();
     }
-    SkinningEditorSkinnedMaterialDiagnosticsState& state =
+    ReepEngine::SkinningEditorSkinnedMaterialDiagnosticsState& state =
         *skinnedMaterialDiagnosticsState_;
 
     ImGui::SeparatorText(
@@ -221,13 +221,13 @@ void SkinningEditor::DrawSkinnedMaterialDiagnosticsImGui() {
     if (ImGui::Button(
         "元アセットを再読み込み##ReloadOriginalForMaterialDiagnostics")) {
         RequestKrakenPreviewAssetLoad(
-            KrakenPreviewAssetMode::OriginalMatrix);
+            KrakenPreviewAssetMode::kOriginalMatrix);
     }
     ImGui::SameLine();
     if (ImGui::Button(
         "互換プレビューを再読み込み##ReloadCompatibleForMaterialDiagnostics")) {
         RequestKrakenPreviewAssetLoad(
-            KrakenPreviewAssetMode::CompatibleTrs);
+            KrakenPreviewAssetMode::kCompatibleTrs);
     }
 
     if (ImGui::Button(
@@ -267,7 +267,7 @@ void SkinningEditor::DrawSkinnedMaterialDiagnosticsImGui() {
         state.diagnostics =
             state.activeModel->GetMaterialDiagnostics();
     }
-    const GltfSkinnedMaterialDiagnostics& diagnostics =
+    const ReepEngine::GltfSkinnedMaterialDiagnostics& diagnostics =
         state.diagnostics;
 
     ImGui::Text(
@@ -341,7 +341,7 @@ void SkinningEditor::DrawSkinnedMaterialDiagnosticsImGui() {
     if (diagnostics.materials.empty()) {
         ImGui::TextDisabled("マテリアル情報を取得できませんでした。");
     } else {
-        for (const GltfSkinnedMaterialData& material :
+        for (const ReepEngine::GltfSkinnedMaterialData& material :
             diagnostics.materials) {
             DrawMaterialEntry(material);
         }
@@ -353,7 +353,7 @@ void SkinningEditor::DrawSkinnedMaterialDiagnosticsImGui() {
         ImGui::TextDisabled(
             "描画ごとのマテリアル割当を取得できませんでした。");
     } else {
-        for (const GltfSkinnedMaterialBindingDiagnostic& binding :
+        for (const ReepEngine::GltfSkinnedMaterialBindingDiagnostic& binding :
             diagnostics.bindings) {
             DrawBindingEntry(binding);
         }

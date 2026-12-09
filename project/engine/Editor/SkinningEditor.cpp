@@ -1,4 +1,5 @@
 ﻿#include "Engine/Core/DebugUiWorkspace.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "SkinningEditor.h"
 #include "Engine/Animation/AnimationClip.h"
 #include "Engine/Animation/Skeleton.h"
@@ -22,7 +23,7 @@
 #endif
 
 namespace {
-    Vector3 RadiansToDegrees(const Vector3& radians) {
+    ReepEngine::Vector3 RadiansToDegrees(const ReepEngine::Vector3& radians) {
         constexpr float kRadToDeg = 180.0f / std::numbers::pi_v<float>;
         return {
             radians.x * kRadToDeg,
@@ -44,7 +45,7 @@ namespace {
         "ワールド (World)",
     };
 
-    int FindTrackIndexByJointName(const AnimationClip& clip, const std::string& jointName) {
+    int FindTrackIndexByJointName(const ReepEngine::AnimationClip& clip, const std::string& jointName) {
         for (int trackIndex = 0; trackIndex < static_cast<int>(clip.tracks.size()); ++trackIndex) {
             if (clip.tracks[static_cast<size_t>(trackIndex)].jointName == jointName) {
                 return trackIndex;
@@ -53,7 +54,7 @@ namespace {
         return -1;
     }
 
-    int FindKeyIndexByTime(const JointTrack& track, float time, float epsilon) {
+    int FindKeyIndexByTime(const ReepEngine::JointTrack& track, float time, float epsilon) {
         for (int keyIndex = 0; keyIndex < static_cast<int>(track.keys.size()); ++keyIndex) {
             if (std::fabs(track.keys[static_cast<size_t>(keyIndex)].time - time) <= epsilon) {
                 return keyIndex;
@@ -62,7 +63,7 @@ namespace {
         return -1;
     }
 
-    int FindJointIndexByName(const Skeleton* skeleton, const std::string& jointName) {
+    int FindJointIndexByName(const ReepEngine::Skeleton* skeleton, const std::string& jointName) {
         if (!skeleton) {
             return -1;
         }
@@ -74,21 +75,7 @@ namespace {
         return -1;
     }
 
-    Vector4 TransformPoint(const Vector3& value, const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2],
-            value.x * matrix.m[0][3] + value.y * matrix.m[1][3] + value.z * matrix.m[2][3] + matrix.m[3][3]
-        };
-    }
-
-    Vector3 TransformPosition(const Vector3& value, const Matrix4x4& matrix) {
-        Vector4 transformed = TransformPoint(value, matrix);
-        return { transformed.x, transformed.y, transformed.z };
-    }
-
-    Vector3 ExtractMatrixScale(const Matrix4x4& matrix) {
+    ReepEngine::Vector3 ExtractMatrixScale(const ReepEngine::Matrix4x4& matrix) {
         return {
             std::sqrt(
                 (matrix.m[0][0] * matrix.m[0][0]) +
@@ -105,7 +92,7 @@ namespace {
         };
     }
 
-    Vector3 DegreesToRadians(const Vector3& degrees) {
+    ReepEngine::Vector3 DegreesToRadians(const ReepEngine::Vector3& degrees) {
         constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
         return {
             degrees.x * kDegToRad,
@@ -116,8 +103,8 @@ namespace {
 
 #ifdef USE_IMGUI
     bool ProjectToScreen(
-        const Vector3& worldPosition,
-        const Camera* camera,
+        const ReepEngine::Vector3& worldPosition,
+        const ReepEngine::Camera* camera,
         const ImVec2& viewTopLeft,
         const ImVec2& viewSize,
         ImVec2& outScreen) {
@@ -125,7 +112,7 @@ namespace {
             return false;
         }
 
-        Vector4 clipPosition = TransformPoint(worldPosition, camera->GetViewProjectionMatrix());
+        ReepEngine::Vector4 clipPosition = ReepEngine::matrixMath::TransformPoint(worldPosition, camera->GetViewProjectionMatrix());
         if (clipPosition.w <= 0.0001f) {
             return false;
         }
@@ -144,12 +131,12 @@ namespace {
         return true;
     }
 
-    void DrawJointNode(const Skeleton& skeleton, int jointIndex, int& selectedJointIndex) {
+    void DrawJointNode(const ReepEngine::Skeleton& skeleton, int jointIndex, int& selectedJointIndex) {
         if (jointIndex < 0 || jointIndex >= static_cast<int>(skeleton.GetJoints().size())) {
             return;
         }
 
-        const Joint& joint = skeleton.GetJoints()[static_cast<size_t>(jointIndex)];
+        const ReepEngine::Joint& joint = skeleton.GetJoints()[static_cast<size_t>(jointIndex)];
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick;
         if (joint.children.empty()) {
             flags |= ImGuiTreeNodeFlags_Leaf;
@@ -208,7 +195,7 @@ void SkinningEditor::Update(float unscaledDeltaTime) {
     RefreshSelectionState();
 
     if (isPlaying_ && !isPaused_ && hasClip_) {
-        currentTime_ += FrameTimer::GetInstance().GetGameplayDeltaTime() * playbackSpeed_;
+        currentTime_ += ReepEngine::FrameTimer::GetInstance().GetGameplayDeltaTime() * playbackSpeed_;
         float duration = (std::max)(currentClip_.duration, 0.0001f);
         if (currentTime_ > duration) {
             if (isLoop_) {
@@ -230,8 +217,8 @@ void SkinningEditor::DrawImGui() {
     }
 
     ImGui::SetNextWindowSize(ImVec2(540.0f, 360.0f), ImGuiCond_Once);
-    if (!DebugUiWorkspace::BeginPanel("スキニングエディタ (Skinning Editor)", &isOpen_)) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("スキニングエディタ (Skinning Editor)", &isOpen_)) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -319,7 +306,7 @@ void SkinningEditor::DrawImGui() {
             activeTarget->previewInfo.previewScale = std::clamp(activeTarget->previewInfo.previewScale, 0.001f, 1.0f);
             ImGui::Text("最終ワールドスケール (Final Object World Scale): %.4f", activeTarget->previewInfo.previewScale);
 
-            Vector3 previewRotationDegrees = RadiansToDegrees(activeTarget->previewInfo.previewRotation);
+            ReepEngine::Vector3 previewRotationDegrees = RadiansToDegrees(activeTarget->previewInfo.previewRotation);
             if (ImGui::DragFloat3("スキン表示回転 deg (Skinned Preview Rotation)", &previewRotationDegrees.x, 1.0f, -360.0f, 360.0f, "%.1f")) {
                 activeTarget->previewInfo.previewRotation = DegreesToRadians(previewRotationDegrees);
             }
@@ -390,13 +377,13 @@ void SkinningEditor::DrawImGui() {
             if (targetSkeleton_ &&
                 targetSkeleton_->GetRootIndex() >= 0 &&
                 targetSkeleton_->GetRootIndex() < static_cast<int32_t>(targetSkeleton_->GetJoints().size())) {
-                const Joint& currentRoot = targetSkeleton_->GetJoints()[static_cast<size_t>(targetSkeleton_->GetRootIndex())];
-                const Vector3 currentRootScale = ExtractMatrixScale(currentRoot.worldMatrix);
-                const Matrix4x4 displayedRootMatrix = MatrixMath::Multipty(
+                const ReepEngine::Joint& currentRoot = targetSkeleton_->GetJoints()[static_cast<size_t>(targetSkeleton_->GetRootIndex())];
+                const ReepEngine::Vector3 currentRootScale = ExtractMatrixScale(currentRoot.worldMatrix);
+                const ReepEngine::Matrix4x4 displayedRootMatrix = ReepEngine::matrixMath::Multipty(
                     currentRoot.worldMatrix,
                     GetActivePreviewWorldMatrix());
-                const Vector3 displayedRootScale = ExtractMatrixScale(displayedRootMatrix);
-                const Vector3 displayedRootPosition = TransformPosition(
+                const ReepEngine::Vector3 displayedRootScale = ExtractMatrixScale(displayedRootMatrix);
+                const ReepEngine::Vector3 displayedRootPosition = ReepEngine::matrixMath::TransformPosition(
                     currentRoot.worldTranslate,
                     GetActivePreviewWorldMatrix());
                 ImGui::Text(
@@ -432,7 +419,7 @@ void SkinningEditor::DrawImGui() {
 
     if (!targetSkeleton_) {
         ImGui::TextDisabled("スキニング対象が未設定です (No skinning target).");
-        DebugUiWorkspace::EndPanel();
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -483,7 +470,7 @@ void SkinningEditor::DrawImGui() {
         gizmoOperation_ = static_cast<GizmoOperation>(gizmoOperationIndex);
     }
 
-    const bool isTranslateOperation = (gizmoOperation_ == GizmoOperation::Translate);
+    const bool isTranslateOperation = (gizmoOperation_ == GizmoOperation::kTranslate);
     if (!isTranslateOperation) {
         ImGui::BeginDisabled();
     }
@@ -520,27 +507,27 @@ void SkinningEditor::DrawImGui() {
     ImGui::TextUnformatted("ボーン詳細 (Skinning Inspector)");
     ImGui::Separator();
     if (selectedJointIndex_ >= 0 && selectedJointIndex_ < static_cast<int>(targetSkeleton_->GetJoints().size())) {
-        const Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(selectedJointIndex_)];
+        const ReepEngine::Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(selectedJointIndex_)];
         ImGui::Text("選択Index (Selected Index): %d", selectedJointIndex_);
         ImGui::Text("選択ボーン名 (Selected Bone Name): %s", joint.name.c_str());
         ImGui::Text("ギズモ操作中 (Gizmo Active): %s", isGizmoActive_ ? "はい (Yes)" : "いいえ (No)");
         const char* gizmoOperationLabel = kGizmoOperationLabels[static_cast<int>(gizmoOperation_)];
         ImGui::Text("ギズモ操作 (Gizmo Operation): %s", gizmoOperationLabel);
-        const bool isTranslateOperationInInspector = (gizmoOperation_ == GizmoOperation::Translate);
+        const bool isTranslateOperationInInspector = (gizmoOperation_ == GizmoOperation::kTranslate);
         ImGui::Text(
             "ギズモ空間 (Gizmo Space): %s",
             isTranslateOperationInInspector
-            ? (gizmoSpace_ == GizmoSpace::Local ? "ローカル (Local)" : "ワールド (World)")
+            ? (gizmoSpace_ == GizmoSpace::kLocal ? "ローカル (Local)" : "ワールド (World)")
             : "ローカル固定 (Rotate / Scale fixed)");
         ImGui::Text("親Index (Parent Index): %d", joint.parentIndex);
         ImGui::Text("子ボーン数 (Children): %d", static_cast<int>(joint.children.size()));
-        const Vector3 displayWorldPosition = TransformPosition(joint.worldTranslate, GetActivePreviewWorldMatrix());
+        const ReepEngine::Vector3 displayWorldPosition = ReepEngine::matrixMath::TransformPosition(joint.worldTranslate, GetActivePreviewWorldMatrix());
         ImGui::Text("ワールド位置 (World Pos): %.2f, %.2f, %.2f", joint.worldTranslate.x, joint.worldTranslate.y, joint.worldTranslate.z);
         ImGui::Text("表示位置 (Display Pos): %.2f, %.2f, %.2f", displayWorldPosition.x, displayWorldPosition.y, displayWorldPosition.z);
         ImGui::Separator();
 
         BeginKrakenLegacyPoseEditingGuard();
-        Transform edited{joint.localScale, joint.localRotate, joint.localTranslate};
+        ReepEngine::Transform edited{joint.localScale, joint.localRotate, joint.localTranslate};
         bool isJointEdited = false;
         if (ImGui::DragFloat3("ローカル移動 (Local Translate)", &edited.translate.x, 0.05f)) {
             isJointEdited = true;
@@ -548,7 +535,7 @@ void SkinningEditor::DrawImGui() {
 
         constexpr float kRadToDeg = 180.0f / std::numbers::pi_v<float>;
         constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
-        Vector3 localRotateDegrees = {
+        ReepEngine::Vector3 localRotateDegrees = {
             joint.localRotate.x * kRadToDeg,
             joint.localRotate.y * kRadToDeg,
             joint.localRotate.z * kRadToDeg
@@ -576,7 +563,7 @@ void SkinningEditor::DrawImGui() {
     }
     ImGui::EndChild();
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
     DrawTimelineWindow();
 #endif
 }
@@ -755,7 +742,7 @@ void SkinningEditor::DrawTimelineCanvas() {
     bool clickedSelectedKey = false;
     std::vector<TimelineKeyVisual> keyVisuals;
     for (int jointIndex = 0; targetSkeleton_ && jointIndex < static_cast<int>(targetSkeleton_->GetJoints().size()); ++jointIndex) {
-        const Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(jointIndex)];
+        const ReepEngine::Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(jointIndex)];
         const float rowMinY = headerBottomY + 8.0f + kRowHeight * static_cast<float>(jointIndex);
         const float rowMaxY = rowMinY + kRowHeight;
         const float rowCenterY = rowMinY + kRowHeight * 0.5f;
@@ -770,9 +757,9 @@ void SkinningEditor::DrawTimelineCanvas() {
 
         int trackIndex = hasClip_ ? FindTrackIndexByJointName(currentClip_, joint.name) : -1;
         if (trackIndex >= 0 && trackIndex < static_cast<int>(currentClip_.tracks.size())) {
-            const JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
+            const ReepEngine::JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
             for (int keyIndex = 0; keyIndex < static_cast<int>(track.keys.size()); ++keyIndex) {
-                const Keyframe& key = track.keys[static_cast<size_t>(keyIndex)];
+                const ReepEngine::Keyframe& key = track.keys[static_cast<size_t>(keyIndex)];
                 const float keyX = TimeToScreenX(key.time, timelineMinX, timelineMaxX);
                 const float keyY = rowCenterY;
                 const bool isSelectedKey = IsKeySelected(track.jointName, key.time);
@@ -917,10 +904,10 @@ void SkinningEditor::DrawSelectedJointKeys() {
         return;
     }
 
-    const Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(selectedJointIndex_)];
+    const ReepEngine::Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(selectedJointIndex_)];
     ImGui::Text("ジョイント (Joint): %s", joint.name.c_str());
 
-    JointTrack* track = GetSelectedJointTrack();
+    ReepEngine::JointTrack* track = GetSelectedJointTrack();
     if (!track || track->keys.empty()) {
         ImGui::TextDisabled("このジョイントにキーはありません (No keys).");
         return;
@@ -928,7 +915,7 @@ void SkinningEditor::DrawSelectedJointKeys() {
 
     ImGui::BeginChild("SelectedJointKeyList", ImVec2(0.0f, 92.0f), true);
     for (int keyIndex = 0; keyIndex < static_cast<int>(track->keys.size()); ++keyIndex) {
-        const Keyframe& key = track->keys[static_cast<size_t>(keyIndex)];
+        const ReepEngine::Keyframe& key = track->keys[static_cast<size_t>(keyIndex)];
         char label[96] = {};
         sprintf_s(label, "キー (Key) %d  |  t = %.3f", keyIndex, key.time);
         if (ImGui::Selectable(label, IsKeySelected(joint.name, key.time))) {
@@ -944,13 +931,13 @@ void SkinningEditor::DrawSelectedJointKeys() {
 void SkinningEditor::DrawSelectedKeyInspector() {
 #ifdef USE_IMGUI
     ImGui::TextUnformatted("選択キー詳細 (Selected Key Inspector)");
-    JointTrack* track = GetSelectedJointTrack();
+    ReepEngine::JointTrack* track = GetSelectedJointTrack();
     if (!track || selectedKeyIndex_ < 0 || selectedKeyIndex_ >= static_cast<int>(track->keys.size())) {
         ImGui::TextDisabled("選択ボーンのキーから選んでください (Select a key).");
         return;
     }
 
-    Keyframe& key = track->keys[static_cast<size_t>(selectedKeyIndex_)];
+    ReepEngine::Keyframe& key = track->keys[static_cast<size_t>(selectedKeyIndex_)];
     float keyTime = key.time;
     const bool keyTimeChanged = ImGui::DragFloat("選択キー時刻 (Selected Key Time)", &keyTime, 0.01f, 0.0f, 600.0f, "%.3f");
     const bool keyTimeActivated = ImGui::IsItemActivated();
@@ -1077,25 +1064,25 @@ void SkinningEditor::AddKeyAtCurrentTime() {
 
     currentClip_.duration = (std::max)(currentClip_.duration, (std::max)(currentTime_, 0.0001f));
 
-    const Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(selectedJointIndex_)];
-    JointTrack* track = FindJointTrack(currentClip_, joint.name);
+    const ReepEngine::Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(selectedJointIndex_)];
+    ReepEngine::JointTrack* track = FindJointTrack(currentClip_, joint.name);
     if (!track) {
         currentClip_.tracks.push_back({ joint.name, {} });
         track = &currentClip_.tracks.back();
     }
 
-    Keyframe key{};
+    ReepEngine::Keyframe key{};
     key.time = currentTime_;
     key.translate = joint.localTranslate;
     key.rotate = joint.localRotate;
     key.scale = joint.localScale;
 
-    int existingKeyIndex = FindKeyIndexByTime(*track, key.time, kTimeEpsilon_);
+    int existingKeyIndex = FindKeyIndexByTime(*track, key.time, kTimeEpsilon);
     if (existingKeyIndex >= 0) {
         track->keys[static_cast<size_t>(existingKeyIndex)] = key;
     } else {
         track->keys.push_back(key);
-        SortJointTrackKeys(*track);
+        ReepEngine::SortJointTrackKeys(*track);
     }
 
     SetSingleKeySelection(joint.name, key.time);
@@ -1114,7 +1101,7 @@ void SkinningEditor::SelectAllKeys() {
         previousPrimary = selectedKeys_.front();
         hasPreviousPrimary = true;
     } else {
-        JointTrack* selectedTrack = GetSelectedJointTrack();
+        ReepEngine::JointTrack* selectedTrack = GetSelectedJointTrack();
         if (selectedTrack && selectedKeyIndex_ >= 0 && selectedKeyIndex_ < static_cast<int>(selectedTrack->keys.size())) {
             previousPrimary = { selectedTrack->jointName, selectedTrack->keys[static_cast<size_t>(selectedKeyIndex_)].time };
             hasPreviousPrimary = true;
@@ -1122,12 +1109,12 @@ void SkinningEditor::SelectAllKeys() {
     }
 
     selectedKeys_.clear();
-    for (const Joint& joint : targetSkeleton_->GetJoints()) {
-        const JointTrack* track = FindJointTrack(currentClip_, joint.name);
+    for (const ReepEngine::Joint& joint : targetSkeleton_->GetJoints()) {
+        const ReepEngine::JointTrack* track = FindJointTrack(currentClip_, joint.name);
         if (!track) {
             continue;
         }
-        for (const Keyframe& key : track->keys) {
+        for (const ReepEngine::Keyframe& key : track->keys) {
             selectedKeys_.push_back({ track->jointName, key.time });
         }
     }
@@ -1136,7 +1123,7 @@ void SkinningEditor::SelectAllKeys() {
         for (size_t selectionIndex = 0; selectionIndex < selectedKeys_.size(); ++selectionIndex) {
             const SelectedKeyHandle& handle = selectedKeys_[selectionIndex];
             if (handle.jointName == previousPrimary.jointName &&
-                std::fabs(handle.time - previousPrimary.time) <= kTimeEpsilon_) {
+                std::fabs(handle.time - previousPrimary.time) <= kTimeEpsilon) {
                 std::swap(selectedKeys_.front(), selectedKeys_[selectionIndex]);
                 break;
             }
@@ -1150,7 +1137,7 @@ void SkinningEditor::SelectAllKeys() {
 
 void SkinningEditor::CopySelectedKeys() {
     if (selectedKeys_.empty()) {
-        JointTrack* track = GetSelectedJointTrack();
+        ReepEngine::JointTrack* track = GetSelectedJointTrack();
         if (track && selectedKeyIndex_ >= 0 && selectedKeyIndex_ < static_cast<int>(track->keys.size())) {
             SetSingleKeySelection(track->jointName, track->keys[static_cast<size_t>(selectedKeyIndex_)].time);
         }
@@ -1174,8 +1161,8 @@ void SkinningEditor::CopySelectedKeys() {
             continue;
         }
 
-        const JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
-        int keyIndex = FindKeyIndexByTime(track, handle.time, kTimeEpsilon_);
+        const ReepEngine::JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
+        int keyIndex = FindKeyIndexByTime(track, handle.time, kTimeEpsilon);
         if (keyIndex < 0 || keyIndex >= static_cast<int>(track.keys.size())) {
             continue;
         }
@@ -1230,23 +1217,23 @@ void SkinningEditor::PasteCopiedKeys() {
             continue;
         }
 
-        JointTrack* track = FindJointTrack(currentClip_, copiedKey.jointName);
+        ReepEngine::JointTrack* track = FindJointTrack(currentClip_, copiedKey.jointName);
         if (!track) {
             currentClip_.tracks.push_back({ copiedKey.jointName, {} });
             track = &currentClip_.tracks.back();
         }
 
-        Keyframe pastedKey = copiedKey.key;
+        ReepEngine::Keyframe pastedKey = copiedKey.key;
         pastedKey.time = (std::max)(0.0f, currentTime_ + copiedKey.relativeTime);
         maxPastedTime = (std::max)(maxPastedTime, pastedKey.time);
 
-        int duplicateIndex = FindKeyIndexByTime(*track, pastedKey.time, kTimeEpsilon_);
+        int duplicateIndex = FindKeyIndexByTime(*track, pastedKey.time, kTimeEpsilon);
         if (duplicateIndex >= 0) {
             track->keys[static_cast<size_t>(duplicateIndex)] = pastedKey;
         } else {
             track->keys.push_back(pastedKey);
         }
-        SortJointTrackKeys(*track);
+        ReepEngine::SortJointTrackKeys(*track);
         pastedSelection.push_back({ copiedKey.jointName, pastedKey.time });
     }
 
@@ -1265,7 +1252,7 @@ void SkinningEditor::PasteCopiedKeys() {
 
 void SkinningEditor::DeleteSelectedKey() {
     if (selectedKeys_.empty()) {
-        JointTrack* track = GetSelectedJointTrack();
+        ReepEngine::JointTrack* track = GetSelectedJointTrack();
         if (track && selectedKeyIndex_ >= 0 && selectedKeyIndex_ < static_cast<int>(track->keys.size())) {
             SetSingleKeySelection(track->jointName, track->keys[static_cast<size_t>(selectedKeyIndex_)].time);
         }
@@ -1284,8 +1271,8 @@ void SkinningEditor::DeleteSelectedKey() {
             continue;
         }
 
-        JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
-        int keyIndex = FindKeyIndexByTime(track, handle.time, kTimeEpsilon_);
+        ReepEngine::JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
+        int keyIndex = FindKeyIndexByTime(track, handle.time, kTimeEpsilon);
         if (keyIndex >= 0 && keyIndex < static_cast<int>(track.keys.size())) {
             track.keys.erase(track.keys.begin() + keyIndex);
         }
@@ -1300,8 +1287,8 @@ void SkinningEditor::DeleteSelectedKey() {
     ClearKeySelection();
 
     float maxKeyTime = 0.0f;
-    for (const JointTrack& clipTrack : currentClip_.tracks) {
-        for (const Keyframe& key : clipTrack.keys) {
+    for (const ReepEngine::JointTrack& clipTrack : currentClip_.tracks) {
+        for (const ReepEngine::Keyframe& key : clipTrack.keys) {
             maxKeyTime = (std::max)(maxKeyTime, key.time);
         }
     }
@@ -1313,24 +1300,24 @@ void SkinningEditor::DeleteSelectedKey() {
 }
 
 void SkinningEditor::MoveSelectedKeyTime(float newTime) {
-    JointTrack* track = GetSelectedJointTrack();
+    ReepEngine::JointTrack* track = GetSelectedJointTrack();
     if (!track || selectedKeyIndex_ < 0 || selectedKeyIndex_ >= static_cast<int>(track->keys.size())) {
         return;
     }
 
-    Keyframe movedKey = track->keys[static_cast<size_t>(selectedKeyIndex_)];
+    ReepEngine::Keyframe movedKey = track->keys[static_cast<size_t>(selectedKeyIndex_)];
     movedKey.time = std::clamp(newTime, 0.0f, GetTimelineDuration());
     track->keys.erase(track->keys.begin() + selectedKeyIndex_);
 
-    int duplicateIndex = FindKeyIndexByTime(*track, movedKey.time, kTimeEpsilon_);
+    int duplicateIndex = FindKeyIndexByTime(*track, movedKey.time, kTimeEpsilon);
     if (duplicateIndex >= 0) {
         track->keys[static_cast<size_t>(duplicateIndex)] = movedKey;
     } else {
         track->keys.push_back(movedKey);
     }
 
-    SortJointTrackKeys(*track);
-    selectedKeyIndex_ = FindKeyIndexByTime(*track, movedKey.time, kTimeEpsilon_);
+    ReepEngine::SortJointTrackKeys(*track);
+    selectedKeyIndex_ = FindKeyIndexByTime(*track, movedKey.time, kTimeEpsilon);
     SetSingleKeySelection(track->jointName, movedKey.time);
     currentClip_.duration = (std::max)(currentClip_.duration, movedKey.time);
     currentTime_ = movedKey.time;
@@ -1354,9 +1341,9 @@ void SkinningEditor::RefreshSelectionState() {
         if (trackIndex < 0 || trackIndex >= static_cast<int>(currentClip_.tracks.size())) {
             continue;
         }
-        JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
-        SortJointTrackKeys(track);
-        int keyIndex = FindKeyIndexByTime(track, handle.time, kTimeEpsilon_);
+        ReepEngine::JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
+        ReepEngine::SortJointTrackKeys(track);
+        int keyIndex = FindKeyIndexByTime(track, handle.time, kTimeEpsilon);
         if (keyIndex >= 0) {
             validSelection.push_back(handle);
         }
@@ -1380,8 +1367,8 @@ void SkinningEditor::RefreshSelectionState() {
         return;
     }
 
-    JointTrack& track = currentClip_.tracks[static_cast<size_t>(selectedTrackIndex_)];
-    SortJointTrackKeys(track);
+    ReepEngine::JointTrack& track = currentClip_.tracks[static_cast<size_t>(selectedTrackIndex_)];
+    ReepEngine::SortJointTrackKeys(track);
     if (track.keys.empty()) {
         selectedKeyIndex_ = -1;
         return;
@@ -1392,14 +1379,14 @@ void SkinningEditor::RefreshSelectionState() {
     }
 }
 
-JointTrack* SkinningEditor::GetSelectedJointTrack() {
+ReepEngine::JointTrack* SkinningEditor::GetSelectedJointTrack() {
     if (selectedTrackIndex_ < 0 || selectedTrackIndex_ >= static_cast<int>(currentClip_.tracks.size())) {
         return nullptr;
     }
     return &currentClip_.tracks[static_cast<size_t>(selectedTrackIndex_)];
 }
 
-const JointTrack* SkinningEditor::GetSelectedJointTrack() const {
+const ReepEngine::JointTrack* SkinningEditor::GetSelectedJointTrack() const {
     if (selectedTrackIndex_ < 0 || selectedTrackIndex_ >= static_cast<int>(currentClip_.tracks.size())) {
         return nullptr;
     }
@@ -1412,7 +1399,7 @@ float SkinningEditor::GetTimelineDuration() const {
 
 float SkinningEditor::TimeToScreenX(float time, float minX, float maxX) const {
     float duration = GetTimelineDuration();
-    float normalizedTime = (duration > kTimeEpsilon_) ? std::clamp(time / duration, 0.0f, 1.0f) : 0.0f;
+    float normalizedTime = (duration > kTimeEpsilon) ? std::clamp(time / duration, 0.0f, 1.0f) : 0.0f;
     return minX + (maxX - minX) * normalizedTime;
 }
 
@@ -1424,7 +1411,7 @@ float SkinningEditor::ScreenXToTime(float screenX, float minX, float maxX) const
 
 bool SkinningEditor::IsKeySelected(const std::string& jointName, float time) const {
     for (const SelectedKeyHandle& handle : selectedKeys_) {
-        if (handle.jointName == jointName && std::fabs(handle.time - time) <= kTimeEpsilon_) {
+        if (handle.jointName == jointName && std::fabs(handle.time - time) <= kTimeEpsilon) {
             return true;
         }
     }
@@ -1447,7 +1434,7 @@ void SkinningEditor::SetSingleKeySelection(const std::string& jointName, float t
 void SkinningEditor::ToggleKeySelection(const std::string& jointName, float time) {
     for (size_t selectionIndex = 0; selectionIndex < selectedKeys_.size(); ++selectionIndex) {
         const SelectedKeyHandle& handle = selectedKeys_[selectionIndex];
-        if (handle.jointName == jointName && std::fabs(handle.time - time) <= kTimeEpsilon_) {
+        if (handle.jointName == jointName && std::fabs(handle.time - time) <= kTimeEpsilon) {
             selectedKeys_.erase(selectedKeys_.begin() + static_cast<long long>(selectionIndex));
             SyncPrimarySelectionFromSelectedKeys();
             return;
@@ -1474,8 +1461,8 @@ void SkinningEditor::SyncPrimarySelectionFromSelectedKeys() {
         return;
     }
 
-    const JointTrack& track = currentClip_.tracks[static_cast<size_t>(selectedTrackIndex_)];
-    selectedKeyIndex_ = FindKeyIndexByTime(track, primary.time, kTimeEpsilon_);
+    const ReepEngine::JointTrack& track = currentClip_.tracks[static_cast<size_t>(selectedTrackIndex_)];
+    selectedKeyIndex_ = FindKeyIndexByTime(track, primary.time, kTimeEpsilon);
 }
 
 void SkinningEditor::MoveSelectedKeysByDelta(float deltaTime) {
@@ -1492,7 +1479,7 @@ void SkinningEditor::MoveSelectedKeysByDelta(float deltaTime) {
     }
 
     deltaTime = std::clamp(deltaTime, -minSelectedTime, duration - maxSelectedTime);
-    if (std::fabs(deltaTime) <= kTimeEpsilon_) {
+    if (std::fabs(deltaTime) <= kTimeEpsilon) {
         return;
     }
 
@@ -1503,7 +1490,7 @@ void SkinningEditor::MoveSelectedKeysByDelta(float deltaTime) {
 
     std::vector<SelectedKeyHandle> movedSelection;
     movedSelection.reserve(selectedKeys_.size());
-    std::vector<std::pair<std::string, Keyframe>> movedKeys;
+    std::vector<std::pair<std::string, ReepEngine::Keyframe>> movedKeys;
     movedKeys.reserve(selectedKeys_.size());
 
     for (const SelectedKeyHandle& handle : selectedKeys_) {
@@ -1512,13 +1499,13 @@ void SkinningEditor::MoveSelectedKeysByDelta(float deltaTime) {
             continue;
         }
 
-        JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
-        int keyIndex = FindKeyIndexByTime(track, handle.time, kTimeEpsilon_);
+        ReepEngine::JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
+        int keyIndex = FindKeyIndexByTime(track, handle.time, kTimeEpsilon);
         if (keyIndex < 0 || keyIndex >= static_cast<int>(track.keys.size())) {
             continue;
         }
 
-        Keyframe movedKey = track.keys[static_cast<size_t>(keyIndex)];
+        ReepEngine::Keyframe movedKey = track.keys[static_cast<size_t>(keyIndex)];
         movedKey.time = std::clamp(movedKey.time + deltaTime, 0.0f, duration);
         movedKeys.push_back({ handle.jointName, movedKey });
     }
@@ -1529,8 +1516,8 @@ void SkinningEditor::MoveSelectedKeysByDelta(float deltaTime) {
             continue;
         }
 
-        JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
-        int keyIndex = FindKeyIndexByTime(track, handle.time, kTimeEpsilon_);
+        ReepEngine::JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
+        int keyIndex = FindKeyIndexByTime(track, handle.time, kTimeEpsilon);
         if (keyIndex >= 0 && keyIndex < static_cast<int>(track.keys.size())) {
             track.keys.erase(track.keys.begin() + keyIndex);
         }
@@ -1542,14 +1529,14 @@ void SkinningEditor::MoveSelectedKeysByDelta(float deltaTime) {
             continue;
         }
 
-        JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
-        int duplicateIndex = FindKeyIndexByTime(track, moved.second.time, kTimeEpsilon_);
+        ReepEngine::JointTrack& track = currentClip_.tracks[static_cast<size_t>(trackIndex)];
+        int duplicateIndex = FindKeyIndexByTime(track, moved.second.time, kTimeEpsilon);
         if (duplicateIndex >= 0) {
             track.keys[static_cast<size_t>(duplicateIndex)] = moved.second;
         } else {
             track.keys.push_back(moved.second);
         }
-        SortJointTrackKeys(track);
+        ReepEngine::SortJointTrackKeys(track);
         movedSelection.push_back({ moved.first, moved.second.time });
     }
 
@@ -1561,7 +1548,7 @@ void SkinningEditor::MoveSelectedKeysByDelta(float deltaTime) {
     ApplyCurrentClipAtCurrentTime();
 }
 
-void SkinningEditor::DrawGizmo(const Camera* camera) {
+void SkinningEditor::DrawGizmo(const ReepEngine::Camera* camera) {
 #ifdef USE_IMGUI
     if (IsKrakenMotionPreviewTarget() ||
         !isOpen_ || !isTranslateGizmoEnabled_ || !targetSkeleton_ || !camera || !hasGameViewRect_) {
@@ -1577,9 +1564,9 @@ void SkinningEditor::DrawGizmo(const Camera* camera) {
         return;
     }
 
-    const Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(selectedJointIndex_)];
-    const Matrix4x4 previewWorldMatrix = GetActivePreviewWorldMatrix();
-    Matrix4x4 editedDisplayWorldMatrix = MatrixMath::Multipty(joint.worldMatrix, previewWorldMatrix);
+    const ReepEngine::Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(selectedJointIndex_)];
+    const ReepEngine::Matrix4x4 previewWorldMatrix = GetActivePreviewWorldMatrix();
+    ReepEngine::Matrix4x4 editedDisplayWorldMatrix = ReepEngine::matrixMath::Multipty(joint.worldMatrix, previewWorldMatrix);
 
     ImGuizmo::SetImGuiContext(ImGui::GetCurrentContext());
     ImGuizmo::BeginFrame();
@@ -1587,13 +1574,13 @@ void SkinningEditor::DrawGizmo(const Camera* camera) {
     ImGuizmo::SetRect(gameViewX_, gameViewY_, gameViewWidth_, gameViewHeight_);
     ImGuizmo::SetOrthographic(false);
 
-    const bool isTranslateOperation = (gizmoOperation_ == GizmoOperation::Translate);
-    const bool isRotateOperation = (gizmoOperation_ == GizmoOperation::Rotate);
+    const bool isTranslateOperation = (gizmoOperation_ == GizmoOperation::kTranslate);
+    const bool isRotateOperation = (gizmoOperation_ == GizmoOperation::kRotate);
     const ImGuizmo::OPERATION gizmoOperation = isTranslateOperation
         ? ImGuizmo::TRANSLATE
         : (isRotateOperation ? ImGuizmo::ROTATE : ImGuizmo::SCALE);
     const ImGuizmo::MODE gizmoMode = isTranslateOperation
-        ? ((gizmoSpace_ == GizmoSpace::Local) ? ImGuizmo::LOCAL : ImGuizmo::WORLD)
+        ? ((gizmoSpace_ == GizmoSpace::kLocal) ? ImGuizmo::LOCAL : ImGuizmo::WORLD)
         : ImGuizmo::LOCAL;
 
     ImGuizmo::Manipulate(
@@ -1608,16 +1595,16 @@ void SkinningEditor::DrawGizmo(const Camera* camera) {
     gizmoActiveJointIndex_ = isGizmoActive_ ? selectedJointIndex_ : -1;
 
     if (isGizmoActive_) {
-        Transform edited{joint.localScale, joint.localRotate, joint.localTranslate};
-        const Matrix4x4 editedWorldMatrix = MatrixMath::Multipty(
+        ReepEngine::Transform edited{joint.localScale, joint.localRotate, joint.localTranslate};
+        const ReepEngine::Matrix4x4 editedWorldMatrix = ReepEngine::matrixMath::Multipty(
             editedDisplayWorldMatrix,
-            MatrixMath::Inverse(previewWorldMatrix));
-        Matrix4x4 localMatrix = editedWorldMatrix;
+            ReepEngine::matrixMath::Inverse(previewWorldMatrix));
+        ReepEngine::Matrix4x4 localMatrix = editedWorldMatrix;
         if (joint.parentIndex >= 0 && joint.parentIndex < static_cast<int>(targetSkeleton_->GetJoints().size())) {
-            const Matrix4x4& parentWorldMatrix = targetSkeleton_->GetJoints()[static_cast<size_t>(joint.parentIndex)].worldMatrix;
-            localMatrix = MatrixMath::Multipty(
+            const ReepEngine::Matrix4x4& parentWorldMatrix = targetSkeleton_->GetJoints()[static_cast<size_t>(joint.parentIndex)].worldMatrix;
+            localMatrix = ReepEngine::matrixMath::Multipty(
                 editedWorldMatrix,
-                MatrixMath::Inverse(parentWorldMatrix));
+                ReepEngine::matrixMath::Inverse(parentWorldMatrix));
         }
 
         if (isTranslateOperation) {
@@ -1651,7 +1638,7 @@ void SkinningEditor::DrawGizmo(const Camera* camera) {
 #endif
 }
 
-void SkinningEditor::DrawDebugOverlay(const Camera* camera) const {
+void SkinningEditor::DrawDebugOverlay(const ReepEngine::Camera* camera) const {
 #ifdef USE_IMGUI
     if (!isOpen_ || !targetSkeleton_ || !camera || !hasGameViewRect_) {
         return;
@@ -1667,7 +1654,7 @@ void SkinningEditor::DrawDebugOverlay(const Camera* camera) const {
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     const ImVec2 viewTopLeft = { gameViewX_, gameViewY_ };
     const ImVec2 viewSize = { gameViewWidth_, gameViewHeight_ };
-    const Matrix4x4 previewWorldMatrix = GetActivePreviewWorldMatrix();
+    const ReepEngine::Matrix4x4 previewWorldMatrix = GetActivePreviewWorldMatrix();
     const ImU32 jointColor = IM_COL32(90, 200, 255, 120);
     const ImU32 selectedJointColor = IM_COL32(255, 180, 60, 255);
     const ImU32 activeJointColor = IM_COL32(120, 255, 120, 255);
@@ -1678,8 +1665,8 @@ void SkinningEditor::DrawDebugOverlay(const Camera* camera) const {
     bool hasSelectedJointScreen = false;
 
     for (int jointIndex = 0; jointIndex < static_cast<int>(targetSkeleton_->GetJoints().size()); ++jointIndex) {
-        const Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(jointIndex)];
-        const Vector3 jointDisplayPosition = TransformPosition(joint.worldTranslate, previewWorldMatrix);
+        const ReepEngine::Joint& joint = targetSkeleton_->GetJoints()[static_cast<size_t>(jointIndex)];
+        const ReepEngine::Vector3 jointDisplayPosition = ReepEngine::matrixMath::TransformPosition(joint.worldTranslate, previewWorldMatrix);
         ImVec2 jointScreen{};
         if (!ProjectToScreen(jointDisplayPosition, camera, viewTopLeft, viewSize, jointScreen)) {
             continue;
@@ -1693,8 +1680,8 @@ void SkinningEditor::DrawDebugOverlay(const Camera* camera) const {
         }
 
         if (showSkeletonDebugLines_ && joint.parentIndex >= 0 && joint.parentIndex < static_cast<int>(targetSkeleton_->GetJoints().size())) {
-            const Joint& parentJoint = targetSkeleton_->GetJoints()[static_cast<size_t>(joint.parentIndex)];
-            const Vector3 parentDisplayPosition = TransformPosition(parentJoint.worldTranslate, previewWorldMatrix);
+            const ReepEngine::Joint& parentJoint = targetSkeleton_->GetJoints()[static_cast<size_t>(joint.parentIndex)];
+            const ReepEngine::Vector3 parentDisplayPosition = ReepEngine::matrixMath::TransformPosition(parentJoint.worldTranslate, previewWorldMatrix);
             ImVec2 parentScreen{};
             if (ProjectToScreen(parentDisplayPosition, camera, viewTopLeft, viewSize, parentScreen)) {
                 const bool isSelectedLink = isSelected || (joint.parentIndex == selectedJointIndex_);
@@ -1727,9 +1714,9 @@ void SkinningEditor::DrawDebugOverlay(const Camera* camera) const {
             drawList->AddCircleFilled(jointScreen, radius, drawJointColor);
         }
         if (showJointLabels_ && isSelected) {
-            const char* activeOperationLabel = gizmoOperation_ == GizmoOperation::Translate
+            const char* activeOperationLabel = gizmoOperation_ == GizmoOperation::kTranslate
                 ? "[移動 Translate] 選択ボーン"
-                : (gizmoOperation_ == GizmoOperation::Rotate ? "[回転 Rotate] 選択ボーン" : "[拡縮 Scale] 選択ボーン");
+                : (gizmoOperation_ == GizmoOperation::kRotate ? "[回転 Rotate] 選択ボーン" : "[拡縮 Scale] 選択ボーン");
             const char* selectedLabel = isGizmoActiveJoint ? activeOperationLabel : "選択ボーン (Selected Bone)";
             drawList->AddText(ImVec2(jointScreen.x + 12.0f, jointScreen.y - 26.0f), IM_COL32(20, 20, 20, 220), selectedLabel);
             drawList->AddText(
@@ -1740,21 +1727,21 @@ void SkinningEditor::DrawDebugOverlay(const Camera* camera) const {
     }
 
     if (showSelectedJointPanel_ && hasSelectedJointScreen && selectedJointIndex_ >= 0 && selectedJointIndex_ < static_cast<int>(targetSkeleton_->GetJoints().size())) {
-        const Joint& selectedJoint = targetSkeleton_->GetJoints()[static_cast<size_t>(selectedJointIndex_)];
+        const ReepEngine::Joint& selectedJoint = targetSkeleton_->GetJoints()[static_cast<size_t>(selectedJointIndex_)];
         ImVec2 panelMin = { gameViewX_ + 16.0f, gameViewY_ + 16.0f };
         ImVec2 panelMax = { panelMin.x + 250.0f, panelMin.y + 52.0f };
         drawList->AddRectFilled(panelMin, panelMax, IM_COL32(0, 0, 0, 140), 6.0f);
         drawList->AddRect(panelMin, panelMax, isGizmoActive_ ? activeLineColor : selectedLineColor, 6.0f, 0, 2.0f);
 
         std::string title = "選択 (Selected): " + selectedJoint.name;
-        const bool isTranslateOperation = (gizmoOperation_ == GizmoOperation::Translate);
-        const char* stateLabel = gizmoOperation_ == GizmoOperation::Translate
+        const bool isTranslateOperation = (gizmoOperation_ == GizmoOperation::kTranslate);
+        const char* stateLabel = gizmoOperation_ == GizmoOperation::kTranslate
             ? (isGizmoActive_ ? "移動ギズモ操作中 (Translate)" : "移動ギズモ待機 (Translate)")
-            : (gizmoOperation_ == GizmoOperation::Rotate
+            : (gizmoOperation_ == GizmoOperation::kRotate
                 ? (isGizmoActive_ ? "回転ギズモ操作中 (Rotate)" : "回転ギズモ待機 (Rotate)")
                 : (isGizmoActive_ ? "拡縮ギズモ操作中 (Scale)" : "拡縮ギズモ待機 (Scale)"));
         const char* spaceLabel = isTranslateOperation
-            ? (gizmoSpace_ == GizmoSpace::Local ? "空間: ローカル (Local)" : "空間: ワールド (World)")
+            ? (gizmoSpace_ == GizmoSpace::kLocal ? "空間: ローカル (Local)" : "空間: ワールド (World)")
             : "空間: ローカル (Local)";
         drawList->AddText({ panelMin.x + 10.0f, panelMin.y + 8.0f }, IM_COL32(255, 255, 255, 255), title.c_str());
         drawList->AddText({ panelMin.x + 10.0f, panelMin.y + 28.0f }, isGizmoActive_ ? activeJointColor : selectedJointColor, stateLabel);
@@ -1778,7 +1765,7 @@ void SkinningEditor::DrawDebugOverlay(const Camera* camera) const {
 #endif
 }
 
-void SkinningEditor::SetTarget(const std::string& label, Skeleton* skeleton) {
+void SkinningEditor::SetTarget(const std::string& label, ReepEngine::Skeleton* skeleton) {
     StoreCurrentClipToCurrentTarget();
     targetLabel_ = label;
     targetSkeleton_ = skeleton;
@@ -1792,7 +1779,7 @@ void SkinningEditor::SetTarget(const std::string& label, Skeleton* skeleton) {
     }
 }
 
-void SkinningEditor::RegisterTarget(const std::string& label, Skeleton* skeleton, const AnimationClip* clip) {
+void SkinningEditor::RegisterTarget(const std::string& label, ReepEngine::Skeleton* skeleton, const ReepEngine::AnimationClip* clip) {
     RegisterTarget(
         label,
         skeleton,
@@ -1806,8 +1793,8 @@ void SkinningEditor::RegisterTarget(const std::string& label, Skeleton* skeleton
 
 void SkinningEditor::RegisterTarget(
     const std::string& label,
-    Skeleton* skeleton,
-    const AnimationClip* clip,
+    ReepEngine::Skeleton* skeleton,
+    const ReepEngine::AnimationClip* clip,
     const std::string& targetType,
     const std::string& resolvedPath,
     const std::string& loadStatus,
@@ -1843,7 +1830,7 @@ float SkinningEditor::GetActivePreviewScale() const {
     return (std::max)(targets_[static_cast<size_t>(currentTargetIndex_)].previewInfo.previewScale, 0.001f);
 }
 
-Vector3 SkinningEditor::GetActivePreviewRotation() const {
+ReepEngine::Vector3 SkinningEditor::GetActivePreviewRotation() const {
     if (currentTargetIndex_ < 0 || currentTargetIndex_ >= static_cast<int>(targets_.size())) {
         return { 0.0f, 0.0f, 0.0f };
     }
@@ -1851,9 +1838,9 @@ Vector3 SkinningEditor::GetActivePreviewRotation() const {
     return targets_[static_cast<size_t>(currentTargetIndex_)].previewInfo.previewRotation;
 }
 
-Matrix4x4 SkinningEditor::GetActivePreviewWorldMatrix() const {
+ReepEngine::Matrix4x4 SkinningEditor::GetActivePreviewWorldMatrix() const {
     const float previewScale = GetActivePreviewScale();
-    return MatrixMath::MakeAffine(
+    return ReepEngine::matrixMath::MakeAffine(
         { previewScale, previewScale, previewScale },
         GetActivePreviewRotation(),
         { 0.0f, 0.0f, 0.0f });
@@ -1868,7 +1855,7 @@ std::string SkinningEditor::BuildTargetStatusMessage(const TargetEntry& target) 
     message += "Skeleton bone count: " + std::to_string(target.boneCount) + "\n";
     message += target.skinnedMeshLoaded ? "Skinned mesh: loaded\n" : "Skinned mesh: not loaded\n";
     if (target.skinnedMeshLoaded) {
-        const Vector3 previewRotationDegrees = RadiansToDegrees(target.previewInfo.previewRotation);
+        const ReepEngine::Vector3 previewRotationDegrees = RadiansToDegrees(target.previewInfo.previewRotation);
         message += "Skinned preview scale: " + std::to_string(target.previewInfo.previewScale) + "\n";
         message +=
             "Skinned preview rotation (deg): " +
@@ -1919,7 +1906,7 @@ void SkinningEditor::ClearTargets() {
     ClearTarget();
 }
 
-void SkinningEditor::SetClip(const AnimationClip& clip, const std::string& statusMessage) {
+void SkinningEditor::SetClip(const ReepEngine::AnimationClip& clip, const std::string& statusMessage) {
     currentClip_ = clip;
     currentClip_.duration = (std::max)(currentClip_.duration, 0.0001f);
     hasClip_ = true;
@@ -2038,7 +2025,7 @@ void SkinningEditor::SyncTargetFromIndex() {
             hasClip_ = true;
             SetBufferText(clipNameBuffer_, currentClip_.name);
         } else {
-            currentClip_ = AnimationClip{};
+            currentClip_ = ReepEngine::AnimationClip{};
             hasClip_ = false;
             SetBufferText(clipNameBuffer_, currentClip_.name);
         }
@@ -2075,7 +2062,7 @@ void SkinningEditor::CaptureCurrentPoseAsClip() {
 
     SyncClipNameFromBuffer();
     float duration = hasClip_ ? (std::max)(currentClip_.duration, 1.0f) : 1.0f;
-    currentClip_ = CaptureSkeletonPoseAsClip(*targetSkeleton_, currentClip_.name, duration);
+    currentClip_ = ReepEngine::CaptureSkeletonPoseAsClip(*targetSkeleton_, currentClip_.name, duration);
     hasClip_ = true;
     selectedTrackIndex_ = -1;
     selectedKeyIndex_ = -1;
@@ -2087,7 +2074,7 @@ void SkinningEditor::ApplyCurrentClipAtCurrentTime() {
         return;
     }
 
-    ApplyAnimationClipAtTime(currentClip_, *targetSkeleton_, currentTime_);
+    ReepEngine::ApplyAnimationClipAtTime(currentClip_, *targetSkeleton_, currentTime_);
 }
 
 void SkinningEditor::StopPlayback(bool resetTime) {
@@ -2146,7 +2133,7 @@ bool SkinningEditor::SaveCurrentClipToJson(bool treatAsNewFile) {
     if (treatAsNewFile && std::string(jsonPathBuffer_.data()).empty()) {
         SetPathBufferText(path);
     }
-    if (!SaveAnimationClipToJson(currentClip_, path)) {
+    if (!ReepEngine::SaveAnimationClipToJson(currentClip_, path)) {
         statusMessage_ = "Save failed: could not write JSON.";
         return false;
     }
@@ -2164,8 +2151,8 @@ bool SkinningEditor::LoadCurrentClipFromJson() {
         return false;
     }
 
-    AnimationClip loadedClip{};
-    if (!LoadAnimationClipFromJson(path, loadedClip)) {
+    ReepEngine::AnimationClip loadedClip{};
+    if (!ReepEngine::LoadAnimationClipFromJson(path, loadedClip)) {
         statusMessage_ = "Load failed: could not parse JSON.";
         return false;
     }

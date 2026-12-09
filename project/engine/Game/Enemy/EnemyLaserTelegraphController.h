@@ -1,11 +1,13 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstdint>
 #include <memory>
 #include <vector>
 
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
+}
 class PlayerJetExhaustBeamRenderer;
 
 class EnemyLaserTelegraphController {
@@ -13,18 +15,18 @@ public:
     EnemyLaserTelegraphController();
     ~EnemyLaserTelegraphController();
 
-    bool Initialize(DirectXCommon* dxCommon, const Camera* camera);
+    bool Initialize(ReepEngine::DirectXCommon* dxCommon, const ReepEngine::Camera* camera);
     void Finalize();
     void Update(float deltaTime);
     void Draw();
     void DrawAfterCloud();
     void DrawImGui();
 
-    void StartWarning(const void* owner, const Vector3& origin, const Vector3& direction);
-    void UpdateWarning(const void* owner, const Vector3& origin, const Vector3& direction);
-    void LockWarning(const void* owner, const Vector3& origin, const Vector3& targetPosition, const Vector3& direction);
-    void StartBeam(const void* owner, const Vector3& origin, const Vector3& direction);
-    void UpdateBeamOrigin(const void* owner, const Vector3& origin);
+    void StartWarning(const void* owner, const ReepEngine::Vector3& origin, const ReepEngine::Vector3& direction);
+    void UpdateWarning(const void* owner, const ReepEngine::Vector3& origin, const ReepEngine::Vector3& direction);
+    void LockWarning(const void* owner, const ReepEngine::Vector3& origin, const ReepEngine::Vector3& targetPosition, const ReepEngine::Vector3& direction);
+    void StartBeam(const void* owner, const ReepEngine::Vector3& origin, const ReepEngine::Vector3& direction);
+    void UpdateBeamOrigin(const void* owner, const ReepEngine::Vector3& origin);
     void ClearOwner(const void* owner);
 
     bool IsEnabled() const { return enableLaserTelegraph_; }
@@ -36,18 +38,18 @@ public:
 
 private:
     enum class EffectType {
-        Warning,
-        Beam,
+        kWarning,
+        kBeam,
     };
 
     struct LaserEffect {
         const void* owner = nullptr;
-        Vector3 origin{ 0.0f, 0.0f, 0.0f };
-        Vector3 direction{ 0.0f, 0.0f, 1.0f };
-        Vector3 lockedTargetPosition{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 origin{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 direction{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 lockedTargetPosition{ 0.0f, 0.0f, 0.0f };
         float age = 0.0f;
         float duration = 0.1f;
-        EffectType type = EffectType::Warning;
+        EffectType type = EffectType::kWarning;
         bool aimLocked = false;
         bool active = false;
     };
@@ -62,7 +64,7 @@ private:
 
     std::unique_ptr<PlayerJetExhaustBeamRenderer> renderer_;
     std::vector<LaserEffect> effects_;
-    const Camera* camera_ = nullptr;
+    const ReepEngine::Camera* camera_ = nullptr;
     bool initialized_ = false;
     bool enableLaserTelegraph_ = true;
     bool drawAfterCloud_ = true;
@@ -92,10 +94,10 @@ private:
     float beamGlowAlpha_ = 0.45f;
     float beamBrightness_ = 1.75f;
     float time_ = 0.0f;
-    Vector3 lastOrigin_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastDirection_{ 0.0f, 0.0f, 1.0f };
-    Vector3 lastLockedTargetPosition_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastLockedDirection_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 lastOrigin_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastDirection_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 lastLockedTargetPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastLockedDirection_{ 0.0f, 0.0f, 1.0f };
     const void* lastStartedOwner_ = nullptr;
     const void* lastEndedOwner_ = nullptr;
     int testOwnerLeft_ = 0;

@@ -2,6 +2,8 @@
 #include <memory>
 #include <string>
 
+namespace ReepEngine {
+
 struct Skeleton;
 struct GltfNodeMatrixDiagnostics;
 
@@ -11,3 +13,5 @@ public:
         const std::string& filePath,
         GltfNodeMatrixDiagnostics* diagnostics = nullptr);
 };
+
+} // namespace ReepEngine

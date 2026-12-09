@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
+#include "Engine/Utility/ResourcePath.h"
 
 #include "Engine/Animation/Skeleton.h"
 #include "Engine/Core/FrameTimer.h"
@@ -8,7 +9,6 @@
 #include "Engine/Graphics/Object3d/Object3d.h"
 #include "Engine/Graphics/Primitive/BeamBatchRenderer.h"
 
-#include <array>
 #include <filesystem>
 #include <utility>
 
@@ -16,35 +16,14 @@ namespace {
     constexpr const char* kOriginalAssetPath =
         "resources/midboss/kraken_midboss_tentacles.gltf";
 
-    std::string ResolveResourcePath(const std::string& path) {
-        const std::array<std::filesystem::path, 6> basePaths = {
-            std::filesystem::path{},
-            std::filesystem::path{ "project" },
-            std::filesystem::path{ ".." } / "project",
-            std::filesystem::path{ ".." } / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / ".." /
-                "project",
-        };
-        for (const std::filesystem::path& basePath : basePaths) {
-            const std::filesystem::path candidate = basePath.empty()
-                ? std::filesystem::path(path)
-                : basePath / path;
-            std::error_code error;
-            if (std::filesystem::exists(candidate, error) && !error) {
-                return candidate.lexically_normal().generic_string();
-            }
-        }
-        return {};
-    }
 }
 
 KrakenTentacleMidbossController::Impl::Impl() {
     requestedAssetPath = kOriginalAssetPath;
-    worldScale = { placementSettings.uniformScale,
-        placementSettings.uniformScale, placementSettings.uniformScale };
+    worldScale = { sPlacementSettings.uniformScale,
+        sPlacementSettings.uniformScale, sPlacementSettings.uniformScale };
     ApplyRecommendedAttackPoseSettings();
-    worldMatrix = MatrixMath::MakeAffine(
+    worldMatrix = ReepEngine::matrixMath::MakeAffine(
         worldScale, worldRotation, worldPosition);
 }
 
@@ -56,12 +35,12 @@ bool KrakenTentacleMidbossController::Impl::FailInitialization(
     const std::string& message) {
     ++diagnostics.modelLoadFailureCount;
     lastError = message;
-    state = KrakenTentacleMidbossState::Hidden;
+    state = KrakenTentacleMidbossState::kHidden;
     sweep = {};
     initialized = false;
     modelLoaded = false;
     skeletonValid = false;
-    pendingCommand = KrakenTentacleMidbossPendingCommand::None;
+    pendingCommand = KrakenTentacleMidbossPendingCommand::kNone;
     object.reset();
     model.reset();
     skeleton.reset();
@@ -83,8 +62,8 @@ bool KrakenTentacleMidbossController::Impl::FailInitialization(
 }
 
 bool KrakenTentacleMidbossController::Impl::Initialize(
-    ModelCommon* modelCommon,
-    Object3dCommon* object3dCommonValue) {
+    ReepEngine::ModelCommon* modelCommon,
+    ReepEngine::Object3dCommon* object3dCommonValue) {
     Finalize();
     requestedAssetPath = kOriginalAssetPath;
     object3dCommon = object3dCommonValue;
@@ -93,13 +72,16 @@ bool KrakenTentacleMidbossController::Impl::Initialize(
             "Runtime初期化に必要な描画共通データがありません。");
     }
 
-    resolvedAssetPath = ResolveResourcePath(requestedAssetPath);
+    resolvedAssetPath = ReepEngine::resourcePath::FindInProject(requestedAssetPath, [](const auto& candidate) {
+        std::error_code error;
+        return std::filesystem::exists(candidate, error) && !error;
+    }).lexically_normal().generic_string();
     if (resolvedAssetPath.empty()) {
         return FailInitialization(
             "元midbossのglTFアセットが見つかりません。");
     }
 
-    skeleton = GltfSkeletonLoader::LoadFromFile(resolvedAssetPath);
+    skeleton = ReepEngine::GltfSkeletonLoader::LoadFromFile(resolvedAssetPath);
     if (!skeleton) {
         return FailInitialization(
             "元midbossのSkeleton読込に失敗しました。");
@@ -112,7 +94,7 @@ bool KrakenTentacleMidbossController::Impl::Initialize(
         return FailInitialization(error);
     }
 
-    model = std::make_unique<GltfSkinnedModel>();
+    model = std::make_unique<ReepEngine::GltfSkinnedModel>();
     if (!model->Initialize(modelCommon, skeleton.get(), resolvedAssetPath)) {
         return FailInitialization(
             "元midbossのSkinned Model読込に失敗しました。");
@@ -125,7 +107,7 @@ bool KrakenTentacleMidbossController::Impl::Initialize(
         return FailInitialization(error);
     }
 
-    object = std::make_unique<Object3d>();
+    object = std::make_unique<ReepEngine::Object3d>();
     object->Initialize(object3dCommon);
     if (!object->IsValid()) {
         return FailInitialization(
@@ -138,7 +120,7 @@ bool KrakenTentacleMidbossController::Impl::Initialize(
     initialized = true;
     modelLoaded = true;
     skeletonValid = true;
-    state = KrakenTentacleMidbossState::Hidden;
+    state = KrakenTentacleMidbossState::kHidden;
     safetyStopped = false;
     health.Initialize();
     ResetProjectileDamageState(true);
@@ -152,7 +134,7 @@ bool KrakenTentacleMidbossController::Impl::Initialize(
     return true;
 }
 
-void KrakenTentacleMidbossController::Impl::SetCamera(Camera* value) {
+void KrakenTentacleMidbossController::Impl::SetCamera(ReepEngine::Camera* value) {
     camera = value;
     if (object) {
         object->SetCamera(camera);
@@ -167,11 +149,11 @@ void KrakenTentacleMidbossController::Impl::SetCamera(Camera* value) {
 void KrakenTentacleMidbossController::Impl::Reset() {
     entranceActive = false;
     entranceVisualOffsetY = 0.0f;
-    const Vector3 resetWorldPosition = defeatStartWorldPositionValid
-        ? defeatStartWorldPosition : Vector3{};
+    const ReepEngine::Vector3 resetWorldPosition = defeatStartWorldPositionValid
+        ? defeatStartWorldPosition : ReepEngine::Vector3{};
     ResetCollisionQueryState(true);
     ResetDefeatState(true, false);
-    state = KrakenTentacleMidbossState::Hidden;
+    state = KrakenTentacleMidbossState::kHidden;
     selectedAttackChainIndex = 0;
     stateElapsedTime = 0.0f;
     totalActiveTime = 0.0f;
@@ -182,8 +164,8 @@ void KrakenTentacleMidbossController::Impl::Reset() {
     worldRotation = {};
     placementBaseValid = false;
     placementChangePending = false;
-    worldScale = { placementSettings.uniformScale,
-        placementSettings.uniformScale, placementSettings.uniformScale };
+    worldScale = { sPlacementSettings.uniformScale,
+        sPlacementSettings.uniformScale, sPlacementSettings.uniformScale };
     placementDiagnostics = {};
     attackReachDiagnostics = {};
     ResetWholeSlamDiagnostics();
@@ -204,7 +186,7 @@ void KrakenTentacleMidbossController::Impl::Reset() {
     safetyStopped = false;
     lastError.clear();
     lastWarning.clear();
-    pendingCommand = KrakenTentacleMidbossPendingCommand::None;
+    pendingCommand = KrakenTentacleMidbossPendingCommand::kNone;
 
     const std::size_t loadFailures = diagnostics.modelLoadFailureCount;
     diagnostics = {};
@@ -227,7 +209,7 @@ void KrakenTentacleMidbossController::Impl::Finalize() {
     projectileDamageFinalizing = true;
     defeatFinalizing = true;
     ResetCollisionQueryState(true);
-    state = KrakenTentacleMidbossState::Hidden;
+    state = KrakenTentacleMidbossState::kHidden;
     sweep = {};
     sweepWarningRenderer.reset();
     if (skeleton && bindPose.size() == skeleton->GetJoints().size()) {
@@ -281,7 +263,7 @@ void KrakenTentacleMidbossController::Impl::Finalize() {
     skeletonValid = false;
     safetyStopped = false;
     collisionQueryEnabled = true;
-    pendingCommand = KrakenTentacleMidbossPendingCommand::None;
+    pendingCommand = KrakenTentacleMidbossPendingCommand::kNone;
     stateElapsedTime = 0.0f;
     totalActiveTime = 0.0f;
     idleTime = 0.0f;
@@ -298,12 +280,12 @@ KrakenTentacleMidbossController::KrakenTentacleMidbossController()
 KrakenTentacleMidbossController::~KrakenTentacleMidbossController() = default;
 
 bool KrakenTentacleMidbossController::Initialize(
-    ModelCommon* modelCommon,
-    Object3dCommon* object3dCommon) {
+    ReepEngine::ModelCommon* modelCommon,
+    ReepEngine::Object3dCommon* object3dCommon) {
     return impl_ && impl_->Initialize(modelCommon, object3dCommon);
 }
 
-void KrakenTentacleMidbossController::SetCamera(Camera* camera) {
+void KrakenTentacleMidbossController::SetCamera(ReepEngine::Camera* camera) {
     if (impl_) {
         impl_->SetCamera(camera);
     }
@@ -334,7 +316,7 @@ void KrakenTentacleMidbossController::SetEffectContext(
 void KrakenTentacleMidbossController::Update(float scaledDeltaTime) {
     if (impl_) {
         impl_->Update(scaledDeltaTime);
-        FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::KrakenHitMs);
+        ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kKrakenHitMs);
         impl_->UpdateCollisionQuery();
         impl_->UpdateProjectileDamage();
         impl_->UpdateAttackDamage();
@@ -385,7 +367,7 @@ bool KrakenTentacleMidbossController::IsVisible() const {
 
 KrakenTentacleMidbossState
 KrakenTentacleMidbossController::GetState() const {
-    return impl_ ? impl_->state : KrakenTentacleMidbossState::Hidden;
+    return impl_ ? impl_->state : KrakenTentacleMidbossState::kHidden;
 }
 
 bool KrakenTentacleMidbossController::IsDefeatStarted() const {

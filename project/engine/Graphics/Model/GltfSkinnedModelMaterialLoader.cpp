@@ -8,11 +8,13 @@
 #include <set>
 #include <string_view>
 #include <utility>
+namespace ReepEngine {
+
 namespace {
     constexpr const char* kWhiteFallbackTexturePath = "resources/human/white.png";
     constexpr const char* kUvCheckerFallbackTexturePath = "resources/obj/axis/uvChecker.png";
     struct JsonValue {
-        enum class Type { Null, Boolean, Number, String, Array, Object } type = Type::Null;
+        enum class Type { kNull, kBoolean, kNumber, kString, kArray, kObject } type = Type::kNull;
         bool boolean = false;
         double number = 0.0;
         std::string string;
@@ -36,39 +38,40 @@ namespace {
         }
     private:
         bool ParseValue(JsonValue& outValue, int depth) {
-            if (depth > 128) return Fail("JSONの入れ子が深すぎます。");
+            constexpr int kMaximumJsonNestingDepth = 128;
+            if (depth > kMaximumJsonNestingDepth) return Fail("JSONの入れ子が深すぎます。");
             SkipWhitespace();
             if (position_ >= source_.size()) return Fail("JSON値が途中で終了しています。");
             const char token = source_[position_];
             if (token == '{') return ParseObject(outValue, depth + 1);
             if (token == '[') return ParseArray(outValue, depth + 1);
             if (token == '"') {
-                outValue.type = JsonValue::Type::String;
+                outValue.type = JsonValue::Type::kString;
                 return ParseString(outValue.string);
             }
             if (token == '-' || (token >= '0' && token <= '9')) {
-                outValue.type = JsonValue::Type::Number;
+                outValue.type = JsonValue::Type::kNumber;
                 return ParseNumber(outValue.number);
             }
             if (Match("true")) {
-                outValue.type = JsonValue::Type::Boolean;
+                outValue.type = JsonValue::Type::kBoolean;
                 outValue.boolean = true;
                 return true;
             }
             if (Match("false")) {
-                outValue.type = JsonValue::Type::Boolean;
+                outValue.type = JsonValue::Type::kBoolean;
                 outValue.boolean = false;
                 return true;
             }
             if (Match("null")) {
-                outValue.type = JsonValue::Type::Null;
+                outValue.type = JsonValue::Type::kNull;
                 return true;
             }
             return Fail("JSON値を解釈できません。");
         }
         bool ParseObject(JsonValue& outValue, int depth) {
             ++position_;
-            outValue.type = JsonValue::Type::Object;
+            outValue.type = JsonValue::Type::kObject;
             SkipWhitespace();
             if (Consume('}')) return true;
             while (true) {
@@ -90,7 +93,7 @@ namespace {
         }
         bool ParseArray(JsonValue& outValue, int depth) {
             ++position_;
-            outValue.type = JsonValue::Type::Array;
+            outValue.type = JsonValue::Type::kArray;
             SkipWhitespace();
             if (Consume(']')) return true;
             while (true) {
@@ -200,7 +203,7 @@ namespace {
             if (errno == ERANGE || end != source_.c_str() + position_ || !std::isfinite(outNumber)) return Fail("JSON数値が有限値として解釈できません。");
             return true;
         }
-        bool Match(std::string_view text) {
+        bool Match(const std::string_view& text) {
             if (source_.compare(position_, text.size(), text.data(), text.size()) != 0) return false;
             position_ += text.size();
             return true;
@@ -226,7 +229,7 @@ namespace {
         std::string error_;
     };
     const JsonValue* Find(const JsonValue& object, const char* key) {
-        if (object.type != JsonValue::Type::Object) return nullptr;
+        if (object.type != JsonValue::Type::kObject) return nullptr;
         for (const auto& member : object.object) {
             if (member.first == key) return &member.second;
         }
@@ -235,7 +238,7 @@ namespace {
     bool ReadString(const JsonValue& object, const char* key, std::string& value, std::string& error) {
         const JsonValue* member = Find(object, key);
         if (!member) return true;
-        if (member->type != JsonValue::Type::String) {
+        if (member->type != JsonValue::Type::kString) {
             error = std::string(key) + " は文字列である必要があります。";
             return false;
         }
@@ -245,7 +248,7 @@ namespace {
     bool ReadBool(const JsonValue& object, const char* key, bool& value, std::string& error) {
         const JsonValue* member = Find(object, key);
         if (!member) return true;
-        if (member->type != JsonValue::Type::Boolean) {
+        if (member->type != JsonValue::Type::kBoolean) {
             error = std::string(key) + " はbool値である必要があります。";
             return false;
         }
@@ -257,7 +260,7 @@ namespace {
         float& value, std::string& error) {
         const JsonValue* member = Find(object, key);
         if (!member) return true;
-        if (member->type != JsonValue::Type::Number || !std::isfinite(member->number) ||
+        if (member->type != JsonValue::Type::kNumber || !std::isfinite(member->number) ||
             member->number < minimum || member->number > maximum) {
             error = std::string(key) + " は有効範囲内の有限数である必要があります。";
             return false;
@@ -271,7 +274,7 @@ namespace {
             if (required) error = std::string(key) + " がありません。";
             return !required;
         }
-        if (member->type != JsonValue::Type::Number || !std::isfinite(member->number) ||
+        if (member->type != JsonValue::Type::kNumber || !std::isfinite(member->number) ||
             member->number < 0.0 || member->number > static_cast<double>((std::numeric_limits<int>::max)()) ||
             std::floor(member->number) != member->number) {
             error = std::string(key) + " は0以上の整数である必要があります。";
@@ -285,13 +288,13 @@ namespace {
         float minimum, float maximum, float* output, std::string& error) {
         const JsonValue* member = Find(object, key);
         if (!member) return true;
-        if (member->type != JsonValue::Type::Array || member->array.size() != expectedCount) {
+        if (member->type != JsonValue::Type::kArray || member->array.size() != expectedCount) {
             error = std::string(key) + " は要素数" + std::to_string(expectedCount) + "の配列である必要があります。";
             return false;
         }
         for (std::size_t index = 0; index < expectedCount; ++index) {
             const JsonValue& component = member->array[index];
-            if (component.type != JsonValue::Type::Number || !std::isfinite(component.number) ||
+            if (component.type != JsonValue::Type::kNumber || !std::isfinite(component.number) ||
                 component.number < minimum || component.number > maximum) {
                 error = std::string(key) + " の各要素は有効範囲内の有限数である必要があります。";
                 return false;
@@ -312,7 +315,7 @@ namespace {
         std::vector<SourceImage> images;
     };
     bool ParseMaterial(const JsonValue& value, int index, GltfSkinnedMaterialData& material, std::string& error) {
-        if (value.type != JsonValue::Type::Object) {
+        if (value.type != JsonValue::Type::kObject) {
             error = "materials[" + std::to_string(index) + "] はobjectである必要があります。";
             return false;
         }
@@ -324,8 +327,8 @@ namespace {
         }
         std::string alphaMode = "OPAQUE";
         if (!ReadString(value, "alphaMode", alphaMode, error)) return false;
-        if (alphaMode == "OPAQUE") material.alphaMode = GltfSkinnedAlphaMode::Opaque;
-        else if (alphaMode == "MASK") material.alphaMode = GltfSkinnedAlphaMode::Mask;
+        if (alphaMode == "OPAQUE") material.alphaMode = GltfSkinnedAlphaMode::kOpaque;
+        else if (alphaMode == "MASK") material.alphaMode = GltfSkinnedAlphaMode::kMask;
         else if (alphaMode == "BLEND") {
             error = "materials[" + std::to_string(index) + "].alphaMode=BLEND はマテリアル別PSOが未対応のため読み込めません。";
             return false;
@@ -338,7 +341,7 @@ namespace {
         material.emissiveFactor = { emissive[0], emissive[1], emissive[2] };
         const JsonValue* pbr = Find(value, "pbrMetallicRoughness");
         if (!pbr) return true;
-        if (pbr->type != JsonValue::Type::Object) {
+        if (pbr->type != JsonValue::Type::kObject) {
             error = "pbrMetallicRoughness はobjectである必要があります。";
             return false;
         }
@@ -351,7 +354,7 @@ namespace {
         material.baseColorFactor = { color[0], color[1], color[2], color[3] };
         const JsonValue* texture = Find(*pbr, "baseColorTexture");
         if (!texture) return true;
-        if (texture->type != JsonValue::Type::Object) {
+        if (texture->type != JsonValue::Type::kObject) {
             error = "baseColorTexture はobjectである必要があります。";
             return false;
         }
@@ -384,12 +387,12 @@ namespace {
         return true;
     }
     bool ParseSourceDocument(const JsonValue& root, SourceDocument& document, std::string& error) {
-        if (root.type != JsonValue::Type::Object) {
+        if (root.type != JsonValue::Type::kObject) {
             error = "glTF JSONのルートはobjectである必要があります。";
             return false;
         }
         const JsonValue* materials = Find(root, "materials");
-        if (materials && materials->type != JsonValue::Type::Array) {
+        if (materials && materials->type != JsonValue::Type::kArray) {
             error = "materials は配列である必要があります。";
             return false;
         }
@@ -400,14 +403,14 @@ namespace {
             }
         }
         const JsonValue* textures = Find(root, "textures");
-        if (textures && textures->type != JsonValue::Type::Array) {
+        if (textures && textures->type != JsonValue::Type::kArray) {
             error = "textures は配列である必要があります。";
             return false;
         }
         if (textures) {
             document.textures.resize(textures->array.size());
             for (std::size_t index = 0; index < textures->array.size(); ++index) {
-                if (textures->array[index].type != JsonValue::Type::Object ||
+                if (textures->array[index].type != JsonValue::Type::kObject ||
                     !ReadIndex(textures->array[index], "source", document.textures[index].source, true, error)) {
                     error = "textures[" + std::to_string(index) + "]: " + error;
                     return false;
@@ -415,14 +418,14 @@ namespace {
             }
         }
         const JsonValue* images = Find(root, "images");
-        if (images && images->type != JsonValue::Type::Array) {
+        if (images && images->type != JsonValue::Type::kArray) {
             error = "images は配列である必要があります。";
             return false;
         }
         if (images) {
             document.images.resize(images->array.size());
             for (std::size_t index = 0; index < images->array.size(); ++index) {
-                if (images->array[index].type != JsonValue::Type::Object ||
+                if (images->array[index].type != JsonValue::Type::kObject ||
                     !ReadString(images->array[index], "uri", document.images[index].uri, error) ||
                     !Find(images->array[index], "uri") || !ValidateUri(document.images[index].uri, error)) {
                     error = "images[" + std::to_string(index) + "]: " + error;
@@ -498,11 +501,11 @@ bool LoadGltfSkinnedModelMaterials(
         return false;
     };
     if (!parser.Parse(root, error)) return fail("glTF material JSON構文エラー: " + error);
-    if (root.type == JsonValue::Type::Object) {
+    if (root.type == JsonValue::Type::kObject) {
         const JsonValue* materials = Find(root, "materials");
         const JsonValue* textures = Find(root, "textures");
-        if (materials && materials->type == JsonValue::Type::Array) diagnostics.sourceMaterialCount = materials->array.size();
-        if (textures && textures->type == JsonValue::Type::Array) diagnostics.sourceTextureCount = textures->array.size();
+        if (materials && materials->type == JsonValue::Type::kArray) diagnostics.sourceMaterialCount = materials->array.size();
+        if (textures && textures->type == JsonValue::Type::kArray) diagnostics.sourceTextureCount = textures->array.size();
     }
     SourceDocument document;
     if (!ParseSourceDocument(root, document, error)) return fail("glTF material解析エラー: " + error);
@@ -598,3 +601,5 @@ bool ApplyPrimaryGltfSkinnedMaterial(
     destination.normalScale = 1.0f;
     return true;
 }
+
+} // namespace ReepEngine

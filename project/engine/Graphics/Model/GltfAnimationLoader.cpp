@@ -1,41 +1,27 @@
 #include "GltfAnimationLoader.h"
+#include "Engine/Math/Matrix4x4.h"
+#include "GltfBinaryLayoutReader.h"
+#include "Engine/Graphics/Model/GltfFileIO.h"
 #include "Engine/Animation/Skeleton.h"
 #include "Matrix4x4.h"
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
-#include <cstdlib>
 #include <filesystem>
-#include <fstream>
-#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+namespace ReepEngine {
+
 namespace {
+    using GltfBufferData = GltfBinaryLayoutReader::GltfBufferData;
+    using GltfBufferViewData = GltfBinaryLayoutReader::GltfBufferViewData;
+    using GltfAccessorData = GltfBinaryLayoutReader::GltfAccessorData;
+
     constexpr float kAnimationTimeEpsilon = 0.0001f;
-
-    struct GltfBufferData {
-        std::string uri;
-    };
-
-    struct GltfBufferViewData {
-        int buffer = 0;
-        size_t byteOffset = 0;
-        size_t byteLength = 0;
-        size_t byteStride = 0;
-    };
-
-    struct GltfAccessorData {
-        int bufferView = -1;
-        size_t byteOffset = 0;
-        uint32_t componentType = 0;
-        size_t count = 0;
-        std::string type;
-    };
 
     struct GltfNodeData {
         std::string name;
@@ -64,11 +50,9 @@ namespace {
         std::vector<GltfAnimationChannelData> channels;
     };
 
-    class JsonReader {
+    class JsonReader : private GltfBinaryLayoutReader {
     public:
-        explicit JsonReader(const std::string& source)
-            : source_(source) {
-        }
+        using GltfBinaryLayoutReader::GltfBinaryLayoutReader;
 
         bool Parse(
             std::vector<GltfBufferData>& buffers,
@@ -141,225 +125,6 @@ namespace {
         }
 
     private:
-        bool ParseBuffers(std::vector<GltfBufferData>& buffers) {
-            if (!Consume('[')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-
-                GltfBufferData buffer{};
-                if (!ParseBuffer(buffer)) {
-                    return false;
-                }
-                buffers.push_back(std::move(buffer));
-
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
-        bool ParseBuffer(GltfBufferData& buffer) {
-            if (!Consume('{')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-
-                std::string key;
-                if (!ParseString(key) || !Consume(':')) {
-                    return false;
-                }
-
-                if (key == "uri") {
-                    if (!ParseString(buffer.uri)) {
-                        return false;
-                    }
-                } else {
-                    if (!SkipValue()) {
-                        return false;
-                    }
-                }
-
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
-        bool ParseBufferViews(std::vector<GltfBufferViewData>& bufferViews) {
-            if (!Consume('[')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-
-                GltfBufferViewData bufferView{};
-                if (!ParseBufferView(bufferView)) {
-                    return false;
-                }
-                bufferViews.push_back(bufferView);
-
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
-        bool ParseBufferView(GltfBufferViewData& bufferView) {
-            if (!Consume('{')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-
-                std::string key;
-                if (!ParseString(key) || !Consume(':')) {
-                    return false;
-                }
-
-                if (key == "buffer") {
-                    if (!ParseInt(bufferView.buffer)) {
-                        return false;
-                    }
-                } else if (key == "byteOffset") {
-                    if (!ParseSize(bufferView.byteOffset)) {
-                        return false;
-                    }
-                } else if (key == "byteLength") {
-                    if (!ParseSize(bufferView.byteLength)) {
-                        return false;
-                    }
-                } else if (key == "byteStride") {
-                    if (!ParseSize(bufferView.byteStride)) {
-                        return false;
-                    }
-                } else {
-                    if (!SkipValue()) {
-                        return false;
-                    }
-                }
-
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
-        bool ParseAccessors(std::vector<GltfAccessorData>& accessors) {
-            if (!Consume('[')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-
-                GltfAccessorData accessor{};
-                if (!ParseAccessor(accessor)) {
-                    return false;
-                }
-                accessors.push_back(std::move(accessor));
-
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
-        bool ParseAccessor(GltfAccessorData& accessor) {
-            if (!Consume('{')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-
-                std::string key;
-                if (!ParseString(key) || !Consume(':')) {
-                    return false;
-                }
-
-                if (key == "bufferView") {
-                    if (!ParseInt(accessor.bufferView)) {
-                        return false;
-                    }
-                } else if (key == "byteOffset") {
-                    if (!ParseSize(accessor.byteOffset)) {
-                        return false;
-                    }
-                } else if (key == "componentType") {
-                    size_t componentType = 0;
-                    if (!ParseSize(componentType)) {
-                        return false;
-                    }
-                    accessor.componentType = static_cast<uint32_t>(componentType);
-                } else if (key == "count") {
-                    if (!ParseSize(accessor.count)) {
-                        return false;
-                    }
-                } else if (key == "type") {
-                    if (!ParseString(accessor.type)) {
-                        return false;
-                    }
-                } else {
-                    if (!SkipValue()) {
-                        return false;
-                    }
-                }
-
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
         bool ParseNodes(std::vector<GltfNodeData>& nodes) {
             if (!Consume('[')) {
                 return false;
@@ -767,167 +532,6 @@ namespace {
             }
         }
 
-        bool ParseString(std::string& outValue) {
-            SkipWhitespace();
-            if (cursor_ >= source_.size() || source_[cursor_] != '"') {
-                return false;
-            }
-
-            ++cursor_;
-            std::ostringstream builder;
-            while (cursor_ < source_.size()) {
-                char ch = source_[cursor_++];
-                if (ch == '\\') {
-                    if (cursor_ >= source_.size()) {
-                        return false;
-                    }
-                    char escaped = source_[cursor_++];
-                    switch (escaped) {
-                    case '"': builder << '"'; break;
-                    case '\\': builder << '\\'; break;
-                    case '/': builder << '/'; break;
-                    case 'b': builder << '\b'; break;
-                    case 'f': builder << '\f'; break;
-                    case 'n': builder << '\n'; break;
-                    case 'r': builder << '\r'; break;
-                    case 't': builder << '\t'; break;
-                    default: return false;
-                    }
-                    continue;
-                }
-
-                if (ch == '"') {
-                    outValue = builder.str();
-                    return true;
-                }
-                builder << ch;
-            }
-            return false;
-        }
-
-        bool ParseInt(int& outValue) {
-            SkipWhitespace();
-            const char* begin = source_.c_str() + cursor_;
-            char* end = nullptr;
-            long value = std::strtol(begin, &end, 10);
-            if (end == begin) {
-                return false;
-            }
-            cursor_ = static_cast<size_t>(end - source_.c_str());
-            outValue = static_cast<int>(value);
-            return true;
-        }
-
-        bool ParseSize(size_t& outValue) {
-            SkipWhitespace();
-            const char* begin = source_.c_str() + cursor_;
-            char* end = nullptr;
-            unsigned long long value = std::strtoull(begin, &end, 10);
-            if (end == begin) {
-                return false;
-            }
-            cursor_ = static_cast<size_t>(end - source_.c_str());
-            outValue = static_cast<size_t>(value);
-            return true;
-        }
-
-        bool ParseNumberToken() {
-            SkipWhitespace();
-            const char* begin = source_.c_str() + cursor_;
-            char* end = nullptr;
-            std::strtod(begin, &end);
-            if (end == begin) {
-                return false;
-            }
-            cursor_ = static_cast<size_t>(end - source_.c_str());
-            return true;
-        }
-
-        bool SkipValue() {
-            SkipWhitespace();
-            if (cursor_ >= source_.size()) {
-                return false;
-            }
-
-            char ch = source_[cursor_];
-            if (ch == '"') {
-                std::string ignored;
-                return ParseString(ignored);
-            }
-            if (ch == '{') {
-                ++cursor_;
-                while (true) {
-                    SkipWhitespace();
-                    if (Consume('}')) {
-                        return true;
-                    }
-                    std::string key;
-                    if (!ParseString(key) || !Consume(':') || !SkipValue()) {
-                        return false;
-                    }
-                    SkipWhitespace();
-                    if (Consume('}')) {
-                        return true;
-                    }
-                    if (!Consume(',')) {
-                        return false;
-                    }
-                }
-            }
-            if (ch == '[') {
-                ++cursor_;
-                while (true) {
-                    SkipWhitespace();
-                    if (Consume(']')) {
-                        return true;
-                    }
-                    if (!SkipValue()) {
-                        return false;
-                    }
-                    SkipWhitespace();
-                    if (Consume(']')) {
-                        return true;
-                    }
-                    if (!Consume(',')) {
-                        return false;
-                    }
-                }
-            }
-            if (std::isdigit(static_cast<unsigned char>(ch)) || ch == '-' || ch == '+') {
-                return ParseNumberToken();
-            }
-            if (source_.compare(cursor_, 4, "true") == 0) {
-                cursor_ += 4;
-                return true;
-            }
-            if (source_.compare(cursor_, 5, "false") == 0) {
-                cursor_ += 5;
-                return true;
-            }
-            if (source_.compare(cursor_, 4, "null") == 0) {
-                cursor_ += 4;
-                return true;
-            }
-            return false;
-        }
-
-        bool Consume(char expected) {
-            SkipWhitespace();
-            if (cursor_ >= source_.size() || source_[cursor_] != expected) {
-                return false;
-            }
-            ++cursor_;
-            return true;
-        }
-
-        void SkipWhitespace() {
-            while (cursor_ < source_.size() && std::isspace(static_cast<unsigned char>(source_[cursor_]))) {
-                ++cursor_;
-            }
-        }
-
-        const std::string& source_;
-        size_t cursor_ = 0;
     };
 
     struct AccessorView {
@@ -962,53 +566,18 @@ namespace {
 
     size_t GetComponentSize(uint32_t componentType) {
         switch (componentType) {
-        case 5120:
-        case 5121:
+        case GltfBinaryLayoutReader::kByteComponent:
+        case GltfBinaryLayoutReader::kUnsignedByteComponent:
             return 1;
-        case 5122:
-        case 5123:
+        case GltfBinaryLayoutReader::kShortComponent:
+        case GltfBinaryLayoutReader::kUnsignedShortComponent:
             return 2;
-        case 5125:
-        case 5126:
+        case GltfBinaryLayoutReader::kUnsignedIntComponent:
+        case GltfBinaryLayoutReader::kFloatComponent:
             return 4;
         default:
             return 0;
         }
-    }
-
-    std::string ResolveRelativePath(const std::string& baseFilePath, const std::string& relativePath) {
-        return (std::filesystem::path(baseFilePath).parent_path() / std::filesystem::path(relativePath)).generic_string();
-    }
-
-    bool LoadFileToString(const std::string& filePath, std::string& outText) {
-        std::ifstream stream{ std::filesystem::path(filePath) };
-        if (!stream.is_open()) {
-            return false;
-        }
-
-        std::ostringstream buffer;
-        buffer << stream.rdbuf();
-        outText = buffer.str();
-        return true;
-    }
-
-    bool LoadBinaryFile(const std::string& filePath, std::vector<uint8_t>& outBinary) {
-        std::ifstream stream{ std::filesystem::path(filePath), std::ios::binary };
-        if (!stream.is_open()) {
-            return false;
-        }
-
-        stream.seekg(0, std::ios::end);
-        std::streamoff byteLength = stream.tellg();
-        if (byteLength <= 0) {
-            outBinary.clear();
-            return true;
-        }
-        stream.seekg(0, std::ios::beg);
-
-        outBinary.resize(static_cast<size_t>(byteLength));
-        stream.read(reinterpret_cast<char*>(outBinary.data()), byteLength);
-        return stream.good() || stream.eof();
     }
 
     bool MakeAccessorView(
@@ -1065,7 +634,7 @@ namespace {
         std::vector<float>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 1) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 1) {
             return false;
         }
 
@@ -1085,7 +654,7 @@ namespace {
         std::vector<Vector3>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 3) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 3) {
             return false;
         }
 
@@ -1109,7 +678,7 @@ namespace {
         std::vector<std::array<float, 4>>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 4) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 4) {
             return false;
         }
 
@@ -1146,29 +715,7 @@ namespace {
             w = 1.0f;
         }
 
-        Matrix4x4 result = MatrixMath::MakeIdentity4x4();
-        float xx = x * x;
-        float yy = y * y;
-        float zz = z * z;
-        float xy = x * y;
-        float xz = x * z;
-        float yz = y * z;
-        float wx = w * x;
-        float wy = w * y;
-        float wz = w * z;
-
-        result.m[0][0] = 1.0f - (2.0f * (yy + zz));
-        result.m[0][1] = 2.0f * (xy + wz);
-        result.m[0][2] = 2.0f * (xz - wy);
-
-        result.m[1][0] = 2.0f * (xy - wz);
-        result.m[1][1] = 1.0f - (2.0f * (xx + zz));
-        result.m[1][2] = 2.0f * (yz + wx);
-
-        result.m[2][0] = 2.0f * (xz + wy);
-        result.m[2][1] = 2.0f * (yz - wx);
-        result.m[2][2] = 1.0f - (2.0f * (xx + yy));
-        return result;
+        return matrixMath::MakeRotationFromUnitQuaternion({ x, y, z, w });
     }
 
     Vector3 ExtractEulerXYZ(const Matrix4x4& matrix) {
@@ -1244,7 +791,7 @@ namespace {
 
 bool GltfAnimationLoader::LoadFirstClipFromFile(const std::string& filePath, const Skeleton& referenceSkeleton, AnimationClip& outClip) {
     std::string gltfText;
-    if (!LoadFileToString(filePath, gltfText)) {
+    if (!gltfFileIo::LoadFileToString(filePath, gltfText)) {
         return false;
     }
 
@@ -1261,7 +808,7 @@ bool GltfAnimationLoader::LoadFirstClipFromFile(const std::string& filePath, con
     }
 
     std::vector<uint8_t> binary;
-    if (!LoadBinaryFile(ResolveRelativePath(filePath, buffers.front().uri), binary)) {
+    if (!gltfFileIo::LoadBinaryFile(gltfFileIo::ResolveRelativePath(filePath, buffers.front().uri), binary)) {
         return false;
     }
 
@@ -1376,7 +923,7 @@ bool GltfAnimationLoader::LoadFirstClipFromFile(const std::string& filePath, con
 
 bool GltfAnimationLoader::LoadFirstNodeClipFromFile(const std::string& filePath, AnimationClip& outClip) {
     std::string gltfText;
-    if (!LoadFileToString(filePath, gltfText)) {
+    if (!gltfFileIo::LoadFileToString(filePath, gltfText)) {
         return false;
     }
 
@@ -1393,7 +940,7 @@ bool GltfAnimationLoader::LoadFirstNodeClipFromFile(const std::string& filePath,
     }
 
     std::vector<uint8_t> binary;
-    if (!LoadBinaryFile(ResolveRelativePath(filePath, buffers.front().uri), binary)) {
+    if (!gltfFileIo::LoadBinaryFile(gltfFileIo::ResolveRelativePath(filePath, buffers.front().uri), binary)) {
         return false;
     }
 
@@ -1503,3 +1050,5 @@ bool GltfAnimationLoader::LoadFirstNodeClipFromFile(const std::string& filePath,
     outClip = std::move(clip);
     return true;
 }
+
+} // namespace ReepEngine

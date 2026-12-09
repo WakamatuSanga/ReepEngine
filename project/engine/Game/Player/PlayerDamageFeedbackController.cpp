@@ -17,18 +17,25 @@
 
 namespace {
     constexpr float kTwoPi = 6.28318530718f;
+    constexpr int kDefaultMaxHp = 10;
+    constexpr int kMinimumDamage = 1;
+    constexpr float kMaxFeedbackStepSeconds = 1.0f / 10.0f;
+    constexpr float kMinimumBlinkAlpha = 0.55f;
+    constexpr float kBlinkAlphaRange = 0.45f;
+    constexpr float kMinVisibleFlashAlpha = 0.001f;
+    constexpr ReepEngine::Vector3 kDamageFlashTint{1.0f, 0.08f, 0.03f};
 
     float Clamp01(float value) {
         return std::clamp(value, 0.0f, 1.0f);
     }
 }
 
-PlayerDamageFeedbackController::PlayerDamageFeedbackController() = default;
+PlayerDamageFeedbackController::PlayerDamageFeedbackController() : maxHp_(kDefaultMaxHp) {}
 
 PlayerDamageFeedbackController::~PlayerDamageFeedbackController() = default;
 
 void PlayerDamageFeedbackController::Initialize(
-    SpriteCommon* spriteCommon,
+    ReepEngine::SpriteCommon* spriteCommon,
     Player* player,
     CombatEffectController* combatEffectController) {
     spriteCommon_ = spriteCommon;
@@ -37,12 +44,12 @@ void PlayerDamageFeedbackController::Initialize(
     hp_ = maxHp_;
 
     if (spriteCommon_) {
-        flashSprite_ = std::make_unique<Sprite>();
+        flashSprite_ = std::make_unique<ReepEngine::Sprite>();
         flashSprite_->Initialize(spriteCommon_);
         flashSprite_->SetTexture("resources/human/white.png");
         flashSprite_->SetPosition({ 0.0f, 0.0f });
-        flashSprite_->SetSize({ static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight) });
-        flashSprite_->SetColor({ 1.0f, 0.08f, 0.03f, 0.0f });
+        flashSprite_->SetSize({ static_cast<float>(ReepEngine::WinApp::kClientWidth), static_cast<float>(ReepEngine::WinApp::kClientHeight) });
+        flashSprite_->SetColor({ kDamageFlashTint.x, kDamageFlashTint.y, kDamageFlashTint.z, 0.0f });
         flashSprite_->Update();
     }
     ApplyBlinkAlpha(1.0f);
@@ -60,7 +67,7 @@ void PlayerDamageFeedbackController::Finalize() {
 }
 
 void PlayerDamageFeedbackController::Update(float unscaledDeltaTime) {
-    const float dt = std::clamp(unscaledDeltaTime, 0.0f, 1.0f / 10.0f);
+    const float dt = std::clamp(unscaledDeltaTime, 0.0f, kMaxFeedbackStepSeconds);
     blinkTimer_ += dt;
 
     if (invincibleTimer_ > 0.0f) {
@@ -73,7 +80,7 @@ void PlayerDamageFeedbackController::Update(float unscaledDeltaTime) {
     float blinkAlpha = 1.0f;
     if (enableDamageFeedback_ && (debugForceInvincible_ || invincibleTimer_ > 0.0f) && !IsDead()) {
         const float wave = std::sin(blinkTimer_ * blinkRate_ * kTwoPi) * 0.5f + 0.5f;
-        blinkAlpha = 0.55f + 0.45f * wave;
+        blinkAlpha = kMinimumBlinkAlpha + kBlinkAlphaRange * wave;
     }
     ApplyBlinkAlpha(blinkAlpha);
 }
@@ -85,13 +92,13 @@ void PlayerDamageFeedbackController::Draw() {
 
     const float t = Clamp01(damageFlashTimer_ / damageFlashDuration_);
     const float alpha = damageFlashAlpha_ * t * t;
-    if (alpha <= 0.001f) {
+    if (alpha <= kMinVisibleFlashAlpha) {
         return;
     }
 
     flashSprite_->SetPosition({ 0.0f, 0.0f });
-    flashSprite_->SetSize({ static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight) });
-    flashSprite_->SetColor({ 1.0f, 0.08f, 0.03f, alpha });
+    flashSprite_->SetSize({ static_cast<float>(ReepEngine::WinApp::kClientWidth), static_cast<float>(ReepEngine::WinApp::kClientHeight) });
+    flashSprite_->SetColor({ kDamageFlashTint.x, kDamageFlashTint.y, kDamageFlashTint.z, alpha });
     flashSprite_->Update();
     flashSprite_->Draw();
 }
@@ -99,8 +106,8 @@ void PlayerDamageFeedbackController::Draw() {
 void PlayerDamageFeedbackController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(360.0f, 390.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("Player Damage Feedback Debug")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("Player Damage Feedback Debug")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -110,7 +117,7 @@ void PlayerDamageFeedbackController::DrawImGui() {
     ImGui::DragFloat("Damage Flash Duration", &damageFlashDuration_, 0.01f, 0.0f, 2.0f, "%.2f");
     ImGui::DragFloat("Damage Flash Alpha", &damageFlashAlpha_, 0.01f, 0.0f, 1.0f, "%.2f");
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -127,12 +134,12 @@ void PlayerDamageFeedbackController::DrawPlayerStatusImGui() {
     ImGui::TextWrapped("Last Result: %s", lastResult_);
 
     if (ImGui::Button("Test Damage Feedback")) {
-        const Vector3 position = player_ ? player_->GetWorldPosition() : Vector3{};
+        const ReepEngine::Vector3 position = player_ ? player_->GetWorldPosition() : ReepEngine::Vector3{};
         ApplyDamage(position, 1);
     }
     ImGui::SameLine();
     if (ImGui::Button("Force Damage 1")) {
-        const Vector3 position = player_ ? player_->GetWorldPosition() : Vector3{};
+        const ReepEngine::Vector3 position = player_ ? player_->GetWorldPosition() : ReepEngine::Vector3{};
         ApplyDamage(position, 1, true);
     }
     if (ImGui::Button("Reset HP")) {
@@ -142,7 +149,7 @@ void PlayerDamageFeedbackController::DrawPlayerStatusImGui() {
 #endif
 }
 
-bool PlayerDamageFeedbackController::ApplyDamage(const Vector3& position, int damage, bool ignoreInvincible) {
+bool PlayerDamageFeedbackController::ApplyDamage(const ReepEngine::Vector3& position, int damage, bool ignoreInvincible) {
     if (!ignoreInvincible && IsInvincible()) {
         lastDamagePosition_ = position;
         lastResult_ = "Ignored: invincible";
@@ -150,7 +157,7 @@ bool PlayerDamageFeedbackController::ApplyDamage(const Vector3& position, int da
     }
 
     const bool wasAlive = hp_ > 0;
-    const int damageAmount = (std::max)(1, damage);
+    const int damageAmount = (std::max)(kMinimumDamage, damage);
     hp_ = (std::max)(0, hp_ - damageAmount);
     invincibleTimer_ = (std::max)(0.0f, invincibleDuration_);
     lastDamagePosition_ = position;
@@ -186,14 +193,14 @@ void PlayerDamageFeedbackController::ApplyBlinkAlpha(float alpha) {
     }
 }
 
-void PlayerDamageFeedbackController::TriggerDamageVisuals(const Vector3& position) {
+void PlayerDamageFeedbackController::TriggerDamageVisuals(const ReepEngine::Vector3& position) {
     if (!enableDamageFeedback_) {
         return;
     }
 
     damageFlashTimer_ = (std::max)(0.0f, damageFlashDuration_);
     blinkTimer_ = 0.0f;
-    ApplyBlinkAlpha(0.55f);
+    ApplyBlinkAlpha(kMinimumBlinkAlpha);
     if (damageSparkEnabled_ && combatEffectController_) {
         combatEffectController_->PlayEnemyBulletHitPlayer(position);
     }

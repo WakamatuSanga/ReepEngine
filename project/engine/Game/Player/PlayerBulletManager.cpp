@@ -27,30 +27,30 @@ namespace {
     constexpr float kMinVectorLength = 0.00001f;
     constexpr float kPi = 3.14159265358979323846f;
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 SubtractVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    float DistanceSquared(const Vector3& lhs, const Vector3& rhs) {
+    float DistanceSquared(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         const float x = lhs.x - rhs.x;
         const float y = lhs.y - rhs.y;
         const float z = lhs.z - rhs.z;
         return x * x + y * y + z * z;
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -58,8 +58,8 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector3 GetCameraForward(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraForward(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
     }
 
@@ -83,7 +83,7 @@ PlayerBulletManager::PlayerBulletInstance::~PlayerBulletInstance() = default;
 PlayerBulletManager::PlayerBulletInstance::PlayerBulletInstance(PlayerBulletInstance&&) noexcept = default;
 PlayerBulletManager::PlayerBulletInstance& PlayerBulletManager::PlayerBulletInstance::operator=(PlayerBulletInstance&&) noexcept = default;
 
-void PlayerBulletManager::Initialize(Object3dCommon* object3dCommon, Camera* camera, Player* player) {
+void PlayerBulletManager::Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera, Player* player) {
     ClearAimCorridorContext();
     lockAmmo_ = kMaxLockAmmo;
     object3dCommon_ = object3dCommon;
@@ -103,7 +103,7 @@ void PlayerBulletManager::Initialize(Object3dCommon* object3dCommon, Camera* cam
     if (object3dCommon_) {
         lockedWingMissileExhaustController_->Initialize(
             object3dCommon_->GetDxCommon(),
-            SrvManager::GetInstance(),
+            ReepEngine::SrvManager::GetInstance(),
             camera_);
     }
 }
@@ -134,8 +134,9 @@ void PlayerBulletManager::UpdateNormalShotsOnly(float deltaTime) {
 
 std::uint64_t PlayerBulletManager::UpdateProjectiles(float deltaTime, const AutomatedFire* automated,
     bool allowMissiles) {
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::PlayerUpdateMs);
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kPlayerUpdateMs);
+    constexpr float kMaxPlayerBulletStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxPlayerBulletStepSeconds);
     UpdateCameraVelocity(safeDeltaTime);
     UpdateViewportDebugState();
     UpdateLockedWingShotDiagnostics();
@@ -150,16 +151,16 @@ std::uint64_t PlayerBulletManager::UpdateProjectiles(float deltaTime, const Auto
     lastRightClickPressed_ = false;
     lastCanFire_ = false;
     lastImGuiTextInputActive_ = false;
-    Input* input = MyGame::GetInstance()->GetInput();
+    ReepEngine::Input* input = MyGame::GetInstance()->GetInput();
     if (automated) {
         lastLeftClickHeld_ = automated->normalFire;
         lastRightClickPressed_ = !automated->lockedTarget.empty();
     } else if (!input) {
         inputBlockedReason_ = "Input is missing";
     } else {
-        lastLeftClickPressed_ = input->MouseTrigger(Input::MouseLeft);
-        lastLeftClickHeld_ = input->MouseDown(Input::MouseLeft);
-        lastRightClickPressed_ = input->MouseTrigger(Input::MouseRight);
+        lastLeftClickPressed_ = input->MouseTrigger(ReepEngine::Input::kMouseLeft);
+        lastLeftClickHeld_ = input->MouseDown(ReepEngine::Input::kMouseLeft);
+        lastRightClickPressed_ = input->MouseTrigger(ReepEngine::Input::kMouseRight);
     }
 
     const bool inputBlocked = automated ? ShouldBlockFireInput(true) :
@@ -182,7 +183,7 @@ std::uint64_t PlayerBulletManager::UpdateProjectiles(float deltaTime, const Auto
     }
     if (inputBlocked) {
         missileInputArmed_ = false;
-    } else if (automated || !input->MouseDown(Input::MouseRight)) {
+    } else if (automated || !input->MouseDown(ReepEngine::Input::kMouseRight)) {
         missileInputArmed_ = true;
     }
     const bool firing = !normalShotBlocked && (automated || normalShotInputArmed_) && lastLeftClickHeld_;
@@ -200,7 +201,7 @@ std::uint64_t PlayerBulletManager::UpdateProjectiles(float deltaTime, const Auto
     std::uint64_t launchedMissile = 0;
     if (allowMissiles && !inputBlocked && (automated || missileInputArmed_) && lastRightClickPressed_) {
         const auto result = TrySpawnLockedWingShot(automated ? automated->lockedTarget : std::string_view{});
-        if (result == LockedWingShotResult::Spawned) launchedMissile = bullets_.back().runtimeId;
+        if (result == LockedWingShotResult::kSpawned) launchedMissile = bullets_.back().runtimeId;
     }
     for (PlayerBulletInstance& instance : bullets_) {
         if (instance.bullet) {
@@ -209,7 +210,7 @@ std::uint64_t PlayerBulletManager::UpdateProjectiles(float deltaTime, const Auto
             UpdateLockedWingMissileExhaust(instance);
             if (projectileRailMotionAdapter_ && instance.bullet->IsDead()) {
                 projectileRailMotionAdapter_->RecordDespawn(
-                    ProjectileRailMotionAdapter::ProjectileKind::Player, instance.bullet->GetDeathReason());
+                    ProjectileRailMotionAdapter::ProjectileKind::kPlayer, instance.bullet->GetDeathReason());
             }
         }
     }
@@ -224,12 +225,12 @@ std::uint64_t PlayerBulletManager::UpdateProjectiles(float deltaTime, const Auto
 }
 
 void PlayerBulletManager::Draw() {
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::PlayerDrawMs);
-    const bool beams=normalBeamVisual_&&normalBeamVisual_->IsReady()&&RenderStyleComparison::IsTargetPresentation()&&RenderStyleComparison::GetSettings().presentation.stage>=2;
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kPlayerDrawMs);
+    const bool beams=normalBeamVisual_&&normalBeamVisual_->IsReady()&&renderStyleComparison::IsTargetPresentation()&&renderStyleComparison::GetSettings().presentation.stage>=2;
     if(beams)normalBeamVisual_->Begin();
     for (PlayerBulletInstance& instance : bullets_) {
         if (instance.bullet) {
-            if(beams&&instance.projectileType==PlayerProjectileType::NormalShot)normalBeamVisual_->Add(*instance.bullet,true);
+            if(beams&&instance.projectileType==PlayerProjectileType::kNormalShot)normalBeamVisual_->Add(*instance.bullet,true);
             else instance.bullet->Draw();
         }
     }
@@ -247,19 +248,19 @@ void PlayerBulletManager::Draw() {
 }
 
 void PlayerBulletManager::DrawAfterCloud(bool drawSmoke) {
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::PlayerDrawMs);
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kPlayerDrawMs);
     if (drawSmoke && lockedWingMissileExhaustController_) {
         lockedWingMissileExhaustController_->DrawSmoke();
     }
-    if(normalBeamVisual_&&RenderStyleComparison::IsTargetPresentation()&&RenderStyleComparison::GetSettings().presentation.stage>=2)
+    if(normalBeamVisual_&&renderStyleComparison::IsTargetPresentation()&&renderStyleComparison::GetSettings().presentation.stage>=2)
         normalBeamVisual_->Draw(true);
 }
 
 void PlayerBulletManager::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(420.0f, 430.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("プレイヤーショット確認 (Player Shot Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("プレイヤーショット確認 (Player Shot Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -372,7 +373,7 @@ void PlayerBulletManager::DrawImGui() {
             bullet->DrawImGui();
         }
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -380,7 +381,7 @@ void PlayerBulletManager::SetGameViewInputActive(bool isActive) {
     gameViewInputActive_ = isActive;
 }
 
-void PlayerBulletManager::SetGameViewport(GameViewport* gameViewport) {
+void PlayerBulletManager::SetGameViewport(ReepEngine::GameViewport* gameViewport) {
     gameViewport_ = gameViewport;
 }
 
@@ -428,29 +429,29 @@ void PlayerBulletManager::FireFromPlayer() {
         return;
     }
 
-    const Vector3 cameraForward = GetCameraForward(*camera_);
-    const Vector3 muzzleBase = player_->GetDisplayWorldPosition();
-    Vector3 cursorRayDirection{};
-    const Vector3 initialDirection = ResolveAimDirection(muzzleBase, cameraForward, cursorRayDirection);
-    const Vector3 startPosition = AddVector3(
-        muzzleBase, ScaleVector3(initialDirection, muzzleOffset_ * RenderStyleComparison::PlayerDisplayScale()));
+    const ReepEngine::Vector3 cameraForward = GetCameraForward(*camera_);
+    const ReepEngine::Vector3 muzzleBase = player_->GetDisplayWorldPosition();
+    ReepEngine::Vector3 cursorRayDirection{};
+    const ReepEngine::Vector3 initialDirection = ResolveAimDirection(muzzleBase, cameraForward, cursorRayDirection);
+    const ReepEngine::Vector3 startPosition = AddVector3(
+        muzzleBase, ScaleVector3(initialDirection, muzzleOffset_ * renderStyleComparison::PlayerDisplayScale()));
     if (!lastAimFallbackUsed_ && enemyWaveManager_) {
-        if (lastUsedAimMode_ == AimMode::AimCorridor) {
+        if (lastUsedAimMode_ == AimMode::kAimCorridor) {
             enemyWaveManager_->TryGetFormationAimPoint(aimCorridorVisualController_->GetMainReticleScreenRect(),
                 startPosition, normalBulletSpeed_, bulletLifeTime_, lastAimPoint_);
-        } else if (lastUsedAimMode_ == AimMode::MouseRay || lastUsedAimMode_ == AimMode::MouseAimPlane) {
+        } else if (lastUsedAimMode_ == AimMode::kMouseRay || lastUsedAimMode_ == AimMode::kMouseAimPlane) {
             enemyWaveManager_->TryGetCursorAimPoint(cursorRayDirection, startPosition,
                 normalBulletSpeed_, bulletLifeTime_, lastAimPoint_);
         }
     }
-    const Vector3 direction = ResolveFinalShotDirection(startPosition, initialDirection);
+    const ReepEngine::Vector3 direction = ResolveFinalShotDirection(startPosition, initialDirection);
     if (!lastShotSpawnDataValid_) {
         inputBlockedReason_ = "発射口または目標が無効なため弾を生成しません";
         return;
     }
 
-    Vector3 velocity = ScaleVector3(direction, normalBulletSpeed_);
-    if (!aimGameModeActive_ && lastUsedAimMode_ != AimMode::AimCorridor && inheritCameraVelocity_) {
+    ReepEngine::Vector3 velocity = ScaleVector3(direction, normalBulletSpeed_);
+    if (!aimGameModeActive_ && lastUsedAimMode_ != AimMode::kAimCorridor && inheritCameraVelocity_) {
         velocity = AddVector3(velocity, ScaleVector3(cameraVelocity_, inheritCameraVelocityFactor_));
     }
 
@@ -461,11 +462,11 @@ void PlayerBulletManager::FireFromPlayer() {
     lastVisualDirection_ = lastFireDirection_;
     if (EnemyBullet* bullet = SpawnBullet(startPosition, velocity, 1)) {
         currentBulletRotation_ = bullet->GetVisualModelRotation();
-        if (cameraShakeController_) cameraShakeController_->RequestGameplayShake(CameraShakeController::GameplayEvent::Shot);
+        if (cameraShakeController_) cameraShakeController_->RequestGameplayShake(CameraShakeController::GameplayEvent::kShot);
         RecordAimShot();
         if (projectileRailMotionAdapter_) {
             projectileRailMotionAdapter_->RecordShot(
-                ProjectileRailMotionAdapter::ProjectileKind::Player,
+                ProjectileRailMotionAdapter::ProjectileKind::kPlayer,
                 startPosition, lastAimPoint_, lastFireDirection_, velocity);
         }
     }
@@ -504,7 +505,7 @@ void PlayerBulletManager::UpdateCameraVelocity(float deltaTime) {
         return;
     }
 
-    const Vector3 currentCameraPosition = camera_->GetTranslate();
+    const ReepEngine::Vector3 currentCameraPosition = camera_->GetTranslate();
     if (hasPreviousCameraPosition_ && deltaTime > kMinVectorLength) {
         cameraVelocity_ = ScaleVector3(SubtractVector3(currentCameraPosition, previousCameraPosition_), 1.0f / deltaTime);
     }

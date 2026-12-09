@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <memory>
 
+namespace ReepEngine {
+
 class Model;
 class Object3d;
 class Object3dCommon;
@@ -13,13 +15,13 @@ public:
     CylinderEffect();
     ~CylinderEffect() override;
 
-    void Initialize(Object3dCommon* object3dCommon, Camera* camera);
+    void Initialize(Object3dCommon* object3dCommon, Camera* camera) override;
     void Play();
-    void PlayAt(const Vector3& position);
+    void PlayAt(const Vector3& position, PlaybackOptions options) override;
     void Stop();
     void Update(float deltaTime, const Camera* camera) override;
     void Draw() override;
-    void DrawImGui();
+    void DrawImGui() override;
 
     void SetVisible(bool isVisible) { isVisible_ = isVisible; }
     bool IsVisible() const { return isVisible_; }
@@ -37,3 +39,5 @@ private:
     float elapsedTime_ = 0.0f;
     float uvTime_ = 0.0f;
 };
+
+} // namespace ReepEngine

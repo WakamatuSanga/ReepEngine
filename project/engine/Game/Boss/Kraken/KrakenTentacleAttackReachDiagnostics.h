@@ -9,24 +9,24 @@
 constexpr std::size_t kKrakenTentacleReachChainCount = 4;
 
 enum class KrakenTentacleReachPoseSample : std::uint8_t {
-    Bind,
-    Windup,
-    SlamStart,
-    SlamThreeQuarter,
-    SlamThreshold,
-    SlamEnd,
-    ImpactHold,
-    Recovery,
-    Count,
+    kBind,
+    kWindup,
+    kSlamStart,
+    kSlamThreeQuarter,
+    kSlamThreshold,
+    kSlamEnd,
+    kImpactHold,
+    kRecovery,
+    kCount,
 };
 
 struct KrakenTentacleReachPhaseDiagnostics {
-    Vector3 tipWorldPosition{};
-    Vector3 finalMovableBoneWorldPosition{};
-    Vector3 attackCapsuleStart{};
-    Vector3 attackCapsuleEnd{};
-    Vector3 attackCapsuleDirection{};
-    Vector3 nearestPlayerPosition{};
+    ReepEngine::Vector3 tipWorldPosition{};
+    ReepEngine::Vector3 finalMovableBoneWorldPosition{};
+    ReepEngine::Vector3 attackCapsuleStart{};
+    ReepEngine::Vector3 attackCapsuleEnd{};
+    ReepEngine::Vector3 attackCapsuleDirection{};
+    ReepEngine::Vector3 nearestPlayerPosition{};
     float playerCenterDistance = 0.0f;
     float movementRegionDistance = 0.0f;
     bool valid = false;
@@ -34,18 +34,18 @@ struct KrakenTentacleReachPhaseDiagnostics {
 
 struct KrakenTentacleReachChainDiagnostics {
     std::array<KrakenTentacleReachPhaseDiagnostics,
-        static_cast<std::size_t>(KrakenTentacleReachPoseSample::Count)>
+        static_cast<std::size_t>(KrakenTentacleReachPoseSample::kCount)>
         phaseSamples{};
-    Vector3 rootWorldPosition{};
-    Vector3 currentTipWorldPosition{};
-    Vector3 currentFinalMovableBoneWorldPosition{};
-    Vector3 currentAttackCapsuleStart{};
-    Vector3 currentAttackCapsuleEnd{};
-    Vector3 currentAttackCapsuleDirection{};
-    Vector3 bindToSlamTipDirection{};
-    Vector3 bindTipToPlayerDirection{};
-    Vector3 nearestReachablePlayerPosition{};
-    Vector3 farthestReachablePlayerPosition{};
+    ReepEngine::Vector3 rootWorldPosition{};
+    ReepEngine::Vector3 currentTipWorldPosition{};
+    ReepEngine::Vector3 currentFinalMovableBoneWorldPosition{};
+    ReepEngine::Vector3 currentAttackCapsuleStart{};
+    ReepEngine::Vector3 currentAttackCapsuleEnd{};
+    ReepEngine::Vector3 currentAttackCapsuleDirection{};
+    ReepEngine::Vector3 bindToSlamTipDirection{};
+    ReepEngine::Vector3 bindTipToPlayerDirection{};
+    ReepEngine::Vector3 nearestReachablePlayerPosition{};
+    ReepEngine::Vector3 farthestReachablePlayerPosition{};
     float tipPlayerDirectionDot = 0.0f;
     float minimumActiveDistance = 0.0f;
     float maximumActiveDistance = 0.0f;
@@ -60,17 +60,17 @@ struct KrakenTentacleReachChainDiagnostics {
 struct KrakenTentacleAttackReachDiagnostics {
     std::array<KrakenTentacleReachChainDiagnostics,
         kKrakenTentacleReachChainCount> chains{};
-    Vector3 playerMovementMinimum{};
-    Vector3 playerMovementMaximum{};
-    Vector3 playerMovementCenter{};
-    Vector3 playerMovementLeft{};
-    Vector3 playerMovementRight{};
-    Vector3 playerMovementTop{};
-    Vector3 playerMovementBottom{};
-    Vector3 cameraRight{};
-    Vector3 cameraUp{};
-    Vector3 predictedAttackTargetPosition{};
-    Matrix4x4 predictionWorldMatrix{};
+    ReepEngine::Vector3 playerMovementMinimum{};
+    ReepEngine::Vector3 playerMovementMaximum{};
+    ReepEngine::Vector3 playerMovementCenter{};
+    ReepEngine::Vector3 playerMovementLeft{};
+    ReepEngine::Vector3 playerMovementRight{};
+    ReepEngine::Vector3 playerMovementTop{};
+    ReepEngine::Vector3 playerMovementBottom{};
+    ReepEngine::Vector3 cameraRight{};
+    ReepEngine::Vector3 cameraUp{};
+    ReepEngine::Vector3 predictedAttackTargetPosition{};
+    ReepEngine::Matrix4x4 predictionWorldMatrix{};
     float playerMoveLimitX = 0.0f;
     float playerMoveLimitY = 0.0f;
     float playerRadius = 0.0f;

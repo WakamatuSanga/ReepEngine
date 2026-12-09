@@ -2,9 +2,9 @@
 #include <memory>
 #include <utility>
 
-namespace GameSceneInitializeHelpers {
-    std::unique_ptr<Skeleton> MakeHumanoidPreviewSkeleton() {
-        std::vector<Joint> joints(8);
+namespace gameSceneInitializeHelpers {
+    std::unique_ptr<ReepEngine::Skeleton> MakeHumanoidPreviewSkeleton() {
+        std::vector<ReepEngine::Joint> joints(8);
 
         joints[0].name = "Root";
         joints[0].parentIndex = -1;
@@ -38,11 +38,11 @@ namespace GameSceneInitializeHelpers {
         joints[7].parentIndex = 6;
         joints[7].localTranslate = { 0.7f, 0.0f, 0.0f };
 
-        return std::make_unique<Skeleton>("Humanoid Preview", std::move(joints));
+        return std::make_unique<ReepEngine::Skeleton>("Humanoid Preview", std::move(joints));
     }
 
-    std::unique_ptr<Skeleton> MakeChainPreviewSkeleton() {
-        std::vector<Joint> joints(5);
+    std::unique_ptr<ReepEngine::Skeleton> MakeChainPreviewSkeleton() {
+        std::vector<ReepEngine::Joint> joints(5);
 
         joints[0].name = "Root";
         joints[0].parentIndex = -1;
@@ -64,6 +64,6 @@ namespace GameSceneInitializeHelpers {
         joints[4].parentIndex = 3;
         joints[4].localTranslate = { 0.2f, 0.6f, 0.0f };
 
-        return std::make_unique<Skeleton>("Chain Preview", std::move(joints));
+        return std::make_unique<ReepEngine::Skeleton>("Chain Preview", std::move(joints));
     }
 }

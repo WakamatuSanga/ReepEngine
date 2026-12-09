@@ -9,8 +9,8 @@ void GameScene::InitializeKrakenWaveFoundation() {
     }
     // 旧触手戦は個別のWave再生から動作を確認できる。
     if (enemyWaveManager_->ConfigureExternalWaveObjective(
-        KrakenTentacleWaveEncounterConfig::kTargetWaveId,
-        EnemyWaveManager::ExternalObjectiveScope::AllowManualWave)) {
+        krakenTentacleWaveEncounterConfig::kTargetWaveId,
+        EnemyWaveManager::ExternalObjectiveScope::kAllowManualWave)) {
         enemyWaveManager_->SetExternalWaveObjectiveCompleted(false);
     }
 }

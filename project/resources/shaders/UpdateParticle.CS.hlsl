@@ -1,61 +1,4 @@
-struct Particle
-{
-    float3 translate;
-    float scale;
-    float3 velocity;
-    float currentTime;
-    float4 color;
-    float lifeTime;
-    uint alive;
-    uint type;
-    float padding;
-};
-
-struct ParticleType
-{
-    float4 baseColor;
-    float4 startColor;
-    float4 endColor;
-    float startScale;
-    float endScale;
-    float lifeTimeMin;
-    float lifeTimeMax;
-    float speedMin;
-    float speedMax;
-    float gravity;
-    float drag;
-    uint useAtlas;
-    uint atlasRows;
-    uint atlasColumns;
-    uint frameCount;
-    float frameSpeed;
-    uint loopAtlas;
-    uint textureIndex;
-    uint physicsFlags;
-    float collisionPlaneY;
-    float restitution;
-    float friction;
-    float bounceVelocityThreshold;
-    uint maxBounceCount;
-    float collisionDamping;
-    uint affectedByInfluenceField;
-    float influenceResponseScale;
-    uint affectedByRailFlow;
-    float railFlowScale;
-    uint affectedByChargeGather;
-    float chargeGatherStrength;
-    float chargeGatherKillRadius;
-    float chargeGatherSwirlStrength;
-    float chargeGatherResponseScale;
-    uint scaleByChargeRate;
-    uint brightnessByChargeRate;
-    uint emissionByChargeRate;
-    uint chargeGatherTargetMode;
-    float3 chargeGatherTargetOffset;
-    float streakLength;
-    float streakWidth;
-    uint useTextureColor;
-};
+#include "GpuParticle.hlsli"
 
 struct UpdateInfo
 {
@@ -270,7 +213,7 @@ void ResolvePlaneCollision(uint particleIndex, ParticleType particleType, inout 
     }
 }
 
-[numthreads(1024, 1, 1)]
+[numthreads(GPU_PARTICLE_THREADS_PER_GROUP, 1, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
     uint particleIndex = dispatchThreadId.x;

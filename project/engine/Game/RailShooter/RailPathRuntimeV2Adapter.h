@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
+
 class RailPathRuntimeV2;
 struct LevelRailSampleTable;
 struct Vector3;
@@ -15,3 +17,5 @@ public:
         const LevelRailSampleTable& legacySampleTable,
         const std::string& adapterMode);
 };
+
+} // namespace ReepEngine

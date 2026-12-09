@@ -1,30 +1,32 @@
 ﻿#pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "PlayerJetExhaustBeamRenderer.h"
 
 #include <memory>
 #include <vector>
 
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
+}
 
 class PlayerJetExhaustBeamCore {
 public:
-    bool Initialize(DirectXCommon* dxCommon);
+    bool Initialize(ReepEngine::DirectXCommon* dxCommon);
     void Update(
-        const Vector3& nozzlePosition,
-        const Vector3& exhaustDirection,
-        const Vector3& playerRight,
-        const Camera* camera,
+        const ReepEngine::Vector3& nozzlePosition,
+        const ReepEngine::Vector3& exhaustDirection,
+        const ReepEngine::Vector3& playerRight,
+        const ReepEngine::Camera* camera,
         float boostPower,
         float deltaTime,
         bool exhaustEnabled);
-    void Draw(const Camera* camera, float brightnessScale = 1.0f, float alphaScale = 1.0f);
+    void Draw(const ReepEngine::Camera* camera, float brightnessScale = 1.0f, float alphaScale = 1.0f);
     void DrawImGui();
     void ApplyCurrentTunedPreset();
     void ResetDisplayHistory();
-    Vector2 GetUnboostedDisplayBounds() const;
+    ReepEngine::Vector2 GetUnboostedDisplayBounds() const;
 
     bool IsBeamEnabled() const { return enableBeamCore_; }
     bool IsOuterParticlesEnabled() const { return enableOuterParticles_; }
@@ -35,14 +37,14 @@ public:
 private:
     using BeamVertex = PlayerJetExhaustBeamRenderer::Vertex;
 
-    void BuildBeamVertices(const Vector3& side, const Vector3& upLike);
-    void BuildGlowVertices(const Vector3& cameraRight, const Vector3& cameraUp);
+    void BuildBeamVertices(const ReepEngine::Vector3& side, const ReepEngine::Vector3& upLike);
+    void BuildGlowVertices(const ReepEngine::Vector3& cameraRight, const ReepEngine::Vector3& cameraUp);
     void AddQuad(
         std::vector<BeamVertex>& vertices,
-        const Vector3& startA,
-        const Vector3& startB,
-        const Vector3& endA,
-        const Vector3& endB);
+        const ReepEngine::Vector3& startA,
+        const ReepEngine::Vector3& startB,
+        const ReepEngine::Vector3& endA,
+        const ReepEngine::Vector3& endB);
 
     std::unique_ptr<PlayerJetExhaustBeamRenderer> renderer_;
     // Each draw owns its vertex and constant buffers until the frame-end GPU wait.
@@ -77,8 +79,8 @@ private:
     float currentBeamBrightness_ = 2.12f;
     float currentGlowSize_ = 0.12f;
     float currentGlowBrightness_ = 1.22f;
-    Vector3 currentNozzlePosition_{ 0.0f, 0.0f, 0.0f };
-    Vector3 currentBeamEndPosition_{ 0.0f, 0.0f, -1.0f };
-    Vector3 currentExhaustDirection_{ 0.0f, 0.0f, -1.0f };
+    ReepEngine::Vector3 currentNozzlePosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 currentBeamEndPosition_{ 0.0f, 0.0f, -1.0f };
+    ReepEngine::Vector3 currentExhaustDirection_{ 0.0f, 0.0f, -1.0f };
 };
 

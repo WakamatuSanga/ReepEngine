@@ -15,7 +15,7 @@ const char* BoolText(bool value) {
     return value ? "はい" : "いいえ";
 }
 
-void DrawVector(const char* label, const Vector3& value) {
+void DrawVector(const char* label, const ReepEngine::Vector3& value) {
     ImGui::Text("%s: %.3f, %.3f, %.3f", label, value.x, value.y, value.z);
 }
 
@@ -29,9 +29,9 @@ void PlayerRailFlightVisualTiltController::DrawImGui() {
 #ifdef USE_IMGUI
     UpdatePlayerDiagnostics();
     ImGui::SetNextWindowSize(ImVec2(430.0f, 690.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel(
+    if (!ReepEngine::debugUiWorkspace::BeginPanel(
         "プレイヤー・レール飛行姿勢デバッグ###PlayerRailFlightVisualTiltDebug")) {
-        DebugUiWorkspace::EndPanel();
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -58,8 +58,8 @@ void PlayerRailFlightVisualTiltController::DrawImGui() {
     ImGui::Text("水平Forwardが有効: %s", BoolText(horizontalForwardValid_));
     ImGui::Text("符号付きTurn角: %.3f度", signedTurnDegrees_);
     const char* curveDirectionText = "直進";
-    if (curveDirection_ == CurveDirection::Right) curveDirectionText = "右";
-    if (curveDirection_ == CurveDirection::Left) curveDirectionText = "左";
+    if (curveDirection_ == CurveDirection::kRight) curveDirectionText = "右";
+    if (curveDirection_ == CurveDirection::kLeft) curveDirectionText = "左";
     ImGui::Text("カーブ方向: %s", curveDirectionText);
 
     ImGui::SeparatorText("カーブBank");
@@ -118,23 +118,23 @@ void PlayerRailFlightVisualTiltController::DrawImGui() {
     ImGui::TextWrapped(
         "明示的な強制BankはDebugModeでもPlayerモデルの表示だけへ適用します。");
     if (ImGui::Button("右カーブBankを強制##ForceRightBank")) {
-        forcedBankMode_ = ForcedBankMode::Right;
+        forcedBankMode_ = ForcedBankMode::kRight;
     }
     ImGui::SameLine();
     if (ImGui::Button("左カーブBankを強制##ForceLeftBank")) {
-        forcedBankMode_ = ForcedBankMode::Left;
+        forcedBankMode_ = ForcedBankMode::kLeft;
     }
     if (ImGui::Button("Bankを0へ強制##ForceZeroBank")) {
-        forcedBankMode_ = ForcedBankMode::Zero;
+        forcedBankMode_ = ForcedBankMode::kZero;
     }
     ImGui::SameLine();
     if (ImGui::Button("強制状態を解除##ReleaseForcedBank")) {
-        forcedBankMode_ = ForcedBankMode::None;
+        forcedBankMode_ = ForcedBankMode::kNone;
     }
     const char* forcedModeText = "解除";
-    if (forcedBankMode_ == ForcedBankMode::Right) forcedModeText = "右";
-    if (forcedBankMode_ == ForcedBankMode::Left) forcedModeText = "左";
-    if (forcedBankMode_ == ForcedBankMode::Zero) forcedModeText = "0";
+    if (forcedBankMode_ == ForcedBankMode::kRight) forcedModeText = "右";
+    if (forcedBankMode_ == ForcedBankMode::kLeft) forcedModeText = "左";
+    if (forcedBankMode_ == ForcedBankMode::kZero) forcedModeText = "0";
     ImGui::Text("強制Bank状態: %s", forcedModeText);
 
     if (ImGui::Button("推奨Bank設定を適用##ApplyRecommendedBankSettings")) {
@@ -150,6 +150,6 @@ void PlayerRailFlightVisualTiltController::DrawImGui() {
     }
 
     ClampSettings();
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

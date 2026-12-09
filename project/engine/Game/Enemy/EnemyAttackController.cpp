@@ -1,4 +1,5 @@
 ﻿#include "Engine/Core/DebugUiWorkspace.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "EnemyAttackController.h"
 #include "Enemy.h"
 #include "EnemyBulletManager.h"
@@ -18,34 +19,27 @@
 
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
+    constexpr float kDefaultBulletSpeed = 9.0f;
+    constexpr float kMaxAttackUpdateSeconds = 1.0f / 15.0f;
 
-    Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 SubtractVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
         }
         return { value.x / length, value.y / length, value.z / length };
-    }
-
-    Vector4 TransformPoint(const Vector3& value, const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2],
-            value.x * matrix.m[0][3] + value.y * matrix.m[1][3] + value.z * matrix.m[2][3] + matrix.m[3][3],
-        };
     }
 
     std::string ToLowerCopy(std::string value) {
@@ -56,7 +50,7 @@ namespace {
     }
 }
 
-EnemyAttackController::EnemyAttackController() = default;
+EnemyAttackController::EnemyAttackController() : bulletSpeed_(kDefaultBulletSpeed) {}
 
 EnemyAttackController::~EnemyAttackController() = default;
 
@@ -65,7 +59,7 @@ void EnemyAttackController::Initialize(
     EnemyBulletManager* bulletManager,
     Player* player,
     PlayerDeathSequenceController* deathSequence,
-    const Camera* camera) {
+    const ReepEngine::Camera* camera) {
     enemyManager_ = enemyManager;
     bulletManager_ = bulletManager;
     player_ = player;
@@ -101,7 +95,7 @@ void EnemyAttackController::Update(float deltaTime) {
         return;
     }
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxAttackUpdateSeconds);
     fireTimer_ += safeDeltaTime;
     const bool groupShotDue = fireTimer_ >= fireInterval_;
     if (groupShotDue) fireTimer_ = 0.0f;
@@ -111,8 +105,8 @@ void EnemyAttackController::Update(float deltaTime) {
 void EnemyAttackController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(380.0f, 320.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("敵攻撃確認 (Enemy Attack Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("敵攻撃確認 (Enemy Attack Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -134,7 +128,7 @@ void EnemyAttackController::DrawImGui() {
         FireFromActiveEnemies();
     }
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -179,12 +173,12 @@ void EnemyAttackController::ProcessEnemyShots(float deltaTime, bool groupShotDue
             continue;
         }
 
-        const Vector3 enemyPosition = enemy->GetShotOrigin();
+        const ReepEngine::Vector3 enemyPosition = enemy->GetShotOrigin();
         lastTargetPosition_ = ResolveShotTarget(enemyPosition);
-        const Vector3 direction = Normalize(SubtractVector3(lastTargetPosition_, enemyPosition), { 0.0f, 0.0f, -1.0f });
-        const Vector3 velocity = ScaleVector3(direction, bulletSpeed_);
+        const ReepEngine::Vector3 direction = Normalize(SubtractVector3(lastTargetPosition_, enemyPosition), { 0.0f, 0.0f, -1.0f });
+        const ReepEngine::Vector3 velocity = ScaleVector3(direction, bulletSpeed_);
         lastFireDirection_ = direction;
-        if (bulletManager_->SpawnBullet(enemyPosition, velocity, EnemyBulletManager::HitShape::BodyBox)) {
+        if (bulletManager_->SpawnBullet(enemyPosition, velocity, EnemyBulletManager::HitShape::kBodyBox)) {
             bulletManager_->RecordProjectileShot(
                 enemyPosition, lastTargetPosition_, direction, velocity);
             ++firedBulletCount_;
@@ -194,7 +188,7 @@ void EnemyAttackController::ProcessEnemyShots(float deltaTime, bool groupShotDue
     if (attemptedShot) lastShooterCount_ = shooterCount;
 }
 
-Vector3 EnemyAttackController::ResolveShotTarget(const Vector3& muzzle) const {
+ReepEngine::Vector3 EnemyAttackController::ResolveShotTarget(const ReepEngine::Vector3& muzzle) const {
     const auto currentPosition = player_->GetWorldPosition();
     if (!railRig_ || !railRig_->UsesGameplayComposition() || !std::isfinite(bulletSpeed_) || bulletSpeed_ <= 0.0f) {
         return currentPosition;
@@ -202,15 +196,15 @@ Vector3 EnemyAttackController::ResolveShotTarget(const Vector3& muzzle) const {
 
     const auto railFrame = railRig_->GetProjectileRailFrame();
     const float railSpeed = railFrame.valid && railFrame.running ? railRig_->GetEffectiveRailSpeed() : 0.0f;
-    const auto currentRail = railSpeed > 0.0f ? railRig_->SampleSceneryFrame(railFrame.railDistance) : Matrix4x4{};
-    constexpr float steeringLeadLimit = 0.95f;
+    const auto currentRail = railSpeed > 0.0f ? railRig_->SampleSceneryFrame(railFrame.railDistance) : ReepEngine::Matrix4x4{};
+    constexpr float kSteeringLeadLimit = 0.95f;
     const auto predict = [&](float time) {
         // Predict held input only up to the screen limits, then carry it along the unshaken rail.
-        const auto point = player_->PredictSteadyMovementPosition((std::min)(time, steeringLeadLimit));
+        const auto point = player_->PredictSteadyMovementPosition((std::min)(time, kSteeringLeadLimit));
         if (railSpeed <= 0.0f) return point;
         const auto futureRail = railRig_->SampleSceneryFrame(railFrame.railDistance + railSpeed * time);
-        const Vector3 relative = SubtractVector3(point, {currentRail.m[3][0], currentRail.m[3][1], currentRail.m[3][2]});
-        Vector3 position{futureRail.m[3][0], futureRail.m[3][1], futureRail.m[3][2]};
+        const ReepEngine::Vector3 relative = SubtractVector3(point, {currentRail.m[3][0], currentRail.m[3][1], currentRail.m[3][2]});
+        ReepEngine::Vector3 position{futureRail.m[3][0], futureRail.m[3][1], futureRail.m[3][2]};
         for (int axis = 0; axis < 3; ++axis) {
             const float local = relative.x * currentRail.m[axis][0] + relative.y * currentRail.m[axis][1]
                 + relative.z * currentRail.m[axis][2];
@@ -225,13 +219,14 @@ Vector3 EnemyAttackController::ResolveShotTarget(const Vector3& muzzle) const {
     };
 
     // Find the first crossing. On a moving rail the ship can pass the shot's reach again.
-    constexpr float step = 1.0f / 12.0f;
-    constexpr int samples = 36;
-    for (int sample = 1; sample <= samples; ++sample) {
-        float late = sample * step;
+    constexpr float kStep = 1.0f / 12.0f;
+    constexpr int kSamples = 36;
+    for (int sample = 1; sample <= kSamples; ++sample) {
+        float late = sample * kStep;
         if (!canReach(late)) continue;
-        float early = (sample - 1) * step;
-        for (int iteration = 0; iteration < 10; ++iteration) {
+        float early = (sample - 1) * kStep;
+        constexpr int kInterceptRefinementSteps = 10;
+        for (int iteration = 0; iteration < kInterceptRefinementSteps; ++iteration) {
             const float middle = 0.5f * (early + late);
             if (canReach(middle)) late = middle;
             else early = middle;
@@ -250,7 +245,7 @@ bool EnemyAttackController::IsEnemyAllowedToAttack(const Enemy& enemy, std::stri
         return true;
     }
 
-    const Vector4 clip = TransformPoint(enemy.GetPosition(), camera_->GetViewProjectionMatrix());
+    const ReepEngine::Vector4 clip = ReepEngine::matrixMath::TransformPoint(enemy.GetPosition(), camera_->GetViewProjectionMatrix());
     if (clip.w <= 0.0001f || !std::isfinite(clip.w)) {
         reason = "behind camera";
         return false;

@@ -1,4 +1,6 @@
 #include "SkinningEditor.h"
+#include "Engine/Graphics/Model/GltfBinaryLayoutReader.h"
+
 
 #include "KrakenPreviewAssetMode.h"
 #include "SkinningEditorKrakenMotionPreview.h"
@@ -14,7 +16,7 @@
 namespace {
 #ifdef USE_IMGUI
     const char* AssetModeLabel(KrakenPreviewAssetMode assetMode) {
-        return assetMode == KrakenPreviewAssetMode::OriginalMatrix
+        return assetMode == KrakenPreviewAssetMode::kOriginalMatrix
             ? "元アセット（matrix正式対応）"
             : "互換Preview（TRS比較）";
     }
@@ -56,7 +58,7 @@ namespace {
     }
 
     void DrawPrimitiveEntry(
-        const GltfSkinnedPrimitiveDiagnosticEntry& primitive) {
+        const ReepEngine::GltfSkinnedPrimitiveDiagnosticEntry& primitive) {
         ImGui::PushID(static_cast<int>(primitive.sourcePrimitiveIndex));
         const bool isOpen = ImGui::TreeNodeEx(
             "PrimitiveDiagnosticEntry",
@@ -103,14 +105,14 @@ namespace {
 }
 
 void SkinningEditor::SetKrakenSkinnedPrimitiveLoadResult(
-    const GltfSkinnedPrimitiveDiagnostics& diagnostics,
-    const GltfSkinnedModel* activeModel) {
+    const ReepEngine::GltfSkinnedPrimitiveDiagnostics& diagnostics,
+    const ReepEngine::GltfSkinnedModel* activeModel) {
     if (!skinnedPrimitiveDiagnosticsState_) {
         skinnedPrimitiveDiagnosticsState_ =
-            std::make_unique<SkinningEditorSkinnedPrimitiveDiagnosticsState>();
+            std::make_unique<ReepEngine::SkinningEditorSkinnedPrimitiveDiagnosticsState>();
     }
 
-    SkinningEditorSkinnedPrimitiveDiagnosticsState& state =
+    ReepEngine::SkinningEditorSkinnedPrimitiveDiagnosticsState& state =
         *skinnedPrimitiveDiagnosticsState_;
     state.diagnostics = diagnostics;
     state.activeModel = activeModel;
@@ -121,9 +123,9 @@ void SkinningEditor::DrawSkinnedPrimitiveDiagnosticsImGui() {
 #ifdef USE_IMGUI
     if (!skinnedPrimitiveDiagnosticsState_) {
         skinnedPrimitiveDiagnosticsState_ =
-            std::make_unique<SkinningEditorSkinnedPrimitiveDiagnosticsState>();
+            std::make_unique<ReepEngine::SkinningEditorSkinnedPrimitiveDiagnosticsState>();
     }
-    SkinningEditorSkinnedPrimitiveDiagnosticsState& state =
+    ReepEngine::SkinningEditorSkinnedPrimitiveDiagnosticsState& state =
         *skinnedPrimitiveDiagnosticsState_;
 
     ImGui::SeparatorText(
@@ -135,13 +137,13 @@ void SkinningEditor::DrawSkinnedPrimitiveDiagnosticsImGui() {
     if (ImGui::Button(
         "元アセットを再読み込み##ReloadOriginalForPrimitiveDiagnostics")) {
         RequestKrakenPreviewAssetLoad(
-            KrakenPreviewAssetMode::OriginalMatrix);
+            KrakenPreviewAssetMode::kOriginalMatrix);
     }
     ImGui::SameLine();
     if (ImGui::Button(
         "互換Previewを再読み込み##ReloadCompatibleForPrimitiveDiagnostics")) {
         RequestKrakenPreviewAssetLoad(
-            KrakenPreviewAssetMode::CompatibleTrs);
+            KrakenPreviewAssetMode::kCompatibleTrs);
     }
 
     if (ImGui::Button(
@@ -179,7 +181,7 @@ void SkinningEditor::DrawSkinnedPrimitiveDiagnosticsImGui() {
     if (state.activeModel) {
         state.diagnostics = state.activeModel->GetPrimitiveDiagnostics();
     }
-    const GltfSkinnedPrimitiveDiagnostics& diagnostics = state.diagnostics;
+    const ReepEngine::GltfSkinnedPrimitiveDiagnostics& diagnostics = state.diagnostics;
     const std::size_t paletteCount = state.activeModel
         ? state.activeModel->GetPaletteCount()
         : 0u;
@@ -271,7 +273,7 @@ void SkinningEditor::DrawSkinnedPrimitiveDiagnosticsImGui() {
         ImGui::TextDisabled("Primitive情報を取得できませんでした。");
         return;
     }
-    for (const GltfSkinnedPrimitiveDiagnosticEntry& primitive :
+    for (const ReepEngine::GltfSkinnedPrimitiveDiagnosticEntry& primitive :
         diagnostics.primitives) {
         DrawPrimitiveEntry(primitive);
     }

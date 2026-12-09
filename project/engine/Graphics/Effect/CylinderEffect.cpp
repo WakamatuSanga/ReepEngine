@@ -12,6 +12,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     constexpr const char* kCylinderModelKey = "PrimitiveEffect_Cylinder";
     constexpr const char* kCylinderTexturePath = "resources/particle/gradationLine.png";
@@ -54,7 +56,7 @@ void CylinderEffect::Play() {
     isPlaying_ = true;
 }
 
-void CylinderEffect::PlayAt(const Vector3& position) {
+void CylinderEffect::PlayAt(const Vector3& position, PlaybackOptions) {
     settings_.position = position;
     Play();
 }
@@ -137,11 +139,12 @@ void CylinderEffect::ApplyMaterial(float alpha) {
 
     cylinderModel_->SetMaterialColor({settings_.color.x, settings_.color.y, settings_.color.z, alpha});
     if (settings_.uvScrollEnabled) {
-        cylinderModel_->SetMaterialUvTransform(MatrixMath::MakeAffine(
+        cylinderModel_->SetMaterialUvTransform(matrixMath::MakeAffine(
             {1.0f, 1.0f, 1.0f}, {},
             {uvTime_ * settings_.uvScrollSpeedX, uvTime_ * settings_.uvScrollSpeedY, 0.0f}));
     } else {
-        cylinderModel_->SetMaterialUvTransform(MatrixMath::MakeIdentity4x4());
+        cylinderModel_->SetMaterialUvTransform(matrixMath::MakeIdentity4x4());
     }
 }
 
+} // namespace ReepEngine

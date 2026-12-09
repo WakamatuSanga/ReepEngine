@@ -1,14 +1,16 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstdint>
 #include <memory>
 #include <vector>
 
 class BoostController;
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
+}
 class Player;
 class PlayerJetExhaustBeamRenderer;
 
@@ -17,11 +19,11 @@ public:
     PlayerSonicBoostRingController();
     ~PlayerSonicBoostRingController();
 
-    bool Initialize(DirectXCommon* dxCommon, Camera* camera, Player* player, BoostController* boostController);
+    bool Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::Camera* camera, Player* player, BoostController* boostController);
     // Display-only instance: no player, boost input, or automatic emission.
-    bool InitializeDisplay(DirectXCommon* dxCommon, Camera* camera);
-    void EmitDisplayRing(const Vector3& center, const Vector3& normal,
-        const Vector3& velocity, float lifetime, float startRadius, float endRadius,
+    bool InitializeDisplay(ReepEngine::DirectXCommon* dxCommon, ReepEngine::Camera* camera);
+    void EmitDisplayRing(const ReepEngine::Vector3& center, const ReepEngine::Vector3& normal,
+        const ReepEngine::Vector3& velocity, float lifetime, float startRadius, float endRadius,
         float thickness, float brightness, float alpha);
     void Finalize();
     void Update(float deltaTime);
@@ -33,9 +35,9 @@ public:
 
 private:
     struct SonicBoostRing {
-        Vector3 center{ 0.0f, 0.0f, 0.0f };
-        Vector3 normal{ 0.0f, 0.0f, 1.0f };
-        Vector3 velocity{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 center{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 normal{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 velocity{ 0.0f, 0.0f, 0.0f };
         float age = 0.0f;
         float lifetime = 0.28f;
         float startRadius = 0.30f;
@@ -52,17 +54,17 @@ private:
     void ApplySubtlePreset();
     void ApplyStandardPreset();
     void ApplyStrongPreset();
-    Vector3 ResolveRingForward() const;
-    Vector3 ResolveRingUp() const;
-    Vector3 ResolveRingCenter(const Vector3& normal) const;
-    Vector3 ResolveRingFlowDirection() const;
+    ReepEngine::Vector3 ResolveRingForward() const;
+    ReepEngine::Vector3 ResolveRingUp() const;
+    ReepEngine::Vector3 ResolveRingCenter(const ReepEngine::Vector3& normal) const;
+    ReepEngine::Vector3 ResolveRingFlowDirection() const;
     float ResolveRingBackwardSpeed(float boostPower) const;
     void ClampSettings();
     int CountVisibleRings() const;
 
     std::unique_ptr<PlayerJetExhaustBeamRenderer> renderer_;
     std::vector<SonicBoostRing> rings_;
-    Camera* camera_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     Player* player_ = nullptr;
     BoostController* boostController_ = nullptr;
 
@@ -102,7 +104,7 @@ private:
     int maxActiveRings_ = 16;
     int burstRingCount_ = 8;
     int activeRingCount_ = 0;
-    Vector3 lastRingCenter_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastRingNormal_{ 0.0f, 0.0f, 1.0f };
-    Vector3 lastRingFlowDirection_{ 0.0f, 0.0f, -1.0f };
+    ReepEngine::Vector3 lastRingCenter_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastRingNormal_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 lastRingFlowDirection_{ 0.0f, 0.0f, -1.0f };
 };

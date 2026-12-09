@@ -1,6 +1,5 @@
 ﻿#pragma once
-#include "Engine/Game/RailShooter/EnemyWaveData.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +10,7 @@
 #include <unordered_set>
 #include <vector>
 
-class Camera;
+namespace ReepEngine { class Camera; }
 struct AimReticleScreenRect;
 class Enemy;
 class EnemyLaserTelegraphController;
@@ -19,27 +18,31 @@ class EnemyManager;
 class Player;
 class RailShooterCameraRig;
 class WarningUIController;
+struct EnemyWaveDefinition;
+struct EnemyWaveSpawnEntry;
+namespace ReepEngine {
 struct FiredEventAction;
 struct LevelSceneData;
+}
 
 class EnemyWaveManager {
 public:
     EnemyWaveManager();
     ~EnemyWaveManager();
 
-    void Initialize(EnemyManager* enemyManager, const Camera* camera);
+    void Initialize(EnemyManager* enemyManager, const ReepEngine::Camera* camera);
     void Reset();
-    bool PrepareForPresentation(const LevelSceneData& sceneData);
+    bool PrepareForPresentation(const ReepEngine::LevelSceneData& sceneData);
     bool StartParticleContestWave(std::string& result);
     void Finalize();
-    void Update(float deltaTime, std::string_view heldWaveId = {});
-    bool LaunchFormationEnemy(const Vector3& hatch, const Vector2& lane, float depth, float approachDepth);
+    void Update(float deltaTime, const std::string_view& heldWaveId = {});
+    bool LaunchFormationEnemy(const ReepEngine::Vector3& hatch, const ReepEngine::Vector2& lane, float depth, float approachDepth);
     void DrawImGui();
 
     struct OvertakeCue {
-        enum class Kind { None, LeftEntry, RightEntry, RearTurret };
-        Kind kind = Kind::None;
-        Vector2 uv{};
+        enum class Kind { kNone, kLeftEntry, kRightEntry, kRearTurret };
+        Kind kind = Kind::kNone;
+        ReepEngine::Vector2 uv{};
         float alpha = 0.0f;
     };
     OvertakeCue GetOvertakeCue() const;
@@ -50,30 +53,30 @@ public:
     void SetWarningUIController(WarningUIController* warningUIController) { warningUIController_ = warningUIController; }
     void SetGameModeActive(bool isGameMode);
 
-    bool HandleSpawnWaveAction(const FiredEventAction& action, std::string& resultMessage);
+    bool HandleSpawnWaveAction(const ReepEngine::FiredEventAction& action, std::string& resultMessage);
     bool PlayWave(const std::string& waveId, std::string& resultMessage);
     void StopAllWaves();
 
-    size_t GetLoadedWaveCount() const { return waves_.size(); }
+    size_t GetLoadedWaveCount() const;
     size_t GetActiveWaveCount() const { return activeWaves_.size(); }
 
     static constexpr size_t kInvalidWaveIndex =
         (std::numeric_limits<size_t>::max)();
     const std::string& GetCurrentWaveId() const;
     uint64_t GetCurrentWaveRevision() const { return currentWaveRevision_; }
-    bool IsCurrentWave(std::string_view waveId) const;
-    bool TryGetFormationAimPoint(const AimReticleScreenRect& reticle, const Vector3& muzzle,
-        float bulletSpeed, float bulletLifetime, Vector3& aimPoint) const;
-    bool TryGetCursorAimPoint(const Vector3& rayDirection, const Vector3& muzzle,
-        float bulletSpeed, float bulletLifetime, Vector3& aimPoint) const;
-    bool IsWaitingForStartWarning(std::string_view waveId) const {
+    bool IsCurrentWave(const std::string_view& waveId) const;
+    bool TryGetFormationAimPoint(const AimReticleScreenRect& reticle, const ReepEngine::Vector3& muzzle,
+        float bulletSpeed, float bulletLifetime, ReepEngine::Vector3& aimPoint) const;
+    bool TryGetCursorAimPoint(const ReepEngine::Vector3& rayDirection, const ReepEngine::Vector3& muzzle,
+        float bulletSpeed, float bulletLifetime, ReepEngine::Vector3& aimPoint) const;
+    bool IsWaitingForStartWarning(const std::string_view& waveId) const {
         return pendingStartWarningActive_ && pendingStartWaveId_ == waveId;
     }
     size_t GetCurrentWaveIndex() const { return currentWaveIndex_; }
 
-    enum class ExternalObjectiveScope { StageRoute, AllowManualWave };
-    bool ConfigureExternalWaveObjective(std::string_view targetWaveId,
-        ExternalObjectiveScope scope = ExternalObjectiveScope::StageRoute);
+    enum class ExternalObjectiveScope { kStageRoute, kAllowManualWave };
+    bool ConfigureExternalWaveObjective(const std::string_view& targetWaveId,
+        ExternalObjectiveScope scope = ExternalObjectiveScope::kStageRoute);
     bool SetExternalWaveObjectiveCompleted(bool completed);
     void ClearExternalWaveObjective();
     bool IsExternalWaveObjectiveConfigured() const;
@@ -88,27 +91,27 @@ public:
     float GetStageProgress() const;
     bool IsStageComplete() const { return GetStageProgress() >= 1.0f; }
     bool ValidateWaveResources();
-    bool HasLoadedWave(std::string_view waveId) const;
+    bool HasLoadedWave(const std::string_view& waveId) const;
     size_t GetWaveDuplicateIdCount() const { return waveDuplicateIdCount_; }
     size_t GetUnresolvedNextWaveCount() const { return unresolvedNextWaveCount_; }
     size_t GetWaveChainCycleCount() const { return waveChainCycleCount_; }
 
 private:
     enum class LaserState {
-        Waiting,
-        WarningTracking,
-        WarningLocked,
-        Beam,
-        Cooldown,
+        kWaiting,
+        kWarningTracking,
+        kWarningLocked,
+        kBeam,
+        kCooldown,
     };
     class LaserPhase;
     struct LaserFrame;
     static const LaserPhase& InitialLaserPhase();
 
     enum class WaveEnemyEndReason {
-        Unknown,
-        Dead,
-        Escaped,
+        kUnknown,
+        kDead,
+        kEscaped,
     };
 
     struct ActiveWave {
@@ -151,19 +154,19 @@ private:
         float formationApproachDepth = 0.0f;
         float formationLaneScaleFloor = 0.0f;
         float formationEntryDuration = 0.0f;
-        Vector3 railPosition{};
+        ReepEngine::Vector3 railPosition{};
         float anchorHold = 0.0f;
         float anchorAge = 0.0f;
         float anchorExitDuration = 0.8f;
         float anchorExitAge = 0.0f;
         bool anchorExiting = false;
-        Vector3 lockedApproachDirection{ 0.0f, 0.0f, -1.0f };
-        Vector3 lockedLaserDirection{ 0.0f, 0.0f, 1.0f };
-        Vector3 lockedLaserTargetPosition{ 0.0f, 0.0f, 0.0f };
+        ReepEngine::Vector3 lockedApproachDirection{ 0.0f, 0.0f, -1.0f };
+        ReepEngine::Vector3 lockedLaserDirection{ 0.0f, 0.0f, 1.0f };
+        ReepEngine::Vector3 lockedLaserTargetPosition{ 0.0f, 0.0f, 0.0f };
         bool hasLockedApproachDirection = false;
         bool laserAimLocked = false;
         bool ended = false;
-        WaveEnemyEndReason endReason = WaveEnemyEndReason::Unknown;
+        WaveEnemyEndReason endReason = WaveEnemyEndReason::kUnknown;
         const LaserPhase* laserPhase = &InitialLaserPhase();
         float laserTimer = 0.0f;
     };
@@ -181,34 +184,36 @@ private:
     bool LoadWaveById(const std::string& waveId, std::string& resultMessage);
     bool LoadWaveFile(const std::string& filePath, std::string& resultMessage);
     bool IsWaveLoaded(const std::string& waveId) const;
-    std::string ResolveWaveIdFromAction(const FiredEventAction& action) const;
-    Vector3 ComputeSpawnPosition(const EnemyWaveSpawnEntry& spawn) const;
-    Vector3 ComputeScreenPosition(float screenX, float screenY, float depth) const;
-    Vector3 ComputeAnchorPosition(float screenX, float screenY, float depth, float railLag = 0.0f) const;
+    std::string ResolveWaveIdFromAction(const ReepEngine::FiredEventAction& action) const;
+    ReepEngine::Vector3 ComputeSpawnPosition(const EnemyWaveSpawnEntry& spawn) const;
+    ReepEngine::Vector3 ComputeScreenPosition(float screenX, float screenY, float depth) const;
+    ReepEngine::Vector3 ComputeAnchorPosition(float screenX, float screenY, float depth, float railLag = 0.0f) const;
     float GetBoostRailLag(const WaveEnemyRuntime& runtime) const;
-    Matrix4x4 GetWaveAnchorFrame(float railLag) const;
-    Vector3 TransformAnchorPosition(const Matrix4x4& frame, float screenX, float screenY, float depth) const;
-    static Vector2 ComputeScreenAnchorLane(const WaveEnemyRuntime& runtime, float exitAge);
+    ReepEngine::Matrix4x4 GetWaveAnchorFrame(float railLag) const;
+    ReepEngine::Vector3 TransformAnchorPosition(const ReepEngine::Matrix4x4& frame, float screenX, float screenY, float depth) const;
+    static ReepEngine::Vector2 ComputeScreenAnchorLane(const WaveEnemyRuntime& runtime, float exitAge);
     float GetScreenAnchorTimeUntilExit(const WaveEnemyRuntime& runtime) const;
-    Vector3 ComputeRailPosition(float distance, float screenX, float screenY, Vector3* forward = nullptr) const;
-    Vector3 ComputeFormationPosition(const WaveEnemyRuntime& runtime, float railDistance, float age,
-        Vector3* forward = nullptr) const;
+    ReepEngine::Vector3 ComputeRailPosition(float distance, float screenX, float screenY, ReepEngine::Vector3* forward = nullptr) const;
+    ReepEngine::Vector3 ComputeFormationPosition(const WaveEnemyRuntime& runtime, float railDistance, float age,
+        ReepEngine::Vector3* forward = nullptr) const;
     void UpdateRailFormation(WaveEnemyRuntime& runtime, float deltaTime);
-    Vector3 ComputeOvertakePosition(float railDistance, float screenX, float screenY, float depth,
-        float travelDuration, float age, Vector3* forward = nullptr) const;
-    Vector3 ComputeSpawnForward(const Vector3& spawnPosition) const;
-    Vector3 ResolveApproachTarget() const;
+    ReepEngine::Vector3 ComputeOvertakePosition(float railDistance, float screenX, float screenY, float depth,
+        float travelDuration, float age, ReepEngine::Vector3* forward = nullptr) const;
+    ReepEngine::Vector3 ComputeSpawnForward(const ReepEngine::Vector3& spawnPosition) const;
+    ReepEngine::Vector3 ResolveApproachTarget() const;
     void RegisterWaveEnemy(Enemy* enemy, const EnemyWaveSpawnEntry& spawn, size_t waveIndex,
-        float railDistance, const Vector3& spawnPosition, float formationLaneScaleFloor = 0.0f);
+        float railDistance, const ReepEngine::Vector3& spawnPosition, float formationLaneScaleFloor = 0.0f);
     const WaveMovement& SelectMovement(const WaveEnemyRuntime& runtime) const;
     void UpdateWaveEnemyMovement(float deltaTime);
     void UpdateScreenAnchorEnemy(WaveEnemyRuntime& runtime, float deltaTime);
     void EscapeWaveEnemy(WaveEnemyRuntime& runtime);
     void ClearTrackedWaveEnemies();
-    void ConfigureScreenAnchorSpawn(Enemy* enemy, const EnemyWaveSpawnEntry& spawn, const Vector3& targetPosition);
+    void ConfigureScreenAnchorSpawn(Enemy* enemy, const EnemyWaveSpawnEntry& spawn, const ReepEngine::Vector3& targetPosition);
     void UpdateLaserTelegraph(WaveEnemyRuntime& runtime, float deltaTime);
-    Vector3 ComputeLaserDirection(const Enemy& enemy) const;
-    Vector3 ComputeLaserTargetPosition(const Enemy& enemy) const;
+    ReepEngine::Vector3 ComputeLaserDirection(const Enemy& enemy) const;
+    ReepEngine::Vector3 ComputeLaserTargetPosition(const Enemy& enemy) const;
+    static std::string TrimWaveText(const std::string& value);
+    static std::string NormalizePattern(const std::string& pattern);
     bool IsHomingApproachMovePattern(const std::string& movePattern) const;
     bool IsStraightApproachMovePattern(const std::string& movePattern) const;
     bool IsScreenAnchorMovePattern(const std::string& movePattern) const;
@@ -230,9 +235,9 @@ private:
     void LoadStep9AWaves();
     void PublishCurrentWaveStart(size_t waveIndex);
     void RefreshCurrentWaveDiagnostics();
-    bool DoesExternalObjectiveAllowCompletion(std::string_view waveId) const;
-    bool PassExternalObjectiveCompletionGate(std::string_view waveId);
-    bool IsWaveReachableFromAutoStart(std::string_view waveId) const;
+    bool DoesExternalObjectiveAllowCompletion(const std::string_view& waveId) const;
+    bool PassExternalObjectiveCompletionGate(const std::string_view& waveId);
+    bool IsWaveReachableFromAutoStart(const std::string_view& waveId) const;
     void DrawProgressionObjectiveImGui();
     void ResetFoundationDiagnostics();
     static const char* ToWaveEndReasonText(WaveEnemyEndReason reason);
@@ -240,7 +245,7 @@ private:
     void ResetManualWaveBuffer();
 
     EnemyManager* enemyManager_ = nullptr;
-    const Camera* camera_ = nullptr;
+    const ReepEngine::Camera* camera_ = nullptr;
     const Player* player_ = nullptr;
     const RailShooterCameraRig* railRig_ = nullptr;
     EnemyLaserTelegraphController* laserController_ = nullptr;
@@ -265,8 +270,8 @@ private:
     std::string lastConfiguredExternalObjectiveWaveId_;
     std::string lastExternalObjectiveError_ = "なし";
     std::string lastWaveValidationResult_ = "未検証";
-    Vector3 lastSpawnPosition_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastScreenAnchorPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastSpawnPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastScreenAnchorPosition_{ 0.0f, 0.0f, 0.0f };
     float lastWaveElapsedTime_ = 0.0f;
     float pendingNextWaveTimer_ = 0.0f;
     float lastWaveWarningDuration_ = 0.0f;
@@ -315,7 +320,7 @@ private:
     float leftFirstWarningDelay_ = 0.4f;
     float rightFirstWarningDelay_ = 0.55f;
     float laserCooldown_ = 1.45f;
-    Vector3 lastLockedApproachDirection_{ 0.0f, 0.0f, -1.0f };
+    ReepEngine::Vector3 lastLockedApproachDirection_{ 0.0f, 0.0f, -1.0f };
     size_t startedWaveCount_ = 0;
     size_t waveStartWarningCount_ = 0;
     size_t failedWaveCount_ = 0;

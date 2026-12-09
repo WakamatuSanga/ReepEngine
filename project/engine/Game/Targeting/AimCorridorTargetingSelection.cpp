@@ -46,7 +46,7 @@ private:
 
 class AimCorridorTargetingController::AcquisitionState::None final : public AcquisitionState {
 public:
-    None() : AcquisitionState(AimLockState::None) {}
+    None() : AcquisitionState(AimLockState::kNone) {}
 
     const AcquisitionState& UpdateTracked(AimCorridorTargetingController& controller,
         const ProjectedTarget& current, float deltaTime) const override {
@@ -74,15 +74,15 @@ public:
             controller.lockedHoldElapsed_ = 0.0f;
             ++controller.lockCompletedCount_;
             controller.lastSwitchReason_ = "ロック取得完了";
-            return For(AimLockState::Locked);
+            return For(AimLockState::kLocked);
         }
-        return For(AimLockState::Acquiring);
+        return For(AimLockState::kAcquiring);
     }
 };
 
 class AimCorridorTargetingController::AcquisitionState::Locked final : public AcquisitionState {
 public:
-    Locked() : AcquisitionState(AimLockState::Locked) {}
+    Locked() : AcquisitionState(AimLockState::kLocked) {}
 
     const AcquisitionState& UpdateTracked(AimCorridorTargetingController& controller,
         const ProjectedTarget& current, float deltaTime) const override {
@@ -102,21 +102,21 @@ public:
 
 const AimCorridorTargetingController::AcquisitionState&
 AimCorridorTargetingController::AcquisitionState::For(AimLockState state) {
-    static const None none;
-    static const Progressing candidate(AimLockState::Candidate);
-    static const Progressing acquiring(AimLockState::Acquiring);
-    static const Locked locked;
+    static const None kNone;
+    static const Progressing kCandidate(AimLockState::kCandidate);
+    static const Progressing kAcquiring(AimLockState::kAcquiring);
+    static const Locked kLocked;
     switch (state) {
-    case AimLockState::None: return none;
-    case AimLockState::Candidate: return candidate;
-    case AimLockState::Acquiring: return acquiring;
-    case AimLockState::Locked: return locked;
+    case AimLockState::kNone: return kNone;
+    case AimLockState::kCandidate: return kCandidate;
+    case AimLockState::kAcquiring: return kAcquiring;
+    case AimLockState::kLocked: return kLocked;
     }
-    return none;
+    return kNone;
 }
 
 AimCorridorTargetingController::AimCorridorTargetingController()
-    : acquisitionState_(&AcquisitionState::For(AimLockState::None)) {}
+    : acquisitionState_(&AcquisitionState::For(AimLockState::kNone)) {}
 
 AimCorridorTargetingController::AimLockState AimCorridorTargetingController::GetLockState() const {
     return acquisitionState_->GetState();
@@ -130,15 +130,15 @@ const AimCorridorTargetingController::AcquisitionState& AimCorridorTargetingCont
     const ProjectedTarget& target,
     const char* reason) {
     const bool previousWasKraken = currentTargetValid_ &&
-        currentTarget_.targetKind == PlayerLockOnTargetKind::KrakenWeakPoint;
+        currentTarget_.targetKind == PlayerLockOnTargetKind::kKrakenWeakPoint;
     const bool nextIsKraken =
-        target.targetKind == PlayerLockOnTargetKind::KrakenWeakPoint;
+        target.targetKind == PlayerLockOnTargetKind::kKrakenWeakPoint;
     if (!candidateTargetId_.empty() &&
         candidateTargetId_ != target.runtimeId &&
         (previousWasKraken || nextIsKraken)) {
         ++krakenCandidateSwitchCount_;
     }
-    if (GetLockState() == AimLockState::Acquiring && previousWasKraken) {
+    if (GetLockState() == AimLockState::kAcquiring && previousWasKraken) {
         ++krakenAcquireResetCount_;
     }
     candidateTargetId_ = target.runtimeId;
@@ -159,28 +159,28 @@ const AimCorridorTargetingController::AcquisitionState& AimCorridorTargetingCont
         lockProgress_ = 1.0f;
         ++lockCompletedCount_;
         lastSwitchReason_ = "触手への照準重なりで即時ロック";
-        return AcquisitionState::For(AimLockState::Locked);
+        return AcquisitionState::For(AimLockState::kLocked);
     }
-    return AcquisitionState::For(AimLockState::Candidate);
+    return AcquisitionState::For(AimLockState::kCandidate);
 }
 
 void AimCorridorTargetingController::ClearTarget(
     bool countLockBreak,
     const char* reason) {
     const bool currentWasKraken = currentTargetValid_ &&
-        currentTarget_.targetKind == PlayerLockOnTargetKind::KrakenWeakPoint;
-    if (currentWasKraken && GetLockState() == AimLockState::Acquiring &&
+        currentTarget_.targetKind == PlayerLockOnTargetKind::kKrakenWeakPoint;
+    if (currentWasKraken && GetLockState() == AimLockState::kAcquiring &&
         lockElapsed_ > 0.0f) {
         ++krakenAcquireResetCount_;
     }
-    if (currentWasKraken && GetLockState() == AimLockState::Locked &&
+    if (currentWasKraken && GetLockState() == AimLockState::kLocked &&
         lockedHoldElapsed_ <= 0.1f) {
         ++krakenImmediateUnlockCount_;
     }
     if (currentWasKraken) {
         lastKrakenUnlockReason_ = reason ? reason : "対象を解除";
     }
-    if (countLockBreak && GetLockState() == AimLockState::Locked) {
+    if (countLockBreak && GetLockState() == AimLockState::kLocked) {
         ++lockBreakCount_;
     }
     candidateTargetId_.clear();
@@ -189,7 +189,7 @@ void AimCorridorTargetingController::ClearTarget(
     currentTargetValid_ = false;
     lockedTargetWorldPosition_ = {};
     lockedTargetAimPosition_ = {};
-    SetLockState(AimLockState::None);
+    SetLockState(AimLockState::kNone);
     currentCandidateScore_ = 0.0f;
     lockElapsed_ = 0.0f;
     lockProgress_ = 0.0f;
@@ -214,7 +214,7 @@ void AimCorridorTargetingController::UpdateSelection(float scaledDeltaTime) {
         currentTarget_ = *current;
         currentTargetValid_ = true;
         currentCandidateScore_ = current->score;
-        if (GetLockState() == AimLockState::Locked) {
+        if (GetLockState() == AimLockState::kLocked) {
             lockedTargetWorldPosition_ = current->worldPosition;
             lockedTargetAimPosition_ = current->worldPosition;
         }
@@ -242,39 +242,39 @@ void AimCorridorTargetingController::UpdateSelection(float scaledDeltaTime) {
 
 void AimCorridorTargetingController::PublishVisualState(float unscaledDeltaTime) {
     AimCorridorVisualController::AimReticleVisualState visualState =
-        AimCorridorVisualController::AimReticleVisualState::Normal;
+        AimCorridorVisualController::AimReticleVisualState::kNormal;
     float visualProgress = lockProgress_;
     AimLockState publishedLockState = GetLockState();
     if (debugForcedState_ >= 0) {
         publishedLockState = static_cast<AimLockState>(std::clamp(debugForcedState_, 0, 3));
-        if (publishedLockState == AimLockState::Acquiring) {
+        if (publishedLockState == AimLockState::kAcquiring) {
             visualProgress = 0.5f;
-        } else if (publishedLockState == AimLockState::Locked) {
+        } else if (publishedLockState == AimLockState::kLocked) {
             visualProgress = 1.0f;
         }
     }
     switch (publishedLockState) {
-    case AimLockState::Candidate:
-        visualState = AimCorridorVisualController::AimReticleVisualState::CandidatePreview;
+    case AimLockState::kCandidate:
+        visualState = AimCorridorVisualController::AimReticleVisualState::kCandidatePreview;
         break;
-    case AimLockState::Acquiring:
-        visualState = AimCorridorVisualController::AimReticleVisualState::AcquiringPreview;
+    case AimLockState::kAcquiring:
+        visualState = AimCorridorVisualController::AimReticleVisualState::kAcquiringPreview;
         break;
-    case AimLockState::Locked:
-        visualState = AimCorridorVisualController::AimReticleVisualState::LockedPreview;
+    case AimLockState::kLocked:
+        visualState = AimCorridorVisualController::AimReticleVisualState::kLockedPreview;
         break;
-    case AimLockState::None:
+    case AimLockState::kNone:
     default:
         break;
     }
     if (visualController_) {
         visualController_->SetTargetingVisualState(visualState, visualProgress);
         visualController_->UpdateMouseLockRings(mouseAimViewport_ && mouseAcquisitionActive_ ? candidateTargetId_ : std::string_view{},
-            publishedLockState == AimLockState::Locked, lockElapsed_, unscaledDeltaTime);
+            publishedLockState == AimLockState::kLocked, lockElapsed_, unscaledDeltaTime);
     }
 
     const bool markerVisible = gameModeActive_ && playerAlive_ && currentTargetValid_
-        && publishedLockState == AimLockState::Locked && !IsTargetHeld(candidateTargetId_);
+        && publishedLockState == AimLockState::kLocked && !IsTargetHeld(candidateTargetId_);
     if (markerRenderer_) {
         markerRenderer_->Update(
             unscaledDeltaTime,

@@ -18,7 +18,7 @@ namespace {
 }
 
 bool DetectKrakenTentacleChains(
-    const Skeleton& skeleton,
+    const ReepEngine::Skeleton& skeleton,
     std::vector<KrakenTentacleChain>& outChains,
     std::string& outErrorMessage) {
     outChains.clear();
@@ -35,7 +35,7 @@ bool DetectKrakenTentacleChains(
     const int rootIndex = skeleton.GetRootIndex();
     std::vector<int> incoming(static_cast<std::size_t>(jointCount), 0);
     for (int parentIndex = 0; parentIndex < jointCount; ++parentIndex) {
-        const Joint& parent =
+        const ReepEngine::Joint& parent =
             skeleton.GetJoints()[static_cast<std::size_t>(parentIndex)];
         for (int childIndex : parent.children) {
             if (childIndex < 0 || childIndex >= jointCount) {
@@ -69,7 +69,7 @@ bool DetectKrakenTentacleChains(
         }
     }
 
-    const Joint& root =
+    const ReepEngine::Joint& root =
         skeleton.GetJoints()[static_cast<std::size_t>(rootIndex)];
     if (root.children.empty()) {
         return Fail(
@@ -97,7 +97,7 @@ bool DetectKrakenTentacleChains(
 
             visited[static_cast<std::size_t>(jointIndex)] = true;
             chain.joints.push_back(jointIndex);
-            const Joint& joint =
+            const ReepEngine::Joint& joint =
                 skeleton.GetJoints()[static_cast<std::size_t>(jointIndex)];
             if (joint.children.empty()) {
                 break;
@@ -132,14 +132,14 @@ bool DetectKrakenTentacleChains(
 }
 
 bool ApplyKrakenTentaclePlacementToRestoredPose(
-    Skeleton& skeleton,
+    ReepEngine::Skeleton& skeleton,
     const std::vector<KrakenTentacleChain>& chains) {
     // Idle screen order is 04, 03, 02, 01. Keep that mapping while attacking.
     // Model +X moves 01 inward; model -Z moves 02/03 away from the Player.
-    constexpr const char* rootNames[] = {
+    constexpr const char* kRootNames[] = {
         "Tentacle_01_Root", "Tentacle_02_Root",
         "Tentacle_03_Root", "Tentacle_04_Root" };
-    const Vector3 offsets[] = {
+    const ReepEngine::Vector3 offsets[] = {
         {1.75f, 0.0f, 0.0f}, {1.40f, 0.0f, -0.10f},
         {-0.50f, 0.0f, -0.10f}, {-1.10f, 0.0f, 0.0f} };
     int roots[] = {-1, -1, -1, -1};
@@ -156,7 +156,7 @@ bool ApplyKrakenTentaclePlacementToRestoredPose(
             return false;
         }
         for (int slot = 0; slot < 4; ++slot) {
-            if (skeleton.GetJoints()[index].name == rootNames[slot]) {
+            if (skeleton.GetJoints()[index].name == kRootNames[slot]) {
                 if (roots[slot] != -1) {
                     return false;
                 }
@@ -170,7 +170,7 @@ bool ApplyKrakenTentaclePlacementToRestoredPose(
         }
     }
     for (int slot = 0; slot < 4; ++slot) {
-        Vector3 position = skeleton.GetJoints()[roots[slot]].localTranslate;
+        ReepEngine::Vector3 position = skeleton.GetJoints()[roots[slot]].localTranslate;
         position.x += offsets[slot].x;
         position.z += offsets[slot].z;
         skeleton.SetJointLocalTranslation(roots[slot], position);

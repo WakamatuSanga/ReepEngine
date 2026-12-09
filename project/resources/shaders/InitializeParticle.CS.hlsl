@@ -1,61 +1,4 @@
-struct Particle
-{
-    float3 translate;
-    float scale;
-    float3 velocity;
-    float currentTime;
-    float4 color;
-    float lifeTime;
-    uint alive;
-    uint type;
-    float padding;
-};
-
-struct ParticleType
-{
-    float4 baseColor;
-    float4 startColor;
-    float4 endColor;
-    float startScale;
-    float endScale;
-    float lifeTimeMin;
-    float lifeTimeMax;
-    float speedMin;
-    float speedMax;
-    float gravity;
-    float drag;
-    uint useAtlas;
-    uint atlasRows;
-    uint atlasColumns;
-    uint frameCount;
-    float frameSpeed;
-    uint loopAtlas;
-    uint textureIndex;
-    uint physicsFlags;
-    float collisionPlaneY;
-    float restitution;
-    float friction;
-    float bounceVelocityThreshold;
-    uint maxBounceCount;
-    float collisionDamping;
-    uint affectedByInfluenceField;
-    float influenceResponseScale;
-    uint affectedByRailFlow;
-    float railFlowScale;
-    uint affectedByChargeGather;
-    float chargeGatherStrength;
-    float chargeGatherKillRadius;
-    float chargeGatherSwirlStrength;
-    float chargeGatherResponseScale;
-    uint scaleByChargeRate;
-    uint brightnessByChargeRate;
-    uint emissionByChargeRate;
-    uint chargeGatherTargetMode;
-    float3 chargeGatherTargetOffset;
-    float streakLength;
-    float streakWidth;
-    uint useTextureColor;
-};
+#include "GpuParticle.hlsli"
 
 struct InitializeInfo
 {
@@ -77,25 +20,7 @@ RWStructuredBuffer<Particle> gParticles : register(u0);
 StructuredBuffer<ParticleType> gParticleTypes : register(t0);
 ConstantBuffer<InitializeInfo> gInitializeInfo : register(b0);
 
-uint Hash(uint value)
-{
-    value ^= value >> 16;
-    value *= 0x7feb352du;
-    value ^= value >> 15;
-    value *= 0x846ca68bu;
-    value ^= value >> 16;
-    return value;
-}
-
-float Random01(uint seed)
-{
-    return float(Hash(seed) & 0x00ffffffu) / 16777215.0f;
-}
-
-float RandomRange(uint seed, float minValue, float maxValue)
-{
-    return lerp(minValue, maxValue, Random01(seed));
-}
+#include "ParticleEmitterMath.hlsli"
 
 float3 RandomUnitVector(uint seed)
 {
@@ -111,47 +36,24 @@ float3 MakeSphereEmitterOffset(uint baseSeed, bool useRandom, uint particleIndex
     float angle = float(particleIndex) / max(float(emitCount), 1.0f) * 6.28318530718f;
     float3 deterministicDirection = normalize(float3(cos(angle), sin(angle), 0.25f) + float3(0.001f, 0.001f, 0.001f));
     float3 emitterDirection = useRandom ? RandomUnitVector(baseSeed ^ 0x7f4a7c15u) : deterministicDirection;
-    float distanceRate = useRandom ? pow(Random01(baseSeed ^ 0x94d049bbu), 1.0f / 3.0f) : float(particleIndex % 16u) / 15.0f;
+    float distanceRate = useRandom ? pow(Random01(baseSeed ^ 0x94d049bbu), 1.0f / 3.0f) : float(particleIndex % uint(kDeterministicSampleCount)) / kDeterministicSampleDivisor;
     return emitterDirection * distanceRate * max(radius, 0.0f);
-}
-
-float3 MakeBoxEmitterOffset(uint baseSeed, bool useRandom, uint particleIndex, float3 boxSize)
-{
-    float3 rate = useRandom
-        ? float3(
-            Random01(baseSeed ^ 0x68bc21ebu),
-            Random01(baseSeed ^ 0x02e5be93u),
-            Random01(baseSeed ^ 0x9e3779b9u))
-        : frac(float3(float(particleIndex) * 0.754877666f, float(particleIndex) * 0.569840291f, float(particleIndex) * 0.438235197f) + float3(0.13f, 0.37f, 0.61f));
-    return (rate - 0.5f) * max(boxSize, 0.0f);
-}
-
-float3 MakeConeEmitterOffset(uint baseSeed, bool useRandom, uint particleIndex, uint emitCount, float radius, float height)
-{
-    float angle = useRandom
-        ? RandomRange(baseSeed ^ 0xb5297a4du, 0.0f, 6.28318530718f)
-        : float(particleIndex) / max(float(emitCount), 1.0f) * 6.28318530718f;
-    float heightRate = useRandom ? Random01(baseSeed ^ 0x85ebca6bu) : frac(float(particleIndex) * 0.381966011f);
-    float radialRate = useRandom ? sqrt(Random01(baseSeed ^ 0x27d4eb2fu)) : frac(float(particleIndex) * 0.754877666f);
-    float coneRadius = max(radius, 0.0f) * (1.0f - heightRate);
-    float radialDistance = radialRate * coneRadius;
-    return float3(cos(angle) * radialDistance, heightRate * max(height, 0.001f), sin(angle) * radialDistance);
 }
 
 float3 MakeEmitterOffset(uint baseSeed, bool useRandom, uint particleIndex, uint emitCount)
 {
-    if (gInitializeInfo.emitterShape == 1u)
+    if (gInitializeInfo.emitterShape == kEmitterShapeBox)
     {
         return MakeBoxEmitterOffset(baseSeed, useRandom, particleIndex, gInitializeInfo.emitterBoxSize);
     }
-    if (gInitializeInfo.emitterShape == 2u)
+    if (gInitializeInfo.emitterShape == kEmitterShapeCone)
     {
         return MakeConeEmitterOffset(baseSeed, useRandom, particleIndex, emitCount, gInitializeInfo.emitterRadius, gInitializeInfo.emitterConeHeight);
     }
     return MakeSphereEmitterOffset(baseSeed, useRandom, particleIndex, emitCount, gInitializeInfo.emitterRadius);
 }
 
-[numthreads(1024, 1, 1)]
+[numthreads(GPU_PARTICLE_THREADS_PER_GROUP, 1, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
     uint particleIndex = dispatchThreadId.x;
@@ -187,7 +89,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 
     float2 grid = (float2(x, y) - float2(15.5f, 15.5f)) * 0.18f;
     float colorRate = float(x) / float(kColumns - 1);
-    float lifeRate = useRandom ? Random01(baseSeed ^ 0x3f6e4a1bu) : float((x + y) % 16) / 15.0f;
+    float lifeRate = useRandom ? Random01(baseSeed ^ 0x3f6e4a1bu) : float((x + y) % kDeterministicSampleCount) / kDeterministicSampleDivisor;
     float2 direction = normalize(grid + float2(0.001f, 0.001f));
     float2 randomOffset = useRandom
         ? float2(

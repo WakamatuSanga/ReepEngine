@@ -7,22 +7,22 @@
 #include "externals/imgui/imgui.h"
 #endif
 
-namespace RenderStyleComparison {
+namespace renderStyleComparison {
 namespace {
-Settings settings = [] {
+Settings gSettings = [] {
     Settings startup;
-    startup.mode = Mode::AircraftAndBackground;
-    startup.candidate = Candidate::CloudSeaTarget;
-    startup.presentation.cloudVariant = CloudVariant::Depth;
-    startup.presentation.beamVariant = BeamVariant::Depth;
+    startup.mode = Mode::kAircraftAndBackground;
+    startup.candidate = Candidate::kCloudSeaTarget;
+    startup.presentation.cloudVariant = CloudVariant::kDepth;
+    startup.presentation.beamVariant = BeamVariant::kDepth;
     return startup;
 }();
-bool gameDraw=false,sunCaptured=false;
-Vector3 referenceSun{-.52f,-.78f,.35f};
-Vector4 Color(Vector3 c,float w=0) { return {c.x,c.y,c.z,w}; }
-Vector3 Unit(Vector3 v) {const float n=std::sqrt(v.x*v.x+v.y*v.y+v.z*v.z);return n>.0001f?Vector3{v.x/n,v.y/n,v.z/n}:Vector3{0,-1,0};}
+bool gGameDraw=false,gSunCaptured=false;
+ReepEngine::Vector3 gReferenceSun{-.52f,-.78f,.35f};
+ReepEngine::Vector4 Color(const ReepEngine::Vector3& c,float w=0) { return {c.x,c.y,c.z,w}; }
+ReepEngine::Vector3 Unit(const ReepEngine::Vector3& v) {const float n=std::sqrt(v.x*v.x+v.y*v.y+v.z*v.z);return n>.0001f?ReepEngine::Vector3{v.x/n,v.y/n,v.z/n}:ReepEngine::Vector3{0,-1,0};}
 }
-const Settings& GetSettings(){return settings;}
+const Settings& GetSettings(){return gSettings;}
 CandidateSettings MakeEmphasizedCandidate(){
     CandidateSettings r;auto& s=r.aircraft;
     s.strength=1;s.softness=.01f;s.shadowFloor=.22f;s.shadowColor={.18f,.28f,.46f};
@@ -78,19 +78,19 @@ NormalBeamSettings MakeCoreBloomBeamSettings() {
 }
 namespace {
 NormalBeamSettings& ActiveNormalBeamSettings() {
-    if(settings.presentation.beamVariant==BeamVariant::CoreBloom)return settings.presentation.coreBloomBeams;
-    if(settings.presentation.beamVariant==BeamVariant::DepthLegacy)return settings.presentation.legacyDepthBeams;
-    if(settings.presentation.beamVariant==BeamVariant::Depth)return settings.presentation.depthBeams;
-    return settings.presentation.beamVariant==BeamVariant::Adjusted
-        ? settings.presentation.adjustedBeams : settings.presentation.previousBeams;
+    if(gSettings.presentation.beamVariant==BeamVariant::kCoreBloom)return gSettings.presentation.coreBloomBeams;
+    if(gSettings.presentation.beamVariant==BeamVariant::kDepthLegacy)return gSettings.presentation.legacyDepthBeams;
+    if(gSettings.presentation.beamVariant==BeamVariant::kDepth)return gSettings.presentation.depthBeams;
+    return gSettings.presentation.beamVariant==BeamVariant::kAdjusted
+        ? gSettings.presentation.adjustedBeams : gSettings.presentation.previousBeams;
 }
 CloudCompositionSettings& ActiveCloudSettings() {
-    if(settings.presentation.cloudVariant==CloudVariant::Depth)return settings.presentation.depthClouds;
-    if(settings.presentation.cloudVariant==CloudVariant::Adjusted)return settings.presentation.adjustedClouds;
-    return settings.presentation.cloudVariant==CloudVariant::Refined
-        ? settings.presentation.refinedClouds : settings.presentation.clouds;
+    if(gSettings.presentation.cloudVariant==CloudVariant::kDepth)return gSettings.presentation.depthClouds;
+    if(gSettings.presentation.cloudVariant==CloudVariant::kAdjusted)return gSettings.presentation.adjustedClouds;
+    return gSettings.presentation.cloudVariant==CloudVariant::kRefined
+        ? gSettings.presentation.refinedClouds : gSettings.presentation.clouds;
 }
-CandidateSettings& ActiveCandidateSettings(){return settings.candidate==Candidate::Initial?settings.initial:settings.candidate==Candidate::Emphasized?settings.emphasized:settings.target;}
+CandidateSettings& ActiveCandidateSettings(){return gSettings.candidate==Candidate::kInitial?gSettings.initial:gSettings.candidate==Candidate::kEmphasized?gSettings.emphasized:gSettings.target;}
 }
 
 const NormalBeamSettings& GetNormalBeamSettings() {
@@ -102,38 +102,38 @@ const CloudCompositionSettings& GetCloudSettings() {
 }
 
 bool IsRefinedClouds() {
-    return IsTargetBackground()&&settings.presentation.stage>=3
-        &&settings.presentation.cloudVariant!=CloudVariant::Previous;
+    return IsTargetBackground()&&gSettings.presentation.stage>=3
+        &&gSettings.presentation.cloudVariant!=CloudVariant::kPrevious;
 }
-bool IsTargetPresentation(){return settings.mode!=Mode::Original&&settings.candidate==Candidate::CloudSeaTarget;}
-bool IsTargetBackground(){return IsTargetPresentation()&&settings.mode==Mode::AircraftAndBackground;}
-float PlayerDisplayScale(){return IsTargetPresentation()?std::clamp(settings.presentation.playerScale,.9f,1.2f):1;}
-float AircraftOutlinePixels(Target t){return gameDraw&&IsTargetPresentation()&&((t==Target::Player&&settings.player)||(t==Target::NormalEnemy&&settings.normalEnemies))?std::clamp(settings.presentation.outlinePixels,0.f,2.f):0;}
-void CaptureSunFromCamera(const Camera& c){
+bool IsTargetPresentation(){return gSettings.mode!=Mode::kOriginal&&gSettings.candidate==Candidate::kCloudSeaTarget;}
+bool IsTargetBackground(){return IsTargetPresentation()&&gSettings.mode==Mode::kAircraftAndBackground;}
+float PlayerDisplayScale(){return IsTargetPresentation()?std::clamp(gSettings.presentation.playerScale,.9f,1.2f):1;}
+float AircraftOutlinePixels(Target t){return gGameDraw&&IsTargetPresentation()&&((t==Target::kPlayer&&gSettings.player)||(t==Target::kNormalEnemy&&gSettings.normalEnemies))?std::clamp(gSettings.presentation.outlinePixels,0.f,2.f):0;}
+void CaptureSunFromCamera(const ReepEngine::Camera& c){
     // Light TRAVELS down-left and forward; -direction points up-right toward the sun.
-    const auto& m=c.GetWorldMatrix();const Vector3 local=Unit({-.52f,-.78f,.35f});
-    settings.presentation.sunTravelDirection=Unit({local.x*m.m[0][0]+local.y*m.m[1][0]+local.z*m.m[2][0],local.x*m.m[0][1]+local.y*m.m[1][1]+local.z*m.m[2][1],local.x*m.m[0][2]+local.y*m.m[1][2]+local.z*m.m[2][2]});referenceSun=settings.presentation.sunTravelDirection;sunCaptured=true;
+    const auto& m=c.GetWorldMatrix();const ReepEngine::Vector3 local=Unit({-.52f,-.78f,.35f});
+    gSettings.presentation.sunTravelDirection=Unit({local.x*m.m[0][0]+local.y*m.m[1][0]+local.z*m.m[2][0],local.x*m.m[0][1]+local.y*m.m[1][1]+local.z*m.m[2][1],local.x*m.m[0][2]+local.y*m.m[1][2]+local.z*m.m[2][2]});gReferenceSun=gSettings.presentation.sunTravelDirection;gSunCaptured=true;
 }
-void InitializeGameplay(const Camera& c){if(!sunCaptured)CaptureSunFromCamera(c);}
-GameDrawScope::GameDrawScope():previous_(gameDraw){gameDraw=true;}
-GameDrawScope::~GameDrawScope(){gameDraw=previous_;}
+void InitializeGameplay(const ReepEngine::Camera& c){if(!gSunCaptured)CaptureSunFromCamera(c);}
+GameDrawScope::GameDrawScope():previous_(gGameDraw){gGameDraw=true;}
+GameDrawScope::~GameDrawScope(){gGameDraw=previous_;}
 SurfaceData ResolveSurface(Target t){
-    if(!gameDraw||settings.mode==Mode::Original)return {};
-    const bool aircraft=(t==Target::Player&&settings.player)||(t==Target::NormalEnemy&&settings.normalEnemies);
-    const bool background=t==Target::BackgroundModel&&settings.backgroundModels&&settings.mode==Mode::AircraftAndBackground;
+    if(!gGameDraw||gSettings.mode==Mode::kOriginal)return {};
+    const bool aircraft=(t==Target::kPlayer&&gSettings.player)||(t==Target::kNormalEnemy&&gSettings.normalEnemies);
+    const bool background=t==Target::kBackgroundModel&&gSettings.backgroundModels&&gSettings.mode==Mode::kAircraftAndBackground;
     if(!aircraft&&!background)return {};
     const auto& bank=ActiveCandidateSettings();const auto& s=aircraft?bank.aircraft:bank.background;
-    const float d=static_cast<float>(settings.diagnostic),low=std::clamp(s.shadowThreshold,.05f,.9f);
+    const float d=static_cast<float>(gSettings.diagnostic),low=std::clamp(s.shadowThreshold,.05f,.9f);
     SurfaceData r{{std::clamp(s.strength,0.f,1.f),s.levels==2?2.f:3.f,std::clamp(s.softness,.01f,.4f),std::clamp(s.shadowFloor,.1f,1.f)},Color(s.shadowColor,d>0?static_cast<float>(t):0),{s.highlightStrength,s.highlightWidth,s.rimStrength,s.rimPower},Color(s.rimColor,d),{low,std::clamp(s.lightThreshold,low+.02f,.995f),s.middleBrightness,s.emphasizedBands?s.bandExponent:0}};
-    if(IsTargetPresentation()){r.sun=Color(Unit(settings.presentation.sunTravelDirection),1);r.sunColor=Color(settings.presentation.sunColor,1);}
+    if(IsTargetPresentation()){r.sun=Color(Unit(gSettings.presentation.sunTravelDirection),1);r.sunColor=Color(gSettings.presentation.sunColor,1);}
     return r;
 }
 BackgroundData ResolveBackground(){
-    if(!gameDraw||settings.mode!=Mode::AircraftAndBackground)return {};
+    if(!gGameDraw||gSettings.mode!=Mode::kAircraftAndBackground)return {};
     const auto& s=ActiveCandidateSettings();BackgroundData r{{s.skyStrength,0,0,0},Color(s.skyZenith),Color(s.skyHorizon),Color(s.cloudShadow,s.cloudStrength),Color(s.cloudHighlight,s.cloudContrast)};
     if(IsTargetBackground()){
-        r.sun=Color(Unit(settings.presentation.sunTravelDirection),1);r.sunColor=Color(settings.presentation.sunColor,1);
-        const auto& p=settings.presentation;const auto& c=GetCloudSettings();
+        r.sun=Color(Unit(gSettings.presentation.sunTravelDirection),1);r.sunColor=Color(gSettings.presentation.sunColor,1);
+        const auto& p=gSettings.presentation;const auto& c=GetCloudSettings();
         r.cumulus={p.stage>=3&&c.enableCumulus?c.strength:0,c.tileSize,c.towerHeight,c.seaDensity};
         r.cumulusExtra={c.worldOffset.x,c.worldOffset.y,c.baseHeight,c.scale};
         r.cumulusDistribution={c.towerCoverage,c.enableSea?1.f:0.f,c.seaDensity,p.stage>=3?1.f:0.f};
@@ -154,15 +154,15 @@ BackgroundData ResolveBackground(){
 namespace {
 void DrawBeamControls(){
     if(!ImGui::CollapsingHeader("短い通常ビームの視認性"))return;
-    auto& p=settings.presentation;int variant=static_cast<int>(p.beamVariant);
+    auto& p=gSettings.presentation;int variant=static_cast<int>(p.beamVariant);
     const char* variants[]{"調整前：加算", "前候補：有色の芯", "今回：黄色／赤のレーザー", "直前：角柱／ピンク", "試作：細い芯と光のにじみ"};
     if (ImGui::Combo("通常ビームの比較", &variant, variants, IM_ARRAYSIZE(variants))) {
         p.beamVariant = static_cast<BeamVariant>(variant);
-        if (p.beamVariant == BeamVariant::CoreBloom) {
-            p.coreBloomStrength = CoreBloomStrength::Weak;
+        if (p.beamVariant == BeamVariant::kCoreBloom) {
+            p.coreBloomStrength = CoreBloomStrength::kWeak;
         }
     }
-    if (p.beamVariant == BeamVariant::CoreBloom) {
+    if (p.beamVariant == BeamVariant::kCoreBloom) {
         int strength = static_cast<int>(p.coreBloomStrength);
         const char* strengths[]{"なし", "弱め", "強め"};
         if (ImGui::Combo("芯のにじみ", &strength, strengths, IM_ARRAYSIZE(strengths))) {
@@ -174,7 +174,7 @@ void DrawBeamControls(){
     ImGui::BeginDisabled(b.solidPrism);
     ImGui::Checkbox("通常弾専用の有色コア",&b.opaqueCore);
     ImGui::EndDisabled();
-    if(p.beamVariant==BeamVariant::Depth||p.beamVariant==BeamVariant::DepthLegacy){
+    if(p.beamVariant==BeamVariant::kDepth||p.beamVariant==BeamVariant::kDepthLegacy){
         ImGui::BeginDisabled(b.energyProfile);ImGui::Checkbox("本体を実体のある角柱で描画",&b.solidPrism);ImGui::EndDisabled();
         ImGui::SliderFloat("レーザー本体の太さ",&b.widthScale,1,2.5f);
         ImGui::SliderFloat("レーザー本体の長さ",&b.lengthScale,.75f,1.5f);
@@ -192,27 +192,27 @@ void DrawBeamControls(){
     ImGui::SliderFloat("通常ビームの不透明度",&b.opacity,.1f,1);
     ImGui::SliderFloat("通常ビームの色・明度",&b.brightness,.5f,2);
     if(b.opaqueCore)ImGui::SliderFloat("通常ビームの周辺光",&b.haloOpacity,0,b.energyProfile?.4f:.3f);
-    if(ImGui::Button("通常ビームだけ初期値へ"))b=p.beamVariant==BeamVariant::Depth?MakeLaserBeamSettings():p.beamVariant==BeamVariant::DepthLegacy?NormalBeamSettings{true,.90f,1.30f,.16f,true,1.75f,1.15f,.72f,.30f}:p.beamVariant==BeamVariant::Adjusted?NormalBeamSettings{true,.98f,1.55f,.10f}:NormalBeamSettings{};
+    if(ImGui::Button("通常ビームだけ初期値へ"))b=p.beamVariant==BeamVariant::kDepth?MakeLaserBeamSettings():p.beamVariant==BeamVariant::kDepthLegacy?NormalBeamSettings{true,.90f,1.30f,.16f,true,1.75f,1.15f,.72f,.30f}:p.beamVariant==BeamVariant::kAdjusted?NormalBeamSettings{true,.98f,1.55f,.10f}:NormalBeamSettings{};
     ImGui::TextWrapped("通常弾の表示のみ。長さ・幅・速度・威力・深度、ロック弾、排気、特殊ビームは維持します。");
 }
 void DrawCloudControls(){
-    auto& p=settings.presentation;
+    auto& p=gSettings.presentation;
         if(ImGui::CollapsingHeader("積雲・下方の雲海（今回追加）",ImGuiTreeNodeFlags_DefaultOpen)){
             if(!IsTargetBackground()||p.stage<3){
                 ImGui::TextWrapped("この項目は目標C・段階3へ即時反映します。");
-                if(ImGui::Button("積雲・雲海を表示して調整")){settings.mode=Mode::AircraftAndBackground;settings.candidate=Candidate::CloudSeaTarget;p.stage=3;settings.diagnostic=Diagnostic::None;}
+                if(ImGui::Button("積雲・雲海を表示して調整")){gSettings.mode=Mode::kAircraftAndBackground;gSettings.candidate=Candidate::kCloudSeaTarget;p.stage=3;gSettings.diagnostic=Diagnostic::kNone;}
             }
-            if(ImGui::Button("奥行き雲・立体レーザー候補")){settings.mode=Mode::AircraftAndBackground;settings.candidate=Candidate::CloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::Depth;p.beamVariant=BeamVariant::Depth;settings.diagnostic=Diagnostic::None;}
-            if(ImGui::Button("直前の連続雲海・通常弾へ戻す")){settings.mode=Mode::AircraftAndBackground;settings.candidate=Candidate::CloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::Adjusted;p.beamVariant=BeamVariant::Adjusted;settings.diagnostic=Diagnostic::None;}
-            if(ImGui::Button("雲海・ビーム調整Cを表示")){settings.mode=Mode::AircraftAndBackground;settings.candidate=Candidate::CloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::Adjusted;p.beamVariant=BeamVariant::Adjusted;settings.diagnostic=Diagnostic::None;}
-            if(ImGui::Button("今回Cと通常弾へ戻す")){settings.mode=Mode::AircraftAndBackground;settings.candidate=Candidate::CloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::Refined;p.beamVariant=BeamVariant::Previous;settings.diagnostic=Diagnostic::None;}
+            if(ImGui::Button("奥行き雲・立体レーザー候補")){gSettings.mode=Mode::kAircraftAndBackground;gSettings.candidate=Candidate::kCloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::kDepth;p.beamVariant=BeamVariant::kDepth;gSettings.diagnostic=Diagnostic::kNone;}
+            if(ImGui::Button("直前の連続雲海・通常弾へ戻す")){gSettings.mode=Mode::kAircraftAndBackground;gSettings.candidate=Candidate::kCloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::kAdjusted;p.beamVariant=BeamVariant::kAdjusted;gSettings.diagnostic=Diagnostic::kNone;}
+            if(ImGui::Button("雲海・ビーム調整Cを表示")){gSettings.mode=Mode::kAircraftAndBackground;gSettings.candidate=Candidate::kCloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::kAdjusted;p.beamVariant=BeamVariant::kAdjusted;gSettings.diagnostic=Diagnostic::kNone;}
+            if(ImGui::Button("今回Cと通常弾へ戻す")){gSettings.mode=Mode::kAircraftAndBackground;gSettings.candidate=Candidate::kCloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::kRefined;p.beamVariant=BeamVariant::kPrevious;gSettings.diagnostic=Diagnostic::kNone;}
             int variant=static_cast<int>(p.cloudVariant);
             const char* variants[]{"前回：2026-10-28", "今回C：10/30調整前", "前候補：連続雲海", "奥行き雲"};
             if(ImGui::Combo("雲の比較候補",&variant,variants,4))p.cloudVariant=static_cast<CloudVariant>(variant);
-            if(ImGui::Button("改良雲Cを表示")){settings.mode=Mode::AircraftAndBackground;settings.candidate=Candidate::CloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::Refined;settings.diagnostic=Diagnostic::None;}
-            ImGui::SameLine();if(ImGui::Button("前回の雲Cを表示")){settings.mode=Mode::AircraftAndBackground;settings.candidate=Candidate::CloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::Previous;settings.diagnostic=Diagnostic::None;}
-            auto& c=ActiveCloudSettings();const bool refined=p.cloudVariant!=CloudVariant::Previous;
-            if(ImGui::Button("雲構成だけ初期値へ"))c=p.cloudVariant==CloudVariant::Depth?MakeDepthCloudSettings():p.cloudVariant==CloudVariant::Adjusted?MakeAdjustedCloudSettings():refined?MakeRefinedCloudSettings():CloudCompositionSettings{};
+            if(ImGui::Button("改良雲Cを表示")){gSettings.mode=Mode::kAircraftAndBackground;gSettings.candidate=Candidate::kCloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::kRefined;gSettings.diagnostic=Diagnostic::kNone;}
+            ImGui::SameLine();if(ImGui::Button("前回の雲Cを表示")){gSettings.mode=Mode::kAircraftAndBackground;gSettings.candidate=Candidate::kCloudSeaTarget;p.stage=3;p.cloudVariant=CloudVariant::kPrevious;gSettings.diagnostic=Diagnostic::kNone;}
+            auto& c=ActiveCloudSettings();const bool refined=p.cloudVariant!=CloudVariant::kPrevious;
+            if(ImGui::Button("雲構成だけ初期値へ"))c=p.cloudVariant==CloudVariant::kDepth?MakeDepthCloudSettings():p.cloudVariant==CloudVariant::kAdjusted?MakeAdjustedCloudSettings():refined?MakeRefinedCloudSettings():CloudCompositionSettings{};
             ImGui::TextWrapped("変更は実際の描画へ即時反映。Restartでも調整値を保持し、アプリ終了で既定値へ戻ります。元の雲JSONは変更しません。");
             if(c.depthLayout && ImGui::TreeNodeEx("奥へ続く雲の配置",ImGuiTreeNodeFlags_DefaultOpen)){
                 ImGui::Checkbox("左右・奥の積雲を表示",&c.enableCumulus);
@@ -255,7 +255,7 @@ void DrawCloudControls(){
                     ImGui::SliderFloat("雲海の輪郭の柔らかさ",&c.seaCoreWidth,.03f,.16f);
                     ImGui::SliderFloat("雲海の影の明るさ",&c.seaShadowLift,.1f,.65f);
                 }else{
-                    ImGui::ColorEdit3("雲海の影色（色倍率）",&settings.target.cloudShadow.x);ImGui::ColorEdit3("雲海の明部色（色倍率）",&settings.target.cloudHighlight.x);
+                    ImGui::ColorEdit3("雲海の影色（色倍率）",&gSettings.target.cloudShadow.x);ImGui::ColorEdit3("雲海の明部色（色倍率）",&gSettings.target.cloudHighlight.x);
                 }
                 ImGui::TreePop();
             }
@@ -270,31 +270,31 @@ void DrawCloudControls(){
 #endif
 void DrawCloudImGui(){
 #ifdef USE_IMGUI
-    if(DebugUiWorkspace::BeginPanel("積雲・下方の雲海")){
+    if(ReepEngine::debugUiWorkspace::BeginPanel("積雲・下方の雲海")){
         ImGui::TextWrapped("今回追加した立体積雲と下方の雲海を調整します。カメラ・レール・Flowの位相は変更しません。");
-        if(ImGui::Button("現行Aへ戻す（全表示設定）")){settings.mode=Mode::Original;settings.diagnostic=Diagnostic::None;}
+        if(ImGui::Button("現行Aへ戻す（全表示設定）")){gSettings.mode=Mode::kOriginal;gSettings.diagnostic=Diagnostic::kNone;}
         DrawCloudControls();
         DrawBeamControls();
-    }DebugUiWorkspace::EndPanel();
+    }ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 void DrawImGui(){
 #ifdef USE_IMGUI
-    if(DebugUiWorkspace::BeginPanel("画風比較")){
-        int mode=static_cast<int>(settings.mode),candidate=static_cast<int>(settings.candidate);
+    if(ReepEngine::debugUiWorkspace::BeginPanel("画風比較")){
+        int mode=static_cast<int>(gSettings.mode),candidate=static_cast<int>(gSettings.candidate);
         const char* modes[]{"A：現行の設定へ戻す","B：機体（目標時は表示倍率・弾・排気も）","C：機体＋背景"};
         const char* banks[]{"初回候補","強調候補（前回）","雲海の目標候補"};
-        if(ImGui::Combo("比較モード",&mode,modes,3)){settings.mode=static_cast<Mode>(mode);settings.diagnostic=Diagnostic::None;}
-        if(ImGui::Combo("候補",&candidate,banks,3)){settings.candidate=static_cast<Candidate>(candidate);settings.diagnostic=Diagnostic::None;}
-        if(ImGui::Button("現行Aへ設定を復元")){settings.mode=Mode::Original;settings.diagnostic=Diagnostic::None;}
-        ImGui::SameLine();if(ImGui::Button("目標Cを試す")){settings.mode=Mode::AircraftAndBackground;settings.candidate=Candidate::CloudSeaTarget;settings.diagnostic=Diagnostic::None;}
+        if(ImGui::Combo("比較モード",&mode,modes,3)){gSettings.mode=static_cast<Mode>(mode);gSettings.diagnostic=Diagnostic::kNone;}
+        if(ImGui::Combo("候補",&candidate,banks,3)){gSettings.candidate=static_cast<Candidate>(candidate);gSettings.diagnostic=Diagnostic::kNone;}
+        if(ImGui::Button("現行Aへ設定を復元")){gSettings.mode=Mode::kOriginal;gSettings.diagnostic=Diagnostic::kNone;}
+        ImGui::SameLine();if(ImGui::Button("目標Cを試す")){gSettings.mode=Mode::kAircraftAndBackground;gSettings.candidate=Candidate::kCloudSeaTarget;gSettings.diagnostic=Diagnostic::kNone;}
         ImGui::TextWrapped("Aでは画風・太陽・自機表示倍率・通常弾・遠景構成を戻します。元JSON/画像は変更せず、比較はセッション内のみ。初回／強調バンクを保持。既存の排気・残像は巻き戻さず寿命まで連続して入れ替わります。");
-        if(ImGui::Button("初回値を復元"))settings.initial={};ImGui::SameLine();
-        if(ImGui::Button("強調値を復元"))settings.emphasized=MakeEmphasizedCandidate();
-        if(ImGui::Button("目標値を復元")){settings.target=MakeTargetCandidate();settings.presentation={};settings.presentation.sunTravelDirection=referenceSun;}
-        ImGui::Checkbox("対象：自機",&settings.player);ImGui::SameLine();ImGui::Checkbox("対象：通常敵",&settings.normalEnemies);
-        auto& p=settings.presentation;
-        if(settings.candidate==Candidate::CloudSeaTarget){
+        if(ImGui::Button("初回値を復元"))gSettings.initial={};ImGui::SameLine();
+        if(ImGui::Button("強調値を復元"))gSettings.emphasized=MakeEmphasizedCandidate();
+        if(ImGui::Button("目標値を復元")){gSettings.target=MakeTargetCandidate();gSettings.presentation={};gSettings.presentation.sunTravelDirection=gReferenceSun;}
+        ImGui::Checkbox("対象：自機",&gSettings.player);ImGui::SameLine();ImGui::Checkbox("対象：通常敵",&gSettings.normalEnemies);
+        auto& p=gSettings.presentation;
+        if(gSettings.candidate==Candidate::kCloudSeaTarget){
             ImGui::SliderInt("段階（1:機体/配色 2:通常弾 3:積雲）",&p.stage,1,3);
             if(ImGui::CollapsingHeader("機体・太陽・通常弾・排気")){
             ImGui::SliderFloat("自機の表示倍率",&p.playerScale,.9f,1.2f);ImGui::SliderFloat("輪郭 px @実描画解像度",&p.outlinePixels,0,2);
@@ -312,9 +312,9 @@ void DrawImGui(){
         auto& b=ActiveCandidateSettings();
         if(ImGui::TreeNode("機体の色面")){auto& s=b.aircraft;ImGui::SliderFloat("適用率",&s.strength,0,1);ImGui::ColorEdit3("影色",&s.shadowColor.x);ImGui::SliderFloat("影明度",&s.shadowFloor,.1f,1);ImGui::SliderFloat("中間明度",&s.middleBrightness,.15f,.9f);ImGui::SliderFloat("リム強度",&s.rimStrength,0,.5f);ImGui::TreePop();}
         if(ImGui::TreeNode("空と雲の色")){ImGui::ColorEdit3("上空",&b.skyZenith.x);ImGui::ColorEdit3("地平線",&b.skyHorizon.x);ImGui::ColorEdit3("雲影",IsRefinedClouds()?&ActiveCloudSettings().seaShadowColor.x:&b.cloudShadow.x);ImGui::ColorEdit3("雲明部",IsRefinedClouds()?&ActiveCloudSettings().seaLightColor.x:&b.cloudHighlight.x);ImGui::TreePop();}
-        if(ImGui::TreeNode("適用診断")){int d=static_cast<int>(settings.diagnostic);const char* names[]{"通常","自機:緑／通常敵:紫","N dot L"};if(ImGui::Combo("診断",&d,names,3))settings.diagnostic=static_cast<Diagnostic>(d);ImGui::TreePop();}
+        if(ImGui::TreeNode("適用診断")){int d=static_cast<int>(gSettings.diagnostic);const char* names[]{"通常","自機:緑／通常敵:紫","N dot L"};if(ImGui::Combo("診断",&d,names,3))gSettings.diagnostic=static_cast<Diagnostic>(d);ImGui::TreePop();}
         ImGui::TextWrapped("HUD・中ボス・スキニング・タイトル・ロック弾・排気・粒子は機体画風の対象外。現在の起動既定はAです。");
-    }DebugUiWorkspace::EndPanel();
+    }ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 }

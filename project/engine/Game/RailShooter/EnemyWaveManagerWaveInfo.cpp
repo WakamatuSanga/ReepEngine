@@ -1,4 +1,5 @@
 #include "EnemyWaveManager.h"
+#include "EnemyWaveData.h"
 
 #include <algorithm>
 
@@ -12,11 +13,15 @@ uint64_t AdvanceNonZeroRevision(uint64_t revision) {
 }
 }
 
+size_t EnemyWaveManager::GetLoadedWaveCount() const {
+    return waves_.size();
+}
+
 const std::string& EnemyWaveManager::GetCurrentWaveId() const {
     return currentWaveId_;
 }
 
-bool EnemyWaveManager::IsCurrentWave(std::string_view waveId) const {
+bool EnemyWaveManager::IsCurrentWave(const std::string_view& waveId) const {
     return !waveId.empty() && currentWaveId_ == waveId;
 }
 

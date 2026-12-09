@@ -3,7 +3,7 @@
 // Title-only timings and path distances. No gameplay input or simulation.
 class TitleLaunchSequence {
 public:
-    enum class Phase { Idle, Align, Fly, Cover };
+    enum class Phase { kIdle, kAlign, kFly, kCover };
     static constexpr float kOrbitSeconds = 60.0f;
     static constexpr float kAlignSeconds = 0.45f;
     static constexpr float kFlySeconds = 0.8f;
@@ -19,13 +19,13 @@ public:
     float GetFlightProgress() const;
     float GetFlightDistance() const;
 
-    float yaw = kInitialYaw;
+    float yaw_ = kInitialYaw;
 private:
     class LaunchState;
     const LaunchState* state_;
 
     float elapsed_ = 0.0f;
-    float startYaw = 0.0f;
-    float turnAngle = 0.0f;
-    float alignDuration = kAlignSeconds;
+    float startYaw_ = 0.0f;
+    float turnAngle_ = 0.0f;
+    float alignDuration_ = kAlignSeconds;
 };

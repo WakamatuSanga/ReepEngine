@@ -8,7 +8,7 @@
 #include <vector>
 
 namespace {
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) &&
         std::isfinite(value.y) &&
         std::isfinite(value.z);
@@ -23,7 +23,7 @@ bool IsSnapshotValid(
         std::isfinite(snapshot.elapsedTime) && snapshot.elapsedTime >= 0.0f;
 }
 
-bool IsEqual(const Vector3& lhs, const Vector3& rhs) {
+bool IsEqual(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return lhs.x == rhs.x && lhs.y == rhs.y && lhs.z == rhs.z;
 }
 
@@ -51,11 +51,53 @@ void ResetRoleFrameDiagnostics(
 }
 }
 
+void ResetKrakenQueryCounts(KrakenTentacleMidbossDiagnostics& diagnostics) {
+    diagnostics.playerCollisionSnapshotCount = 0;
+    diagnostics.playerBulletCollisionSnapshotCount = 0;
+    diagnostics.playerBulletSnapshotValidCount = 0;
+    diagnostics.playerBulletSnapshotInvalidCount = 0;
+    diagnostics.normalShotSnapshotCount = 0;
+    diagnostics.lockedWingShotSnapshotCount = 0;
+    diagnostics.invalidBulletDamageSnapshotCount = 0;
+    diagnostics.stableRuntimeIdDuplicateCount = 0;
+    diagnostics.lastPlayerBulletRuntimeId = 0;
+    diagnostics.collisionQueryCandidatePairCount = 0;
+    diagnostics.collisionQueryTestCount = 0;
+    diagnostics.invalidCollisionQueryCount = 0;
+}
+
+void ResetKrakenQueryFrameSamples(KrakenTentacleMidbossDiagnostics& diagnostics) {
+    diagnostics.currentAttackPlayerPairCount = 0;
+    diagnostics.currentDamageBulletPairCount = 0;
+    diagnostics.currentWeakPointBulletPairCount = 0;
+    diagnostics.collisionEnterCount = 0;
+    diagnostics.collisionStayCount = 0;
+    diagnostics.collisionExitCount = 0;
+    diagnostics.bodyAndWeakPointSameBulletCount = 0;
+    diagnostics.duplicateCollisionPairCount = 0;
+    diagnostics.staleCollisionPairCount = 0;
+    diagnostics.invalidPlayerSnapshotCount = 0;
+    diagnostics.invalidBulletSnapshotCount = 0;
+    diagnostics.nonFiniteSphereCount = 0;
+    diagnostics.playerCollisionSnapshotValid = false;
+    diagnostics.playerAlive = false;
+    diagnostics.playerCollisionEnabled = false;
+    diagnostics.playerCollisionCenter = {};
+    diagnostics.playerCollisionRadius = 0.0f;
+    diagnostics.bulletSnapshotUnchanged = true;
+}
+
+void ResetKrakenCollisionRoles(KrakenTentacleMidbossDiagnostics& diagnostics) {
+    ResetRoleFrameDiagnostics(diagnostics.attackPlayerCollision);
+    ResetRoleFrameDiagnostics(diagnostics.damageBulletCollision);
+    ResetRoleFrameDiagnostics(diagnostics.weakPointBulletCollision);
+}
+
 KrakenTentacleCollisionProjectileType ToKrakenProjectileType(
     PlayerBulletManager::PlayerProjectileType type) {
-    return type == PlayerBulletManager::PlayerProjectileType::LockedWingShot
-        ? KrakenTentacleCollisionProjectileType::LockedWingShot
-        : KrakenTentacleCollisionProjectileType::NormalShot;
+    return type == PlayerBulletManager::PlayerProjectileType::kLockedWingShot
+        ? KrakenTentacleCollisionProjectileType::kLockedWingShot
+        : KrakenTentacleCollisionProjectileType::kNormalShot;
 }
 
 void RefreshKrakenBulletSnapshotDiagnostics(
@@ -87,7 +129,7 @@ void RefreshKrakenBulletSnapshotDiagnostics(
             ++diagnostics.nonFiniteSphereCount;
         }
         if (snapshot.projectileType ==
-            PlayerBulletManager::PlayerProjectileType::LockedWingShot) {
+            PlayerBulletManager::PlayerProjectileType::kLockedWingShot) {
             ++diagnostics.lockedWingShotSnapshotCount;
         } else {
             ++diagnostics.normalShotSnapshotCount;
@@ -150,41 +192,11 @@ void KrakenTentacleMidbossController::Impl::ResetCollisionQueryState(
     diagnostics.queryTargetAttackColliderCount = 0;
     diagnostics.queryTargetDamageColliderCount = 0;
     diagnostics.queryTargetWeakPointCount = 0;
-    diagnostics.playerCollisionSnapshotCount = 0;
-    diagnostics.playerBulletCollisionSnapshotCount = 0;
-    diagnostics.playerBulletSnapshotValidCount = 0;
-    diagnostics.playerBulletSnapshotInvalidCount = 0;
-    diagnostics.normalShotSnapshotCount = 0;
-    diagnostics.lockedWingShotSnapshotCount = 0;
-    diagnostics.invalidBulletDamageSnapshotCount = 0;
-    diagnostics.stableRuntimeIdDuplicateCount = 0;
-    diagnostics.lastPlayerBulletRuntimeId = 0;
-    diagnostics.collisionQueryCandidatePairCount = 0;
-    diagnostics.collisionQueryTestCount = 0;
-    diagnostics.invalidCollisionQueryCount = 0;
+    ResetKrakenQueryCounts(diagnostics);
     diagnostics.currentCollisionPairCount = 0;
-    diagnostics.currentAttackPlayerPairCount = 0;
-    diagnostics.currentDamageBulletPairCount = 0;
-    diagnostics.currentWeakPointBulletPairCount = 0;
-    diagnostics.collisionEnterCount = 0;
-    diagnostics.collisionStayCount = 0;
-    diagnostics.collisionExitCount = 0;
-    diagnostics.bodyAndWeakPointSameBulletCount = 0;
-    diagnostics.duplicateCollisionPairCount = 0;
-    diagnostics.staleCollisionPairCount = 0;
-    diagnostics.invalidPlayerSnapshotCount = 0;
-    diagnostics.invalidBulletSnapshotCount = 0;
-    diagnostics.nonFiniteSphereCount = 0;
-    diagnostics.playerCollisionSnapshotValid = false;
-    diagnostics.playerAlive = false;
-    diagnostics.playerCollisionEnabled = false;
-    diagnostics.playerCollisionCenter = {};
-    diagnostics.playerCollisionRadius = 0.0f;
-    diagnostics.bulletSnapshotUnchanged = true;
+    ResetKrakenQueryFrameSamples(diagnostics);
     diagnostics.lastCollisionQueryFrameIndex = ~std::uint64_t{ 0 };
-    ResetRoleFrameDiagnostics(diagnostics.attackPlayerCollision);
-    ResetRoleFrameDiagnostics(diagnostics.damageBulletCollision);
-    ResetRoleFrameDiagnostics(diagnostics.weakPointBulletCollision);
+    ResetKrakenCollisionRoles(diagnostics);
     if (!resetCumulativeDiagnostics) {
         return;
     }

@@ -5,12 +5,14 @@
 #include <unordered_map>
 #include <vector>
 
+namespace ReepEngine {
 class LevelEventRuntime;
 class LevelSceneRuntime;
+}
 class EnemySpawnActionBridge;
 class EnemyWaveManager;
 class PostEffectActionBridge;
-class PrimitiveEffectSystem;
+namespace ReepEngine { class PrimitiveEffectSystem; }
 class RailShooterEventActionBridge;
 class WarningUIController;
 
@@ -20,13 +22,13 @@ public:
     ~EventActionDispatcher();
 
     void Initialize(
-        LevelEventRuntime* eventRuntime,
+        ReepEngine::LevelEventRuntime* eventRuntime,
         RailShooterEventActionBridge* cameraRailBridge,
         EnemySpawnActionBridge* enemySpawnBridge,
         EnemyWaveManager* enemyWaveManager,
         PostEffectActionBridge* postEffectBridge,
-        PrimitiveEffectSystem* primitiveEffectSystem,
-        LevelSceneRuntime* levelSceneRuntime,
+        ReepEngine::PrimitiveEffectSystem* primitiveEffectSystem,
+        ReepEngine::LevelSceneRuntime* levelSceneRuntime,
         WarningUIController* warningUIController);
     void Finalize();
     void Update();
@@ -40,7 +42,7 @@ private:
 
     void AddLog(const std::string& message);
 
-    LevelEventRuntime* eventRuntime_ = nullptr;
+    ReepEngine::LevelEventRuntime* eventRuntime_ = nullptr;
     std::unordered_map<std::string, std::unique_ptr<ActionHandler>> handlers_;
     std::vector<std::string> dispatchLog_;
     std::string lastActionType_ = "(none)";

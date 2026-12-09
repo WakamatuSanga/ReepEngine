@@ -15,6 +15,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     constexpr float kDegToRad = 3.14159265358979323846f / 180.0f;
 
@@ -494,3 +496,4 @@ void LevelEventVisualizer::SetExternalDebugHidden(bool hidden) {
     externalDebugHidden_ = hidden;
 }
 
+} // namespace ReepEngine

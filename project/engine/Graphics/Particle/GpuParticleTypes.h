@@ -10,10 +10,20 @@
 #include <string>
 #include <vector>
 
-namespace GpuParticle {
+namespace ReepEngine {
+
+namespace gpuParticle {
 
 inline constexpr uint32_t kParticleCount = 1024;
+// Matches GPU_PARTICLE_THREADS_PER_GROUP in GpuParticle.hlsli.
+inline constexpr uint32_t kThreadsPerGroup = 1024;
+
+constexpr uint32_t GetDispatchGroupCount(uint32_t threadCount) {
+    return (threadCount + kThreadsPerGroup - 1) / kThreadsPerGroup;
+}
 inline constexpr uint32_t kMaxParticleTypes = 8;
+inline constexpr float kMaxSimulationStepSeconds = 1.0f / 15.0f;
+
 inline constexpr uint32_t kMaxParticleTextureDescriptors = 512;
 inline constexpr uint32_t kMaxInfluenceFields = 16;
 inline constexpr const char* kFallbackParticleTexturePath = "resources/particle/circle2.png";
@@ -163,9 +173,9 @@ static_assert(offsetof(ParticleTypeForGPU, chargeGatherTargetOffset) == 188, "ch
 static_assert(offsetof(ParticleTypeForGPU, streakLength) == 200, "streakLength offset must match HLSL ParticleType.");
 
 enum class EmitterShape : uint32_t {
-	Sphere = 0,
-	Box = 1,
-	Cone = 2,
+	kSphere = 0,
+	kBox = 1,
+	kCone = 2,
 };
 inline constexpr uint32_t kEmitterShapeCount = 3;
 
@@ -231,7 +241,7 @@ struct Emitter {
 	Vector3 position = { 0.0f, 1.5f, 3.0f };
 	Vector3 direction = { 0.0f, 1.0f, 0.0f };
 	float radius = 0.8f;
-	EmitterShape shape = EmitterShape::Sphere;
+	EmitterShape shape = EmitterShape::kSphere;
 	Vector3 boxSize = { 1.0f, 1.0f, 1.0f };
 	float coneHeight = 1.2f;
 	uint32_t emitCount = 256;
@@ -329,9 +339,7 @@ struct State {
 	std::vector<EmitBatchEstimate> emitBatchEstimates;
 };
 
-inline uint32_t AlignConstantBufferSize(uint32_t size) {
-	return (size + 0xff) & ~0xff;
-}
+uint32_t AlignConstantBufferSize(uint32_t size);
 
 inline void EnsureDefaultParticleTypes(State& state) {
 	if (!state.particleTypes.empty()) {
@@ -428,7 +436,7 @@ inline void ResetEmitterTimersAndPending(State& state) {
 
 inline EmitterShape ClampEmitterShape(EmitterShape shape) {
 	const uint32_t shapeIndex = static_cast<uint32_t>(shape);
-	return shapeIndex < kEmitterShapeCount ? shape : EmitterShape::Sphere;
+	return shapeIndex < kEmitterShapeCount ? shape : EmitterShape::kSphere;
 }
 
 inline uint32_t GetEnabledEmitterEmitCountSum(const State& state) {
@@ -493,5 +501,6 @@ inline void ResetListsForFreeListMode(State& state) {
 	state.isCounterReadbackPending = false;
 }
 
-} // namespace GpuParticle
+} // namespace gpuParticle
 
+} // namespace ReepEngine

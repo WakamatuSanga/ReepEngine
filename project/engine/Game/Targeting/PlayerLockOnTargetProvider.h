@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "Engine/Game/KrakenTentacleWeakPointAnchorSnapshot.h"
 
 #include <cstddef>
@@ -17,18 +17,18 @@ class PlayerBulletManager;
 struct EnemyTargetView;
 
 enum class PlayerLockOnTargetKind : std::uint8_t {
-    NormalEnemy,
-    KrakenWeakPoint,
-    KrakenBody,
+    kNormalEnemy,
+    kKrakenWeakPoint,
+    kKrakenBody,
 };
 
 struct PlayerLockOnTargetSnapshot {
     std::string id{};
     std::uint64_t sourceColliderId = 0;
-    Vector3 worldPosition{};
+    ReepEngine::Vector3 worldPosition{};
     float worldRadius = 0.0f;
     KrakenTentacleLockOnGeometrySnapshot krakenGeometry{};
-    PlayerLockOnTargetKind kind = PlayerLockOnTargetKind::NormalEnemy;
+    PlayerLockOnTargetKind kind = PlayerLockOnTargetKind::kNormalEnemy;
     std::uint32_t subTargetIndex = 0;
     bool alive = false;
     bool targetable = false;
@@ -50,7 +50,7 @@ public:
     void CollectTargetableTargets(
         std::vector<PlayerLockOnTargetSnapshot>& outTargets) const;
     bool TryGetTargetSnapshot(
-        std::string_view targetId,
+        const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& outSnapshot) const;
     void DrawImGui(
         const AimCorridorTargetingController* targetingController,
@@ -85,11 +85,11 @@ private:
     void ResetDiagnostics() const;
     void SyncKrakenTargetIds() const;
     bool BuildKrakenSnapshot(
-        std::string_view targetId, std::uint32_t chainIndex,
+        const std::string_view& targetId, std::uint32_t chainIndex,
         PlayerLockOnTargetSnapshot& outSnapshot) const;
     bool ContainsId(
         const std::vector<PlayerLockOnTargetSnapshot>& targets,
-        std::string_view id) const;
+        const std::string_view& id) const;
 
     const EnemyManager* enemyManager_ = nullptr;
     const KrakenTentacleMidbossController* krakenRuntime_ = nullptr;

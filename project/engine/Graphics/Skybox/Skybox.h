@@ -6,8 +6,11 @@
 #include <d3d12.h>
 #include <string>
 #include <array>
-class Camera;
 class RailShooterCameraRig;
+
+namespace ReepEngine {
+
+class Camera;
 class VolumetricCloudPass;
 
 class Skybox {
@@ -17,7 +20,7 @@ public:
     };
 
     struct TransformationMatrix {
-        Matrix4x4 WVP;
+        Matrix4x4 wvp;
         Vector4 styleControl{},styleZenith{},styleHorizon{},styleCloudShadow{},styleCloudHighlight{},styleSun{},styleSunColor{},styleCumulus{},styleCamera{},styleCumulusExtra{},styleCumulusDistribution{},styleCloudRelief{},styleCloudLayout{};
         Vector4 blueFraming{}; // x: title-only strength, zero keeps the original sky.
         Vector4 depthControl{},depthStyle{};
@@ -58,3 +61,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12Resource> transformationMatrixResource_;
     TransformationMatrix* transformationMatrixData_ = nullptr;
 };
+
+} // namespace ReepEngine

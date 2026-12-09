@@ -6,7 +6,15 @@
 #include <cassert>
 #include <algorithm>
 
-using namespace MatrixMath;
+namespace ReepEngine {
+
+namespace {
+constexpr float kNoiseOffMode = 0.0f;
+constexpr float kScreenStaticMode = 1.0f;
+constexpr float kTextureNoiseMode = 2.0f;
+}
+
+using namespace matrixMath;
 
 void Sprite::Initialize(SpriteCommon* spriteCommon) {
     assert(spriteCommon);
@@ -56,8 +64,8 @@ void Sprite::Initialize(SpriteCommon* spriteCommon) {
     // 4. トランスフォーム用定数バッファ
     transformationMatrixResource_ = dxCommon->CreateBufferResource(sizeof(TransformationMatrix));
     transformationMatrixResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformationMatrixData_));
-    transformationMatrixData_->WVP = MakeIdentity4x4();
-    transformationMatrixData_->World = MakeIdentity4x4();
+    transformationMatrixData_->wvp = MakeIdentity4x4();
+    transformationMatrixData_->world = MakeIdentity4x4();
 }
 
 void Sprite::SetWhiteGradient(const WhiteGradientSettings& settings) {
@@ -80,17 +88,16 @@ void Sprite::SetTextureSampling(bool clamp, float verticalEdgeFade) {
 }
 
 void Sprite::SetScreenNoise(bool enabled, float timeSeconds, float grainPixels) {
-    materialData_->screenNoise = {enabled ? 1.0f : 0.0f, timeSeconds,
+    materialData_->screenNoise = {enabled ? kScreenStaticMode : kNoiseOffMode, timeSeconds,
         std::clamp(grainPixels, 1.0f, 6.0f), .03f};
 }
 
 void Sprite::SetTextureNoise(bool enabled, float timeSeconds, float strength, float grainPixels) {
-    materialData_->screenNoise = {enabled ? 2.0f : 0.0f, timeSeconds,
+    materialData_->screenNoise = {enabled ? kTextureNoiseMode : kNoiseOffMode, timeSeconds,
         std::clamp(grainPixels, 1.0f, 6.0f), std::clamp(strength, 0.0f, 1.0f)};
 }
 
-void Sprite::SetTexture(const std::string& filePath)
-{
+void Sprite::SetTexture(const std::string& filePath) {
     TextureManager* texMan = TextureManager::GetInstance();
     texMan->LoadTexture(filePath);
     textureIndex_ = texMan->GetTextureIndexByFilePath(filePath);
@@ -118,8 +125,8 @@ void Sprite::Update() {
     Matrix4x4 wvp = Multipty(world, vp);
 
     if (transformationMatrixData_) {
-        transformationMatrixData_->World = world;
-        transformationMatrixData_->WVP = wvp;
+        transformationMatrixData_->world = world;
+        transformationMatrixData_->wvp = wvp;
     }
 
     if (vertexData_) {
@@ -187,3 +194,5 @@ void Sprite::SetTextureDarkPanel(bool enabled) {
 void Sprite::SetTextureAlertTint(bool enabled) {
     materialData_->textureAlphaScale.z = enabled ? 1.0f : 0.0f;
 }
+
+} // namespace ReepEngine

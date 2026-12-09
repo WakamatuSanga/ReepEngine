@@ -18,7 +18,7 @@ bool KrakenTentacleMidbossController::TryGetWeakPointLockOnAnchorSnapshot(
     for (const KrakenTentacleMidbossTipSnapshot& snapshot :
          impl_->tipSnapshots) {
         if (static_cast<std::size_t>(snapshot.chainIndex) != chainIndex ||
-            snapshot.role != KrakenColliderPreviewRole::WeakPoint) {
+            snapshot.role != KrakenColliderPreviewRole::kWeakPoint) {
             continue;
         }
         if (found) {
@@ -52,7 +52,7 @@ bool KrakenTentacleMidbossController::TryGetChainLockOnGeometrySnapshot(
     if (joints.size() < 2) {
         return false;
     }
-    const auto bonePosition = [this](int jointIndex, Vector3& position) {
+    const auto bonePosition = [this](int jointIndex, ReepEngine::Vector3& position) {
         for (const auto& bone : impl_->boneSnapshots) {
             if (bone.jointIndex == jointIndex && bone.valid) {
                 position = bone.worldPosition;
@@ -103,7 +103,7 @@ bool KrakenTentacleMidbossController::TryGetChainLockOnGeometrySnapshot(
     // Marker and homing both consume the evaluated collision snapshot.
     outSnapshot.markerWorldPosition = weakPoint.worldCenter;
     // Preserve the existing tip selection coverage; this is not a damage collider.
-    const Vector3 tipPosition = outSnapshot.segments.back().worldEnd;
+    const ReepEngine::Vector3 tipPosition = outSnapshot.segments.back().worldEnd;
     outSnapshot.segments.push_back({ tipPosition, tipPosition, weakPoint.worldRadius });
     return true;
 }

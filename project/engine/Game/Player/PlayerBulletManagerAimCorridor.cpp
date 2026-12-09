@@ -19,35 +19,35 @@
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
 
-    Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    Vector3 Scale(const Vector3& value, float scale) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    float Dot(const Vector3& lhs, const Vector3& rhs) {
+    float Dot(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(Dot(value, value));
     }
 
-    bool IsFinite(const Vector2& value) {
+    bool IsFinite(const ReepEngine::Vector2& value) {
         return std::isfinite(value.x) && std::isfinite(value.y);
     }
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
     }
 
-    bool TryNormalize(const Vector3& value, Vector3& normalized) {
+    bool TryNormalize(const ReepEngine::Vector3& value, ReepEngine::Vector3& normalized) {
         const float length = Length(value);
         if (!IsFinite(value) || !std::isfinite(length) || length <= kMinVectorLength) {
             return false;
@@ -56,17 +56,17 @@ namespace {
         return IsFinite(normalized);
     }
 
-    Vector3 ResolveSafeForward(
+    ReepEngine::Vector3 ResolveSafeForward(
         const Player* player,
-        const Camera* camera,
+        const ReepEngine::Camera* camera,
         std::string& sourceLabel) {
-        Vector3 direction{};
+        ReepEngine::Vector3 direction{};
         if (player && TryNormalize(player->GetBaseForward(), direction)) {
             sourceLabel = "プレイヤー基準前方";
             return direction;
         }
         if (camera) {
-            const Matrix4x4& world = camera->GetWorldMatrix();
+            const ReepEngine::Matrix4x4& world = camera->GetWorldMatrix();
             if (TryNormalize({ world.m[2][0], world.m[2][1], world.m[2][2] }, direction)) {
                 sourceLabel = "カメラ／レール基準前方";
                 return direction;
@@ -77,28 +77,28 @@ namespace {
     }
 
     struct ShotAimContext {
-        const Vector3& muzzlePosition;
-        const Vector3& cameraDirection;
+        const ReepEngine::Vector3& muzzlePosition;
+        const ReepEngine::Vector3& cameraDirection;
         float aimDistance;
-        const Camera* camera;
+        const ReepEngine::Camera* camera;
         const Player* player;
-        const GameViewport* viewport;
+        const ReepEngine::GameViewport* viewport;
         const AimCorridorVisualController* corridor;
         bool gameModeActive;
         bool playerAlive;
     };
 
     struct ShotAimResult {
-        Vector3 direction;
-        Vector3 point;
+        ReepEngine::Vector3 direction;
+        ReepEngine::Vector3 point;
         std::string fallbackReason;
     };
 
-    ShotAimResult MakeForwardAim(const ShotAimContext& context, const Vector3& direction) {
+    ShotAimResult MakeForwardAim(const ShotAimContext& context, const ReepEngine::Vector3& direction) {
         return { direction, Add(context.muzzlePosition, Scale(direction, context.aimDistance)), {} };
     }
 
-    ShotAimResult MakeFallbackAim(const ShotAimContext& context, const Vector3& direction,
+    ShotAimResult MakeFallbackAim(const ShotAimContext& context, const ReepEngine::Vector3& direction,
         const char* reason, const char* source) {
         auto result = MakeForwardAim(context, direction);
         result.fallbackReason = std::string(reason) + "。" + source + "へフォールバックしました。";
@@ -108,19 +108,19 @@ namespace {
     class ShotAim {
     public:
         virtual ~ShotAim() = default;
-        virtual ShotAimResult Resolve(const ShotAimContext& context, Vector3& cursorRayDirection) const = 0;
+        virtual ShotAimResult Resolve(const ShotAimContext& context, ReepEngine::Vector3& cursorRayDirection) const = 0;
     };
 
     class CameraForwardAim final : public ShotAim {
     public:
-        ShotAimResult Resolve(const ShotAimContext& context, Vector3&) const override {
+        ShotAimResult Resolve(const ShotAimContext& context, ReepEngine::Vector3&) const override {
             return MakeForwardAim(context, context.cameraDirection);
         }
     };
 
     class CorridorAim final : public ShotAim {
     public:
-        ShotAimResult Resolve(const ShotAimContext& context, Vector3&) const override {
+        ShotAimResult Resolve(const ShotAimContext& context, ReepEngine::Vector3&) const override {
             if (!context.corridor) {
                 return Fallback(context, "エイムコリドー管理機能がありません");
             }
@@ -131,12 +131,12 @@ namespace {
                 return Fallback(context, "小型長方形照準が表示可能な状態ではありません");
             }
 
-            const Vector3 targetWorldPosition = context.corridor->GetMainReticleWorldCenter();
-            const Vector2 targetScreenUv = context.corridor->GetMainReticleScreenUv();
+            const ReepEngine::Vector3 targetWorldPosition = context.corridor->GetMainReticleWorldCenter();
+            const ReepEngine::Vector2 targetScreenUv = context.corridor->GetMainReticleScreenUv();
             if (!IsFinite(targetWorldPosition) || !IsFinite(targetScreenUv)) {
                 return Fallback(context, "小型長方形照準の座標が非有限です");
             }
-            Vector3 direction{};
+            ReepEngine::Vector3 direction{};
             if (!TryNormalize(Subtract(targetWorldPosition, context.muzzlePosition), direction)) {
                 return Fallback(context, "小型長方形照準がプレイヤー位置に近すぎます");
             }
@@ -146,14 +146,14 @@ namespace {
     private:
         static ShotAimResult Fallback(const ShotAimContext& context, const char* reason) {
             std::string source;
-            const Vector3 direction = ResolveSafeForward(context.player, context.camera, source);
+            const ReepEngine::Vector3 direction = ResolveSafeForward(context.player, context.camera, source);
             return MakeFallbackAim(context, direction, reason, source.c_str());
         }
     };
 
     class MouseAim : public ShotAim {
     public:
-        ShotAimResult Resolve(const ShotAimContext& context, Vector3& cursorRayDirection) const override final {
+        ShotAimResult Resolve(const ShotAimContext& context, ReepEngine::Vector3& cursorRayDirection) const override final {
             if (!context.viewport) {
                 return Fallback(context, "ゲーム表示領域がありません");
             }
@@ -174,12 +174,12 @@ namespace {
         }
 
     private:
-        virtual ShotAimResult ResolveRay(const ShotAimContext& context, const GameViewport::Ray& mouseRay) const = 0;
+        virtual ShotAimResult ResolveRay(const ShotAimContext& context, const ReepEngine::GameViewport::Ray& mouseRay) const = 0;
     };
 
     class MouseRayAim final : public MouseAim {
-        ShotAimResult ResolveRay(const ShotAimContext& context, const GameViewport::Ray& mouseRay) const override {
-            Vector3 direction{};
+        ShotAimResult ResolveRay(const ShotAimContext& context, const ReepEngine::GameViewport::Ray& mouseRay) const override {
+            ReepEngine::Vector3 direction{};
             if (!TryNormalize(mouseRay.direction, direction)) {
                 return Fallback(context, "カーソル光線方向が無効です");
             }
@@ -188,8 +188,8 @@ namespace {
     };
 
     class MousePlaneAim final : public MouseAim {
-        ShotAimResult ResolveRay(const ShotAimContext& context, const GameViewport::Ray& mouseRay) const override {
-            const Vector3 planeCenter = Add(
+        ShotAimResult ResolveRay(const ShotAimContext& context, const ReepEngine::GameViewport::Ray& mouseRay) const override {
+            const ReepEngine::Vector3 planeCenter = Add(
                 context.camera->GetTranslate(), Scale(context.cameraDirection, context.aimDistance));
             const float denominator = Dot(mouseRay.direction, context.cameraDirection);
             if (!std::isfinite(denominator) || std::fabs(denominator) <= kMinVectorLength) {
@@ -202,8 +202,8 @@ namespace {
                 return Fallback(context, "照準平面との交点がカメラ後方です");
             }
 
-            const Vector3 targetWorldPosition = Add(mouseRay.origin, Scale(mouseRay.direction, distanceOnRay));
-            Vector3 direction{};
+            const ReepEngine::Vector3 targetWorldPosition = Add(mouseRay.origin, Scale(mouseRay.direction, distanceOnRay));
+            ReepEngine::Vector3 direction{};
             if (!IsFinite(targetWorldPosition)
                 || !TryNormalize(Subtract(targetWorldPosition, context.muzzlePosition), direction)) {
                 return Fallback(context, "カーソル照準のワールド座標が無効です");
@@ -213,33 +213,33 @@ namespace {
     };
 
     const ShotAim& GetShotAim(PlayerBulletManager::AimMode mode) {
-        static const CorridorAim corridor;
-        static const CameraForwardAim cameraForward;
-        static const MouseRayAim mouseRay;
-        static const MousePlaneAim mousePlane;
+        static const CorridorAim kCorridor;
+        static const CameraForwardAim kCameraForward;
+        static const MouseRayAim kMouseRay;
+        static const MousePlaneAim kMousePlane;
 
         switch (mode) {
-        case PlayerBulletManager::AimMode::AimCorridor:
-            return corridor;
-        case PlayerBulletManager::AimMode::CameraForward:
-            return cameraForward;
-        case PlayerBulletManager::AimMode::MouseRay:
-            return mouseRay;
-        case PlayerBulletManager::AimMode::MouseAimPlane:
+        case PlayerBulletManager::AimMode::kAimCorridor:
+            return kCorridor;
+        case PlayerBulletManager::AimMode::kCameraForward:
+            return kCameraForward;
+        case PlayerBulletManager::AimMode::kMouseRay:
+            return kMouseRay;
+        case PlayerBulletManager::AimMode::kMouseAimPlane:
         default:
-            return mousePlane;
+            return kMousePlane;
         }
     }
 
     const char* ToJapaneseAimMode(PlayerBulletManager::AimMode mode) {
         switch (mode) {
-        case PlayerBulletManager::AimMode::AimCorridor:
+        case PlayerBulletManager::AimMode::kAimCorridor:
             return "エイムコリドー";
-        case PlayerBulletManager::AimMode::MouseRay:
+        case PlayerBulletManager::AimMode::kMouseRay:
             return "カーソル照準（光線比較）";
-        case PlayerBulletManager::AimMode::MouseAimPlane:
+        case PlayerBulletManager::AimMode::kMouseAimPlane:
             return "カーソル照準";
-        case PlayerBulletManager::AimMode::CameraForward:
+        case PlayerBulletManager::AimMode::kCameraForward:
         default:
             return "正面射撃";
         }
@@ -247,13 +247,13 @@ namespace {
 
     const char* ToJapaneseLockState(AimCorridorTargetingController::AimLockState state) {
         switch (state) {
-        case AimCorridorTargetingController::AimLockState::Candidate:
+        case AimCorridorTargetingController::AimLockState::kCandidate:
             return "候補";
-        case AimCorridorTargetingController::AimLockState::Acquiring:
+        case AimCorridorTargetingController::AimLockState::kAcquiring:
             return "ロック中";
-        case AimCorridorTargetingController::AimLockState::Locked:
+        case AimCorridorTargetingController::AimLockState::kLocked:
             return "ロック完了";
-        case AimCorridorTargetingController::AimLockState::None:
+        case AimCorridorTargetingController::AimLockState::kNone:
         default:
             return "なし";
         }
@@ -349,11 +349,11 @@ void PlayerBulletManager::ResetAimDiagnostics() {
     straightForwardShotCount_ = 0;
 }
 
-Vector3 PlayerBulletManager::ResolveAimDirection(
-    const Vector3& muzzleBasePosition,
-    const Vector3& cameraForward,
-    Vector3& cursorRayDirection) {
-    Vector3 cameraDirection{ 0.0f, 0.0f, 1.0f };
+ReepEngine::Vector3 PlayerBulletManager::ResolveAimDirection(
+    const ReepEngine::Vector3& muzzleBasePosition,
+    const ReepEngine::Vector3& cameraForward,
+    ReepEngine::Vector3& cursorRayDirection) {
+    ReepEngine::Vector3 cameraDirection{ 0.0f, 0.0f, 1.0f };
     TryNormalize(cameraForward, cameraDirection);
 
     lastUsedAimMode_ = aimMode_;
@@ -370,10 +370,10 @@ Vector3 PlayerBulletManager::ResolveAimDirection(
     return result.direction;
 }
 
-Vector3 PlayerBulletManager::ResolveFinalShotDirection(
-    const Vector3& muzzleWorldPosition,
-    const Vector3& fallbackDirection) {
-    Vector3 safeFallback{};
+ReepEngine::Vector3 PlayerBulletManager::ResolveFinalShotDirection(
+    const ReepEngine::Vector3& muzzleWorldPosition,
+    const ReepEngine::Vector3& fallbackDirection) {
+    ReepEngine::Vector3 safeFallback{};
     if (!TryNormalize(fallbackDirection, safeFallback)) {
         std::string source;
         safeFallback = ResolveSafeForward(player_, camera_, source);
@@ -389,7 +389,7 @@ Vector3 PlayerBulletManager::ResolveFinalShotDirection(
         return safeFallback;
     }
 
-    Vector3 shotDirection{};
+    ReepEngine::Vector3 shotDirection{};
     if (lastAimFallbackUsed_) {
         const float fallbackTargetDistance = std::isfinite(aimDistance_)
             ? (std::max)(aimDistance_, 1.0f)
@@ -414,14 +414,14 @@ Vector3 PlayerBulletManager::ResolveFinalShotDirection(
 
 void PlayerBulletManager::RecordAimShot() {
     switch (lastUsedAimMode_) {
-    case AimMode::AimCorridor:
+    case AimMode::kAimCorridor:
         ++aimCorridorShotCount_;
         break;
-    case AimMode::CameraForward:
+    case AimMode::kCameraForward:
         ++straightForwardShotCount_;
         break;
-    case AimMode::MouseRay:
-    case AimMode::MouseAimPlane:
+    case AimMode::kMouseRay:
+    case AimMode::kMouseAimPlane:
         if (aimGameModeActive_) {
             ++cursorAimStandardShotCount_;
         }
@@ -434,18 +434,18 @@ void PlayerBulletManager::DrawAimImGui() {
     ImGui::SeparatorText("通常射撃の照準");
 
     int aimModeIndex = 0;
-    if (aimMode_ == AimMode::MouseRay || aimMode_ == AimMode::MouseAimPlane) {
+    if (aimMode_ == AimMode::kMouseRay || aimMode_ == AimMode::kMouseAimPlane) {
         aimModeIndex = 1;
-    } else if (aimMode_ == AimMode::CameraForward) {
+    } else if (aimMode_ == AimMode::kCameraForward) {
         aimModeIndex = 2;
     }
     const char* aimModeItems[] = { "エイムコリドー", "カーソル照準", "正面射撃" };
     ImGui::BeginDisabled(aimGameModeActive_);
     if (ImGui::Combo("照準モード##AimMode", &aimModeIndex, aimModeItems, 3)) {
         const AimMode selectedModes[] = {
-            AimMode::AimCorridor,
-            AimMode::MouseAimPlane,
-            AimMode::CameraForward,
+            AimMode::kAimCorridor,
+            AimMode::kMouseAimPlane,
+            AimMode::kCameraForward,
         };
         aimMode_ = selectedModes[aimModeIndex];
         debugAimModeForced_ = true;
@@ -456,16 +456,16 @@ void PlayerBulletManager::DrawAimImGui() {
             "ワールド座標の中心へ通常弾を直進させます。");
     }
     if (ImGui::Button("エイムコリドーを使用##UseAimCorridor")) {
-        aimMode_ = AimMode::AimCorridor;
+        aimMode_ = AimMode::kAimCorridor;
         debugAimModeForced_ = true;
     }
     ImGui::SameLine();
     if (ImGui::Button("カーソル照準を使用##UseCursorAim")) {
-        aimMode_ = AimMode::MouseAimPlane;
+        aimMode_ = AimMode::kMouseAimPlane;
         debugAimModeForced_ = true;
     }
     if (ImGui::Button("正面射撃を使用##UseStraightForward")) {
-        aimMode_ = AimMode::CameraForward;
+        aimMode_ = AimMode::kCameraForward;
         debugAimModeForced_ = true;
     }
     ImGui::EndDisabled();
@@ -487,12 +487,12 @@ void PlayerBulletManager::DrawAimImGui() {
     const bool controllerActive = aimCorridorVisualController_ != nullptr;
     const bool mainReticleVisible = controllerActive
         && aimCorridorVisualController_->IsMainReticlePresentationValid();
-    const Vector3 reticleWorldCenter = controllerActive
+    const ReepEngine::Vector3 reticleWorldCenter = controllerActive
         ? aimCorridorVisualController_->GetMainReticleWorldCenter()
-        : Vector3{};
-    const Vector2 reticleScreenUv = controllerActive
+        : ReepEngine::Vector3{};
+    const ReepEngine::Vector2 reticleScreenUv = controllerActive
         ? aimCorridorVisualController_->GetMainReticleScreenUv()
-        : Vector2{};
+        : ReepEngine::Vector2{};
     const bool mainReticleCenterValid = controllerActive
         && aimGameModeActive_ && aimPlayerAlive_
         && aimCorridorVisualController_->IsGameModeActive()
@@ -528,7 +528,7 @@ void PlayerBulletManager::DrawAimImGui() {
     const AimCorridorTargetingController::AimLockState lockState =
         aimCorridorTargetingController_
         ? aimCorridorTargetingController_->GetLockState()
-        : AimCorridorTargetingController::AimLockState::None;
+        : AimCorridorTargetingController::AimLockState::kNone;
     const std::string lockedTargetId = aimCorridorTargetingController_
         ? aimCorridorTargetingController_->GetLockedTargetId()
         : std::string{};

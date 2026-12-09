@@ -19,7 +19,7 @@ namespace {
         return text;
     }
 
-    std::string PickTargetRailKey(const FiredEventAction& action) {
+    std::string PickTargetRailKey(const ReepEngine::FiredEventAction& action) {
         if (!action.targetObjectId.empty()) {
             return action.targetObjectId;
         }
@@ -31,7 +31,7 @@ RailShooterEventActionBridge::RailShooterEventActionBridge() = default;
 
 RailShooterEventActionBridge::~RailShooterEventActionBridge() = default;
 
-void RailShooterEventActionBridge::Initialize(LevelEventRuntime* eventRuntime, RailShooterCameraRig* cameraRig) {
+void RailShooterEventActionBridge::Initialize(ReepEngine::LevelEventRuntime* eventRuntime, RailShooterCameraRig* cameraRig) {
     eventRuntime_ = eventRuntime;
     cameraRig_ = cameraRig;
 }
@@ -46,7 +46,7 @@ void RailShooterEventActionBridge::Update() {
     // EventActionDispatcher consumes pending actions once and calls HandleAction().
 }
 
-bool RailShooterEventActionBridge::HandleAction(const FiredEventAction& action, std::string& resultMessage) {
+bool RailShooterEventActionBridge::HandleAction(const ReepEngine::FiredEventAction& action, std::string& resultMessage) {
     if (!enableBridge_) {
         resultMessage = "RailShooterEventActionBridge is disabled.";
         return false;
@@ -81,7 +81,7 @@ bool RailShooterEventActionBridge::HandleAction(const FiredEventAction& action, 
     std::string result;
     const bool started = cameraRig_->StartRailByKey(
         lastTarget_,
-        RailShooterCameraRig::CameraRailStartMode::FromRailStart,
+        RailShooterCameraRig::CameraRailStartMode::kFromRailStart,
         result);
     lastResult_ = result;
     resultMessage = result;
@@ -97,8 +97,8 @@ bool RailShooterEventActionBridge::HandleAction(const FiredEventAction& action, 
 void RailShooterEventActionBridge::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 360.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("レールシューターイベント接続 (Rail Shooter Event Action Bridge)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("レールシューターイベント接続 (Rail Shooter Event Action Bridge)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -121,7 +121,7 @@ void RailShooterEventActionBridge::DrawImGui() {
         }
         ImGui::TreePop();
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 

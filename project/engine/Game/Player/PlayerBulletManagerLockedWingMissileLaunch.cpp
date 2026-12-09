@@ -11,23 +11,23 @@ constexpr float kHelixFullRadius = 1.15f;
 constexpr float kHelixFullDistance = 30.0f;
 constexpr float kFullTurn = 2.0f * std::numbers::pi_v<float>;
 
-Vector3 Add(const Vector3& a, const Vector3& b) {
+ReepEngine::Vector3 Add(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return {a.x + b.x, a.y + b.y, a.z + b.z};
 }
 
-Vector3 Subtract(const Vector3& a, const Vector3& b) {
+ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return {a.x - b.x, a.y - b.y, a.z - b.z};
 }
 
-Vector3 Scale(const Vector3& v, float s) {
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& v, float s) {
     return {v.x * s, v.y * s, v.z * s};
 }
 
-float Dot(const Vector3& a, const Vector3& b) {
+float Dot(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
-Vector3 Normalize(const Vector3& v, const Vector3& fallback) {
+ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& v, const ReepEngine::Vector3& fallback) {
     const float lengthSquared = Dot(v, v);
     return std::isfinite(lengthSquared) && lengthSquared > 0.00000001f
         ? Scale(v, 1.0f / std::sqrt(lengthSquared)) : fallback;
@@ -39,9 +39,9 @@ float SmoothStep(float value) {
 }
 }
 
-Vector3 PlayerBulletManager::AdvanceLockedWingHelix(
-    LockedWingLaunchState& state, const Vector3& previousDirection,
-    const Vector3& previousPosition, float cruiseDeltaTime) {
+ReepEngine::Vector3 PlayerBulletManager::AdvanceLockedWingHelix(
+    LockedWingLaunchState& state, const ReepEngine::Vector3& previousDirection,
+    const ReepEngine::Vector3& previousPosition, float cruiseDeltaTime) {
     const float travel = state.baseBulletSpeed * cruiseDeltaTime;
     if (!state.homingEnabled) {
         if (state.helixLength > 0.0f) {
@@ -63,11 +63,11 @@ Vector3 PlayerBulletManager::AdvanceLockedWingHelix(
         state.helixProgressDistance = 0.0f;
         state.previousHelixTargetDistance = state.targetDistance;
         state.closestHelixTargetDistance = gap;
-        const Vector3 reference = std::abs(previousDirection.y) < 0.9f
-            ? Vector3{0.0f, 1.0f, 0.0f} : Vector3{1.0f, 0.0f, 0.0f};
-        const Vector3 fallback = Normalize(MatrixMath::Cross(reference, previousDirection), {1.0f, 0.0f, 0.0f});
+        const ReepEngine::Vector3 reference = std::abs(previousDirection.y) < 0.9f
+            ? ReepEngine::Vector3{0.0f, 1.0f, 0.0f} : ReepEngine::Vector3{1.0f, 0.0f, 0.0f};
+        const ReepEngine::Vector3 fallback = Normalize(ReepEngine::matrixMath::Cross(reference, previousDirection), {1.0f, 0.0f, 0.0f});
         state.helixRight = Normalize(
-            MatrixMath::Cross(Scale(state.currentEjectionDownDirection, -1.0f), previousDirection), fallback);
+            ReepEngine::matrixMath::Cross(Scale(state.currentEjectionDownDirection, -1.0f), previousDirection), fallback);
     }
 
     const float distanceScale = SmoothStep(state.helixLength / kHelixFullDistance);
@@ -83,26 +83,26 @@ Vector3 PlayerBulletManager::AdvanceLockedWingHelix(
     const int steps = std::clamp(
         static_cast<int>(std::ceil(winding * (progressEnd - progressStart) / state.helixLength / 0.25f)),
         1, static_cast<int>(state.sweep.points.size() - state.sweep.count));
-    const Vector3 centerStart = state.centerPosition;
-    const Vector3 centerStep = Scale(state.currentFlightDirection, travel);
-    const Vector3 directionChange = Subtract(state.currentFlightDirection, previousDirection);
+    const ReepEngine::Vector3 centerStart = state.centerPosition;
+    const ReepEngine::Vector3 centerStep = Scale(state.currentFlightDirection, travel);
+    const ReepEngine::Vector3 directionChange = Subtract(state.currentFlightDirection, previousDirection);
     for (int step = 1; step <= steps; ++step) {
         const float fraction = static_cast<float>(step) / static_cast<float>(steps);
-        const Vector3 axis = Normalize(Add(previousDirection, Scale(directionChange, fraction)), state.currentFlightDirection);
+        const ReepEngine::Vector3 axis = Normalize(Add(previousDirection, Scale(directionChange, fraction)), state.currentFlightDirection);
         // Transport the prior right vector into the new plane to avoid a pole or a sign flip.
         state.helixRight = Normalize(Subtract(state.helixRight, Scale(axis, Dot(state.helixRight, axis))), state.helixRight);
-        const Vector3 up = MatrixMath::Cross(axis, state.helixRight);
+        const ReepEngine::Vector3 up = ReepEngine::matrixMath::Cross(axis, state.helixRight);
         const float progress = std::lerp(progressStart, progressEnd, fraction);
         const float gapAtStep = std::lerp(state.closestHelixTargetDistance, nearest, fraction);
         const float remaining = (std::min)(state.helixLength - progress, gapAtStep);
         const float radius = kHelixFullRadius * distanceScale
             * SmoothStep(progress / openingDistance) * SmoothStep(remaining / closingDistance);
         const float phase = phaseOffset + winding * progress / state.helixLength;
-        const Vector3 radial = Add(Scale(state.helixRight, std::cos(phase)), Scale(up, std::sin(phase)));
+        const ReepEngine::Vector3 radial = Add(Scale(state.helixRight, std::cos(phase)), Scale(up, std::sin(phase)));
         state.sweep.points[state.sweep.count++] = Add(Add(centerStart, Scale(centerStep, fraction)), Scale(radial, radius));
     }
-    const Vector3 end = state.sweep.points[state.sweep.count - 1];
-    const Vector3 tangent = Subtract(end, state.sweep.points[state.sweep.count - 2]);
+    const ReepEngine::Vector3 end = state.sweep.points[state.sweep.count - 1];
+    const ReepEngine::Vector3 tangent = Subtract(end, state.sweep.points[state.sweep.count - 2]);
     state.visualFlightDirection = Normalize(tangent, state.currentFlightDirection);
     state.endVelocity = Scale(tangent, static_cast<float>(steps) / cruiseDeltaTime);
     state.centerPosition = Add(centerStart, centerStep);

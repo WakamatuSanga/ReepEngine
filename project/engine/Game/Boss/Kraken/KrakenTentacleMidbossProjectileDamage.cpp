@@ -4,8 +4,8 @@
 
 namespace {
 bool IsRoleValid(KrakenProjectileHitRole role) {
-    return role == KrakenProjectileHitRole::Body ||
-        role == KrakenProjectileHitRole::WeakPoint;
+    return role == KrakenProjectileHitRole::kBody ||
+        role == KrakenProjectileHitRole::kWeakPoint;
 }
 
 bool IsEventLess(
@@ -15,7 +15,7 @@ bool IsEventLess(
         return lhs.projectileRuntimeId < rhs.projectileRuntimeId;
     }
     if (lhs.role != rhs.role) {
-        return lhs.role == KrakenProjectileHitRole::WeakPoint;
+        return lhs.role == KrakenProjectileHitRole::kWeakPoint;
     }
     return lhs.krakenColliderId < rhs.krakenColliderId;
 }
@@ -46,7 +46,7 @@ AggregateKrakenProjectileEnterEvents(
             ++diagnostics.invalidRoleCount;
             continue;
         }
-        if (event.role == KrakenProjectileHitRole::Body) {
+        if (event.role == KrakenProjectileHitRole::kBody) {
             ++diagnostics.bodyEnterCount;
         } else {
             ++diagnostics.weakPointEnterCount;
@@ -67,7 +67,7 @@ AggregateKrakenProjectileEnterEvents(
         std::size_t bodyCount = 0;
         std::size_t weakPointCount = 0;
         for (std::size_t index = begin; index < end; ++index) {
-            if (validEvents[index].role == KrakenProjectileHitRole::Body) {
+            if (validEvents[index].role == KrakenProjectileHitRole::kBody) {
                 ++bodyCount;
             } else {
                 ++weakPointCount;

@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
+
 struct GltfSkinnedPrimitiveBuildRequest {
     std::string sourcePath;
     std::string meshName;
@@ -34,3 +36,5 @@ bool BuildGltfSkinnedModelPrimitiveState(
     const GltfSkinnedPrimitiveBuildRequest& request,
     const GltfSkinnedPrimitiveIndexDecoder& decodeIndices,
     GltfSkinnedPrimitiveState& outState);
+
+} // namespace ReepEngine

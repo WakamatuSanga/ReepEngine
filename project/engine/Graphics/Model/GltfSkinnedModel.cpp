@@ -1,4 +1,7 @@
 #include "GltfSkinnedModel.h"
+#include "Engine/Math/Matrix4x4.h"
+#include "GltfBinaryLayoutReader.h"
+#include "Engine/Graphics/Model/GltfFileIO.h"
 #include "GltfSkinnedModelMaterialLoader.h"
 #include "GltfSkinnedModelPrimitiveLoader.h"
 #include "Engine/Core/DirectXCommon.h"
@@ -11,21 +14,25 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
-#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
-#include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <limits>
-#include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
+namespace ReepEngine {
+
 namespace {
+    using GltfBufferData = GltfBinaryLayoutReader::GltfBufferData;
+    using GltfBufferViewData = GltfBinaryLayoutReader::GltfBufferViewData;
+    using GltfAccessorData = GltfBinaryLayoutReader::GltfAccessorData;
+
     constexpr size_t AlignConstantBufferSize(size_t sizeInBytes) {
-        return (sizeInBytes + 0xff) & ~static_cast<size_t>(0xff);
+        constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+        return (sizeInBytes + kAlignmentMask) & ~kAlignmentMask;
     }
 
     Microsoft::WRL::ComPtr<ID3D12Resource> CreateUAVBufferResource(
@@ -58,25 +65,6 @@ namespace {
         return resource;
     }
 
-    struct GltfBufferData {
-        std::string uri;
-    };
-
-    struct GltfBufferViewData {
-        int buffer = 0;
-        size_t byteOffset = 0;
-        size_t byteLength = 0;
-        size_t byteStride = 0;
-    };
-
-    struct GltfAccessorData {
-        int bufferView = -1;
-        size_t byteOffset = 0;
-        uint32_t componentType = 0;
-        size_t count = 0;
-        std::string type;
-    };
-
     struct GltfPrimitiveData {
         int positionAccessor = -1;
         int normalAccessor = -1;
@@ -107,11 +95,9 @@ namespace {
         int inverseBindMatricesAccessor = -1;
     };
 
-    class JsonReader {
+    class JsonReader : private GltfBinaryLayoutReader {
     public:
-        explicit JsonReader(const std::string& source)
-            : source_(source) {
-        }
+        using GltfBinaryLayoutReader::GltfBinaryLayoutReader;
 
         bool Parse(
             std::vector<GltfBufferData>& buffers,
@@ -190,225 +176,6 @@ namespace {
         }
 
     private:
-        bool ParseBuffers(std::vector<GltfBufferData>& buffers) {
-            if (!Consume('[')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-
-                GltfBufferData buffer{};
-                if (!ParseBuffer(buffer)) {
-                    return false;
-                }
-                buffers.push_back(std::move(buffer));
-
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
-        bool ParseBuffer(GltfBufferData& buffer) {
-            if (!Consume('{')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-
-                std::string key;
-                if (!ParseString(key) || !Consume(':')) {
-                    return false;
-                }
-
-                if (key == "uri") {
-                    if (!ParseString(buffer.uri)) {
-                        return false;
-                    }
-                } else {
-                    if (!SkipValue()) {
-                        return false;
-                    }
-                }
-
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
-        bool ParseBufferViews(std::vector<GltfBufferViewData>& bufferViews) {
-            if (!Consume('[')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-
-                GltfBufferViewData bufferView{};
-                if (!ParseBufferView(bufferView)) {
-                    return false;
-                }
-                bufferViews.push_back(bufferView);
-
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
-        bool ParseBufferView(GltfBufferViewData& bufferView) {
-            if (!Consume('{')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-
-                std::string key;
-                if (!ParseString(key) || !Consume(':')) {
-                    return false;
-                }
-
-                if (key == "buffer") {
-                    if (!ParseInt(bufferView.buffer)) {
-                        return false;
-                    }
-                } else if (key == "byteOffset") {
-                    if (!ParseSize(bufferView.byteOffset)) {
-                        return false;
-                    }
-                } else if (key == "byteLength") {
-                    if (!ParseSize(bufferView.byteLength)) {
-                        return false;
-                    }
-                } else if (key == "byteStride") {
-                    if (!ParseSize(bufferView.byteStride)) {
-                        return false;
-                    }
-                } else {
-                    if (!SkipValue()) {
-                        return false;
-                    }
-                }
-
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
-        bool ParseAccessors(std::vector<GltfAccessorData>& accessors) {
-            if (!Consume('[')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-
-                GltfAccessorData accessor{};
-                if (!ParseAccessor(accessor)) {
-                    return false;
-                }
-                accessors.push_back(std::move(accessor));
-
-                SkipWhitespace();
-                if (Consume(']')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
-        bool ParseAccessor(GltfAccessorData& accessor) {
-            if (!Consume('{')) {
-                return false;
-            }
-
-            while (true) {
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-
-                std::string key;
-                if (!ParseString(key) || !Consume(':')) {
-                    return false;
-                }
-
-                if (key == "bufferView") {
-                    if (!ParseInt(accessor.bufferView)) {
-                        return false;
-                    }
-                } else if (key == "byteOffset") {
-                    if (!ParseSize(accessor.byteOffset)) {
-                        return false;
-                    }
-                } else if (key == "componentType") {
-                    size_t componentType = 0;
-                    if (!ParseSize(componentType)) {
-                        return false;
-                    }
-                    accessor.componentType = static_cast<uint32_t>(componentType);
-                } else if (key == "count") {
-                    if (!ParseSize(accessor.count)) {
-                        return false;
-                    }
-                } else if (key == "type") {
-                    if (!ParseString(accessor.type)) {
-                        return false;
-                    }
-                } else {
-                    if (!SkipValue()) {
-                        return false;
-                    }
-                }
-
-                SkipWhitespace();
-                if (Consume('}')) {
-                    return true;
-                }
-                if (!Consume(',')) {
-                    return false;
-                }
-            }
-        }
-
         bool ParseMeshes(std::vector<GltfMeshData>& meshes) {
             if (!Consume('[')) {
                 return false;
@@ -759,167 +526,6 @@ namespace {
             }
         }
 
-        bool ParseString(std::string& outValue) {
-            SkipWhitespace();
-            if (cursor_ >= source_.size() || source_[cursor_] != '"') {
-                return false;
-            }
-
-            ++cursor_;
-            std::ostringstream builder;
-            while (cursor_ < source_.size()) {
-                char ch = source_[cursor_++];
-                if (ch == '\\') {
-                    if (cursor_ >= source_.size()) {
-                        return false;
-                    }
-                    char escaped = source_[cursor_++];
-                    switch (escaped) {
-                    case '"': builder << '"'; break;
-                    case '\\': builder << '\\'; break;
-                    case '/': builder << '/'; break;
-                    case 'b': builder << '\b'; break;
-                    case 'f': builder << '\f'; break;
-                    case 'n': builder << '\n'; break;
-                    case 'r': builder << '\r'; break;
-                    case 't': builder << '\t'; break;
-                    default: return false;
-                    }
-                    continue;
-                }
-
-                if (ch == '"') {
-                    outValue = builder.str();
-                    return true;
-                }
-                builder << ch;
-            }
-            return false;
-        }
-
-        bool ParseInt(int& outValue) {
-            SkipWhitespace();
-            const char* begin = source_.c_str() + cursor_;
-            char* end = nullptr;
-            long value = std::strtol(begin, &end, 10);
-            if (end == begin) {
-                return false;
-            }
-            cursor_ = static_cast<size_t>(end - source_.c_str());
-            outValue = static_cast<int>(value);
-            return true;
-        }
-
-        bool ParseSize(size_t& outValue) {
-            SkipWhitespace();
-            const char* begin = source_.c_str() + cursor_;
-            char* end = nullptr;
-            unsigned long long value = std::strtoull(begin, &end, 10);
-            if (end == begin) {
-                return false;
-            }
-            cursor_ = static_cast<size_t>(end - source_.c_str());
-            outValue = static_cast<size_t>(value);
-            return true;
-        }
-
-        bool ParseNumberToken() {
-            SkipWhitespace();
-            const char* begin = source_.c_str() + cursor_;
-            char* end = nullptr;
-            std::strtod(begin, &end);
-            if (end == begin) {
-                return false;
-            }
-            cursor_ = static_cast<size_t>(end - source_.c_str());
-            return true;
-        }
-
-        bool SkipValue() {
-            SkipWhitespace();
-            if (cursor_ >= source_.size()) {
-                return false;
-            }
-
-            char ch = source_[cursor_];
-            if (ch == '"') {
-                std::string ignored;
-                return ParseString(ignored);
-            }
-            if (ch == '{') {
-                ++cursor_;
-                while (true) {
-                    SkipWhitespace();
-                    if (Consume('}')) {
-                        return true;
-                    }
-                    std::string key;
-                    if (!ParseString(key) || !Consume(':') || !SkipValue()) {
-                        return false;
-                    }
-                    SkipWhitespace();
-                    if (Consume('}')) {
-                        return true;
-                    }
-                    if (!Consume(',')) {
-                        return false;
-                    }
-                }
-            }
-            if (ch == '[') {
-                ++cursor_;
-                while (true) {
-                    SkipWhitespace();
-                    if (Consume(']')) {
-                        return true;
-                    }
-                    if (!SkipValue()) {
-                        return false;
-                    }
-                    SkipWhitespace();
-                    if (Consume(']')) {
-                        return true;
-                    }
-                    if (!Consume(',')) {
-                        return false;
-                    }
-                }
-            }
-            if (std::isdigit(static_cast<unsigned char>(ch)) || ch == '-' || ch == '+') {
-            return ParseNumberToken();
-        }
-            if (source_.compare(cursor_, 4, "true") == 0) {
-                cursor_ += 4;
-                return true;
-            }
-            if (source_.compare(cursor_, 5, "false") == 0) {
-                cursor_ += 5;
-                return true;
-            }
-            if (source_.compare(cursor_, 4, "null") == 0) {
-                cursor_ += 4;
-                return true;
-            }
-            return false;
-        }
-
-        bool Consume(char expected) {
-            SkipWhitespace();
-            if (cursor_ >= source_.size() || source_[cursor_] != expected) {
-                return false;
-            }
-            ++cursor_;
-            return true;
-        }
-
-        void SkipWhitespace() {
-            while (cursor_ < source_.size() && std::isspace(static_cast<unsigned char>(source_[cursor_]))) {
-                ++cursor_;
-            }
-        }
-
-        const std::string& source_;
-        size_t cursor_ = 0;
     };
 
     struct AccessorView {
@@ -951,14 +557,14 @@ namespace {
 
     size_t GetComponentSize(uint32_t componentType) {
         switch (componentType) {
-        case 5120:
-        case 5121:
+        case GltfBinaryLayoutReader::kByteComponent:
+        case GltfBinaryLayoutReader::kUnsignedByteComponent:
             return 1;
-        case 5122:
-        case 5123:
+        case GltfBinaryLayoutReader::kShortComponent:
+        case GltfBinaryLayoutReader::kUnsignedShortComponent:
             return 2;
-        case 5125:
-        case 5126:
+        case GltfBinaryLayoutReader::kUnsignedIntComponent:
+        case GltfBinaryLayoutReader::kFloatComponent:
             return 4;
         default:
             return 0;
@@ -1028,37 +634,6 @@ namespace {
         textureDebugInfo.missingTextureCount = texture.missingTextureCount;
     }
 
-    bool LoadFileToString(const std::string& filePath, std::string& outText) {
-        std::ifstream stream{ std::filesystem::path(filePath) };
-        if (!stream.is_open()) {
-            return false;
-        }
-
-        std::ostringstream buffer;
-        buffer << stream.rdbuf();
-        outText = buffer.str();
-        return true;
-    }
-
-    bool LoadBinaryFile(const std::string& filePath, std::vector<uint8_t>& outBinary) {
-        std::ifstream stream{ std::filesystem::path(filePath), std::ios::binary };
-        if (!stream.is_open()) {
-            return false;
-        }
-
-        stream.seekg(0, std::ios::end);
-        std::streamoff byteLength = stream.tellg();
-        if (byteLength <= 0) {
-            outBinary.clear();
-            return true;
-        }
-        stream.seekg(0, std::ios::beg);
-
-        outBinary.resize(static_cast<size_t>(byteLength));
-        stream.read(reinterpret_cast<char*>(outBinary.data()), byteLength);
-        return stream.good() || stream.eof();
-    }
-
     bool MakeAccessorView(
         const std::vector<uint8_t>& binary,
         const std::vector<GltfBufferViewData>& bufferViews,
@@ -1111,14 +686,6 @@ namespace {
         float value = 0.0f;
         std::memcpy(&value, bytes, sizeof(float));
         return value;
-    }
-
-    Vector3 TransformPosition(const Vector3& value, const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2]
-        };
     }
 
     Vector3 TransformDirection(const Vector3& value, const Matrix4x4& matrix) {
@@ -1194,11 +761,11 @@ namespace {
 
     void LogBounds(const std::string& label, const GltfSkinnedModel::Bounds& bounds) {
         if (!bounds.isValid) {
-            Logger::Log("[GltfSkinnedModel] " + label + ": invalid");
+            logger::Log("[GltfSkinnedModel] " + label + ": invalid");
             return;
         }
 
-        Logger::Log(
+        logger::Log(
             "[GltfSkinnedModel] " + label +
             " min=" + FormatVector3(bounds.min) +
             " max=" + FormatVector3(bounds.max) +
@@ -1214,7 +781,7 @@ namespace {
         std::vector<Vector3>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 3) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 3) {
             return false;
         }
 
@@ -1238,7 +805,7 @@ namespace {
         std::vector<Vector2>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 2) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 2) {
             return false;
         }
 
@@ -1271,10 +838,10 @@ namespace {
             std::array<uint32_t, 4> values{};
             for (size_t componentIndex = 0; componentIndex < 4; ++componentIndex) {
                 switch (view.componentType) {
-                case 5121:
+                case GltfBinaryLayoutReader::kUnsignedByteComponent:
                     values[componentIndex] = static_cast<uint32_t>(*(source + componentIndex));
                     break;
-                case 5123: {
+                case GltfBinaryLayoutReader::kUnsignedShortComponent: {
                     uint16_t value = 0;
                     std::memcpy(&value, source + sizeof(uint16_t) * componentIndex, sizeof(uint16_t));
                     values[componentIndex] = static_cast<uint32_t>(value);
@@ -1297,7 +864,7 @@ namespace {
         std::vector<std::array<float, 4>>& outValues) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 4) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 4) {
             return false;
         }
 
@@ -1339,16 +906,16 @@ namespace {
         for (size_t elementIndex = 0; elementIndex < view.count; ++elementIndex) {
             const uint8_t* source = view.data + (view.stride * elementIndex);
             switch (view.componentType) {
-            case 5121:
+            case GltfBinaryLayoutReader::kUnsignedByteComponent:
                 outValues[elementIndex] = static_cast<uint32_t>(*source);
                 break;
-            case 5123: {
+            case GltfBinaryLayoutReader::kUnsignedShortComponent: {
                 uint16_t value = 0;
                 std::memcpy(&value, source, sizeof(uint16_t));
                 outValues[elementIndex] = static_cast<uint32_t>(value);
                 break;
             }
-            case 5125: {
+            case GltfBinaryLayoutReader::kUnsignedIntComponent: {
                 uint32_t value = 0;
                 std::memcpy(&value, source, sizeof(uint32_t));
                 outValues[elementIndex] = value;
@@ -1369,7 +936,7 @@ namespace {
         std::vector<Matrix4x4>& outMatrices) {
         AccessorView view{};
         if (!MakeAccessorView(binary, bufferViews, accessors, accessorIndex, view) ||
-            view.componentType != 5126 || view.componentCount != 16) {
+            view.componentType != GltfBinaryLayoutReader::kFloatComponent || view.componentCount != 16) {
             return false;
         }
 
@@ -1422,9 +989,80 @@ namespace {
     }
 }
 
+struct GltfSkinnedModel::SkinningDescriptorLease {
+    static constexpr uint32_t kDescriptorCount = 5;
+
+    SkinningDescriptorLease(DirectXCommon& graphics, SrvManager& descriptors)
+        : dx(graphics), srv(descriptors), generation(descriptors.GetGeneration()) {}
+
+    ~SkinningDescriptorLease() {
+        for (uint32_t i = 0; i < allocatedCount; ++i) {
+            srv.Release(indices[i], generation);
+        }
+    }
+
+    uint32_t Allocate() {
+        const uint32_t index = srv.Allocate();
+        indices[allocatedCount++] = index;
+        return index;
+    }
+
+    DirectXCommon& dx;
+    SrvManager& srv;
+    const uint64_t generation;
+    std::array<uint32_t, kDescriptorCount> indices{};
+    uint32_t allocatedCount = 0;
+    std::array<Microsoft::WRL::ComPtr<IUnknown>, kDescriptorCount + 2> gpuObjects;
+    std::unique_ptr<Model> drawnModel;
+    std::unique_ptr<GltfSkinnedMaterialState> drawnMaterials;
+};
+
 GltfSkinnedModel::GltfSkinnedModel() = default;
 
-GltfSkinnedModel::~GltfSkinnedModel() = default;
+GltfSkinnedModel::~GltfSkinnedModel() {
+    ReleaseComputeSkinningResources();
+}
+
+void GltfSkinnedModel::ReleaseComputeSkinningResources() {
+    auto lease = std::move(skinningDescriptors_);
+    uint64_t lastUse = std::exchange(skinningLastDispatchUse_, 0);
+    if (model_) {
+        lastUse = (std::max)(lastUse, model_->GetVertexBufferOverrideLastUse());
+        model_->ClearVertexBufferViewOverride();
+    }
+
+    if (lease) {
+        lease->gpuObjects = {
+            std::move(skinningInformationResource_),
+            std::move(inputVerticesResource_),
+            std::move(vertexInfluenceResource_),
+            std::move(matrixPaletteResource_),
+            std::move(outputVerticesResource_),
+            std::move(skinningComputeRootSignature_),
+            std::move(skinningComputePipelineState_),
+        };
+        if (lastUse != 0) {
+            // Draws from the skinned buffer also reference the mesh and its materials.
+            lease->drawnModel = std::move(model_);
+            lease->drawnMaterials = std::move(materialState_);
+        }
+        auto& dx = lease->dx;
+        dx.RetainUntilGraphicsFence(lastUse, std::move(lease));
+    }
+
+    // Pipeline setup can fail before a descriptor lease has been created.
+    skinningComputeRootSignature_.Reset();
+    skinningComputePipelineState_.Reset();
+    skinningInformationData_ = nullptr;
+    matrixPaletteData_ = nullptr;
+    inputVerticesSRVHandleGPU_ = {};
+    vertexInfluenceSRVHandleGPU_ = {};
+    matrixPaletteSRVHandleGPU_ = {};
+    outputVerticesUAVHandleGPU_ = {};
+    outputVerticesVertexBufferView_ = {};
+    outputVerticesState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+    useComputeOutputVertices_ = false;
+}
 
 bool GltfSkinnedModel::InitializeStatic(ModelCommon* modelCommon, const std::string& gltfPath) {
     if (!modelCommon) {
@@ -1433,7 +1071,7 @@ bool GltfSkinnedModel::InitializeStatic(ModelCommon* modelCommon, const std::str
     textureDebugInfo_ = {};
 
     std::string gltfText;
-    if (!LoadFileToString(gltfPath, gltfText)) {
+    if (!gltfFileIo::LoadFileToString(gltfPath, gltfText)) {
         return false;
     }
 
@@ -1451,7 +1089,7 @@ bool GltfSkinnedModel::InitializeStatic(ModelCommon* modelCommon, const std::str
     }
 
     std::vector<uint8_t> binary;
-    if (!LoadBinaryFile(ResolveRelativePath(gltfPath, buffers.front().uri), binary)) {
+    if (!gltfFileIo::LoadBinaryFile(ResolveRelativePath(gltfPath, buffers.front().uri), binary)) {
         return false;
     }
 
@@ -1498,6 +1136,7 @@ bool GltfSkinnedModel::InitializeStatic(ModelCommon* modelCommon, const std::str
         ResolveGltfBaseColorTexture(gltfPath, images),
         textureDebugInfo_);
 
+    ReleaseComputeSkinningResources();
     model_ = std::make_unique<Model>();
     model_->Initialize(modelCommon, modelData);
     skeleton_ = nullptr;
@@ -1524,7 +1163,7 @@ bool GltfSkinnedModel::Initialize(
     }
 
     std::string gltfText;
-    if (!LoadFileToString(gltfPath, gltfText)) {
+    if (!gltfFileIo::LoadFileToString(gltfPath, gltfText)) {
         return FailPrimitiveLoad("glTF\u30d5\u30a1\u30a4\u30eb\u306e\u8aad\u8fbc\u306b\u5931\u6557\u3057\u307e\u3057\u305f\u3002");
     }
 
@@ -1559,7 +1198,7 @@ bool GltfSkinnedModel::Initialize(
     std::vector<std::uint8_t> binary;
     const std::string binaryPath =
         ResolveRelativePath(gltfPath, buffers.front().uri);
-    if (!LoadBinaryFile(binaryPath, binary)) {
+    if (!gltfFileIo::LoadBinaryFile(binaryPath, binary)) {
         return FailPrimitiveLoad("glTF\u306eBIN\u30d5\u30a1\u30a4\u30eb\u8aad\u8fbc\u306b\u5931\u6557\u3057\u307e\u3057\u305f\u3002");
     }
 
@@ -1794,7 +1433,7 @@ bool GltfSkinnedModel::Initialize(
         (std::max)(
             inverseBindMatrices_.size(),
             skeleton_->GetJoints().size()),
-        MatrixMath::MakeIdentity4x4());
+        matrixMath::MakeIdentity4x4());
     if (!InitializeComputeSkinningResources(modelCommon)) {
         return FailPrimitiveLoad(
             "\u5171\u6709Compute Skinning Resource\u306e\u521d\u671f\u5316\u306b\u5931\u6557\u3057\u307e\u3057\u305f\u3002");
@@ -1812,12 +1451,12 @@ void GltfSkinnedModel::UpdateSkinning() {
 
     const size_t paletteSize = (std::min)(inverseBindMatrices_.size(), skeleton_->GetJoints().size());
     for (size_t jointIndex = 0; jointIndex < paletteSize; ++jointIndex) {
-        jointPalette_[jointIndex] = MatrixMath::Multipty(
+        jointPalette_[jointIndex] = matrixMath::Multipty(
             inverseBindMatrices_[jointIndex],
             skeleton_->GetJoints()[jointIndex].worldMatrix);
     }
     for (size_t jointIndex = paletteSize; jointIndex < jointPalette_.size(); ++jointIndex) {
-        jointPalette_[jointIndex] = MatrixMath::MakeIdentity4x4();
+        jointPalette_[jointIndex] = matrixMath::MakeIdentity4x4();
     }
     if (matrixPaletteData_ && !jointPalette_.empty()) {
         std::memcpy(
@@ -1844,7 +1483,7 @@ void GltfSkinnedModel::UpdateSkinning() {
             }
 
             const Matrix4x4& jointMatrix = jointPalette_[jointIndex];
-            Vector3 transformedPosition = TransformPosition(sourceVertex.position, jointMatrix);
+            Vector3 transformedPosition = matrixMath::TransformPosition(sourceVertex.position, jointMatrix);
             Vector3 transformedNormal = TransformDirection(sourceVertex.normal, jointMatrix);
 
             skinnedPosition.x += transformedPosition.x * weight;
@@ -1960,7 +1599,7 @@ bool GltfSkinnedModel::CreateComputeRootSignature(DirectXCommon* dxCommon) {
         errorBlob.GetAddressOf());
     if (FAILED(hr)) {
         if (errorBlob) {
-            Logger::Log(static_cast<const char*>(errorBlob->GetBufferPointer()));
+            logger::Log(static_cast<const char*>(errorBlob->GetBufferPointer()));
         }
         return false;
     }
@@ -2001,9 +1640,10 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
 
     DirectXCommon* dxCommon = modelCommon->GetDxCommon();
     SrvManager* srvManager = SrvManager::GetInstance();
-    if (!dxCommon || !srvManager) {
+    if (!dxCommon || !srvManager->CanAllocate(SkinningDescriptorLease::kDescriptorCount)) {
         return false;
     }
+    skinningDescriptors_ = std::make_shared<SkinningDescriptorLease>(*dxCommon, *srvManager);
 
     const UINT vertexCount = static_cast<UINT>(sourceVertices_.size());
     const UINT vertexStride = sizeof(Model::VertexData);
@@ -2016,6 +1656,7 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
     const size_t skinningInformationBufferSize = AlignConstantBufferSize(sizeof(SkinningInformation));
 
     skinningInformationResource_ = dxCommon->CreateBufferResource(skinningInformationBufferSize);
+    if (!skinningInformationResource_) return false;
     HRESULT hr = skinningInformationResource_->Map(
         0,
         nullptr,
@@ -2026,6 +1667,7 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
     skinningInformationData_->numVertices = vertexCount;
 
     inputVerticesResource_ = dxCommon->CreateBufferResource(vertexBufferSize);
+    if (!inputVerticesResource_) return false;
     std::vector<Model::VertexData> inputVertices;
     inputVertices.reserve(sourceVertices_.size());
     for (const SourceVertex& sourceVertex : sourceVertices_) {
@@ -2045,6 +1687,7 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
     inputVerticesResource_->Unmap(0, nullptr);
 
     vertexInfluenceResource_ = dxCommon->CreateBufferResource(influenceBufferSize);
+    if (!vertexInfluenceResource_) return false;
     std::vector<VertexInfluence> vertexInfluences;
     vertexInfluences.reserve(sourceVertices_.size());
     for (const SourceVertex& sourceVertex : sourceVertices_) {
@@ -2063,6 +1706,7 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
     vertexInfluenceResource_->Unmap(0, nullptr);
 
     matrixPaletteResource_ = dxCommon->CreateBufferResource(paletteBufferSize);
+    if (!matrixPaletteResource_) return false;
     hr = matrixPaletteResource_->Map(0, nullptr, reinterpret_cast<void**>(&matrixPaletteData_));
     if (FAILED(hr) || !matrixPaletteData_) {
         return false;
@@ -2078,64 +1722,30 @@ bool GltfSkinnedModel::InitializeComputeSkinningResources(ModelCommon* modelComm
     outputVerticesVertexBufferView_.StrideInBytes = vertexStride;
     outputVerticesState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 
-    if (!srvManager->CanAllocate()) {
-        return false;
-    }
-    skinningInformationCBVIndex_ = srvManager->Allocate();
-    skinningInformationCBVHandleCPU_ = srvManager->GetCPUDescriptorHandle(skinningInformationCBVIndex_);
-    skinningInformationCBVHandleGPU_ = srvManager->GetGPUDescriptorHandle(skinningInformationCBVIndex_);
-    srvManager->CreateCBV(
-        skinningInformationCBVIndex_,
-        skinningInformationResource_.Get(),
-        static_cast<UINT>(skinningInformationBufferSize));
+    auto& lease = *skinningDescriptors_;
+    try {
+        srvManager->CreateCBV(lease.Allocate(), skinningInformationResource_.Get(),
+            static_cast<UINT>(skinningInformationBufferSize));
 
-    if (!srvManager->CanAllocate()) {
-        return false;
-    }
-    inputVerticesSRVIndex_ = srvManager->Allocate();
-    inputVerticesSRVHandleCPU_ = srvManager->GetCPUDescriptorHandle(inputVerticesSRVIndex_);
-    inputVerticesSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(inputVerticesSRVIndex_);
-    srvManager->CreateSRVforStructuredBuffer(
-        inputVerticesSRVIndex_,
-        inputVerticesResource_.Get(),
-        vertexCount,
-        vertexStride);
+        const uint32_t inputVertices = lease.Allocate();
+        srvManager->CreateSRVforStructuredBuffer(inputVertices, inputVerticesResource_.Get(), vertexCount, vertexStride);
+        inputVerticesSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(inputVertices);
 
-    if (!srvManager->CanAllocate()) {
-        return false;
-    }
-    vertexInfluenceSRVIndex_ = srvManager->Allocate();
-    vertexInfluenceSRVHandleCPU_ = srvManager->GetCPUDescriptorHandle(vertexInfluenceSRVIndex_);
-    vertexInfluenceSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(vertexInfluenceSRVIndex_);
-    srvManager->CreateSRVforStructuredBuffer(
-        vertexInfluenceSRVIndex_,
-        vertexInfluenceResource_.Get(),
-        vertexCount,
-        influenceStride);
+        const uint32_t vertexInfluence = lease.Allocate();
+        srvManager->CreateSRVforStructuredBuffer(vertexInfluence, vertexInfluenceResource_.Get(), vertexCount, influenceStride);
+        vertexInfluenceSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(vertexInfluence);
 
-    if (!srvManager->CanAllocate()) {
-        return false;
-    }
-    matrixPaletteSRVIndex_ = srvManager->Allocate();
-    matrixPaletteSRVHandleCPU_ = srvManager->GetCPUDescriptorHandle(matrixPaletteSRVIndex_);
-    matrixPaletteSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(matrixPaletteSRVIndex_);
-    srvManager->CreateSRVforStructuredBuffer(
-        matrixPaletteSRVIndex_,
-        matrixPaletteResource_.Get(),
-        paletteCount,
-        paletteStride);
+        const uint32_t matrixPalette = lease.Allocate();
+        srvManager->CreateSRVforStructuredBuffer(matrixPalette, matrixPaletteResource_.Get(), paletteCount, paletteStride);
+        matrixPaletteSRVHandleGPU_ = srvManager->GetGPUDescriptorHandle(matrixPalette);
 
-    if (!srvManager->CanAllocate()) {
+        const uint32_t outputVertices = lease.Allocate();
+        srvManager->CreateUAVforStructuredBuffer(outputVertices, outputVerticesResource_.Get(), vertexCount, vertexStride);
+        outputVerticesUAVHandleGPU_ = srvManager->GetGPUDescriptorHandle(outputVertices);
+    } catch (const SrvDescriptorUnavailable&) {
+        // The caller resets the partially initialized state. Nothing has been recorded for it.
         return false;
     }
-    outputVerticesUAVIndex_ = srvManager->Allocate();
-    outputVerticesUAVHandleCPU_ = srvManager->GetCPUDescriptorHandle(outputVerticesUAVIndex_);
-    outputVerticesUAVHandleGPU_ = srvManager->GetGPUDescriptorHandle(outputVerticesUAVIndex_);
-    srvManager->CreateUAVforStructuredBuffer(
-        outputVerticesUAVIndex_,
-        outputVerticesResource_.Get(),
-        vertexCount,
-        vertexStride);
 
     return true;
 }
@@ -2153,6 +1763,13 @@ void GltfSkinnedModel::DispatchComputeSkinning(ID3D12GraphicsCommandList* comman
         skinningInformationData_->numVertices == 0) {
         return;
     }
+    if (!skinningDescriptors_ || commandList != skinningDescriptors_->dx.GetCommandList() ||
+        skinningDescriptors_->generation != skinningDescriptors_->srv.GetGeneration()) {
+        return;
+    }
+    auto* heap = skinningDescriptors_->srv.GetSrvDescriptorHeap();
+    if (!heap) return;
+    skinningLastDispatchUse_ = skinningDescriptors_->dx.GetRecordingFenceValue();
 
     if (outputVerticesState_ != D3D12_RESOURCE_STATE_UNORDERED_ACCESS) {
         D3D12_RESOURCE_BARRIER transitionToUAV{};
@@ -2165,9 +1782,7 @@ void GltfSkinnedModel::DispatchComputeSkinning(ID3D12GraphicsCommandList* comman
         outputVerticesState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
     }
 
-    ID3D12DescriptorHeap* descriptorHeaps[] = {
-        SrvManager::GetInstance()->GetSrvDescriptorHeap()
-    };
+    ID3D12DescriptorHeap* descriptorHeaps[] = { heap };
     commandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
     commandList->SetComputeRootSignature(skinningComputeRootSignature_.Get());
     commandList->SetPipelineState(skinningComputePipelineState_.Get());
@@ -2177,7 +1792,9 @@ void GltfSkinnedModel::DispatchComputeSkinning(ID3D12GraphicsCommandList* comman
     commandList->SetComputeRootDescriptorTable(3, vertexInfluenceSRVHandleGPU_);
     commandList->SetComputeRootDescriptorTable(4, matrixPaletteSRVHandleGPU_);
 
-    const UINT threadGroupCount = (skinningInformationData_->numVertices + 1023u) / 1024u;
+    constexpr UINT kSkinningThreadsPerGroup = 1024u; // Matches Skinning.CS.hlsl.
+    const UINT threadGroupCount =
+        (skinningInformationData_->numVertices + kSkinningThreadsPerGroup - 1u) / kSkinningThreadsPerGroup;
     commandList->Dispatch(threadGroupCount, 1, 1);
 
     D3D12_RESOURCE_BARRIER uavBarrier{};
@@ -2207,3 +1824,5 @@ void GltfSkinnedModel::SetUseComputeOutputVertices(bool enabled) {
         model_->ClearVertexBufferViewOverride();
     }
 }
+
+} // namespace ReepEngine

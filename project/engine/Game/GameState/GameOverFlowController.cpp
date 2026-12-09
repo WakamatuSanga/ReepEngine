@@ -19,13 +19,13 @@
 #include "externals/imgui/imgui.h"
 #endif
 namespace {
-GameOverFlowController::Settings tuning;
-bool Inside(Vector2 p,int button){const float left=button==0?.18f:.55f;return p.x>=left&&p.x<=left+.27f&&p.y>=.65f&&p.y<=.75f;}
-bool Held(const Input& input){return input.MouseDown(Input::MouseLeft)||input.PushKey(DIK_RETURN)||input.PushKey(DIK_SPACE)||input.PushKey(DIK_LEFT)||input.PushKey(DIK_RIGHT)||input.PushKey(DIK_A)||input.PushKey(DIK_D);}
+GameOverFlowController::Settings gTuning;
+bool Inside(ReepEngine::Vector2 p,int button){const float left=button==0?.18f:.55f;return p.x>=left&&p.x<=left+.27f&&p.y>=.65f&&p.y<=.75f;}
+bool Held(const ReepEngine::Input& input){return input.MouseDown(ReepEngine::Input::kMouseLeft)||input.PushKey(DIK_RETURN)||input.PushKey(DIK_SPACE)||input.PushKey(DIK_LEFT)||input.PushKey(DIK_RIGHT)||input.PushKey(DIK_A)||input.PushKey(DIK_D);}
 }
 struct GameOverFlowController::View {
-    PlayerDeathSequenceController* death=nullptr;SpriteCommon* sprites=nullptr;GameViewport* viewport=nullptr;Input* input=nullptr;
-    std::array<std::unique_ptr<Sprite>,16> pool;
+    PlayerDeathSequenceController* death=nullptr;ReepEngine::SpriteCommon* sprites=nullptr;ReepEngine::GameViewport* viewport=nullptr;ReepEngine::Input* input=nullptr;
+    std::array<std::unique_ptr<ReepEngine::Sprite>,16> pool;
     std::array<uint32_t,3> textures{};
     std::array<uint32_t,4> titleTextures{};
     bool visible=false,armed=false,requested=false,prepared=false;int selected=0;size_t used=0;
@@ -44,11 +44,11 @@ struct GameOverFlowController::View {
         if(!settings.glitchEnabled){titleVariant=0;nextFaultAt=-1;faultUntil=0;scheduleOrigin=titleElapsed;return;}
         const double intro=std::clamp(settings.introSeconds,0.0f,2.0f);
         if(titleElapsed<intro){
-            constexpr std::array<double,6> starts{0,.1,.18,.26,.4,.48};
-            constexpr std::array<unsigned,6> variants{1,2,1,3,2,3};
+            constexpr std::array<double,6> kStarts{0,.1,.18,.26,.4,.48};
+            constexpr std::array<unsigned,6> kVariants{1,2,1,3,2,3};
             const double time=titleElapsed*.6/intro;
-            size_t phase=0;while(phase+1<starts.size()&&time>=starts[phase+1])++phase;
-            titleVariant=variants[phase];return;
+            size_t phase=0;while(phase+1<kStarts.size()&&time>=kStarts[phase+1])++phase;
+            titleVariant=kVariants[phase];return;
         }
         if(nextFaultAt<0)nextFaultAt=(std::max)(intro,scheduleOrigin)+NextInterval(settings);
         // Absolute deadlines select the current event even if a frame skips a
@@ -61,9 +61,9 @@ struct GameOverFlowController::View {
         }
         titleVariant=titleElapsed<faultUntil?faultVariant:0;
     }
-    void Draw(uint32_t texture,Vector2 position,Vector2 size,Vector4 color,bool screenNoise=false,float textureNoise=0){
+    void Draw(uint32_t texture,ReepEngine::Vector2 position,ReepEngine::Vector2 size,const ReepEngine::Vector4& color,bool screenNoise=false,float textureNoise=0){
         if(used>=pool.size())return;auto& sprite=*pool[used++];sprite.SetTextureIndex(texture);sprite.SetTextureLeftTop({});
-        const auto& metadata=TextureManager::GetInstance()->GetMetaData(texture);
+        const auto& metadata=ReepEngine::TextureManager::GetInstance()->GetMetaData(texture);
         sprite.SetTextureSize({static_cast<float>(metadata.width),static_cast<float>(metadata.height)});
         sprite.SetCanvasSize(viewport->GetClientSize());
         sprite.SetScreenNoise(screenNoise,static_cast<float>(std::fmod(titleElapsed,1024.0)),GetTuning().screenNoiseGrainPixels);
@@ -71,17 +71,17 @@ struct GameOverFlowController::View {
         sprite.SetPosition(position);sprite.SetSize(size);sprite.SetColor(color);sprite.Update();sprite.Draw();
     }
 };
-GameOverFlowController::Settings& GameOverFlowController::GetTuning(){return tuning;}
+GameOverFlowController::Settings& GameOverFlowController::GetTuning(){return gTuning;}
 GameOverFlowController::GameOverFlowController():view_(std::make_unique<View>()){}
 GameOverFlowController::~GameOverFlowController()=default;
-void GameOverFlowController::Initialize(PlayerDeathSequenceController* d,SpriteCommon* s,GameViewport* v,Input* i){view_=std::make_unique<View>();view_->death=d;view_->sprites=s;view_->viewport=v;view_->input=i;}
+void GameOverFlowController::Initialize(PlayerDeathSequenceController* d,ReepEngine::SpriteCommon* s,ReepEngine::GameViewport* v,ReepEngine::Input* i){view_=std::make_unique<View>();view_->death=d;view_->sprites=s;view_->viewport=v;view_->input=i;}
 bool GameOverFlowController::PrepareForPresentation(){
     auto& v=*view_;if(v.prepared)return true;if(!v.sprites||!v.viewport||!v.input)return false;
     const char* assets[]{"resources/human/white.png","resources/ui/gameover-restart.png","resources/ui/gameover-title.png"};
-    auto* textures=TextureManager::GetInstance();for(size_t i=0;i<v.textures.size();++i){textures->LoadTexture(assets[i]);v.textures[i]=textures->GetTextureIndexByFilePath(assets[i]);}
+    auto* textures=ReepEngine::TextureManager::GetInstance();for(size_t i=0;i<v.textures.size();++i){textures->LoadTexture(assets[i]);v.textures[i]=textures->GetTextureIndexByFilePath(assets[i]);}
     const char* titles[]{"resources/ui/gameover-glitch/00-game-over.png","resources/ui/gameover-glitch/01-corrupt-a.png","resources/ui/gameover-glitch/02-corrupt-b.png","resources/ui/gameover-glitch/03-corrupt-c.png"};
     for(size_t i=0;i<v.titleTextures.size();++i){textures->LoadTexture(titles[i]);v.titleTextures[i]=textures->GetTextureIndexByFilePath(titles[i]);}
-    for(auto& sprite:v.pool){sprite=std::make_unique<Sprite>();sprite->Initialize(v.sprites);sprite->SetTextureSampling(true);}
+    for(auto& sprite:v.pool){sprite=std::make_unique<ReepEngine::Sprite>();sprite->Initialize(v.sprites);sprite->SetTextureSampling(true);}
     v.prepared=true;return true;
 }
 void GameOverFlowController::Finalize(){view_=std::make_unique<View>();}
@@ -92,10 +92,10 @@ void GameOverFlowController::Update(){
     const bool ready=v.death->IsFinished()&&v.death->HasExploded();
     if(!ready){v.visible=v.armed=false;v.ResetTitle();return;}
     if(!v.visible){v.visible=true;v.armed=false;v.selected=0;v.ResetTitle();v.AdvanceTitle(0,GetTuning());return;}
-    v.AdvanceTitle(v.death->GetPresentationDeltaTime(FrameTimer::GetInstance().GetGameplayDeltaTime()),GetTuning());
+    v.AdvanceTitle(v.death->GetPresentationDeltaTime(ReepEngine::FrameTimer::GetInstance().GetGameplayDeltaTime()),GetTuning());
     if(v.death->IsPreview())return; // Preview cannot accidentally restart or leave the scene.
     if(!v.armed){if(!Held(*v.input)&&v.input->IsMouseStateValid())v.armed=true;return;}
-    const bool focus=v.viewport->GetMode()==GameViewport::Mode::FullscreenGame||v.viewport->IsGameViewFocused();
+    const bool focus=v.viewport->GetMode()==ReepEngine::GameViewport::Mode::kFullscreenGame||v.viewport->IsGameViewFocused();
     const bool hover=v.viewport->IsMouseInGameViewport()&&v.viewport->IsGameViewHovered();
     bool editing=false;
 #ifdef USE_IMGUI
@@ -104,7 +104,7 @@ void GameOverFlowController::Update(){
     if(editing)return;
     const auto point=v.viewport->GetMouseNormalizedInGameViewport();
     int clicked=-1;
-    if(hover){for(int i=0;i<2;++i)if(Inside(point,i)){v.selected=i;if(v.input->MouseTrigger(Input::MouseLeft))clicked=i;}}
+    if(hover){for(int i=0;i<2;++i)if(Inside(point,i)){v.selected=i;if(v.input->MouseTrigger(ReepEngine::Input::kMouseLeft))clicked=i;}}
     if(focus){if(v.input->TriggerKey(DIK_LEFT)||v.input->TriggerKey(DIK_A))v.selected=0;if(v.input->TriggerKey(DIK_RIGHT)||v.input->TriggerKey(DIK_D))v.selected=1;
         if(v.input->TriggerKey(DIK_RETURN)||v.input->TriggerKey(DIK_SPACE))clicked=v.selected;}
     if(clicked<0)return;
@@ -130,13 +130,13 @@ void GameOverFlowController::DrawOverlay(){
         settings.titleNoiseEnabled?std::clamp(settings.titleNoiseStrength,0.0f,1.0f):0.0f);
     for(int button=0;button<2;++button){const float x=r.left+r.width*(button==0?.18f:.55f),y=r.top+r.height*.65f,w=r.width*.27f,h=r.height*.10f;
         const bool selected=v.selected==button;
-        v.Draw(v.textures[0],{x,y},{w,h},selected?Vector4{.15f,.38f,.48f,.98f}:Vector4{.07f,.12f,.17f,.96f});
-        const Vector4 edge=selected?Vector4{.55f,.9f,1,1}:Vector4{.38f,.49f,.57f,1};const float border=(std::max)(1.0f,r.height/360);
+        v.Draw(v.textures[0],{x,y},{w,h},selected?ReepEngine::Vector4{.15f,.38f,.48f,.98f}:ReepEngine::Vector4{.07f,.12f,.17f,.96f});
+        const ReepEngine::Vector4 edge=selected?ReepEngine::Vector4{.55f,.9f,1,1}:ReepEngine::Vector4{.38f,.49f,.57f,1};const float border=(std::max)(1.0f,r.height/360);
         v.Draw(v.textures[0],{x,y},{w,border},edge);v.Draw(v.textures[0],{x,y+h-border},{w,border},edge);
         v.Draw(v.textures[0],{x,y},{border,h},edge);v.Draw(v.textures[0],{x+w-border,y},{border,h},edge);
-        const auto& metadata=TextureManager::GetInstance()->GetMetaData(v.textures[1+button]);
+        const auto& metadata=ReepEngine::TextureManager::GetInstance()->GetMetaData(v.textures[1+button]);
         const float fit=(std::min)(w*.78f/static_cast<float>(metadata.width),h*.6f/static_cast<float>(metadata.height));
-        const Vector2 size{static_cast<float>(metadata.width)*fit,static_cast<float>(metadata.height)*fit};
+        const ReepEngine::Vector2 size{static_cast<float>(metadata.width)*fit,static_cast<float>(metadata.height)*fit};
         v.Draw(v.textures[1+button],{x+(w-size.x)*.5f,y+(h-size.y)*.5f},size,{1,1,1,1});
     }
     if(settings.screenNoiseEnabled&&settings.screenNoiseStrength>0){
@@ -147,7 +147,7 @@ void GameOverFlowController::DrawOverlay(){
 }
 void GameOverFlowController::DrawImGui(){
 #ifdef USE_IMGUI
-    if(DebugUiWorkspace::BeginPanel("GameScene内GAME OVER")){
+    if(ReepEngine::debugUiWorkspace::BeginPanel("GameScene内GAME OVER")){
         ImGui::Text("表示 %s / 入力解放 %s / 遷移要求 %s",view_->visible?"はい":"いいえ",view_->armed?"済":"待機",view_->requested?"あり":"なし");
         ImGui::SliderFloat("GAME OVER背景の暗さ",&view_->backgroundAlpha,.2f,.85f);
         auto& settings=GetTuning();
@@ -169,6 +169,6 @@ void GameOverFlowController::DrawImGui(){
         ImGui::TextWrapped("画面全体の砂嵐はGAME OVER表示中だけ。文字化け中は少し強まり、Pause中はノイズも停止します。");
         ImGui::TextWrapped("出現0.6秒・故障0.1秒が目安、細かな間隔は仮調整です。見出しだけを切り替え、ボタンの表示・操作開始は変えません。Pauseで時計も停止します。");
         ImGui::TextWrapped("製品画面はSprite。爆散後のみ表示し、入力解放を待ってGame View内で決定します。");
-    }DebugUiWorkspace::EndPanel();
+    }ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

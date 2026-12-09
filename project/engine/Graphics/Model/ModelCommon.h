@@ -1,6 +1,8 @@
 #pragma once
 #include "Engine/Core/DirectXCommon.h"
 
+namespace ReepEngine {
+
 class ModelCommon {
 public:
     // 初期化
@@ -12,3 +14,5 @@ public:
 private:
     DirectXCommon* dxCommon_ = nullptr;
 };
+
+} // namespace ReepEngine

@@ -5,6 +5,8 @@
 #include <array>
 #include <cstdint>
 
+namespace ReepEngine {
+
 class CloudVolume {
 public:
     struct Parameters {
@@ -61,3 +63,5 @@ private:
     float elapsedTime_ = 0.0f;
     Vector3 windOffset_{ 0.0f, 0.0f, 0.0f };
 };
+
+} // namespace ReepEngine

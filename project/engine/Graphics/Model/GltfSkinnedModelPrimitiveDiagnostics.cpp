@@ -7,15 +7,18 @@
 #include <memory>
 #include <utility>
 
+namespace ReepEngine {
+
 const GltfSkinnedPrimitiveDiagnostics&
 GltfSkinnedModel::GetPrimitiveDiagnostics() const {
-    static const GltfSkinnedPrimitiveDiagnostics emptyDiagnostics{};
+    static const GltfSkinnedPrimitiveDiagnostics kEmptyDiagnostics{};
     return primitiveState_
         ? primitiveState_->diagnostics
-        : emptyDiagnostics;
+        : kEmptyDiagnostics;
 }
 
 void GltfSkinnedModel::ResetLoadedState() {
+    ReleaseComputeSkinningResources();
     model_.reset();
     skeleton_ = nullptr;
     sourceVertices_.clear();
@@ -24,35 +27,6 @@ void GltfSkinnedModel::ResetLoadedState() {
     sourceBounds_ = {};
     skinnedBounds_ = {};
     textureDebugInfo_ = {};
-
-    skinningComputeRootSignature_.Reset();
-    skinningComputePipelineState_.Reset();
-    skinningInformationResource_.Reset();
-    skinningInformationData_ = nullptr;
-    skinningInformationCBVIndex_ = 0;
-    skinningInformationCBVHandleCPU_ = {};
-    skinningInformationCBVHandleGPU_ = {};
-
-    inputVerticesResource_.Reset();
-    inputVerticesSRVIndex_ = 0;
-    inputVerticesSRVHandleCPU_ = {};
-    inputVerticesSRVHandleGPU_ = {};
-    vertexInfluenceResource_.Reset();
-    vertexInfluenceSRVIndex_ = 0;
-    vertexInfluenceSRVHandleCPU_ = {};
-    vertexInfluenceSRVHandleGPU_ = {};
-    matrixPaletteResource_.Reset();
-    matrixPaletteData_ = nullptr;
-    matrixPaletteSRVIndex_ = 0;
-    matrixPaletteSRVHandleCPU_ = {};
-    matrixPaletteSRVHandleGPU_ = {};
-    outputVerticesResource_.Reset();
-    outputVerticesUAVIndex_ = 0;
-    outputVerticesUAVHandleCPU_ = {};
-    outputVerticesUAVHandleGPU_ = {};
-    outputVerticesVertexBufferView_ = {};
-    outputVerticesState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-    useComputeOutputVertices_ = false;
 
     primitiveState_ = std::make_unique<GltfSkinnedPrimitiveState>();
     materialState_ = std::make_unique<GltfSkinnedMaterialState>();
@@ -120,3 +94,5 @@ bool GltfSkinnedModel::FailPrimitiveLoad(
     }
     return false;
 }
+
+} // namespace ReepEngine

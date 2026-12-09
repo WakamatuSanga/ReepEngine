@@ -15,6 +15,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
 using Microsoft::WRL::ComPtr;
 constexpr UINT kPuffCapacity = 640;
@@ -227,19 +229,19 @@ bool LockedWingSmokePass::RenderResources::EnsureBuffer(DirectXCommon& dx, SrvMa
 
 LockedWingSmokePass::LockedWingSmokePass(DirectXCommon& dx, SrvManager& srv, Style style)
     : dx_(dx), srv_(srv), style_(style), render_(std::make_unique<RenderResources>()) {
-    if (style_ == Style::Burst) {
+    if (style_ == Style::kBurst) {
         density_ = 1.55f;
         expansion_ = 1.2f;
         lifetime_ = 0.8f;
-    } else if (style_ == Style::HeavyBurst) {
+    } else if (style_ == Style::kHeavyBurst) {
         density_ = 2.15f;
         expansion_ = 1.45f;
         lifetime_ = 2.10f;
-    } else if (style_ == Style::FlameBurst) {
+    } else if (style_ == Style::kFlameBurst) {
         density_ = 5.4f;
         expansion_ = 1.32f;
         lifetime_ = .26f;
-    } else if (style_ == Style::CloudWake) {
+    } else if (style_ == Style::kCloudWake) {
         expansion_ = 0.96f;
         lifetime_ = 0.92f;
     }
@@ -266,14 +268,14 @@ void LockedWingSmokePass::Emit(const Vector3& nozzle, const Vector3& direction) 
 }
 
 bool LockedWingSmokePass::IsBurstStyle() const {
-    return style_ == Style::Burst || style_ == Style::HeavyBurst || style_ == Style::FlameBurst;
+    return style_ == Style::kBurst || style_ == Style::kHeavyBurst || style_ == Style::kFlameBurst;
 }
 
 bool LockedWingSmokePass::EmitBurst(const Vector3& center, float scale) {
     if (!IsBurstStyle() || !IsEnabled()) {
         return false;
     }
-    const float maxScale = style_ == Style::HeavyBurst ? 4.8f : style_ == Style::FlameBurst ? 1.9f : 1.5f;
+    const float maxScale = style_ == Style::kHeavyBurst ? 4.8f : style_ == Style::kFlameBurst ? 1.9f : 1.5f;
     const float safeScale = std::clamp(scale, 0.65f, maxScale);
     const float offset = 0.24f * safeScale;
     const float speed = 1.6f * safeScale;
@@ -286,7 +288,7 @@ bool LockedWingSmokePass::EmitBurst(const Vector3& center, float scale) {
 }
 
 void LockedWingSmokePass::EmitCloudWisp(const Vector3& origin, const Vector3& drift, float scale, float age) {
-    if (style_ != Style::CloudWake || !IsEnabled() || age < 0.0f || age >= lifetime_) return;
+    if (style_ != Style::kCloudWake || !IsEnabled() || age < 0.0f || age >= lifetime_) return;
     AppendPuff(origin, drift, NextVariation(), scale, age);
 }
 
@@ -327,8 +329,8 @@ void LockedWingSmokePass::Draw(const Camera& camera) {
     }
 
     const bool burst = IsBurstStyle();
-    const bool flame = style_ == Style::FlameBurst;
-    const UINT appearance = style_ == Style::HeavyBurst ? 1u : flame ? 2u : 0u;
+    const bool flame = style_ == Style::kFlameBurst;
+    const UINT appearance = style_ == Style::kHeavyBurst ? 1u : flame ? 2u : 0u;
     const auto& projection = camera.GetProjectionMatrix();
     const SmokeConstants settings{camera.GetViewWorldMatrix(),
         {projection.m[0][0], projection.m[1][1], projection.m[2][2], projection.m[3][2]},
@@ -397,16 +399,16 @@ void LockedWingSmokePass::Draw(const Camera& camera) {
     auto* commands = dx_.GetCommandList();
     auto& profiler = dx_.GetGpuProfiler();
     GpuTimestampProfiler::Context context{};
-    context.path = GpuTimestampProfiler::Path::LowResolution;
-    context.role = GpuTimestampProfiler::Role::Game;
+    context.path = GpuTimestampProfiler::Path::kLowResolution;
+    context.role = GpuTimestampProfiler::Role::kGame;
     context.outputWidth = outputWidth;
     context.outputHeight = outputHeight;
     context.cloudWidth = width;
     context.cloudHeight = height;
     context.viewSteps = 6;
     context.resolution = 0.5f;
-    const auto token = style_ == Style::Exhaust
-        ? profiler.Begin(commands, GpuTimestampProfiler::Stage::MissileSmoke, context)
+    const auto token = style_ == Style::kExhaust
+        ? profiler.Begin(commands, GpuTimestampProfiler::Stage::kMissileSmoke, context)
         : GpuTimestampProfiler::kInvalidToken;
     const D3D12_VIEWPORT lowViewport{0, 0, static_cast<float>(width), static_cast<float>(height), 0, 1};
     const D3D12_VIEWPORT fullViewport{0, 0, static_cast<float>(outputWidth), static_cast<float>(outputHeight), 0, 1};
@@ -460,3 +462,5 @@ void LockedWingSmokePass::DrawImGui() {
     if (renderInitFailed_) ImGui::TextDisabled(burst ? "撃破の煙を初期化できませんでした" : "排気煙を初期化できませんでした");
 #endif
 }
+
+} // namespace ReepEngine

@@ -20,6 +20,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     const LevelObject* FindObjectByTreeIndexRecursive(
         const LevelObject& object,
@@ -251,8 +253,8 @@ void LevelSceneRuntime::DrawImGui() {
     }
 
     ImGui::SetNextWindowSize(ImVec2(560.0f, 620.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("レベルエディタ確認 (Level Editor Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!debugUiWorkspace::BeginPanel("レベルエディタ確認 (Level Editor Debug)")) {
+        debugUiWorkspace::EndPanel();
         if (railRuntime_) {
             railRuntime_->DrawRuntimeV2ImGui();
         }
@@ -368,7 +370,7 @@ void LevelSceneRuntime::DrawImGui() {
         ImGui::TreePop();
     }
 
-    DebugUiWorkspace::EndPanel();
+    debugUiWorkspace::EndPanel();
     if (railRuntime_) {
         railRuntime_->DrawRuntimeV2ImGui();
     }
@@ -599,3 +601,4 @@ bool LevelSceneRuntime::ShouldHideEventDebug() const {
     return cameraRigActiveForDebug_ && (gameplayPreviewMode_ || hideEventDebugWhileCameraRigActive_);
 }
 
+} // namespace ReepEngine

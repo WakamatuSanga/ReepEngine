@@ -14,8 +14,8 @@
 void PlayerJetExhaustController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(500.0f, 720.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("プレイヤージェット排気確認 (Player Jet Exhaust Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("プレイヤージェット排気確認 (Player Jet Exhaust Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -63,12 +63,12 @@ void PlayerJetExhaustController::DrawImGui() {
     ImGui::Checkbox("GPUカウンタ自動読込 (Auto Readback Counters)", &autoReadbackPoolCounters_);
     ImGui::Checkbox("プール警告を表示 (Show Pool Warning)", &showPoolWarning_);
     int maxActive = static_cast<int>(maxActiveExhaustParticles_);
-    if (ImGui::DragInt("最大Active排気数 (Max Active Exhaust Particles)", &maxActive, 1.0f, 1, static_cast<int>(GpuParticle::kParticleCount))) {
-        maxActiveExhaustParticles_ = static_cast<uint32_t>(std::clamp(maxActive, 1, static_cast<int>(GpuParticle::kParticleCount)));
+    if (ImGui::DragInt("最大Active排気数 (Max Active Exhaust Particles)", &maxActive, 1.0f, 1, static_cast<int>(ReepEngine::gpuParticle::kParticleCount))) {
+        maxActiveExhaustParticles_ = static_cast<uint32_t>(std::clamp(maxActive, 1, static_cast<int>(ReepEngine::gpuParticle::kParticleCount)));
     }
     int maxEmit = static_cast<int>(maxEmitPerFrame_);
-    if (ImGui::DragInt("最大発生数/Frame (Max Emit Per Frame)", &maxEmit, 1.0f, 1, static_cast<int>(GpuParticle::kParticleCount))) {
-        maxEmitPerFrame_ = static_cast<uint32_t>(std::clamp(maxEmit, 1, static_cast<int>(GpuParticle::kParticleCount)));
+    if (ImGui::DragInt("最大発生数/Frame (Max Emit Per Frame)", &maxEmit, 1.0f, 1, static_cast<int>(ReepEngine::gpuParticle::kParticleCount))) {
+        maxEmitPerFrame_ = static_cast<uint32_t>(std::clamp(maxEmit, 1, static_cast<int>(ReepEngine::gpuParticle::kParticleCount)));
     }
     int maxOuter = static_cast<int>(maxOuterEmitPerFrame_);
     if (ImGui::DragInt("Outer最大発生数/Frame (Max Outer Emit Per Frame)", &maxOuter, 1.0f, 1, 256)) {
@@ -79,7 +79,7 @@ void PlayerJetExhaustController::DrawImGui() {
         maxCoreEmitPerFrame_ = static_cast<uint32_t>(std::clamp(maxCore, 1, 128));
     }
 
-    const GpuParticle::State* state = particleSystem_ ? &particleSystem_->GetState() : nullptr;
+    const ReepEngine::gpuParticle::State* state = particleSystem_ ? &particleSystem_->GetState() : nullptr;
     const uint32_t poolCapacity = particleSystem_ ? particleSystem_->GetPoolCapacity() : 0u;
     const uint32_t activeCount = state ? state->activeCountEstimate : 0u;
     const uint32_t deadCount = state ? state->deadListCountEstimate : 0u;
@@ -150,6 +150,6 @@ void PlayerJetExhaustController::DrawImGui() {
     ImGui::Checkbox("Rail相対流れを受ける (Affected By Rail Flow)", &affectedByRailFlow_);
     ImGui::DragFloat("Rail Flow Scale", &railFlowScale_, 0.01f, 0.0f, 5.0f, "%.2f");
     ImGui::Text("Update Count: %llu", static_cast<unsigned long long>(updateCount_));
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

@@ -11,7 +11,7 @@
 #endif
 
 namespace {
-    Vector3 NormalizeOr(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 NormalizeOr(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float lengthSq = value.x * value.x + value.y * value.y + value.z * value.z;
         if (lengthSq <= 0.000001f || !std::isfinite(lengthSq)) {
             return fallback;
@@ -20,27 +20,27 @@ namespace {
         return { value.x * invLength, value.y * invLength, value.z * invLength };
     }
 
-    Vector3 GetCameraForward(const Camera* camera) {
+    ReepEngine::Vector3 GetCameraForward(const ReepEngine::Camera* camera) {
         if (!camera) {
             return { 0.0f, 0.0f, 1.0f };
         }
-        const Matrix4x4& matrix = camera->GetWorldMatrix();
+        const ReepEngine::Matrix4x4& matrix = camera->GetWorldMatrix();
         return NormalizeOr({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
     }
 
-    Vector3 Add(const Vector3& a, const Vector3& b) {
+    ReepEngine::Vector3 Add(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
         return { a.x + b.x, a.y + b.y, a.z + b.z };
     }
 
-    Vector3 Scale(const Vector3& value, float scale) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 }
 const char* ImpactDistortionController::GetQualityModeName() const {
     switch (qualityMode_) {
-    case QualityMode::Visual:
+    case QualityMode::kVisual:
         return "Visual";
-    case QualityMode::Balanced:
+    case QualityMode::kBalanced:
     default:
         return "Balanced";
     }
@@ -48,8 +48,8 @@ const char* ImpactDistortionController::GetQualityModeName() const {
 void ImpactDistortionController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 560.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("Impact Distortion Debug")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("Impact Distortion Debug")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -61,11 +61,11 @@ void ImpactDistortionController::DrawImGui() {
     }
     ImGui::SliderInt("Max Active Instances", &maxActiveInstances_, 1, static_cast<int>(kMaxGpuInstances));
     auto triggerEnemyDefeatAtDepth = [this](float depth) {
-        const Vector3 cameraPosition = camera_ ? camera_->GetTranslate() : Vector3{};
+        const ReepEngine::Vector3 cameraPosition = camera_ ? camera_->GetTranslate() : ReepEngine::Vector3{};
         TriggerEnemyDefeat(Add(cameraPosition, Scale(GetCameraForward(camera_), (std::max)(0.1f, depth))));
     };
     if (ImGui::Button("Test Bullet Cancel Distortion")) {
-        TriggerBulletCancel(Add(camera_ ? camera_->GetTranslate() : Vector3{}, Scale(GetCameraForward(camera_), 8.0f)));
+        TriggerBulletCancel(Add(camera_ ? camera_->GetTranslate() : ReepEngine::Vector3{}, Scale(GetCameraForward(camera_), 8.0f)));
     }
     ImGui::SameLine();
     if (ImGui::Button("Test Enemy Defeat Distortion")) {
@@ -130,6 +130,6 @@ void ImpactDistortionController::DrawImGui() {
     drawPreset("BulletCancel Params", bulletCancelPreset_);
     drawPreset("EnemyDefeat Params", enemyDefeatPreset_);
     ImGui::Text("Quality: %s", GetQualityModeName());
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

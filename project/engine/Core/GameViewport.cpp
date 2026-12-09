@@ -10,15 +10,17 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     constexpr float kMinViewportSize = 1.0f;
     constexpr float kMinVectorLength = 0.00001f;
 
     const char* ToModeLabel(GameViewport::Mode mode) {
         switch (mode) {
-        case GameViewport::Mode::FullscreenGame:
+        case GameViewport::Mode::kFullscreenGame:
             return "FullscreenGame";
-        case GameViewport::Mode::ImGuiGameView:
+        case GameViewport::Mode::kImGuiGameView:
         default:
             return "ImGuiGameView";
         }
@@ -96,8 +98,8 @@ void GameViewport::Initialize(WinApp* winApp) {
 }
 
 void GameViewport::BeginFrame(bool fullscreenGameMode) {
-    mode_ = fullscreenGameMode ? Mode::FullscreenGame : Mode::ImGuiGameView;
-    if (mode_ == Mode::FullscreenGame) {
+    mode_ = fullscreenGameMode ? Mode::kFullscreenGame : Mode::kImGuiGameView;
+    if (mode_ == Mode::kFullscreenGame) {
         SetFullscreenGameRect();
         gameViewHovered_ = true;
         gameViewFocused_ = true;
@@ -127,14 +129,14 @@ void GameViewport::SetImGuiGameViewRect(float left, float top, float width, floa
     };
     gameViewHovered_ = hovered;
     gameViewFocused_ = focused;
-    if (mode_ == Mode::ImGuiGameView) {
+    if (mode_ == Mode::kImGuiGameView) {
         UpdateMouseState();
     }
 }
 
 void GameViewport::ClearImGuiGameViewRect() {
     hasImGuiGameViewRect_ = false;
-    if (mode_ == Mode::ImGuiGameView) {
+    if (mode_ == Mode::kImGuiGameView) {
         gameViewportRect_ = {};
     }
     gameViewHovered_ = false;
@@ -145,8 +147,8 @@ void GameViewport::ClearImGuiGameViewRect() {
 void GameViewport::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(360.0f, 260.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("ゲームビューポート確認 (GameViewport Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!debugUiWorkspace::BeginPanel("ゲームビューポート確認 (GameViewport Debug)")) {
+        debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -166,7 +168,7 @@ void GameViewport::DrawImGui() {
         gameViewHovered_ ? "true" : "false",
         gameViewFocused_ ? "true" : "false");
     ImGui::TextWrapped("Input Blocked Reason: %s", inputBlockedReason_.c_str());
-    DebugUiWorkspace::EndPanel();
+    debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -201,7 +203,7 @@ GameViewport::Ray GameViewport::GetMouseRayFromCamera(const Camera& camera) cons
         return ray;
     }
 
-    const Matrix4x4 inverseViewProjection = MatrixMath::Inverse(camera.GetViewProjectionMatrix());
+    const Matrix4x4 inverseViewProjection = matrixMath::Inverse(camera.GetViewProjectionMatrix());
     Vector3 nearWorld{};
     Vector3 farWorld{};
     if (!ToWorldPosition({ mouseNdcPosition_.x, mouseNdcPosition_.y, 0.0f, 1.0f }, inverseViewProjection, nearWorld) ||
@@ -282,3 +284,5 @@ void GameViewport::UpdateMouseState() {
         1.0f - mouseNormalizedPosition_.y * 2.0f,
     };
 }
+
+} // namespace ReepEngine

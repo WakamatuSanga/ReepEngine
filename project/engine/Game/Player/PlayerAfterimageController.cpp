@@ -7,9 +7,9 @@
 #include <array>
 
 struct PlayerAfterimageController::Slot {
-    Object3d object;
+    ReepEngine::Object3d object;
     Microsoft::WRL::ComPtr<ID3D12Resource> materialBuffer;
-    Model::Material* material = nullptr;
+    ReepEngine::Model::Material* material = nullptr;
     float age = 0;
     float lifetime = 0;
     float sourceAlpha = 1;
@@ -17,20 +17,21 @@ struct PlayerAfterimageController::Slot {
 };
 PlayerAfterimageController::PlayerAfterimageController() = default;
 PlayerAfterimageController::~PlayerAfterimageController() = default;
-void PlayerAfterimageController::Initialize(Object3dCommon* common, Camera* camera) {
+void PlayerAfterimageController::Initialize(ReepEngine::Object3dCommon* common, ReepEngine::Camera* camera) {
     slots_.clear(); common_ = common;
     if (!common || !common->GetDxCommon()) return;
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < kSlotCount; ++i) {
         auto slot = std::make_unique<Slot>();
         slot->object.Initialize(common);
         slot->object.SetCamera(camera);
-        slot->materialBuffer = common->GetDxCommon()->CreateBufferResource((sizeof(Model::Material) + 255) & ~255);
+        constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+        slot->materialBuffer = common->GetDxCommon()->CreateBufferResource((sizeof(ReepEngine::Model::Material) + kAlignmentMask) & ~kAlignmentMask);
         slot->materialBuffer->Map(0, nullptr, reinterpret_cast<void**>(&slot->material));
         slot->object.SetMaterialBufferOverride(slot->materialBuffer->GetGPUVirtualAddress());
         slots_.push_back(std::move(slot));
     }
 }
-void PlayerAfterimageController::Update(float dt, bool active, bool rolling, Model* model, const Transform& pose) {
+void PlayerAfterimageController::Update(float dt, bool active, bool rolling, ReepEngine::Model* model, const ReepEngine::Transform& pose) {
     const auto& tuning = FlightTuning::Get();
     for (auto& slot : slots_) {
         if (!active) slot->active = false;
@@ -43,10 +44,10 @@ void PlayerAfterimageController::Update(float dt, bool active, bool rolling, Mod
     if (!active || !rolling || !model || !model->HasMaterial()) {
         sampleTimer_ = 0; wasRolling_ = false; return;
     }
-    if (!wasRolling_) sampleTimer_ = tuning.ghostLifetime / 6;
+    if (!wasRolling_) sampleTimer_ = tuning.ghostLifetime / kSlotCount;
     wasRolling_ = true;
     sampleTimer_ += dt;
-    if (sampleTimer_ < tuning.ghostLifetime / 6) return;
+    if (sampleTimer_ < tuning.ghostLifetime / kSlotCount) return;
     sampleTimer_ = 0; // at most one sample per game frame, no catch-up burst
     Slot* target = nullptr;
     for (auto& slot : slots_) {
@@ -67,9 +68,9 @@ void PlayerAfterimageController::RefreshCamera() {
 }
 void PlayerAfterimageController::Draw() {
     if (!common_ || GetDrawCount() == 0) return;
-    common_->CommonDrawSetting(Object3dCommon::BlendMode::kGhost);
+    common_->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kGhost);
     // Oldest first. Every sample has its own CB; shared model material is untouched.
-    std::array<Slot*, 6> ordered{};
+    std::array<Slot*, kSlotCount> ordered{};
     size_t count = 0;
     for (auto& slot : slots_) if (slot->active) ordered[count++] = slot.get();
     std::sort(ordered.begin(), ordered.begin() + count, [](const Slot* a, const Slot* b) { return a->age > b->age; });

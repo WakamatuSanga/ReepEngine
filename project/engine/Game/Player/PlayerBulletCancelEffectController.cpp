@@ -11,33 +11,24 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
     constexpr int kRingSegments = 32;
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
-        return {
-            lhs.y * rhs.z - lhs.z * rhs.y,
-            lhs.z * rhs.x - lhs.x * rhs.z,
-            lhs.x * rhs.y - lhs.y * rhs.x,
-        };
-    }
-
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -59,7 +50,7 @@ namespace {
         return 1.0f - inv * inv * inv;
     }
 
-    Vector3 AddNormal(const Vector3& lhs, const Vector3& rhs, const Vector3& fallback) {
+    ReepEngine::Vector3 AddNormal(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs, const ReepEngine::Vector3& fallback) {
         return Normalize(AddVector3(lhs, rhs), fallback);
     }
 
@@ -74,49 +65,12 @@ namespace {
         }
     }
 
-    void AppendRingVertices(
-        std::vector<PlayerJetExhaustBeamRenderer::Vertex>& vertices,
-        const Vector3& center,
-        const Vector3& normal,
-        const Vector3& preferredUp,
-        float radius,
-        float thickness) {
-        const Vector3 safeNormal = Normalize(normal, { 0.0f, 0.0f, 1.0f });
-        Vector3 right = Normalize(Cross(preferredUp, safeNormal), { 1.0f, 0.0f, 0.0f });
-        Vector3 up = Normalize(Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
-        if (Length(right) <= kMinVectorLength || Length(up) <= kMinVectorLength) {
-            right = Normalize(Cross({ 0.0f, 1.0f, 0.0f }, safeNormal), { 1.0f, 0.0f, 0.0f });
-            up = Normalize(Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
-        }
-
-        const float halfThickness = (std::max)(thickness * 0.5f, 0.001f);
-        const float innerRadius = (std::max)(radius - halfThickness, 0.001f);
-        const float outerRadius = (std::max)(radius + halfThickness, innerRadius + 0.001f);
-        for (int segment = 0; segment < kRingSegments; ++segment) {
-            const float u0 = static_cast<float>(segment) / static_cast<float>(kRingSegments);
-            const float u1 = static_cast<float>(segment + 1) / static_cast<float>(kRingSegments);
-            const float angle0 = u0 * std::numbers::pi_v<float> * 2.0f;
-            const float angle1 = u1 * std::numbers::pi_v<float> * 2.0f;
-            const Vector3 dir0 = AddVector3(ScaleVector3(right, std::cos(angle0)), ScaleVector3(up, std::sin(angle0)));
-            const Vector3 dir1 = AddVector3(ScaleVector3(right, std::cos(angle1)), ScaleVector3(up, std::sin(angle1)));
-            const Vector3 inner0 = AddVector3(center, ScaleVector3(dir0, innerRadius));
-            const Vector3 outer0 = AddVector3(center, ScaleVector3(dir0, outerRadius));
-            const Vector3 inner1 = AddVector3(center, ScaleVector3(dir1, innerRadius));
-            const Vector3 outer1 = AddVector3(center, ScaleVector3(dir1, outerRadius));
-            vertices.push_back({ inner0, { u0, 0.0f } });
-            vertices.push_back({ outer0, { u0, 1.0f } });
-            vertices.push_back({ outer1, { u1, 1.0f } });
-            vertices.push_back({ inner0, { u0, 0.0f } });
-            vertices.push_back({ outer1, { u1, 1.0f } });
-            vertices.push_back({ inner1, { u1, 0.0f } });
-        }
-    }
 }
 
 PlayerBulletCancelEffectController::PlayerBulletCancelEffectController() = default;
 PlayerBulletCancelEffectController::~PlayerBulletCancelEffectController() = default;
 
-bool PlayerBulletCancelEffectController::Initialize(DirectXCommon* dxCommon, Camera* camera) {
+bool PlayerBulletCancelEffectController::Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::Camera* camera) {
     initialized_ = false;
     camera_ = camera;
     effects_.clear();
@@ -148,7 +102,8 @@ void PlayerBulletCancelEffectController::Update(float deltaTime) {
     }
     ClampSettings();
     EnsureEffectSlots();
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxCancelEffectStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxCancelEffectStepSeconds);
     time_ += safeDeltaTime;
     for (CancelEffect& effect : effects_) {
         if (!effect.active) {
@@ -170,7 +125,7 @@ void PlayerBulletCancelEffectController::DrawAfterCloud() {
     DrawLayer(true);
 }
 
-void PlayerBulletCancelEffectController::SpawnCancelEffect(const Vector3& position) {
+void PlayerBulletCancelEffectController::SpawnCancelEffect(const ReepEngine::Vector3& position) {
     if (!initialized_ || !enableBulletCancelEffect_) {
         return;
     }
@@ -208,9 +163,9 @@ void PlayerBulletCancelEffectController::DrawLayer(bool afterCloudLayer) {
         return;
     }
 
-    const Vector3 forward = ResolveCameraForward();
-    const Vector3 right = ResolveCameraRight();
-    const Vector3 up = ResolveCameraUp();
+    const ReepEngine::Vector3 forward = ResolveCameraForward();
+    const ReepEngine::Vector3 right = ResolveCameraRight();
+    const ReepEngine::Vector3 up = ResolveCameraUp();
     std::vector<PlayerJetExhaustBeamRenderer::Vertex> vertices;
     vertices.reserve(static_cast<size_t>(std::clamp(ringsPerEffect_, 1, 5) * kRingSegments * 6));
 
@@ -229,8 +184,8 @@ void PlayerBulletCancelEffectController::DrawLayer(bool afterCloudLayer) {
         vertices.clear();
         const int requestedCount = std::clamp(ringsPerEffect_, 1, 5);
         const int count = useDiagonalRings_ ? requestedCount : (std::min)(requestedCount, 3);
-        Vector3 diagonalA = AddNormal(right, up, forward);
-        Vector3 diagonalB = AddNormal(right, ScaleVector3(up, -1.0f), forward);
+        ReepEngine::Vector3 diagonalA = AddNormal(right, up, forward);
+        ReepEngine::Vector3 diagonalB = AddNormal(right, ScaleVector3(up, -1.0f), forward);
         if (ringDirectionMode_ == 0) {
             diagonalA = AddNormal(forward, right, forward);
             diagonalB = AddNormal(forward, up, forward);
@@ -238,18 +193,18 @@ void PlayerBulletCancelEffectController::DrawLayer(bool afterCloudLayer) {
             diagonalA = AddNormal(forward, AddNormal(right, up, right), forward);
             diagonalB = AddNormal(forward, AddNormal(right, ScaleVector3(up, -1.0f), right), forward);
         }
-        AppendRingVertices(vertices, effect.center, forward, up, radius, ringThickness_);
+        ReepEngine::BeamBatchRenderer::AppendRingVertices(vertices, effect.center, forward, up, radius, ringThickness_, kRingSegments);
         if (count >= 2) {
-            AppendRingVertices(vertices, effect.center, up, forward, radius * 0.90f, ringThickness_ * 0.78f);
+            ReepEngine::BeamBatchRenderer::AppendRingVertices(vertices, effect.center, up, forward, radius * 0.90f, ringThickness_ * 0.78f, kRingSegments);
         }
         if (count >= 3) {
-            AppendRingVertices(vertices, effect.center, right, up, radius * 0.86f, ringThickness_ * 0.74f);
+            ReepEngine::BeamBatchRenderer::AppendRingVertices(vertices, effect.center, right, up, radius * 0.86f, ringThickness_ * 0.74f, kRingSegments);
         }
         if (count >= 4) {
-            AppendRingVertices(vertices, effect.center, diagonalA, forward, radius * 0.78f, ringThickness_ * 0.66f);
+            ReepEngine::BeamBatchRenderer::AppendRingVertices(vertices, effect.center, diagonalA, forward, radius * 0.78f, ringThickness_ * 0.66f, kRingSegments);
         }
         if (count >= 5) {
-            AppendRingVertices(vertices, effect.center, diagonalB, up, radius * 0.72f, ringThickness_ * 0.60f);
+            ReepEngine::BeamBatchRenderer::AppendRingVertices(vertices, effect.center, diagonalB, up, radius * 0.72f, ringThickness_ * 0.60f, kRingSegments);
         }
         renderer_->Draw(vertices, camera_, ringBrightness_, alpha, 0.01f, 1.35f, 1.0f, time_, 2u);
     }
@@ -258,14 +213,14 @@ void PlayerBulletCancelEffectController::DrawLayer(bool afterCloudLayer) {
 void PlayerBulletCancelEffectController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(420.0f, 360.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("Bullet Cancel Effect Debug")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("Bullet Cancel Effect Debug")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
     ImGui::Checkbox("Enable Bullet Cancel Effect", &enableBulletCancelEffect_);
     ImGui::Checkbox("Draw After Cloud", &drawAfterCloud_);
     if (ImGui::Button("Test Spawn Bullet Cancel Effect")) {
-        const Vector3 position = camera_ ? AddVector3(camera_->GetTranslate(), ScaleVector3(ResolveCameraForward(), 4.0f)) : Vector3{};
+        const ReepEngine::Vector3 position = camera_ ? AddVector3(camera_->GetTranslate(), ScaleVector3(ResolveCameraForward(), 4.0f)) : ReepEngine::Vector3{};
         SpawnCancelEffect(position);
     }
     ImGui::DragInt("Max Spawn Per Frame", &maxSpawnPerFrame_, 1.0f, 0, 8);
@@ -286,31 +241,31 @@ void PlayerBulletCancelEffectController::DrawImGui() {
     ImGui::Text("Dropped Effect Count: %llu", static_cast<unsigned long long>(droppedEffectCount_));
     ImGui::Text("Spawned This Frame: %d", spawnedThisFrame_);
     ImGui::Text("Last Position: %.2f, %.2f, %.2f", lastEffectPosition_.x, lastEffectPosition_.y, lastEffectPosition_.z);
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
-Vector3 PlayerBulletCancelEffectController::ResolveCameraForward() const {
+ReepEngine::Vector3 PlayerBulletCancelEffectController::ResolveCameraForward() const {
     if (!camera_) {
         return { 0.0f, 0.0f, 1.0f };
     }
-    const Matrix4x4& matrix = camera_->GetWorldMatrix();
+    const ReepEngine::Matrix4x4& matrix = camera_->GetWorldMatrix();
     return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
 }
 
-Vector3 PlayerBulletCancelEffectController::ResolveCameraRight() const {
+ReepEngine::Vector3 PlayerBulletCancelEffectController::ResolveCameraRight() const {
     if (!camera_) {
         return { 1.0f, 0.0f, 0.0f };
     }
-    const Matrix4x4& matrix = camera_->GetWorldMatrix();
+    const ReepEngine::Matrix4x4& matrix = camera_->GetWorldMatrix();
     return Normalize({ matrix.m[0][0], matrix.m[0][1], matrix.m[0][2] }, { 1.0f, 0.0f, 0.0f });
 }
 
-Vector3 PlayerBulletCancelEffectController::ResolveCameraUp() const {
+ReepEngine::Vector3 PlayerBulletCancelEffectController::ResolveCameraUp() const {
     if (!camera_) {
         return { 0.0f, 1.0f, 0.0f };
     }
-    const Matrix4x4& matrix = camera_->GetWorldMatrix();
+    const ReepEngine::Matrix4x4& matrix = camera_->GetWorldMatrix();
     return Normalize({ matrix.m[1][0], matrix.m[1][1], matrix.m[1][2] }, { 0.0f, 1.0f, 0.0f });
 }
 

@@ -1,4 +1,10 @@
-import json
+
+from .event_data import (
+    parse_event_object_actions,
+    to_string as _to_string,
+    to_bool as _to_bool,
+    split_csv as _split_csv,
+)
 
 import blf
 import bpy
@@ -6,39 +12,6 @@ import gpu
 from bpy_extras import view3d_utils
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
-
-
-def _to_bool(value, default=False):
-    if value is None:
-        return default
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, (int, float)):
-        return value != 0
-    if isinstance(value, str):
-        text = value.strip().lower()
-        if text in ("true", "1", "yes", "on"):
-            return True
-        if text in ("false", "0", "no", "off"):
-            return False
-    return default
-
-
-def _to_string(value, default=""):
-    if value is None:
-        return default
-    return str(value)
-
-
-def _split_csv(value):
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return [item.strip() for item in value.split(",") if item.strip()]
-    try:
-        return [str(item).strip() for item in value if str(item).strip()]
-    except TypeError:
-        return []
 
 
 def _normalize_action(action):
@@ -55,43 +28,19 @@ def _normalize_action(action):
     return result
 
 
-def _parse_event_object_actions(value):
-    if value is None:
-        return []
-    if isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return []
-        if text.startswith("[") or text.startswith("{"):
-            try:
-                loaded = json.loads(text)
-                if isinstance(loaded, dict):
-                    loaded = [loaded]
-                if isinstance(loaded, list):
-                    return [
-                        action for action in (_normalize_action(item) for item in loaded)
-                        if action is not None
-                    ]
-            except json.JSONDecodeError as error:
-                print(f"[LevelEditor] Event link action JSON parse failed: {error}")
+def _legacy_action(parts):
+    return {
+        "targetObjectName": parts[0],
+        "actionType": parts[1] if len(parts) > 1 else "",
+        "actionDescription": parts[2] if len(parts) > 2 else "",
+    }
 
-        actions = []
-        for item in text.split(";"):
-            parts = [part.strip() for part in item.split("|")]
-            if not parts or not parts[0]:
-                continue
-            actions.append({
-                "targetObjectName": parts[0],
-                "actionType": parts[1] if len(parts) > 1 else "",
-                "actionDescription": parts[2] if len(parts) > 2 else "",
-            })
-        return actions
-    if isinstance(value, list):
-        return [
-            action for action in (_normalize_action(item) for item in value)
-            if action is not None
-        ]
-    return []
+
+def _parse_event_object_actions(value):
+    return parse_event_object_actions(
+        value, _normalize_action, _legacy_action,
+        "Event link action JSON parse failed",
+    )
 
 
 def _is_event_flag(obj):

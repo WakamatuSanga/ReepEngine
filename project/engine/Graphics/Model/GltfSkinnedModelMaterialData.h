@@ -9,10 +9,12 @@
 #include <vector>
 #include <wrl.h>
 
+namespace ReepEngine {
+
 enum class GltfSkinnedAlphaMode : std::uint8_t {
-    Opaque,
-    Mask,
-    Blend,
+    kOpaque,
+    kMask,
+    kBlend,
 };
 
 struct GltfSkinnedMaterialData {
@@ -27,7 +29,7 @@ struct GltfSkinnedMaterialData {
     std::string baseColorTextureUri;
     std::string resolvedTexturePath;
     std::uint32_t textureHandle = 0;
-    GltfSkinnedAlphaMode alphaMode = GltfSkinnedAlphaMode::Opaque;
+    GltfSkinnedAlphaMode alphaMode = GltfSkinnedAlphaMode::kOpaque;
     float alphaCutoff = 0.5f;
     bool doubleSided = false;
     bool textureResolved = false;
@@ -91,3 +93,5 @@ struct GltfSkinnedMaterialState {
     int defaultMaterialRuntimeIndex = -1;
     GltfSkinnedMaterialDiagnostics diagnostics{};
 };
+
+} // namespace ReepEngine

@@ -7,18 +7,18 @@
 #include <utility>
 
 namespace {
-float DistanceSquaredLocal(const Vector3& a, const Vector3& b) {
+float DistanceSquaredLocal(const ReepEngine::Vector3& a, const ReepEngine::Vector3& b) {
     const float dx = a.x - b.x;
     const float dy = a.y - b.y;
     const float dz = a.z - b.z;
     return dx * dx + dy * dy + dz * dz;
 }
 
-bool FindSegmentEntry(const Vector3& start, const Vector3& end, const Vector3& center,
-    const Vector3& axes, Vector3& impact) {
-    const Vector3 offset{ (start.x - center.x) / axes.x,
+bool FindSegmentEntry(const ReepEngine::Vector3& start, const ReepEngine::Vector3& end, const ReepEngine::Vector3& center,
+    const ReepEngine::Vector3& axes, ReepEngine::Vector3& impact) {
+    const ReepEngine::Vector3 offset{ (start.x - center.x) / axes.x,
         (start.y - center.y) / axes.y, (start.z - center.z) / axes.z };
-    const Vector3 direction{ (end.x - start.x) / axes.x,
+    const ReepEngine::Vector3 direction{ (end.x - start.x) / axes.x,
         (end.y - start.y) / axes.y, (end.z - start.z) / axes.z };
     const float startDistance = DistanceSquaredLocal(offset, {}) - 1.0f;
     if (startDistance <= 0.0f) {
@@ -41,29 +41,29 @@ bool FindSegmentEntry(const Vector3& start, const Vector3& end, const Vector3& c
 }
 } // namespace
 
-Vector3 PlayerBulletManager::GetClosestProjectileStepPosition(
-    const PlayerBulletInstance& instance, const Vector3& center, const Vector3& axes) {
+ReepEngine::Vector3 PlayerBulletManager::GetClosestProjectileStepPosition(
+    const PlayerBulletInstance& instance, const ReepEngine::Vector3& center, const ReepEngine::Vector3& axes) {
     const EnemyBullet& bullet = *instance.bullet;
     if (!instance.lockedWingLaunch || instance.lockedWingLaunch->sweep.count < 2) {
         return bullet.GetStepPosition(bullet.GetClosestStepFraction(center, center, axes));
     }
 
     const auto& sweep = instance.lockedWingLaunch->sweep;
-    const auto toScaledSpace = [&](const Vector3& point) {
-        return Vector3{(point.x - center.x) / axes.x,
+    const auto toScaledSpace = [&](const ReepEngine::Vector3& point) {
+        return ReepEngine::Vector3{(point.x - center.x) / axes.x,
             (point.y - center.y) / axes.y, (point.z - center.z) / axes.z};
     };
-    Vector3 closest = sweep.points[0];
-    Vector3 start = toScaledSpace(closest);
+    ReepEngine::Vector3 closest = sweep.points[0];
+    ReepEngine::Vector3 start = toScaledSpace(closest);
     float closestDistanceSquared = DistanceSquaredLocal(start, {});
     for (size_t i = 1; i < sweep.count; ++i) {
-        const Vector3 end = toScaledSpace(sweep.points[i]);
-        const Vector3 step{end.x - start.x, end.y - start.y, end.z - start.z};
+        const ReepEngine::Vector3 end = toScaledSpace(sweep.points[i]);
+        const ReepEngine::Vector3 step{end.x - start.x, end.y - start.y, end.z - start.z};
         const float lengthSquared = DistanceSquaredLocal(step, {});
         if (lengthSquared > 0.0000001f) {
             const float fraction = std::clamp(
                 -(start.x * step.x + start.y * step.y + start.z * step.z) / lengthSquared, 0.0f, 1.0f);
-            const Vector3 candidate{start.x + step.x * fraction,
+            const ReepEngine::Vector3 candidate{start.x + step.x * fraction,
                 start.y + step.y * fraction, start.z + step.z * fraction};
             const float distanceSquared = DistanceSquaredLocal(candidate, {});
             if (distanceSquared < closestDistanceSquared) {
@@ -77,12 +77,12 @@ Vector3 PlayerBulletManager::GetClosestProjectileStepPosition(
     return closest;
 }
 
-Vector3 PlayerBulletManager::GetProjectileImpactPosition(const PlayerBulletInstance& instance,
-    const Vector3& center, const Vector3& axes, const Vector3& closestPosition) {
+ReepEngine::Vector3 PlayerBulletManager::GetProjectileImpactPosition(const PlayerBulletInstance& instance,
+    const ReepEngine::Vector3& center, const ReepEngine::Vector3& axes, const ReepEngine::Vector3& closestPosition) {
     if (axes.x <= 0.0f || axes.y <= 0.0f || axes.z <= 0.0f) {
         return closestPosition;
     }
-    Vector3 impact = closestPosition;
+    ReepEngine::Vector3 impact = closestPosition;
     if (instance.lockedWingLaunch && instance.lockedWingLaunch->sweep.count >= 2) {
         const auto& sweep = instance.lockedWingLaunch->sweep;
         for (size_t index = 1; index < sweep.count; ++index) {
@@ -98,16 +98,16 @@ Vector3 PlayerBulletManager::GetProjectileImpactPosition(const PlayerBulletInsta
 }
 
 bool PlayerBulletManager::CheckHitAndKillFirstEllipsoid(
-    const Vector3& center,
+    const ReepEngine::Vector3& center,
     float radius,
-    const Vector3& axisScale,
-    Vector3* hitPosition,
+    const ReepEngine::Vector3& axisScale,
+    ReepEngine::Vector3* hitPosition,
     int* damage,
     float* lastDistance,
     float* lastRadiusSum,
     float* lastBulletRadius, PlayerProjectileType* projectileType, std::uint64_t* projectileId) {
     const float safeRadius = (std::max)(0.001f, radius);
-    const Vector3 safeScale{
+    const ReepEngine::Vector3 safeScale{
         (std::max)(axisScale.x, 0.1f),
         (std::max)(axisScale.y, 0.1f),
         (std::max)(axisScale.z, 0.1f)
@@ -126,9 +126,9 @@ bool PlayerBulletManager::CheckHitAndKillFirstEllipsoid(
         const float axisX = safeRadius * safeScale.x + bulletRadius;
         const float axisY = safeRadius * safeScale.y + bulletRadius;
         const float axisZ = safeRadius * safeScale.z + bulletRadius;
-        const Vector3 bulletPosition =
+        const ReepEngine::Vector3 bulletPosition =
             GetClosestProjectileStepPosition(instance, center, {axisX, axisY, axisZ});
-        const Vector3 delta{ bulletPosition.x - center.x, bulletPosition.y - center.y, bulletPosition.z - center.z };
+        const ReepEngine::Vector3 delta{ bulletPosition.x - center.x, bulletPosition.y - center.y, bulletPosition.z - center.z };
         const float normalizedDistanceSq =
             (delta.x * delta.x) / (axisX * axisX) +
             (delta.y * delta.y) / (axisY * axisY) +
@@ -179,9 +179,9 @@ bool PlayerBulletManager::CheckHitAndKillFirstEllipsoid(
 }
 
 bool PlayerBulletManager::CheckHitAndKillFirstSphere(
-    const Vector3& center,
+    const ReepEngine::Vector3& center,
     float radius,
-    Vector3* hitPosition,
+    ReepEngine::Vector3* hitPosition,
     int* damage,
     float* lastDistance,
     float* lastRadiusSum,
@@ -202,7 +202,7 @@ bool PlayerBulletManager::CheckHitAndKillFirstSphere(
 
         const float bulletRadius = bullet->GetRadius();
         const float combinedRadius = safeRadius + bulletRadius;
-        const Vector3 bulletPosition =
+        const ReepEngine::Vector3 bulletPosition =
             GetClosestProjectileStepPosition(instance, center, {1.0f, 1.0f, 1.0f});
         const float distanceSquared = DistanceSquaredLocal(center, bulletPosition);
         const float distance = std::sqrt(distanceSquared);

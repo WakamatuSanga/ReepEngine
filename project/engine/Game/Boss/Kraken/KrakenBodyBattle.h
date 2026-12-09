@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 class CombatEffectController;
 class EnemyBulletManager;
@@ -21,16 +21,16 @@ public:
     bool IsActive() const;
     bool IsComplete() const;
     float GetHealthRate() const;
-    bool TryGetTargetSphere(Vector3& center, float& radius) const;
+    bool TryGetTargetSphere(ReepEngine::Vector3& center, float& radius) const;
 
 private:
-    enum class Phase { Waiting, Emerging, Fighting, Defeated };
+    enum class Phase { kWaiting, kEmerging, kFighting, kDefeated };
 
-    Phase phase_ = Phase::Waiting;
+    Phase phase_ = Phase::kWaiting;
     int hp_ = 0;
     float phaseTime_ = 0.0f;
     float swimTime_ = 0.0f;
     float volleyTimer_ = 0.0f;
-    Vector3 center_{};
-    Vector3 defeatOrigin_{};
+    ReepEngine::Vector3 center_{};
+    ReepEngine::Vector3 defeatOrigin_{};
 };

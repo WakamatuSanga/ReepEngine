@@ -1,39 +1,41 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstdint>
 #include <memory>
 #include <string>
 
-class Camera;
+namespace ReepEngine { class Camera; }
 class CameraShakeController;
 class CombatEffectController;
 class CombatSlowMotionController;
 class EnemyBulletManager;
-class Model;
+namespace ReepEngine { class Model; }
 class PlayerBarrelRollRingController;
 class PlayerBulletCancelEffectController;
+namespace ReepEngine {
 class Object3d;
 class Object3dCommon;
+}
 
 class PlayerActionController {
 public:
     enum class BarrelRollDirection {
-        None,
-        Left,
-        Right,
+        kNone,
+        kLeft,
+        kRight,
     };
 
     PlayerActionController();
     ~PlayerActionController();
 
-    void Initialize(Object3dCommon* object3dCommon, Camera* camera);
+    void Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera);
     void Finalize();
     void SetDependencies(EnemyBulletManager* enemyBulletManager, CombatEffectController* combatEffectController);
     void SetEffectControllers(PlayerBarrelRollRingController* rollRingController, PlayerBulletCancelEffectController* bulletCancelEffectController);
     void SetSlowMotionController(CombatSlowMotionController* slowMotionController);
     void SetCameraShakeController(CameraShakeController* controller) { shake_ = controller; }
     void SetDebugVisualsEnabled(bool isEnabled);
-    void Update(float deltaTime, bool canUseInput, const Vector3& playerPosition);
+    void Update(float deltaTime, bool canUseInput, const ReepEngine::Vector3& playerPosition);
     void DrawDebugVisuals();
     void DrawImGui();
 
@@ -42,35 +44,35 @@ public:
     bool IsBarrelRollEffectEnabled() const { return enableBarrelRollEffect_; }
     float GetDamageReduction() const { return barrelRollDamageReduction_; }
     float GetBarrelRollClearBulletRadius() const;
-    Vector3 GetVisualRotationOffset() const;
+    ReepEngine::Vector3 GetVisualRotationOffset() const;
     BarrelRollDirection GetLastBarrelRollDirection() const { return lastBarrelRollDirection_; }
     uint32_t GetLastClearedBulletCount() const { return lastClearedBulletCount_; }
 
 private:
-    void StartBarrelRoll(BarrelRollDirection direction, const Vector3& playerPosition);
+    void StartBarrelRoll(BarrelRollDirection direction, const ReepEngine::Vector3& playerPosition);
     void UpdateTapTimers(float deltaTime);
-    void UpdateDebugRadiusObject(const Vector3& playerPosition);
+    void UpdateDebugRadiusObject(const ReepEngine::Vector3& playerPosition);
     const char* GetDirectionName(BarrelRollDirection direction) const;
     float GetEffectiveBarrelRollClearBulletRadius() const;
 
-    Object3dCommon* object3dCommon_ = nullptr;
-    Camera* camera_ = nullptr;
+    ReepEngine::Object3dCommon* object3dCommon_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     CameraShakeController* shake_ = nullptr;
     EnemyBulletManager* enemyBulletManager_ = nullptr;
     CombatEffectController* combatEffectController_ = nullptr;
     PlayerBarrelRollRingController* rollRingController_ = nullptr;
     PlayerBulletCancelEffectController* bulletCancelEffectController_ = nullptr;
     CombatSlowMotionController* slowMotionController_ = nullptr;
-    std::unique_ptr<Object3d> clearRadiusObject_;
-    Model* clearRadiusModel_ = nullptr;
+    std::unique_ptr<ReepEngine::Object3d> clearRadiusObject_;
+    ReepEngine::Model* clearRadiusModel_ = nullptr;
 
     bool enableBarrelRoll_ = true;
     bool enableBarrelRollEffect_ = false;
     bool showBarrelRollClearRadius_ = false;
     bool debugVisualsEnabled_ = true;
     bool isBarrelRolling_ = false;
-    BarrelRollDirection barrelRollDirection_ = BarrelRollDirection::None;
-    BarrelRollDirection lastBarrelRollDirection_ = BarrelRollDirection::None;
+    BarrelRollDirection barrelRollDirection_ = BarrelRollDirection::kNone;
+    BarrelRollDirection lastBarrelRollDirection_ = BarrelRollDirection::kNone;
     float barrelRollDuration_ = 0.5f;
     float barrelRollTimer_ = 0.0f;
     float barrelRollCooldown_ = 0.6f;

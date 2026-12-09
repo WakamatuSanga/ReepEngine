@@ -13,6 +13,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     constexpr int kMaxPlaneCount = 8;
     constexpr const char* kPlaneModelKey = "PrimitiveEffect_RotatingPlane";
@@ -68,7 +70,7 @@ void RotatingPlaneHitEffect::Play() {
     isPlaying_ = true;
 }
 
-void RotatingPlaneHitEffect::PlayAt(const Vector3& position) {
+void RotatingPlaneHitEffect::PlayAt(const Vector3& position, PlaybackOptions) {
     settings_.position = position;
     Play();
 }
@@ -166,3 +168,4 @@ int RotatingPlaneHitEffect::GetActivePlaneCount() const {
     return std::clamp(settings_.planeCount, 1, kMaxPlaneCount);
 }
 
+} // namespace ReepEngine

@@ -1,4 +1,5 @@
 #include "Engine/Core/DebugUiWorkspace.h"
+#include "GpuParticleEffectData.h"
 #include "GpuParticleEditor.h"
 
 #include "GpuParticleEffectSerializer.h"
@@ -15,6 +16,8 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+
+namespace ReepEngine {
 
 namespace {
 
@@ -43,48 +46,48 @@ const char* ToBlendName(D3D12_BLEND blend) {
 	}
 }
 
-const char* ToEmitterShapeLabel(GpuParticle::EmitterShape shape) {
-	switch (GpuParticle::ClampEmitterShape(shape)) {
-	case GpuParticle::EmitterShape::Box:
+const char* ToEmitterShapeLabel(gpuParticle::EmitterShape shape) {
+	switch (gpuParticle::ClampEmitterShape(shape)) {
+	case gpuParticle::EmitterShape::kBox:
 		return "Box";
-	case GpuParticle::EmitterShape::Cone:
+	case gpuParticle::EmitterShape::kCone:
 		return "Cone";
-	case GpuParticle::EmitterShape::Sphere:
+	case gpuParticle::EmitterShape::kSphere:
 	default:
 		return "Sphere";
 	}
 }
 
-GpuParticle::ParticleType MakeResetParticleType(size_t index, const std::string& currentName) {
-	GpuParticle::State defaultState;
-	GpuParticle::EnsureDefaultParticleTypes(defaultState);
-	GpuParticle::ParticleType value = GpuParticle::GetParticleType(defaultState, static_cast<uint32_t>(index));
+gpuParticle::ParticleType MakeResetParticleType(size_t index, const std::string& currentName) {
+	gpuParticle::State defaultState;
+	gpuParticle::EnsureDefaultParticleTypes(defaultState);
+	gpuParticle::ParticleType value = gpuParticle::GetParticleType(defaultState, static_cast<uint32_t>(index));
 	value.name = currentName.empty() ? "Particle Type " + std::to_string(index) : currentName;
 	return value;
 }
 
-void RequestPreviewRefresh(GpuParticle::State& state) {
+void RequestPreviewRefresh(gpuParticle::State& state) {
 	if (state.useFreeListEmit) {
-		GpuParticle::ResetListsForFreeListMode(state);
-		GpuParticle::RequestInitialize(state);
-		GpuParticle::RequestEmit(state);
+		gpuParticle::ResetListsForFreeListMode(state);
+		gpuParticle::RequestInitialize(state);
+		gpuParticle::RequestEmit(state);
 		return;
 	}
-	GpuParticle::RequestInitialize(state);
+	gpuParticle::RequestInitialize(state);
 }
 
 std::string GetEffectPathOrDefault(char* pathBuffer, size_t pathBufferSize) {
 	if (pathBuffer[0] == '\0') {
-		strncpy_s(pathBuffer, pathBufferSize, GpuParticle::GpuParticleEffectSerializer::kDefaultPath, _TRUNCATE);
+		strncpy_s(pathBuffer, pathBufferSize, gpuParticle::GpuParticleEffectSerializer::kDefaultPath, _TRUNCATE);
 	}
 	return pathBuffer;
 }
 
-void DrawEmitterList(const GpuParticle::State& state, int& selectedEmitterIndex) {
+void DrawEmitterList(const gpuParticle::State& state, int& selectedEmitterIndex) {
 #ifdef USE_IMGUI
 	ImGui::BeginChild("EmitterList", ImVec2(0.0f, 116.0f), ImGuiChildFlags_Borders);
 	for (size_t emitterIndex = 0; emitterIndex < state.emitters.size(); ++emitterIndex) {
-		const GpuParticle::Emitter& emitter = state.emitters[emitterIndex];
+		const gpuParticle::Emitter& emitter = state.emitters[emitterIndex];
 		char label[96]{};
 		snprintf(
 			label,
@@ -106,14 +109,14 @@ void DrawEmitterList(const GpuParticle::State& state, int& selectedEmitterIndex)
 #endif
 }
 
-bool DrawEmitterInspector(GpuParticle::State& state, int selectedEmitterIndex) {
+bool DrawEmitterInspector(gpuParticle::State& state, int selectedEmitterIndex) {
 #ifdef USE_IMGUI
 	if (selectedEmitterIndex < 0 || selectedEmitterIndex >= static_cast<int>(state.emitters.size())) {
 		ImGui::TextUnformatted("編集するエミッターを選択してください。");
 		return false;
 	}
 
-	GpuParticle::Emitter& emitter = state.emitters[selectedEmitterIndex];
+	gpuParticle::Emitter& emitter = state.emitters[selectedEmitterIndex];
 	bool changed = false;
 	ImGui::Text("選択中エミッター (Selected Emitter): %d", selectedEmitterIndex);
 	changed |= ImGui::Checkbox("エミッター有効 (Enabled)", &emitter.enabled);
@@ -125,19 +128,19 @@ bool DrawEmitterInspector(GpuParticle::State& state, int selectedEmitterIndex) {
 		"Box",
 		"Cone",
 	};
-	int shapeIndex = static_cast<int>(GpuParticle::ClampEmitterShape(emitter.shape));
+	int shapeIndex = static_cast<int>(gpuParticle::ClampEmitterShape(emitter.shape));
 	if (ImGui::Combo("発生形状 (Emitter Shape)", &shapeIndex, shapeItems, IM_ARRAYSIZE(shapeItems))) {
-		emitter.shape = static_cast<GpuParticle::EmitterShape>(std::clamp(shapeIndex, 0, static_cast<int>(GpuParticle::kEmitterShapeCount - 1)));
+		emitter.shape = static_cast<gpuParticle::EmitterShape>(std::clamp(shapeIndex, 0, static_cast<int>(gpuParticle::kEmitterShapeCount - 1)));
 		changed = true;
 	}
-	if (emitter.shape == GpuParticle::EmitterShape::Box) {
+	if (emitter.shape == gpuParticle::EmitterShape::kBox) {
 		changed |= ImGui::DragFloat3("箱サイズ (Box Size)", &emitter.boxSize.x, 0.01f, 0.0f, 10.0f, "%.2f");
-	} else if (emitter.shape == GpuParticle::EmitterShape::Cone) {
+	} else if (emitter.shape == gpuParticle::EmitterShape::kCone) {
 		changed |= ImGui::DragFloat("円錐高さ (Cone Height)", &emitter.coneHeight, 0.01f, 0.001f, 10.0f, "%.2f");
 	}
 	int emitCount = static_cast<int>(emitter.emitCount);
-	if (ImGui::DragInt("発生数 (Emit Count)", &emitCount, 1.0f, 0, static_cast<int>(GpuParticle::kParticleCount))) {
-		emitter.emitCount = static_cast<uint32_t>(std::clamp(emitCount, 0, static_cast<int>(GpuParticle::kParticleCount)));
+	if (ImGui::DragInt("発生数 (Emit Count)", &emitCount, 1.0f, 0, static_cast<int>(gpuParticle::kParticleCount))) {
+		emitter.emitCount = static_cast<uint32_t>(std::clamp(emitCount, 0, static_cast<int>(gpuParticle::kParticleCount)));
 		changed = true;
 	}
 	if (ImGui::DragFloat("発生間隔 (Emit Interval)", &emitter.emitInterval, 0.01f, 0.0f, 10.0f, "%.2f sec")) {
@@ -151,11 +154,11 @@ bool DrawEmitterInspector(GpuParticle::State& state, int selectedEmitterIndex) {
 		changed = true;
 	}
 	changed |= ImGui::InputScalar("乱数シード (Random Seed)", ImGuiDataType_U32, &emitter.randomSeed);
-	const GpuParticle::ParticleType& selectedType = GpuParticle::GetParticleType(state, emitter.particleTypeIndex);
+	const gpuParticle::ParticleType& selectedType = gpuParticle::GetParticleType(state, emitter.particleTypeIndex);
 	const char* typeName = selectedType.name.empty() ? "Unnamed" : selectedType.name.c_str();
 	if (ImGui::BeginCombo("パーティクル種類 (Particle Type)", typeName)) {
 		for (size_t particleTypeIndex = 0; particleTypeIndex < state.particleTypes.size(); ++particleTypeIndex) {
-			const GpuParticle::ParticleType& type = state.particleTypes[particleTypeIndex];
+			const gpuParticle::ParticleType& type = state.particleTypes[particleTypeIndex];
 			const bool isSelected = emitter.particleTypeIndex == particleTypeIndex;
 			const char* itemName = type.name.empty() ? "Unnamed" : type.name.c_str();
 			if (ImGui::Selectable(itemName, isSelected)) {
@@ -172,7 +175,7 @@ bool DrawEmitterInspector(GpuParticle::State& state, int selectedEmitterIndex) {
 	ImGui::Text("発生レート蓄積 (Emission Accumulator): %.3f", emitter.emissionAccumulator);
 	ImGui::Text("発生待ち数 (Pending Emit Count): %u", emitter.pendingEmitCount);
 	ImGui::Text("発生待ち (Pending Emit): %s", emitter.pendingEmit ? "true" : "false");
-	emitter.shape = GpuParticle::ClampEmitterShape(emitter.shape);
+	emitter.shape = gpuParticle::ClampEmitterShape(emitter.shape);
 	emitter.boxSize.x = (std::max)(emitter.boxSize.x, 0.0f);
 	emitter.boxSize.y = (std::max)(emitter.boxSize.y, 0.0f);
 	emitter.boxSize.z = (std::max)(emitter.boxSize.z, 0.0f);
@@ -186,11 +189,11 @@ bool DrawEmitterInspector(GpuParticle::State& state, int selectedEmitterIndex) {
 #endif
 }
 
-void DrawParticleTypeList(const GpuParticle::State& state, int& selectedParticleTypeIndex) {
+void DrawParticleTypeList(const gpuParticle::State& state, int& selectedParticleTypeIndex) {
 #ifdef USE_IMGUI
 	ImGui::BeginChild("ParticleTypeList", ImVec2(0.0f, 116.0f), ImGuiChildFlags_Borders);
 	for (size_t particleTypeIndex = 0; particleTypeIndex < state.particleTypes.size(); ++particleTypeIndex) {
-		const GpuParticle::ParticleType& type = state.particleTypes[particleTypeIndex];
+		const gpuParticle::ParticleType& type = state.particleTypes[particleTypeIndex];
 		char label[96]{};
 		snprintf(label, sizeof(label), "%zu: %s%s", particleTypeIndex, type.name.empty() ? "Unnamed" : type.name.c_str(), type.useAtlas ? "  [Atlas]" : "");
 		if (ImGui::Selectable(label, selectedParticleTypeIndex == static_cast<int>(particleTypeIndex))) {
@@ -204,14 +207,14 @@ void DrawParticleTypeList(const GpuParticle::State& state, int& selectedParticle
 #endif
 }
 
-ParticleTypeEditResult DrawParticleTypeInspector(GpuParticle::State& state, int selectedParticleTypeIndex, const GpuParticleRenderer& renderer) {
+ParticleTypeEditResult DrawParticleTypeInspector(gpuParticle::State& state, int selectedParticleTypeIndex, const GpuParticleRenderer& renderer) {
 #ifdef USE_IMGUI
 	if (selectedParticleTypeIndex < 0 || selectedParticleTypeIndex >= static_cast<int>(state.particleTypes.size())) {
 		ImGui::TextUnformatted("編集するパーティクル種類を選択してください。");
 		return {};
 	}
 
-	GpuParticle::ParticleType& type = state.particleTypes[selectedParticleTypeIndex];
+	gpuParticle::ParticleType& type = state.particleTypes[selectedParticleTypeIndex];
 	ParticleTypeEditResult result;
 	ImGui::Text("選択中種類 (Selected ParticleType): %d", selectedParticleTypeIndex);
 	char nameBuffer[64]{};
@@ -309,29 +312,11 @@ ParticleTypeEditResult DrawParticleTypeInspector(GpuParticle::State& state, int 
 	}
 	result.changed |= ImGui::DragFloat("コマ速度 (Frame Speed)", &type.frameSpeed, 0.05f, 0.0f, 120.0f, "%.2f fps");
 	result.changed |= ImGui::Checkbox("ループ再生 (Loop Atlas)", &type.loopAtlas);
-	type.startScale = (std::max)(type.startScale, 0.001f);
-	type.endScale = (std::max)(type.endScale, 0.001f);
-	type.lifeTimeMin = (std::max)(type.lifeTimeMin, 0.01f);
-	type.lifeTimeMax = (std::max)(type.lifeTimeMax, type.lifeTimeMin);
-	type.speedMin = (std::max)(type.speedMin, 0.0f);
-	type.speedMax = (std::max)(type.speedMax, type.speedMin);
-	type.drag = (std::max)(type.drag, 0.0f);
-	type.restitution = std::clamp(type.restitution, 0.0f, 1.0f);
-	type.friction = std::clamp(type.friction, 0.0f, 1.0f);
-	type.bounceVelocityThreshold = (std::max)(type.bounceVelocityThreshold, 0.0f);
-	type.maxBounceCount = std::clamp(type.maxBounceCount, 0u, 255u);
-	type.collisionDamping = std::clamp(type.collisionDamping, 0.0f, 2.0f);
-	type.influenceResponseScale = std::clamp(type.influenceResponseScale, 0.0f, 10.0f);
-	type.railFlowScale = std::clamp(type.railFlowScale, 0.0f, 10.0f);
-	type.chargeGatherStrength = (std::max)(type.chargeGatherStrength, 0.0f);
-	type.chargeGatherKillRadius = (std::max)(type.chargeGatherKillRadius, 0.001f);
-	type.chargeGatherSwirlStrength = (std::max)(type.chargeGatherSwirlStrength, 0.0f);
-	type.chargeGatherResponseScale = std::clamp(type.chargeGatherResponseScale, 0.0f, 10.0f);
-	type.chargeGatherTargetMode = std::clamp(type.chargeGatherTargetMode, 0u, 3u);
+	gpuParticle::ClampParticleMotion(type);
+	gpuParticle::ClampParticleChargeGather(type);
 	type.atlasRows = (std::max)(type.atlasRows, 1u);
 	type.atlasColumns = (std::max)(type.atlasColumns, 1u);
-	type.frameCount = std::clamp(type.frameCount, 1u, type.atlasRows * type.atlasColumns);
-	type.frameSpeed = (std::max)(type.frameSpeed, 0.0f);
+	gpuParticle::ClampParticleAtlasFrames(type);
 	ImGui::Text("アトラス最大コマ数 (Atlas Capacity): %u", type.atlasRows * type.atlasColumns);
 	return result;
 #else
@@ -345,32 +330,32 @@ ParticleTypeEditResult DrawParticleTypeInspector(GpuParticle::State& state, int 
 }
 
 GpuParticleEditor::GpuParticleEditor() {
-	strncpy_s(effectPath_, sizeof(effectPath_), GpuParticle::GpuParticleEffectSerializer::kDefaultPath, _TRUNCATE);
-	GpuParticle::State defaultState;
-	GpuParticle::EnsureDefaultParticleTypes(defaultState);
-	GpuParticle::EnsureDefaultEmitter(defaultState);
-	editingEffectData_ = GpuParticle::CreateParticleEffectDataFromState(defaultState);
+	strncpy_s(effectPath_, sizeof(effectPath_), gpuParticle::GpuParticleEffectSerializer::kDefaultPath, _TRUNCATE);
+	gpuParticle::State defaultState;
+	gpuParticle::EnsureDefaultParticleTypes(defaultState);
+	gpuParticle::EnsureDefaultEmitter(defaultState);
+	editingEffectData_ = gpuParticle::CreateParticleEffectDataFromState(defaultState);
 }
 
-void GpuParticleEditor::SyncEditingEffectDataFromState(const GpuParticle::State& state) {
-	editingEffectData_ = GpuParticle::CreateParticleEffectDataFromState(state);
+void GpuParticleEditor::SyncEditingEffectDataFromState(const gpuParticle::State& state) {
+	editingEffectData_ = gpuParticle::CreateParticleEffectDataFromState(state);
 }
 
-void GpuParticleEditor::ApplyEditingEffectDataToState(GpuParticle::State& state, GpuParticleResources& resources, GpuParticleRenderer& renderer) {
-	GpuParticle::ApplyParticleEffectDataToState(editingEffectData_, state);
+void GpuParticleEditor::ApplyEditingEffectDataToState(gpuParticle::State& state, GpuParticleResources& resources, GpuParticleRenderer& renderer) {
+	gpuParticle::ApplyParticleEffectDataToState(editingEffectData_, state);
 	renderer.ReloadParticleTypeTextures(state);
 	resources.UploadParticleTypes(state);
 }
 
-void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResources& resources, GpuParticleRenderer& renderer, uint32_t particleTextureIndex) {
+void GpuParticleEditor::DrawImGui(gpuParticle::State& state, GpuParticleResources& resources, GpuParticleRenderer& renderer, uint32_t particleTextureIndex) {
 #ifdef USE_IMGUI
-	GpuParticle::EnsureDefaultParticleTypes(state);
-	GpuParticle::EnsureDefaultEmitter(state);
+	gpuParticle::EnsureDefaultParticleTypes(state);
+	gpuParticle::EnsureDefaultEmitter(state);
 	renderer.RefreshParticleTypeTextures(state);
 	ClampSelection(selectedEmitterIndex_, state.emitters);
 	ClampSelection(selectedParticleTypeIndex_, state.particleTypes);
 
-	if (DebugUiWorkspace::BeginPanel("GPUパーティクルエディタ (GPU Particle Editor)")) {
+	if (debugUiWorkspace::BeginPanel("GPUパーティクルエディタ (GPU Particle Editor)")) {
 		bool needsPreviewRefresh = false;
 		bool particleTypesChanged = false;
 
@@ -378,7 +363,7 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		ImGui::Checkbox("GPUパーティクル表示 (Show GPU Particle)", &state.isEnabled);
 		ImGui::Text("生存数 推定 (Alive Count Approx): %u", state.activeCountEstimate);
 		ImGui::Text("エミッター数 (Emitter Count): %zu", state.emitters.size());
-		ImGui::Text("パーティクル種類数 (ParticleType Count): %zu / %u", state.particleTypes.size(), GpuParticle::kMaxParticleTypes);
+		ImGui::Text("パーティクル種類数 (ParticleType Count): %zu / %u", state.particleTypes.size(), gpuParticle::kMaxParticleTypes);
 
 		ImGui::SeparatorText("描画診断 (Render Diagnostics)");
 		const char* debugViewItems[] = {
@@ -401,7 +386,7 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		ImGui::Text("Color Blend: Src=%s Dest=%s", ToBlendName(renderer.GetParticleSrcBlend()), ToBlendName(renderer.GetParticleDestBlend()));
 		ImGui::Text("Alpha Blend: Src=%s Dest=%s", ToBlendName(renderer.GetParticleSrcBlendAlpha()), ToBlendName(renderer.GetParticleDestBlendAlpha()));
 		if (selectedParticleTypeIndex_ >= 0 && selectedParticleTypeIndex_ < static_cast<int>(state.particleTypes.size())) {
-			const GpuParticle::ParticleType& selectedType = state.particleTypes[selectedParticleTypeIndex_];
+			const gpuParticle::ParticleType& selectedType = state.particleTypes[selectedParticleTypeIndex_];
 			ImGui::Text("選択Type TextureIndex: %d", selectedType.textureIndex);
 			ImGui::TextWrapped("選択Type TexturePath: %s", selectedType.texturePath.empty() ? "(fallback circle2.png)" : selectedType.texturePath.c_str());
 			ImGui::Text("選択Type Fallback: %s", renderer.IsUsingFallbackTexture(selectedType) ? "true" : "false");
@@ -415,8 +400,8 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 			ImGui::TextUnformatted("Normal color は VS で StartColor から EndColor へ寿命補間されます。");
 		}
 		if (selectedEmitterIndex_ >= 0 && selectedEmitterIndex_ < static_cast<int>(state.emitters.size())) {
-			const GpuParticle::Emitter& selectedEmitter = state.emitters[selectedEmitterIndex_];
-			const GpuParticle::ParticleType& emitterType = GpuParticle::GetParticleType(state, selectedEmitter.particleTypeIndex);
+			const gpuParticle::Emitter& selectedEmitter = state.emitters[selectedEmitterIndex_];
+			const gpuParticle::ParticleType& emitterType = gpuParticle::GetParticleType(state, selectedEmitter.particleTypeIndex);
 			ImGui::Text("選択Emitter ParticleTypeIndex: %u", selectedEmitter.particleTypeIndex);
 			ImGui::Text("選択Emitter Sample TextureIndex: %d", emitterType.textureIndex);
 			ImGui::TextWrapped("選択Emitter Sample TexturePath: %s", emitterType.texturePath.empty() ? "(fallback circle2.png)" : emitterType.texturePath.c_str());
@@ -425,30 +410,30 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 
 		ImGui::SeparatorText("実行状態 (Runtime)");
 		ImGui::Checkbox("更新CS有効 (Update Particle CS)", &state.isUpdateEnabled);
-		ImGui::DragFloat("経過時間 (Delta Time)", &state.deltaTime, 0.001f, 0.0f, 1.0f / 15.0f, "%.4f");
+		ImGui::DragFloat("経過時間 (Delta Time)", &state.deltaTime, 0.001f, 0.0f, gpuParticle::kMaxSimulationStepSeconds, "%.4f");
 		ImGui::Checkbox("乱数初期化 (Random Initialize)", &state.isRandomInitializeEnabled);
 		ImGui::Checkbox("エミッターシステム有効 (Emitter System)", &state.isEmitterEnabled);
 		if (ImGui::Checkbox("未使用リスト発生 (Use FreeList Emit)", &state.useFreeListEmit)) {
-			GpuParticle::ResetListsForFreeListMode(state);
-			GpuParticle::RequestInitialize(state);
+			gpuParticle::ResetListsForFreeListMode(state);
+			gpuParticle::RequestInitialize(state);
 			if (state.useFreeListEmit) {
-				GpuParticle::RequestEmit(state);
+				gpuParticle::RequestEmit(state);
 			}
 		}
 		if (ImGui::Checkbox("死亡リスト使用 (Use DeadList)", &state.useDeadList)) {
-			GpuParticle::ResetListsForFreeListMode(state);
+			gpuParticle::ResetListsForFreeListMode(state);
 			if (state.useFreeListEmit) {
-				GpuParticle::RequestInitialize(state);
-				GpuParticle::RequestEmit(state);
+				gpuParticle::RequestInitialize(state);
+				gpuParticle::RequestEmit(state);
 			}
 		}
 		ImGui::Checkbox("死亡リスト自動再利用 (Auto Recycle DeadList)", &state.autoRecycleDeadList);
 		int recycleCount = static_cast<int>(state.recycleCount);
-		if (ImGui::DragInt("再利用数 (Recycle Count)", &recycleCount, 1.0f, 0, static_cast<int>(GpuParticle::kParticleCount))) {
-			state.recycleCount = static_cast<uint32_t>(std::clamp(recycleCount, 0, static_cast<int>(GpuParticle::kParticleCount)));
+		if (ImGui::DragInt("再利用数 (Recycle Count)", &recycleCount, 1.0f, 0, static_cast<int>(gpuParticle::kParticleCount))) {
+			state.recycleCount = static_cast<uint32_t>(std::clamp(recycleCount, 0, static_cast<int>(gpuParticle::kParticleCount)));
 		}
 		if (ImGui::Button("死亡リストを未使用リストへ再利用 (Recycle)")) {
-			GpuParticle::RequestRecycle(state);
+			gpuParticle::RequestRecycle(state);
 		}
 		ImGui::Text("前回再利用Dispatch数 (Last Recycle Dispatch Count): %u", state.lastRecycleDispatchCount);
 
@@ -457,7 +442,7 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		if (ImGui::Button("エフェクト保存 (Save Effect)")) {
 			const std::string path = GetEffectPathOrDefault(effectPath_, sizeof(effectPath_));
 			SyncEditingEffectDataFromState(state);
-			if (GpuParticle::GpuParticleEffectSerializer::Save(editingEffectData_, path)) {
+			if (gpuParticle::GpuParticleEffectSerializer::Save(editingEffectData_, path)) {
 				effectIoStatus_ = "Saved effect JSON: " + path;
 			} else {
 				effectIoStatus_ = "Save failed: could not write effect JSON.";
@@ -466,9 +451,9 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		ImGui::SameLine();
 		if (ImGui::Button("エフェクト読込 (Load Effect)")) {
 			const std::string path = GetEffectPathOrDefault(effectPath_, sizeof(effectPath_));
-			if (GpuParticle::GpuParticleEffectSerializer::Load(path, editingEffectData_)) {
+			if (gpuParticle::GpuParticleEffectSerializer::Load(path, editingEffectData_)) {
 				ApplyEditingEffectDataToState(state, resources, renderer);
-				GpuParticle::ClampEmitterParticleTypeIndices(state);
+				gpuParticle::ClampEmitterParticleTypeIndices(state);
 				ClampSelection(selectedEmitterIndex_, state.emitters);
 				ClampSelection(selectedParticleTypeIndex_, state.particleTypes);
 				effectIoStatus_ = "Loaded effect JSON: " + path;
@@ -481,18 +466,18 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		}
 
 		ImGui::SeparatorText("パーティクル種類 (Particle Types)");
-		ImGui::BeginDisabled(state.particleTypes.size() >= GpuParticle::kMaxParticleTypes);
+		ImGui::BeginDisabled(state.particleTypes.size() >= gpuParticle::kMaxParticleTypes);
 		if (ImGui::Button("パーティクル種類を追加 (Add)")) {
-			GpuParticle::ParticleType type = MakeResetParticleType(state.particleTypes.size(), "Particle Type " + std::to_string(state.particleTypes.size()));
+			gpuParticle::ParticleType type = MakeResetParticleType(state.particleTypes.size(), "Particle Type " + std::to_string(state.particleTypes.size()));
 			state.particleTypes.push_back(type);
 			selectedParticleTypeIndex_ = static_cast<int>(state.particleTypes.size() - 1);
 			particleTypesChanged = true;
 		}
 		ImGui::EndDisabled();
 		ImGui::SameLine();
-		ImGui::BeginDisabled(selectedParticleTypeIndex_ < 0 || state.particleTypes.size() >= GpuParticle::kMaxParticleTypes);
+		ImGui::BeginDisabled(selectedParticleTypeIndex_ < 0 || state.particleTypes.size() >= gpuParticle::kMaxParticleTypes);
 		if (ImGui::Button("複製 (Duplicate)##ParticleType")) {
-			GpuParticle::ParticleType copy = state.particleTypes[selectedParticleTypeIndex_];
+			gpuParticle::ParticleType copy = state.particleTypes[selectedParticleTypeIndex_];
 			copy.name += " Copy";
 			state.particleTypes.push_back(copy);
 			selectedParticleTypeIndex_ = static_cast<int>(state.particleTypes.size() - 1);
@@ -511,9 +496,9 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		ImGui::BeginDisabled(state.particleTypes.size() <= 1 || selectedParticleTypeIndex_ < 0);
 		if (ImGui::Button("削除 (Remove)##ParticleType")) {
 			state.particleTypes.erase(state.particleTypes.begin() + selectedParticleTypeIndex_);
-			GpuParticle::EnsureDefaultParticleTypes(state);
+			gpuParticle::EnsureDefaultParticleTypes(state);
 			ClampSelection(selectedParticleTypeIndex_, state.particleTypes);
-			GpuParticle::ClampEmitterParticleTypeIndices(state);
+			gpuParticle::ClampEmitterParticleTypeIndices(state);
 			particleTypesChanged = true;
 			needsPreviewRefresh |= !state.useFreeListEmit;
 		}
@@ -529,7 +514,7 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 
 		ImGui::SeparatorText("エミッター (Emitters)");
 		if (ImGui::Button("エミッターを追加 (Add)")) {
-			GpuParticle::Emitter emitter;
+			gpuParticle::Emitter emitter;
 			emitter.position.x = static_cast<float>(state.emitters.size()) * 1.5f;
 			emitter.randomSeed = static_cast<uint32_t>(state.emitters.size()) + 1u;
 			emitter.particleTypeIndex = static_cast<uint32_t>(state.emitters.size() % state.particleTypes.size());
@@ -540,7 +525,7 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		ImGui::SameLine();
 		ImGui::BeginDisabled(selectedEmitterIndex_ < 0);
 		if (ImGui::Button("複製 (Duplicate)##Emitter")) {
-			GpuParticle::Emitter copy = state.emitters[selectedEmitterIndex_];
+			gpuParticle::Emitter copy = state.emitters[selectedEmitterIndex_];
 			copy.pendingEmit = false;
 			copy.emitTimer = 0.0f;
 			copy.randomSeed += 1u;
@@ -553,7 +538,7 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		ImGui::BeginDisabled(selectedEmitterIndex_ < 0);
 		if (ImGui::Button("初期化 (Reset)##Emitter")) {
 			const uint32_t particleTypeIndex = state.emitters[selectedEmitterIndex_].particleTypeIndex;
-			state.emitters[selectedEmitterIndex_] = GpuParticle::Emitter{};
+			state.emitters[selectedEmitterIndex_] = gpuParticle::Emitter{};
 			state.emitters[selectedEmitterIndex_].particleTypeIndex = particleTypeIndex;
 			needsPreviewRefresh |= !state.useFreeListEmit;
 		}
@@ -562,7 +547,7 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		ImGui::BeginDisabled(state.emitters.size() <= 1 || selectedEmitterIndex_ < 0);
 		if (ImGui::Button("削除 (Remove)##Emitter")) {
 			state.emitters.erase(state.emitters.begin() + selectedEmitterIndex_);
-			GpuParticle::EnsureDefaultEmitter(state);
+			gpuParticle::EnsureDefaultEmitter(state);
 			ClampSelection(selectedEmitterIndex_, state.emitters);
 			needsPreviewRefresh |= !state.useFreeListEmit;
 		}
@@ -570,10 +555,10 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		DrawEmitterList(state, selectedEmitterIndex_);
 		ImGui::SeparatorText("エミッター詳細 (Emitter Inspector)");
 		needsPreviewRefresh |= !state.useFreeListEmit && DrawEmitterInspector(state, selectedEmitterIndex_);
-		ImGui::Text("エミッター生存上限 推定 (Active Limit Approx): %u", state.isEmitterEnabled ? GpuParticle::GetEnabledEmitterEmitCountSum(state) : 0u);
+		ImGui::Text("エミッター生存上限 推定 (Active Limit Approx): %u", state.isEmitterEnabled ? gpuParticle::GetEnabledEmitterEmitCountSum(state) : 0u);
 
 		if (particleTypesChanged) {
-			GpuParticle::ClampEmitterParticleTypeIndices(state);
+			gpuParticle::ClampEmitterParticleTypeIndices(state);
 			resources.UploadParticleTypes(state);
 		}
 		if (needsPreviewRefresh) {
@@ -601,15 +586,15 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 		}
 		ImGui::Checkbox("カウンタ自動GPU読込 (Auto Readback Counters)", &state.autoReadbackCounters);
 		if (ImGui::Button("カウンタをGPU読込 (Readback Counters)")) {
-			GpuParticle::RequestCounterReadback(state);
+			gpuParticle::RequestCounterReadback(state);
 		}
 		ImGui::Text("GPU読込有効 (Readback Valid): %s", state.isCounterReadbackValid ? "true" : "false");
 		ImGui::Text("GPU読込待ち (Readback Pending): %s", state.isCounterReadbackPending ? "true" : "false");
-		ImGui::Text("パーティクル総数 (Particle Count): %u", GpuParticle::kParticleCount);
-		ImGui::Text("描画呼び出し (Draw): DrawInstanced(6, %u, 0, 0)", GpuParticle::kParticleCount);
-		ImGui::Text("初期化Dispatchグループ数: %u", (GpuParticle::kParticleCount + 1023) / 1024);
-		ImGui::Text("更新Dispatchグループ数: %u", (GpuParticle::kParticleCount + 1023) / 1024);
-		ImGui::Text("未使用リスト初期化Dispatchグループ数: %u", (GpuParticle::kParticleCount + 1023) / 1024);
+		ImGui::Text("パーティクル総数 (Particle Count): %u", gpuParticle::kParticleCount);
+		ImGui::Text("描画呼び出し (Draw): DrawInstanced(6, %u, 0, 0)", gpuParticle::kParticleCount);
+		ImGui::Text("初期化Dispatchグループ数: %u", gpuParticle::GetDispatchGroupCount(gpuParticle::kParticleCount));
+		ImGui::Text("更新Dispatchグループ数: %u", gpuParticle::GetDispatchGroupCount(gpuParticle::kParticleCount));
+		ImGui::Text("未使用リスト初期化Dispatchグループ数: %u", gpuParticle::GetDispatchGroupCount(gpuParticle::kParticleCount));
 		ImGui::Text("再利用Dispatch (Recycle): %s", state.needsRecycleDispatch ? "pending" : "idle");
 		ImGui::Text("発生Dispatch (Emit): %s", state.needsEmitDispatch ? "pending" : "idle");
 		ImGui::Text("前回発生Dispatch数 (Last Emit): %u", state.lastEmitDispatchCount);
@@ -622,26 +607,26 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 
 		ImGui::SeparatorText("デバッグ操作 (Debug Actions)");
 		if (ImGui::Button("未使用リストから発生 (Emit From FreeList)")) {
-			GpuParticle::RequestEmit(state);
+			gpuParticle::RequestEmit(state);
 		}
 		if (ImGui::Button("GPUパーティクル再初期化 (Reinitialize)")) {
 			RequestPreviewRefresh(state);
 		}
 		if (ImGui::Button("次シードで再初期化 (Next Seed)")) {
-			for (GpuParticle::Emitter& emitter : state.emitters) {
+			for (gpuParticle::Emitter& emitter : state.emitters) {
 				++emitter.randomSeed;
 			}
 			RequestPreviewRefresh(state);
 		}
 		if (ImGui::Button("リスト初期化 / 全再初期化 (Reset All)")) {
-			GpuParticle::ResetListsForFreeListMode(state);
-			GpuParticle::RequestInitialize(state);
+			gpuParticle::ResetListsForFreeListMode(state);
+			gpuParticle::RequestInitialize(state);
 			if (state.useFreeListEmit) {
-				GpuParticle::RequestEmit(state);
+				gpuParticle::RequestEmit(state);
 			}
 		}
 	}
-	DebugUiWorkspace::EndPanel();
+	debugUiWorkspace::EndPanel();
 #else
 	(void)state;
 	(void)resources;
@@ -649,3 +634,5 @@ void GpuParticleEditor::DrawImGui(GpuParticle::State& state, GpuParticleResource
 	(void)particleTextureIndex;
 #endif
 }
+
+} // namespace ReepEngine

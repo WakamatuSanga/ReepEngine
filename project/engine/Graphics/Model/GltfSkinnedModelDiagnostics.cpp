@@ -1,5 +1,8 @@
 #include "GltfSkinnedModel.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cmath>
+
+namespace ReepEngine {
 
 namespace {
     constexpr float kPositiveWeightEpsilon = 0.000001f;
@@ -38,19 +41,6 @@ namespace {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
-    }
-
-    Vector3 TransformPosition(
-        const Vector3& value,
-        const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] + value.y * matrix.m[1][0] +
-                value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] + value.y * matrix.m[1][1] +
-                value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] + value.y * matrix.m[1][2] +
-                value.z * matrix.m[2][2] + matrix.m[3][2]
-        };
     }
 
     Vector3 TransformDirection(
@@ -113,7 +103,7 @@ GltfSkinnedModel::SkinningDiagnostics GltfSkinnedModel::GetSkinningDiagnostics()
                 jointIndex >= jointPalette_.size())) {
                 const Matrix4x4& jointMatrix = jointPalette_[jointIndex];
                 const Vector3 transformedPosition =
-                    TransformPosition(vertex.position, jointMatrix);
+                    matrixMath::TransformPosition(vertex.position, jointMatrix);
                 const Vector3 transformedNormal =
                     TransformDirection(vertex.normal, jointMatrix);
                 skinnedPosition.x += transformedPosition.x * weight;
@@ -171,3 +161,5 @@ GltfSkinnedModel::SkinningDiagnostics GltfSkinnedModel::GetSkinningDiagnostics()
     }
     return diagnostics;
 }
+
+} // namespace ReepEngine

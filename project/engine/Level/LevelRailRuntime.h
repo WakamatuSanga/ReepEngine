@@ -1,11 +1,13 @@
 #pragma once
 #include "Engine/Level/LevelRailEvaluator.h"
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
+
+namespace ReepEngine {
 
 class Camera;
 class Model;
@@ -98,7 +100,7 @@ private:
     float actorScale_ = 0.16f;
     float forwardLength_ = 0.55f;
     float forwardThickness_ = 0.045f;
-    RailInterpolationMode interpolationMode_ = RailInterpolationMode::CatmullRom;
+    RailInterpolationMode interpolationMode_ = RailInterpolationMode::kCatmullRom;
     bool useSmoothedRailEvaluation_ = true;
     int smoothingSubdivisionsPerSegment_ = 8;
     uint64_t rebuildCount_ = 0;
@@ -106,3 +108,5 @@ private:
     uint64_t lastUpdateFrame_ = 0;
     uint64_t lastMatrixUpdateFrame_ = 0;
 };
+
+} // namespace ReepEngine

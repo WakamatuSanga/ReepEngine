@@ -10,10 +10,17 @@
 #include <cmath>
 #include <d3dcompiler.h>
 
+namespace ReepEngine {
+
+uint32_t gpuParticle::AlignConstantBufferSize(uint32_t size) {
+    constexpr uint32_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+    return (size + kAlignmentMask) & ~kAlignmentMask;
+}
+
 namespace {
 
 struct EmitterDispatchConstants {
-	GpuParticle::EmitterInfo emitter{};
+	gpuParticle::EmitterInfo emitter{};
 	uint32_t radialLaunch = 0;
 };
 static_assert(sizeof(EmitterDispatchConstants) == 68, "Emitter dispatch constants must match the HLSL layout.");
@@ -56,7 +63,7 @@ bool CreateRootSignature(ID3D12Device* device, const D3D12_ROOT_PARAMETER* param
 	HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
 	if (FAILED(hr)) {
 		if (errorBlob) {
-			Logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
+			logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
 		}
 		assert(false);
 		return false;
@@ -109,23 +116,23 @@ Vector3 MakePositiveVector3(const Vector3& value) {
 	};
 }
 
-void WriteEmitterShapeSettings(const GpuParticle::Emitter& emitter, GpuParticle::InitializeInfo& info) {
+void WriteEmitterShapeSettings(const gpuParticle::Emitter& emitter, gpuParticle::InitializeInfo& info) {
 	info.emitterBoxSize = MakePositiveVector3(emitter.boxSize);
 	info.emitterConeHeight = (std::max)(emitter.coneHeight, 0.001f);
-	info.emitterShape = static_cast<uint32_t>(GpuParticle::ClampEmitterShape(emitter.shape));
+	info.emitterShape = static_cast<uint32_t>(gpuParticle::ClampEmitterShape(emitter.shape));
 	info.padding = 0.0f;
 }
 
-void WriteEmitterShapeSettings(const GpuParticle::Emitter& emitter, GpuParticle::EmitterInfo& info) {
+void WriteEmitterShapeSettings(const gpuParticle::Emitter& emitter, gpuParticle::EmitterInfo& info) {
 	info.emitterBoxSize = MakePositiveVector3(emitter.boxSize);
 	info.emitterConeHeight = (std::max)(emitter.coneHeight, 0.001f);
-	info.emitterShape = static_cast<uint32_t>(GpuParticle::ClampEmitterShape(emitter.shape));
+	info.emitterShape = static_cast<uint32_t>(gpuParticle::ClampEmitterShape(emitter.shape));
 	info.emitterDirection = NormalizeOrUp(emitter.direction);
 }
 
 }
 
-bool GpuParticleCompute::Initialize(DirectXCommon* dxCommon, const GpuParticle::State& state) {
+bool GpuParticleCompute::Initialize(DirectXCommon* dxCommon, const gpuParticle::State& state) {
 	assert(dxCommon);
 	dxCommon_ = dxCommon;
 	return CreateConstantBuffers(state) &&
@@ -137,12 +144,12 @@ bool GpuParticleCompute::Initialize(DirectXCommon* dxCommon, const GpuParticle::
 		CreatePipelineStates();
 }
 
-bool GpuParticleCompute::CreateConstantBuffers(const GpuParticle::State& state) {
-	const GpuParticle::Emitter& primaryEmitter = GpuParticle::GetPrimaryEmitter(state);
+bool GpuParticleCompute::CreateConstantBuffers(const gpuParticle::State& state) {
+	const gpuParticle::Emitter& primaryEmitter = gpuParticle::GetPrimaryEmitter(state);
 
-	initializeInfoResource_ = dxCommon_->CreateBufferResource(GpuParticle::AlignConstantBufferSize(sizeof(GpuParticle::InitializeInfo)));
+	initializeInfoResource_ = dxCommon_->CreateBufferResource(gpuParticle::AlignConstantBufferSize(sizeof(gpuParticle::InitializeInfo)));
 	initializeInfoResource_->Map(0, nullptr, reinterpret_cast<void**>(&initializeInfoData_));
-	initializeInfoData_->particleCount = GpuParticle::kParticleCount;
+	initializeInfoData_->particleCount = gpuParticle::kParticleCount;
 	initializeInfoData_->randomEnabled = state.isRandomInitializeEnabled ? 1u : 0u;
 	initializeInfoData_->randomSeed = primaryEmitter.randomSeed;
 	initializeInfoData_->emitterEnabled = (state.isEmitterEnabled && primaryEmitter.enabled) ? 1u : 0u;
@@ -152,26 +159,12 @@ bool GpuParticleCompute::CreateConstantBuffers(const GpuParticle::State& state) 
 	initializeInfoData_->emitCount = primaryEmitter.emitCount;
 	initializeInfoData_->particleTypeIndex = primaryEmitter.particleTypeIndex;
 
-	updateInfoResource_ = dxCommon_->CreateBufferResource(GpuParticle::AlignConstantBufferSize(sizeof(GpuParticle::UpdateInfo)));
+	updateInfoResource_ = dxCommon_->CreateBufferResource(gpuParticle::AlignConstantBufferSize(sizeof(gpuParticle::UpdateInfo)));
 	updateInfoResource_->Map(0, nullptr, reinterpret_cast<void**>(&updateInfoData_));
-	updateInfoData_->particleCount = GpuParticle::kParticleCount;
-	updateInfoData_->deltaTime = state.deltaTime;
-	updateInfoData_->freeListEnabled = state.useFreeListEmit ? 1u : 0u;
-	updateInfoData_->deadListEnabled = (state.useFreeListEmit && state.useDeadList) ? 1u : 0u;
-	updateInfoData_->influenceCentersAndRadius = state.influenceCentersAndRadius;
-	updateInfoData_->influenceParams = state.influenceParams;
-	updateInfoData_->influenceFieldCount = std::clamp(state.influenceFieldCount, 0u, GpuParticle::kMaxInfluenceFields);
-	updateInfoData_->enableParticleInfluence = state.enableParticleInfluence ? 1u : 0u;
-	updateInfoData_->particleInfluenceResponseScale = std::clamp(state.particleInfluenceResponseScale, 0.0f, 10.0f);
-	updateInfoData_->railFlowAsAcceleration = state.railFlowAsAcceleration ? 1u : 0u;
-	updateInfoData_->railFlowDirectionSpeed = { state.railFlowDirection.x, state.railFlowDirection.y, state.railFlowDirection.z, (std::max)(state.railFlowSpeed, 0.0f) };
-	updateInfoData_->railFlowSettings = { state.enableRailParticleFlow ? 1.0f : 0.0f, std::clamp(state.railFlowScale, 0.0f, 10.0f), (std::max)(state.railSpawnAheadDistance, 0.0f), (std::max)(state.railDespawnBehindDistance, 0.0f) };
-	updateInfoData_->railFlowCameraPosition = { state.railFlowCameraPosition.x, state.railFlowCameraPosition.y, state.railFlowCameraPosition.z, 1.0f };
-	updateInfoData_->chargeGatherTargetAndRate = { state.chargeGatherTargetPosition.x, state.chargeGatherTargetPosition.y, state.chargeGatherTargetPosition.z, std::clamp(state.chargeGatherRate, 0.0f, 1.0f) };
-	updateInfoData_->chargeGatherSettings = { state.enableChargeGather ? 1.0f : 0.0f, std::clamp(state.chargeGatherStrengthScale, 0.0f, 10.0f), std::clamp(state.chargeGatherSwirlScale, 0.0f, 10.0f), std::clamp(state.chargeGatherBrightnessScale, 0.0f, 10.0f) };
+	WriteUpdateConstants(state);
 
 
-	recycleInfoResource_ = dxCommon_->CreateBufferResource(GpuParticle::AlignConstantBufferSize(sizeof(GpuParticle::RecycleInfo)));
+	recycleInfoResource_ = dxCommon_->CreateBufferResource(gpuParticle::AlignConstantBufferSize(sizeof(gpuParticle::RecycleInfo)));
 	recycleInfoResource_->Map(0, nullptr, reinterpret_cast<void**>(&recycleInfoData_));
 	recycleInfoData_->recycleCount = 0;
 	return true;
@@ -246,7 +239,7 @@ bool GpuParticleCompute::CreatePipelineStates() {
 		CreateComputePipeline(dxCommon_, recycleRootSignature_.Get(), L"resources/shaders/RecycleDeadParticle.CS.hlsl", recyclePipelineState_.GetAddressOf());
 }
 
-void GpuParticleCompute::Dispatch(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, GpuParticle::State& state) {
+void GpuParticleCompute::Dispatch(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, gpuParticle::State& state) {
 	DispatchInitializeFreeListIfNeeded(commandList, resources, state);
 	ResetDeadListCounterIfNeeded(commandList, resources, state);
 	DispatchInitializeIfNeeded(commandList, resources, state);
@@ -258,7 +251,7 @@ void GpuParticleCompute::Dispatch(ID3D12GraphicsCommandList* commandList, GpuPar
 void GpuParticleCompute::DispatchInitializeFreeListIfNeeded(
 	ID3D12GraphicsCommandList* commandList,
 	GpuParticleResources& resources,
-	GpuParticle::State& state) {
+	gpuParticle::State& state) {
 	if (!state.needsInitializeFreeListDispatch) {
 		return;
 	}
@@ -267,19 +260,19 @@ void GpuParticleCompute::DispatchInitializeFreeListIfNeeded(
 	commandList->SetComputeRootSignature(initializeFreeListRootSignature_.Get());
 	commandList->SetPipelineState(initializeFreeListPipelineState_.Get());
 	commandList->SetComputeRootDescriptorTable(0, resources.GetFreeListUavHandle());
-	commandList->Dispatch((GpuParticle::kParticleCount + 1023) / 1024, 1, 1);
+	commandList->Dispatch(gpuParticle::GetDispatchGroupCount(gpuParticle::kParticleCount), 1, 1);
 	InsertUavBarrier(commandList);
 
 	state.needsInitializeFreeListDispatch = false;
 	state.isFreeListInitialized = true;
-	state.freeListRemainingEstimate = GpuParticle::kParticleCount;
+	state.freeListRemainingEstimate = gpuParticle::kParticleCount;
 	state.emitBatchEstimates.clear();
 }
 
 void GpuParticleCompute::ResetDeadListCounterIfNeeded(
 	ID3D12GraphicsCommandList* commandList,
 	GpuParticleResources& resources,
-	GpuParticle::State& state) {
+	gpuParticle::State& state) {
 	if (!state.needsDeadListCounterReset) {
 		return;
 	}
@@ -293,16 +286,16 @@ void GpuParticleCompute::ResetDeadListCounterIfNeeded(
 void GpuParticleCompute::DispatchInitializeIfNeeded(
 	ID3D12GraphicsCommandList* commandList,
 	GpuParticleResources& resources,
-	GpuParticle::State& state) {
+	gpuParticle::State& state) {
 	if (!state.needsInitializeDispatch) {
 		return;
 	}
 
 	resources.TransitionParticleResource(commandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-	const GpuParticle::Emitter& emitter = GpuParticle::GetPrimaryEmitter(state);
+	const gpuParticle::Emitter& emitter = gpuParticle::GetPrimaryEmitter(state);
 	const float emissionAccumulator = emitter.emissionAccumulator;
 	const bool shouldRestoreEmissionAccumulator = emitter.emissionRate > 0.0f;
-	initializeInfoData_->particleCount = GpuParticle::kParticleCount;
+	initializeInfoData_->particleCount = gpuParticle::kParticleCount;
 	initializeInfoData_->randomEnabled = state.isRandomInitializeEnabled ? 1u : 0u;
 	initializeInfoData_->randomSeed = emitter.randomSeed;
 	initializeInfoData_->emitterEnabled = ((state.isEmitterEnabled && emitter.enabled) || state.useFreeListEmit) ? 1u : 0u;
@@ -310,7 +303,7 @@ void GpuParticleCompute::DispatchInitializeIfNeeded(
 	initializeInfoData_->emitterRadius = emitter.radius;
 	WriteEmitterShapeSettings(emitter, *initializeInfoData_);
 	const uint32_t initializeEmitCount = emitter.pendingEmitCount > 0 ? emitter.pendingEmitCount : emitter.emitCount;
-	initializeInfoData_->emitCount = state.useFreeListEmit ? 0u : (std::min)(initializeEmitCount, GpuParticle::kParticleCount);
+	initializeInfoData_->emitCount = state.useFreeListEmit ? 0u : (std::min)(initializeEmitCount, gpuParticle::kParticleCount);
 	initializeInfoData_->particleTypeIndex = emitter.particleTypeIndex;
 
 	commandList->SetComputeRootSignature(initializeRootSignature_.Get());
@@ -318,25 +311,25 @@ void GpuParticleCompute::DispatchInitializeIfNeeded(
 	commandList->SetComputeRootDescriptorTable(0, resources.GetParticleUavHandle());
 	commandList->SetComputeRootConstantBufferView(1, initializeInfoResource_->GetGPUVirtualAddress());
 	commandList->SetComputeRootDescriptorTable(2, resources.GetParticleTypeSrvHandle());
-	commandList->Dispatch((GpuParticle::kParticleCount + 1023) / 1024, 1, 1);
+	commandList->Dispatch(gpuParticle::GetDispatchGroupCount(gpuParticle::kParticleCount), 1, 1);
 	InsertUavBarrier(commandList);
 	resources.TransitionParticleResource(commandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
 	state.needsInitializeDispatch = false;
 	state.elapsedTimeSinceInitialize = 0.0f;
-	GpuParticle::ResetEmitterTimersAndPending(state);
+	gpuParticle::ResetEmitterTimersAndPending(state);
 	if (shouldRestoreEmissionAccumulator && !state.emitters.empty()) {
 		state.emitters.front().emissionAccumulator = emissionAccumulator;
 	}
 	state.activeCountEstimate = state.useFreeListEmit
 		? 0u
-		: (state.isEmitterEnabled ? GpuParticle::GetEnabledEmitterEmitCountSum(state) : GpuParticle::kParticleCount);
+		: (state.isEmitterEnabled ? gpuParticle::GetEnabledEmitterEmitCountSum(state) : gpuParticle::kParticleCount);
 }
 
 void GpuParticleCompute::DispatchEmitIfNeeded(
 	ID3D12GraphicsCommandList* commandList,
 	GpuParticleResources& resources,
-	GpuParticle::State& state) {
+	gpuParticle::State& state) {
 	if (!state.useFreeListEmit || !state.isEmitterEnabled || state.needsInitializeDispatch
 		|| (!state.needsEmitDispatch && state.burstEmitters.empty())) {
 		return;
@@ -350,7 +343,7 @@ void GpuParticleCompute::DispatchEmitIfNeeded(
 	commandList->SetComputeRootDescriptorTable(3, resources.GetParticleTypeSrvHandle());
 
 	uint32_t totalEmitCount = 0;
-	const auto dispatchEmitter = [&](const GpuParticle::Emitter& emitter, uint32_t actualEmitCount, bool radialLaunch) {
+	const auto dispatchEmitter = [&](const gpuParticle::Emitter& emitter, uint32_t actualEmitCount, bool radialLaunch) {
 		EmitterDispatchConstants constants{};
 		constants.radialLaunch = radialLaunch ? 1u : 0u;
 		auto& emitterInfo = constants.emitter;
@@ -363,28 +356,28 @@ void GpuParticleCompute::DispatchEmitIfNeeded(
 		WriteEmitterShapeSettings(emitter, emitterInfo);
 		// Keep each emitter's constants in the recorded command stream.
 		commandList->SetComputeRoot32BitConstants(2, kEmitterInfoDwords, &constants, 0);
-		commandList->Dispatch((actualEmitCount + 1023) / 1024, 1, 1);
+		commandList->Dispatch(gpuParticle::GetDispatchGroupCount(actualEmitCount), 1, 1);
 		InsertUavBarrier(commandList);
 
 		state.freeListRemainingEstimate -= actualEmitCount;
-		state.activeCountEstimate = (std::min)(state.activeCountEstimate + actualEmitCount, GpuParticle::kParticleCount);
-		state.emitBatchEstimates.push_back({ actualEmitCount, 0.0f, GpuParticle::GetParticleType(state, emitter.particleTypeIndex).lifeTimeMax });
+		state.activeCountEstimate = (std::min)(state.activeCountEstimate + actualEmitCount, gpuParticle::kParticleCount);
+		state.emitBatchEstimates.push_back({ actualEmitCount, 0.0f, gpuParticle::GetParticleType(state, emitter.particleTypeIndex).lifeTimeMax });
 		totalEmitCount += actualEmitCount;
 	};
 
 	bool hasPendingEmit = false;
-	for (GpuParticle::Emitter& emitter : state.emitters) {
+	for (gpuParticle::Emitter& emitter : state.emitters) {
 		if (!emitter.enabled || !emitter.pendingEmit) {
 			continue;
 		}
 		const uint32_t requestedEmitCount = emitter.pendingEmitCount > 0 ? emitter.pendingEmitCount : emitter.emitCount;
-		const uint32_t actualEmitCount = (std::min)({ requestedEmitCount, GpuParticle::kParticleCount, state.freeListRemainingEstimate });
+		const uint32_t actualEmitCount = (std::min)({ requestedEmitCount, gpuParticle::kParticleCount, state.freeListRemainingEstimate });
 		if (actualEmitCount > 0) {
 			dispatchEmitter(emitter, actualEmitCount, false);
 		}
 		if (actualEmitCount < requestedEmitCount) {
 			if (actualEmitCount > 0) {
-				state.lastSkippedEmitCount = (std::min)(state.lastSkippedEmitCount + requestedEmitCount - actualEmitCount, GpuParticle::kParticleCount);
+				state.lastSkippedEmitCount = (std::min)(state.lastSkippedEmitCount + requestedEmitCount - actualEmitCount, gpuParticle::kParticleCount);
 				emitter.pendingEmitCount = requestedEmitCount - actualEmitCount;
 			}
 			hasPendingEmit = true;
@@ -394,14 +387,14 @@ void GpuParticleCompute::DispatchEmitIfNeeded(
 			emitter.emitTimer = 0.0f;
 		}
 	}
-	for (const GpuParticle::Emitter& emitter : state.burstEmitters) {
+	for (const gpuParticle::Emitter& emitter : state.burstEmitters) {
 		const uint32_t frameRoom = state.maxEmitPerFrame - (std::min)(totalEmitCount, state.maxEmitPerFrame);
 		const uint32_t activeRoom = state.maxActiveParticles - (std::min)(state.activeCountEstimate, state.maxActiveParticles);
 		const uint32_t actualEmitCount = (std::min)({ emitter.emitCount, frameRoom, activeRoom, state.freeListRemainingEstimate });
-		state.lastRequestedEmitCount = (std::min)(state.lastRequestedEmitCount + emitter.emitCount, GpuParticle::kParticleCount);
-		state.lastSkippedEmitCount = (std::min)(state.lastSkippedEmitCount + emitter.emitCount - actualEmitCount, GpuParticle::kParticleCount);
+		state.lastRequestedEmitCount = (std::min)(state.lastRequestedEmitCount + emitter.emitCount, gpuParticle::kParticleCount);
+		state.lastSkippedEmitCount = (std::min)(state.lastSkippedEmitCount + emitter.emitCount - actualEmitCount, gpuParticle::kParticleCount);
 		if (actualEmitCount > 0) {
-			dispatchEmitter(emitter, actualEmitCount, emitter.shape == GpuParticle::EmitterShape::Sphere);
+			dispatchEmitter(emitter, actualEmitCount, emitter.shape == gpuParticle::EmitterShape::kSphere);
 		}
 	}
 	state.burstEmitters.clear();
@@ -410,18 +403,14 @@ void GpuParticleCompute::DispatchEmitIfNeeded(
 	state.needsEmitDispatch = hasPendingEmit;
 }
 
-void GpuParticleCompute::DispatchUpdate(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, GpuParticle::State& state) {
-	if (!state.isUpdateEnabled || state.needsInitializeDispatch) {
-		return;
-	}
-
-	updateInfoData_->particleCount = GpuParticle::kParticleCount;
+void GpuParticleCompute::WriteUpdateConstants(const gpuParticle::State& state) {
+	updateInfoData_->particleCount = gpuParticle::kParticleCount;
 	updateInfoData_->deltaTime = state.deltaTime;
 	updateInfoData_->freeListEnabled = state.useFreeListEmit ? 1u : 0u;
 	updateInfoData_->deadListEnabled = (state.useFreeListEmit && state.useDeadList) ? 1u : 0u;
 	updateInfoData_->influenceCentersAndRadius = state.influenceCentersAndRadius;
 	updateInfoData_->influenceParams = state.influenceParams;
-	updateInfoData_->influenceFieldCount = std::clamp(state.influenceFieldCount, 0u, GpuParticle::kMaxInfluenceFields);
+	updateInfoData_->influenceFieldCount = std::clamp(state.influenceFieldCount, 0u, gpuParticle::kMaxInfluenceFields);
 	updateInfoData_->enableParticleInfluence = state.enableParticleInfluence ? 1u : 0u;
 	updateInfoData_->particleInfluenceResponseScale = std::clamp(state.particleInfluenceResponseScale, 0.0f, 10.0f);
 	updateInfoData_->railFlowAsAcceleration = state.railFlowAsAcceleration ? 1u : 0u;
@@ -430,6 +419,14 @@ void GpuParticleCompute::DispatchUpdate(ID3D12GraphicsCommandList* commandList, 
 	updateInfoData_->railFlowCameraPosition = { state.railFlowCameraPosition.x, state.railFlowCameraPosition.y, state.railFlowCameraPosition.z, 1.0f };
 	updateInfoData_->chargeGatherTargetAndRate = { state.chargeGatherTargetPosition.x, state.chargeGatherTargetPosition.y, state.chargeGatherTargetPosition.z, std::clamp(state.chargeGatherRate, 0.0f, 1.0f) };
 	updateInfoData_->chargeGatherSettings = { state.enableChargeGather ? 1.0f : 0.0f, std::clamp(state.chargeGatherStrengthScale, 0.0f, 10.0f), std::clamp(state.chargeGatherSwirlScale, 0.0f, 10.0f), std::clamp(state.chargeGatherBrightnessScale, 0.0f, 10.0f) };
+}
+
+void GpuParticleCompute::DispatchUpdate(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, gpuParticle::State& state) {
+	if (!state.isUpdateEnabled || state.needsInitializeDispatch) {
+		return;
+	}
+
+	WriteUpdateConstants(state);
 	resources.TransitionParticleResource(commandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 	commandList->SetComputeRootSignature(updateRootSignature_.Get());
 	commandList->SetPipelineState(updatePipelineState_.Get());
@@ -438,7 +435,7 @@ void GpuParticleCompute::DispatchUpdate(ID3D12GraphicsCommandList* commandList, 
 	commandList->SetComputeRootDescriptorTable(2, resources.GetDeadListUavHandle());
 	commandList->SetComputeRootConstantBufferView(3, updateInfoResource_->GetGPUVirtualAddress());
 	commandList->SetComputeRootDescriptorTable(4, resources.GetParticleTypeSrvHandle());
-	commandList->Dispatch((GpuParticle::kParticleCount + 1023) / 1024, 1, 1);
+	commandList->Dispatch(gpuParticle::GetDispatchGroupCount(gpuParticle::kParticleCount), 1, 1);
 	InsertUavBarrier(commandList);
 	resources.TransitionParticleResource(commandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
@@ -451,7 +448,7 @@ void GpuParticleCompute::DispatchUpdate(ID3D12GraphicsCommandList* commandList, 
 void GpuParticleCompute::DispatchRecycleIfNeeded(
 	ID3D12GraphicsCommandList* commandList,
 	GpuParticleResources& resources,
-	GpuParticle::State& state) {
+	gpuParticle::State& state) {
 	if (!state.useFreeListEmit || !state.useDeadList) {
 		state.needsRecycleDispatch = false;
 		return;
@@ -465,7 +462,7 @@ void GpuParticleCompute::DispatchRecycleIfNeeded(
 	}
 
 	uint32_t count = (std::min)(state.recycleCount, state.deadListCountEstimate);
-	count = (std::min)(count, GpuParticle::kParticleCount - state.freeListRemainingEstimate);
+	count = (std::min)(count, gpuParticle::kParticleCount - state.freeListRemainingEstimate);
 	if (count == 0) {
 		state.needsRecycleDispatch = false;
 		return;
@@ -477,19 +474,19 @@ void GpuParticleCompute::DispatchRecycleIfNeeded(
 	commandList->SetComputeRootDescriptorTable(0, resources.GetDeadListUavHandle());
 	commandList->SetComputeRootDescriptorTable(1, resources.GetFreeListUavHandle());
 	commandList->SetComputeRootConstantBufferView(2, recycleInfoResource_->GetGPUVirtualAddress());
-	commandList->Dispatch((count + 1023) / 1024, 1, 1);
+	commandList->Dispatch(gpuParticle::GetDispatchGroupCount(count), 1, 1);
 	InsertUavBarrier(commandList);
 
 	state.deadListCountEstimate -= count;
-	state.freeListRemainingEstimate = (std::min)(state.freeListRemainingEstimate + count, GpuParticle::kParticleCount);
+	state.freeListRemainingEstimate = (std::min)(state.freeListRemainingEstimate + count, gpuParticle::kParticleCount);
 	state.lastRecycleDispatchCount = count;
 	state.lastReusedCount = count;
 	state.needsRecycleDispatch = false;
 }
 
-void GpuParticleCompute::UpdateFreeListEstimate(GpuParticle::State& state, float deltaTime) {
+void GpuParticleCompute::UpdateFreeListEstimate(gpuParticle::State& state, float deltaTime) {
 	uint32_t returnedCount = 0;
-	for (GpuParticle::EmitBatchEstimate& batch : state.emitBatchEstimates) {
+	for (gpuParticle::EmitBatchEstimate& batch : state.emitBatchEstimates) {
 		batch.elapsedTime += deltaTime;
 		if (batch.elapsedTime >= batch.returnDelay) {
 			returnedCount += batch.particleCount;
@@ -500,7 +497,7 @@ void GpuParticleCompute::UpdateFreeListEstimate(GpuParticle::State& state, float
 		std::remove_if(
 			state.emitBatchEstimates.begin(),
 			state.emitBatchEstimates.end(),
-			[](const GpuParticle::EmitBatchEstimate& batch) { return batch.particleCount == 0; }),
+			[](const gpuParticle::EmitBatchEstimate& batch) { return batch.particleCount == 0; }),
 		state.emitBatchEstimates.end());
 	if (returnedCount == 0) {
 		return;
@@ -508,9 +505,10 @@ void GpuParticleCompute::UpdateFreeListEstimate(GpuParticle::State& state, float
 
 	state.activeCountEstimate = returnedCount >= state.activeCountEstimate ? 0u : state.activeCountEstimate - returnedCount;
 	if (state.useDeadList) {
-		state.deadListCountEstimate = (std::min)(state.deadListCountEstimate + returnedCount, GpuParticle::kParticleCount);
+		state.deadListCountEstimate = (std::min)(state.deadListCountEstimate + returnedCount, gpuParticle::kParticleCount);
 	} else {
-		state.freeListRemainingEstimate = (std::min)(state.freeListRemainingEstimate + returnedCount, GpuParticle::kParticleCount);
+		state.freeListRemainingEstimate = (std::min)(state.freeListRemainingEstimate + returnedCount, gpuParticle::kParticleCount);
 	}
 }
 
+} // namespace ReepEngine

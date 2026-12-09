@@ -4,9 +4,12 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <system_error>
 #include <vector>
+
+namespace ReepEngine {
 
 namespace {
     std::wstring ToWideString(const std::string& text) {
@@ -115,13 +118,12 @@ namespace {
             0,
             nullptr);
 
-        if (length == 0 || buffer == nullptr) {
+        const std::unique_ptr<wchar_t, decltype(&LocalFree)> message(buffer, &LocalFree);
+        if (length == 0 || !message) {
             return "FormatMessageW failed.";
         }
 
-        const std::string message = TrimMessage(ToUtf8String(std::wstring(buffer, length)));
-        LocalFree(buffer);
-        return message;
+        return TrimMessage(ToUtf8String(std::wstring(message.get(), length)));
     }
 
     std::string ResolveProjectFilePath(const std::string& path) {
@@ -268,11 +270,11 @@ namespace {
     }
 
     bool RequiresBlendFile(BlenderLaunchMode mode) {
-        return mode == BlenderLaunchMode::BlendOnly || mode == BlenderLaunchMode::BlendWithStartupScript;
+        return mode == BlenderLaunchMode::kBlendOnly || mode == BlenderLaunchMode::kBlendWithStartupScript;
     }
 
     bool RequiresStartupScript(BlenderLaunchMode mode) {
-        return mode == BlenderLaunchMode::BlendWithStartupScript;
+        return mode == BlenderLaunchMode::kBlendWithStartupScript;
     }
 
     std::string BuildCommandLine(const BlenderLaunchDiagnostics& diagnostics, BlenderLaunchMode mode) {
@@ -441,3 +443,5 @@ void BlenderLauncher::CloseProcessHandle() {
         processHandle_ = kInvalidProcessHandle;
     }
 }
+
+} // namespace ReepEngine

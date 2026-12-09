@@ -1,4 +1,5 @@
 #include "Engine/Graphics/Appearance/RenderStyleComparison.h"
+#include "Engine/Utility/ResourcePath.h"
 #include "Enemy.h"
 #include "EnemyBreakupEffect.h"
 #include "Engine/Graphics/Camera/Camera.h"
@@ -8,7 +9,6 @@
 #include "Engine/Graphics/Object3d/Object3dCommon.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <filesystem>
 
@@ -23,42 +23,20 @@ namespace {
         return path.lexically_normal().generic_string();
     }
 
-    std::string ResolveResourcePath(const std::string& path) {
-        const std::array<std::filesystem::path, 6> basePaths = {
-            std::filesystem::path{},
-            std::filesystem::path{ "project" },
-            std::filesystem::path{ ".." } / "project",
-            std::filesystem::path{ ".." } / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / "project",
-            std::filesystem::path{ ".." } / ".." / ".." / ".." / "project",
-        };
-
-        for (const std::filesystem::path& basePath : basePaths) {
-            const std::filesystem::path candidate = basePath.empty()
-                ? std::filesystem::path(path)
-                : basePath / path;
-            if (std::filesystem::exists(candidate)) {
-                return ToGenericString(candidate);
-            }
-        }
-
-        return {};
-    }
-
-    Model* LoadSharedFileModel(const std::string& resolvedPath, bool isDefaultFighter, std::string& texturePath) {
+    ReepEngine::Model* LoadSharedFileModel(const std::string& resolvedPath, bool isDefaultFighter, std::string& texturePath) {
         if (resolvedPath.empty()) return nullptr;
-        auto* models = ModelManager::GetInstance();
+        auto* models = ReepEngine::ModelManager::GetInstance();
         models->LoadModel(resolvedPath);
-        Model* model = models->FindModel(resolvedPath);
+        ReepEngine::Model* model = models->FindModel(resolvedPath);
         if (model) {
             const std::filesystem::path modelFile(resolvedPath);
             // B案は機体の配色をまとめた専用テクスチャを同じフォルダに置く。
             texturePath = ToGenericString(isDefaultFighter
                 ? modelFile.parent_path() / (modelFile.stem().string() + "_baseColor.png")
                 : modelFile.parent_path() / "textures" / "Material.003_baseColor.png");
-            if (!std::filesystem::exists(texturePath)) texturePath = ResolveResourcePath("resources/obj/axis/uvChecker.png");
+            if (!std::filesystem::exists(texturePath)) texturePath = ReepEngine::resourcePath::ResolveModelPath("resources/obj/axis/uvChecker.png");
             if (!texturePath.empty()) {
-                auto* textures = TextureManager::GetInstance();
+                auto* textures = ReepEngine::TextureManager::GetInstance();
                 textures->LoadTexture(texturePath);
                 model->SetTextureIndex(textures->GetTextureIndexByFilePath(texturePath));
             }
@@ -66,23 +44,23 @@ namespace {
         return model;
     }
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 SubtractVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= 0.00001f || !std::isfinite(length)) {
             return fallback;
@@ -90,17 +68,17 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector3 MakeYawRotationFromForward(const Vector3& forward) {
-        const Vector3 normalized = Normalize({ forward.x, 0.0f, forward.z }, { 0.0f, 0.0f, -1.0f });
+    ReepEngine::Vector3 MakeYawRotationFromForward(const ReepEngine::Vector3& forward) {
+        const ReepEngine::Vector3 normalized = Normalize({ forward.x, 0.0f, forward.z }, { 0.0f, 0.0f, -1.0f });
         return { 0.0f, std::atan2(normalized.x, normalized.z), 0.0f };
     }
 
-    Vector3 GetCameraForward(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraForward(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
     }
 
-    Vector3 LerpVector3(const Vector3& start, const Vector3& end, float t) {
+    ReepEngine::Vector3 LerpVector3(const ReepEngine::Vector3& start, const ReepEngine::Vector3& end, float t) {
         return { start.x + (end.x - start.x) * t, start.y + (end.y - start.y) * t, start.z + (end.z - start.z) * t };
     }
 
@@ -136,19 +114,19 @@ namespace {
         return start + NormalizeAngle(end - start) * t;
     }
 
-    Vector3 LerpEulerShortest(const Vector3& start, const Vector3& end, float t) {
+    ReepEngine::Vector3 LerpEulerShortest(const ReepEngine::Vector3& start, const ReepEngine::Vector3& end, float t) {
         return { LerpAngle(start.x, end.x, t), LerpAngle(start.y, end.y, t), LerpAngle(start.z, end.z, t) };
     }
 
     const char* ToStateLabel(Enemy::State state) {
         switch (state) {
-        case Enemy::State::Spawning:
+        case Enemy::State::kSpawning:
             return "Spawning";
-        case Enemy::State::AligningToPlayer:
+        case Enemy::State::kAligningToPlayer:
             return "AligningToPlayer";
-        case Enemy::State::Active:
+        case Enemy::State::kActive:
             return "Active";
-        case Enemy::State::Dead:
+        case Enemy::State::kDead:
             return "Dead";
         default:
             return "Unknown";
@@ -162,6 +140,9 @@ public:
     virtual ~LifecycleState() = default;
     virtual State GetState() const = 0;
     virtual const LifecycleState& Update(Enemy& enemy, float deltaTime) const = 0;
+    virtual bool CanAttack() const { return false; }
+    virtual bool CanReceivePlayerBullet(const Enemy&) const { return false; }
+    virtual bool UsesSpawnVisualRotation() const { return false; }
 
     static const LifecycleState& For(State state);
 
@@ -174,7 +155,9 @@ private:
 
 class Enemy::LifecycleState::Spawning final : public LifecycleState {
 public:
-    State GetState() const override { return State::Spawning; }
+    State GetState() const override { return State::kSpawning; }
+    bool CanReceivePlayerBullet(const Enemy& enemy) const override { return enemy.enableCollisionDuringSpawn_; }
+    bool UsesSpawnVisualRotation() const override { return true; }
 
     const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
         enemy.UpdateSpawnAnimation(deltaTime);
@@ -183,21 +166,22 @@ public:
         enemy.PrepareAlignment();
         if (!enemy.alignAfterSpawn_ || enemy.alignDuration_ <= 0.0001f) {
             enemy.ApplySpawnCompleteFacing();
-            return For(State::Active);
+            return For(State::kActive);
         }
-        return For(State::AligningToPlayer);
+        return For(State::kAligningToPlayer);
     }
 };
 
 class Enemy::LifecycleState::Aligning final : public LifecycleState {
 public:
-    State GetState() const override { return State::AligningToPlayer; }
+    State GetState() const override { return State::kAligningToPlayer; }
+    bool UsesSpawnVisualRotation() const override { return true; }
 
     const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
         enemy.UpdateAlignToPlayer(deltaTime);
         if (enemy.alignElapsed_ >= enemy.alignDuration_ + enemy.spawnAttackDelay_) {
             enemy.ApplySpawnCompleteFacing();
-            return For(State::Active);
+            return For(State::kActive);
         }
         return *this;
     }
@@ -205,7 +189,9 @@ public:
 
 class Enemy::LifecycleState::Active final : public LifecycleState {
 public:
-    State GetState() const override { return State::Active; }
+    State GetState() const override { return State::kActive; }
+    bool CanAttack() const override { return true; }
+    bool CanReceivePlayerBullet(const Enemy&) const override { return true; }
 
     const LifecycleState& Update(Enemy& enemy, float deltaTime) const override {
         enemy.position_ = AddVector3(enemy.position_, ScaleVector3(enemy.velocity_, deltaTime));
@@ -215,53 +201,61 @@ public:
 
 class Enemy::LifecycleState::Dead final : public LifecycleState {
 public:
-    State GetState() const override { return State::Dead; }
+    State GetState() const override { return State::kDead; }
     const LifecycleState& Update(Enemy&, float) const override { return *this; }
 };
 
 const Enemy::LifecycleState& Enemy::LifecycleState::For(State state) {
-    static const Spawning spawning;
-    static const Aligning aligning;
-    static const Active active;
-    static const Dead dead;
+    static const Spawning kSpawning;
+    static const Aligning kAligning;
+    static const Active kActive;
+    static const Dead kDead;
 
     switch (state) {
-    case State::Spawning: return spawning;
-    case State::AligningToPlayer: return aligning;
-    case State::Dead: return dead;
-    case State::Active: return active;
+    case State::kSpawning: return kSpawning;
+    case State::kAligningToPlayer: return kAligning;
+    case State::kDead: return kDead;
+    case State::kActive: return kActive;
     }
-    return active;
+    return kActive;
 }
 
-Enemy::Enemy() : lifecycle_(&LifecycleState::For(State::Active)) {}
+Enemy::Enemy() : lifecycle_(&LifecycleState::For(State::kActive)) {}
 
 Enemy::State Enemy::GetState() const { return lifecycle_->GetState(); }
+
+bool Enemy::CanAttack() const {
+    return isActive_ && !isDead_ && lifecycle_->CanAttack();
+}
+
+bool Enemy::CanReceivePlayerBullet() const {
+    return isActive_ && !isDead_ && lifecycle_->CanReceivePlayerBullet(*this);
+}
 
 Enemy::~Enemy() = default;
 
 bool Enemy::PrepareSharedVisualResources(const std::string& modelPath) {
     std::string texturePath;
-    Model* model = LoadSharedFileModel(ResolveResourcePath(modelPath), modelPath == kDefaultModelPath, texturePath);
+    ReepEngine::Model* model = LoadSharedFileModel(ReepEngine::resourcePath::ResolveModelPath(modelPath), modelPath == kDefaultModelPath, texturePath);
     return model && model->GetVertexCount() > 0 && !texturePath.empty();
 }
 
-void Enemy::Initialize(Object3dCommon* object3dCommon, Camera* camera, const std::string& enemyId) {
+void Enemy::Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera, const std::string& enemyId) {
     object3dCommon_ = object3dCommon;
     camera_ = camera;
     enemyId_ = enemyId;
     defeatRewardClaimed_ = false;
     isActive_ = true;
     isDead_ = false;
-    lifecycle_ = &LifecycleState::For(State::Active);
+    lifecycle_ = &LifecycleState::For(State::kActive);
     hp_ = 10;
     previousMotionPosition_ = position_;
     worldMotionVelocity_ = {};
 
-    object_ = std::make_unique<Object3d>();
+    object_ = std::make_unique<ReepEngine::Object3d>();
     object_->Initialize(object3dCommon_);
     object_->SetCamera(camera_);
-    object_->SetStyleTarget(RenderStyleComparison::Target::NormalEnemy);
+    object_->SetStyleTarget(renderStyleComparison::Target::kNormalEnemy);
     object_->SetEnvironmentMapEnabled(false);
 
     LoadModel();
@@ -279,11 +273,12 @@ void Enemy::Update(float deltaTime) {
         return;
     }
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxEnemyStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxEnemyStepSeconds);
     lifecycle_ = &lifecycle_->Update(*this, safeDeltaTime);
     worldMotionVelocity_ = safeDeltaTime > 0.0f
         ? ScaleVector3(SubtractVector3(position_, previousMotionPosition_), 1.0f / safeDeltaTime)
-        : Vector3{};
+        : ReepEngine::Vector3{};
     previousMotionPosition_ = position_;
     UpdateObjectTransform();
     object_->Update();
@@ -294,7 +289,7 @@ void Enemy::Draw() {
         return;
     }
 
-    object3dCommon_->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
+    object3dCommon_->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kNormal);
     object_->Draw();
 }
 
@@ -310,7 +305,7 @@ void Enemy::DrawImGui() {
     ImGui::Text("State: %s", ToStateLabel(GetState()));
     ImGui::Text("Can Attack: %s", CanAttack() ? "true" : "false");
     ImGui::Text("Can Receive Player Bullet: %s", CanReceivePlayerBullet() ? "true" : "false");
-    ImGui::Text("Aligning To Player: %s", GetState() == State::AligningToPlayer ? "true" : "false");
+    ImGui::Text("Aligning To Player: %s", GetState() == State::kAligningToPlayer ? "true" : "false");
     ImGui::TextWrapped("Model Path: %s", modelPath_.c_str());
     ImGui::TextWrapped("Resolved Model Path: %s", resolvedModelPath_.empty() ? "(none)" : resolvedModelPath_.c_str());
     ImGui::TextWrapped("Texture Path: %s", texturePath_.empty() ? "(none)" : texturePath_.c_str());
@@ -338,10 +333,10 @@ void Enemy::DrawImGui() {
     ImGui::Text("Spawn Target Position: %.2f, %.2f, %.2f", spawnTargetPosition_.x, spawnTargetPosition_.y, spawnTargetPosition_.z);
     ImGui::Text("Spawn Look Target: %.2f, %.2f, %.2f", spawnLookTarget_.x, spawnLookTarget_.y, spawnLookTarget_.z);
     ImGui::Text("Spawn Spin Axis: %s",
-        spawnSpinAxisMode_ == SpawnSpinAxisMode::AroundForward ? "AroundForward" : "AroundWorldY");
+        spawnSpinAxisMode_ == SpawnSpinAxisMode::kAroundForward ? "AroundForward" : "AroundWorldY");
     ImGui::Text("Align Smooth Type: %s",
-        alignSmoothType_ == AlignSmoothType::Linear ? "Linear" :
-        alignSmoothType_ == AlignSmoothType::EaseOut ? "EaseOut" : "SmoothStep");
+        alignSmoothType_ == AlignSmoothType::kLinear ? "Linear" :
+        alignSmoothType_ == AlignSmoothType::kEaseOut ? "EaseOut" : "SmoothStep");
     ImGui::Text("Spawn Visual Rotation: %.3f, %.3f, %.3f", spawnVisualRotation_.x, spawnVisualRotation_.y, spawnVisualRotation_.z);
     ImGui::Text("Align Start Rotation: %.3f, %.3f, %.3f", alignStartRotation_.x, alignStartRotation_.y, alignStartRotation_.z);
     ImGui::Text("Align Target Rotation: %.3f, %.3f, %.3f", alignTargetRotation_.x, alignTargetRotation_.y, alignTargetRotation_.z);
@@ -352,7 +347,7 @@ void Enemy::DrawImGui() {
     ImGui::Text("Final Spawn Rotation: %.3f, %.3f, %.3f", finalSpawnRotation_.x, finalSpawnRotation_.y, finalSpawnRotation_.z);
     if (ImGui::Button("Face Camera Opposite")) {
         if (camera_) {
-            const Vector3 cameraForward = GetCameraForward(*camera_);
+            const ReepEngine::Vector3 cameraForward = GetCameraForward(*camera_);
             SetForward(ScaleVector3(cameraForward, -1.0f));
         }
     }
@@ -414,24 +409,24 @@ void Enemy::SetEnemyType(const std::string& enemyType) {
     enemyType_ = enemyType;
 }
 
-void Enemy::SetPosition(const Vector3& position) {
+void Enemy::SetPosition(const ReepEngine::Vector3& position) {
     position_ = position;
     UpdateObjectTransform();
 }
 
-void Enemy::TranslateSpawnPath(const Vector3& delta) {
+void Enemy::TranslateSpawnPath(const ReepEngine::Vector3& delta) {
     spawnStartPosition_ = AddVector3(spawnStartPosition_, delta);
     spawnTargetPosition_ = AddVector3(spawnTargetPosition_, delta);
     SetPosition(AddVector3(position_, delta));
 }
 
-void Enemy::SetRotation(const Vector3& rotation) {
+void Enemy::SetRotation(const ReepEngine::Vector3& rotation) {
     rotation_ = rotation;
     finalSpawnRotation_ = rotation_;
     UpdateObjectTransform();
 }
 
-void Enemy::SetFlightPose(const Vector3& position, const Vector3& forward, float pitch, float bank) {
+void Enemy::SetFlightPose(const ReepEngine::Vector3& position, const ReepEngine::Vector3& forward, float pitch, float bank) {
     position_ = position;
     desiredForward_ = Normalize(forward, desiredForward_);
     rotation_ = MakeYawRotationFromForward(desiredForward_);
@@ -440,23 +435,23 @@ void Enemy::SetFlightPose(const Vector3& position, const Vector3& forward, float
     UpdateObjectTransform();
 }
 
-void Enemy::SetScale(const Vector3& scale) {
+void Enemy::SetScale(const ReepEngine::Vector3& scale) {
     scale_ = scale;
     UpdateObjectTransform();
 }
 
-void Enemy::SetVelocity(const Vector3& velocity) {
+void Enemy::SetVelocity(const ReepEngine::Vector3& velocity) {
     velocity_ = velocity;
 }
 
-void Enemy::SetForward(const Vector3& forward) {
+void Enemy::SetForward(const ReepEngine::Vector3& forward) {
     desiredForward_ = Normalize(forward, desiredForward_);
     rotation_ = MakeYawRotationFromForward(desiredForward_);
     finalSpawnRotation_ = rotation_;
     UpdateObjectTransform();
 }
 
-void Enemy::LookAt(const Vector3& targetPosition) {
+void Enemy::LookAt(const ReepEngine::Vector3& targetPosition) {
     SetForward(SubtractVector3(targetPosition, position_));
 }
 
@@ -477,7 +472,7 @@ void Enemy::SetSpawnPresentationOptions(
     bool faceDownDuringSpawn, bool facePlayerOnComplete, bool resetRollOnActive, bool resetPitchOnActive,
     bool enableCollisionDuringSpawn, SpawnSpinAxisMode spinAxisMode, bool facePlayerDuringSpawn,
     float facePlayerStartT, float facePlayerEndT, float spinFadeStartT, float spinFadeEndT,
-    bool alignAfterSpawn, float alignDuration, AlignSmoothType alignSmoothType, const Vector3& lookTarget) {
+    bool alignAfterSpawn, float alignDuration, AlignSmoothType alignSmoothType, const ReepEngine::Vector3& lookTarget) {
     spawnFaceDownDuringSpawn_ = faceDownDuringSpawn;
     spawnFacePlayerOnComplete_ = facePlayerOnComplete;
     spawnResetRollOnActive_ = resetRollOnActive;
@@ -496,7 +491,7 @@ void Enemy::SetSpawnPresentationOptions(
 }
 
 void Enemy::StartSpawnAnimation(
-    const Vector3& targetPosition,
+    const ReepEngine::Vector3& targetPosition,
     float spawnHeight,
     float spawnDuration,
     float spawnSpinSpeedDegrees,
@@ -509,7 +504,7 @@ void Enemy::StartSpawnAnimation(
         spawnAttackDelay);
 }
 
-void Enemy::StartCarrierLaunch(const Vector3& hatch, const Vector3& formationPosition) {
+void Enemy::StartCarrierLaunch(const ReepEngine::Vector3& hatch, const ReepEngine::Vector3& formationPosition) {
     // ハッチから上へ発進する機体には通常編隊の急降下演出を使わない。
     spawnFaceDownDuringSpawn_ = false;
     alignAfterSpawn_ = false;
@@ -519,8 +514,8 @@ void Enemy::StartCarrierLaunch(const Vector3& hatch, const Vector3& formationPos
 }
 
 void Enemy::StartSpawnAnimationFrom(
-    const Vector3& startPosition,
-    const Vector3& targetPosition,
+    const ReepEngine::Vector3& startPosition,
+    const ReepEngine::Vector3& targetPosition,
     float spawnDuration,
     float spawnSpinSpeedDegrees,
     float spawnAttackDelay) {
@@ -544,7 +539,7 @@ void Enemy::StartSpawnAnimationFrom(
     position_ = spawnStartPosition_;
     previousMotionPosition_ = position_;
     worldMotionVelocity_ = {};
-    lifecycle_ = &LifecycleState::For(State::Spawning);
+    lifecycle_ = &LifecycleState::For(State::kSpawning);
     isActive_ = true;
     isDead_ = false;
     UpdateObjectTransform();
@@ -561,11 +556,11 @@ float Enemy::GetRearTurretCharge() const {
     return std::clamp(1.0f - nextShotTime_ / kChargeSeconds, 0.0f, 1.0f);
 }
 
-Vector3 Enemy::GetShotOrigin() const {
+ReepEngine::Vector3 Enemy::GetShotOrigin() const {
     if (!rearTurretShot_) return position_;
 
     // B案の機体後方、胴体の下にある砲塔を弾と予告光の共通座標にする。
-    Vector3 muzzle = SubtractVector3(position_, ScaleVector3(desiredForward_, 0.72f * scale_.z));
+    ReepEngine::Vector3 muzzle = SubtractVector3(position_, ScaleVector3(desiredForward_, 0.72f * scale_.z));
     muzzle.y -= 0.48f * scale_.y;
     return muzzle;
 }
@@ -598,25 +593,25 @@ void Enemy::Kill() {
 #endif
     isDead_ = true;
     isActive_ = false;
-    lifecycle_ = &LifecycleState::For(State::Dead);
+    lifecycle_ = &LifecycleState::For(State::kDead);
 }
 
 void Enemy::Revive(int hp) {
     hp_ = (std::max)(1, hp);
     isDead_ = false;
     isActive_ = true;
-    lifecycle_ = &LifecycleState::For(State::Active);
+    lifecycle_ = &LifecycleState::For(State::kActive);
     previousMotionPosition_ = position_;
     worldMotionVelocity_ = {};
 }
 
 void Enemy::LoadModel() {
     useFallbackModel_ = false;
-    resolvedModelPath_ = ResolveResourcePath(modelPath_);
+    resolvedModelPath_ = ReepEngine::resourcePath::ResolveModelPath(modelPath_);
     texturePath_.clear();
     model_ = nullptr;
 
-    ModelManager* modelManager = ModelManager::GetInstance();
+    ReepEngine::ModelManager* modelManager = ReepEngine::ModelManager::GetInstance();
     if (useLightweightVisual_) {
         model_ = modelManager->CreateBox("EnemyLightweightBox");
         useFallbackModel_ = true;
@@ -648,8 +643,7 @@ void Enemy::UpdateObjectTransform() {
     }
 
     object_->SetTranslate(position_);
-    const State state = GetState();
-    if ((state == State::Spawning || state == State::AligningToPlayer) && spawnFaceDownDuringSpawn_) {
+    if (spawnFaceDownDuringSpawn_ && lifecycle_->UsesSpawnVisualRotation()) {
         visualModelRotation_ = rotation_;
     } else {
         visualModelRotation_ = ComputeFlightVisualRotation(rotation_);
@@ -673,8 +667,8 @@ void Enemy::UpdateSpawnAnimation(float deltaTime) {
     spawnSpinAngle_ += spawnSpinSpeedRadians_ * currentSpinWeight_ * deltaTime;
 
     if (currentSpawnT_ < 1.0f && spawnFaceDownDuringSpawn_) {
-        const Vector3 downRotation = MakeSpawnFacingDownVisualRotation(spawnSpinAngle_);
-        const Vector3 targetRotation = ComputeFlightVisualRotation(ComputePlayerFacingRotation());
+        const ReepEngine::Vector3 downRotation = MakeSpawnFacingDownVisualRotation(spawnSpinAngle_);
+        const ReepEngine::Vector3 targetRotation = ComputeFlightVisualRotation(ComputePlayerFacingRotation());
         rotation_ = LerpEulerShortest(downRotation, targetRotation, currentSpawnFacingWeight_);
         spawnVisualRotation_ = rotation_;
     }
@@ -714,8 +708,8 @@ void Enemy::ApplySpawnCompleteFacing() {
     alignTargetRotation_ = spawnFaceDownDuringSpawn_ ? ComputeFlightVisualRotation(activeFinalRotation_) : activeFinalRotation_;
 }
 
-Vector3 Enemy::MakeSpawnFacingDownVisualRotation(float spinAngle) const {
-    if (spawnSpinAxisMode_ == SpawnSpinAxisMode::AroundWorldY) {
+ReepEngine::Vector3 Enemy::MakeSpawnFacingDownVisualRotation(float spinAngle) const {
+    if (spawnSpinAxisMode_ == SpawnSpinAxisMode::kAroundWorldY) {
         return { kPi * 0.5f, spinAngle, 0.0f };
     }
 
@@ -725,8 +719,8 @@ Vector3 Enemy::MakeSpawnFacingDownVisualRotation(float spinAngle) const {
     return { spinAngle, 0.0f, -kPi * 0.5f };
 }
 
-Vector3 Enemy::ComputePlayerFacingRotation() const {
-    Vector3 forward = desiredForward_;
+ReepEngine::Vector3 Enemy::ComputePlayerFacingRotation() const {
+    ReepEngine::Vector3 forward = desiredForward_;
     if (spawnFacePlayerOnComplete_) {
         forward = SubtractVector3(spawnLookTarget_, position_);
     }
@@ -734,8 +728,8 @@ Vector3 Enemy::ComputePlayerFacingRotation() const {
     return MakeYawRotationFromForward(forward);
 }
 
-Vector3 Enemy::ComputeFlightVisualRotation(const Vector3& rotation) const {
-    Vector3 visualRotation = AddVector3(rotation, modelRotationOffset_);
+ReepEngine::Vector3 Enemy::ComputeFlightVisualRotation(const ReepEngine::Vector3& rotation) const {
+    ReepEngine::Vector3 visualRotation = AddVector3(rotation, modelRotationOffset_);
     // B案の機首が逆を向かないよう、飛行姿勢にだけ180度の補正を加える。
     if (!useFallbackModel_ && modelPath_ == kDefaultModelPath) {
         visualRotation.y -= kPi;
@@ -745,11 +739,11 @@ Vector3 Enemy::ComputeFlightVisualRotation(const Vector3& rotation) const {
 
 float Enemy::ApplyAlignCurve(float t) const {
     switch (alignSmoothType_) {
-    case AlignSmoothType::Linear:
+    case AlignSmoothType::kLinear:
         return std::clamp(t, 0.0f, 1.0f);
-    case AlignSmoothType::EaseOut:
+    case AlignSmoothType::kEaseOut:
         return EaseOutCubic(t);
-    case AlignSmoothType::SmoothStep:
+    case AlignSmoothType::kSmoothStep:
     default:
         return SmoothStep(t);
     }

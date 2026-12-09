@@ -18,12 +18,12 @@ namespace {
 constexpr const char* kSettingsPath = "resources/ui/cloud_transition.json";
 constexpr std::array<const char*, 3> kTextures{
     "resources/ui/Fade_cloud_2.png", "resources/ui/Fade_cloud_1.png", "resources/ui/Fade_cloud_3.png" };
-bool settingsVisible = false;
-float testLoadDelay = 0.0f;
-const char* status = "調整は次の遷移から適用します。保存すると次回起動にも適用します。";
+bool gSettingsVisible = false;
+float gTestLoadDelay = 0.0f;
+const char* gStatus = "調整は次の遷移から適用します。保存すると次回起動にも適用します。";
 float Smooth(float t) { t = std::clamp(t, 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); }
 float Linear(float srgb) { return srgb <= 0.04045f ? srgb / 12.92f : std::pow((srgb + 0.055f) / 1.055f, 2.4f); }
-template<class F> void Fields(TitleCloudTransition::Settings& s, F visit) {
+template<class F> void Fields(TitleCloudTransition::Settings& s, const F& visit) {
     visit("enterSeconds", s.enterSeconds, 0.2f, 8.0f);
     visit("holdSeconds", s.holdSeconds, 0.05f, 8.0f);
     visit("exitSeconds", s.exitSeconds, 0.2f, 8.0f);
@@ -52,7 +52,7 @@ public:
         float margin;
     };
     struct LayerMotion {
-        Vector2 center;
+        ReepEngine::Vector2 center;
         float rotation;
     };
 
@@ -89,18 +89,18 @@ private:
 
 class TitleCloudTransition::State::Idle final : public State {
 public:
-    Idle() : State(Phase::Idle, "待機") {}
+    Idle() : State(Phase::kIdle, "待機") {}
     void Draw(TitleCloudTransition&) const override {}
 };
 
 class TitleCloudTransition::State::Entering final : public State {
 public:
-    Entering() : State(Phase::Entering, "進入") {}
+    Entering() : State(Phase::kEntering, "進入") {}
 
     const State& Update(TitleCloudTransition& transition) const override {
         if (transition.elapsed_ >= transition.activeSettings_.enterSeconds) {
             transition.elapsed_ -= transition.activeSettings_.enterSeconds;
-            return For(Phase::Covered);
+            return For(Phase::kCovered);
         }
         return *this;
     }
@@ -114,7 +114,7 @@ public:
 
     LayerMotion GetLayerMotion(const TitleCloudTransition& transition, const LayerLayout& layout) const override {
         const auto& layer = layout.layer;
-        Vector2 start = layer.start;
+        ReepEngine::Vector2 start = layer.start;
         start.y = (std::max)(start.y, 1 + layout.margin);
         if (transition.enterAtLowerEdge_) {
             // Advance the clear-only entry past the transparent margins of the cloud PNGs.
@@ -140,7 +140,7 @@ protected:
 
 class TitleCloudTransition::State::Covered final : public Opaque {
 public:
-    Covered() : Opaque(Phase::Covered, "遮蔽・交換待ち") {}
+    Covered() : Opaque(Phase::kCovered, "遮蔽・交換待ち") {}
 
     bool CanSwitch(const TitleCloudTransition& transition) const override {
         return transition.coveredPresented_ && transition.elapsed_ >= transition.activeSettings_.holdSeconds * 0.5;
@@ -150,7 +150,7 @@ public:
         if (!CanSwitch(transition)) return *this;
         transition.newScenePresented_ = false;
         transition.coveredDrawn_ = false;
-        return For(Phase::Waiting);
+        return For(Phase::kWaiting);
     }
 
     const State& OnFramePresented(TitleCloudTransition& transition) const override {
@@ -161,13 +161,13 @@ public:
 
 class TitleCloudTransition::State::Waiting final : public Opaque {
 public:
-    Waiting() : Opaque(Phase::Waiting, "新シーン表示待ち") {}
+    Waiting() : Opaque(Phase::kWaiting, "新シーン表示待ち") {}
 
     const State& Update(TitleCloudTransition& transition) const override {
         if (transition.newScenePresented_ && transition.elapsed_ >= transition.activeSettings_.holdSeconds) {
             // Do not apply synchronous load time to the reveal animation.
             transition.elapsed_ = 0;
-            return For(Phase::Exiting);
+            return For(Phase::kExiting);
         }
         return *this;
     }
@@ -180,7 +180,7 @@ public:
 
 class TitleCloudTransition::State::Exiting final : public State {
 public:
-    Exiting() : State(Phase::Exiting, "退出") {}
+    Exiting() : State(Phase::kExiting, "退出") {}
 
     void Draw(TitleCloudTransition& transition) const override {
         if (transition.elapsed_ >= transition.activeSettings_.exitSeconds) {
@@ -193,7 +193,7 @@ public:
     const State& OnFramePresented(TitleCloudTransition& transition) const override {
         if (!transition.clearDrawn_) return *this;
         transition.ResetProgress();
-        return For(Phase::Idle);
+        return For(Phase::kIdle);
     }
 
     float GetBackingAlpha(const TitleCloudTransition& transition) const override {
@@ -204,7 +204,7 @@ public:
 
     LayerMotion GetLayerMotion(const TitleCloudTransition& transition, const LayerLayout& layout) const override {
         const auto& layer = layout.layer;
-        Vector2 end = layer.end;
+        ReepEngine::Vector2 end = layer.end;
         end.y = (std::max)(end.y, 1 + layout.margin);
         const float p = Smooth(static_cast<float>((transition.elapsed_ - layer.exitDelay)
             / (transition.activeSettings_.exitSeconds - layer.exitDelay)));
@@ -214,24 +214,24 @@ public:
 };
 
 const TitleCloudTransition::State& TitleCloudTransition::State::For(Phase phase) {
-    static const Idle idle;
-    static const Entering entering;
-    static const Covered covered;
-    static const Waiting waiting;
-    static const Exiting exiting;
+    static const Idle kIdle;
+    static const Entering kEntering;
+    static const Covered kCovered;
+    static const Waiting kWaiting;
+    static const Exiting kExiting;
     switch (phase) {
-    case Phase::Idle: return idle;
-    case Phase::Entering: return entering;
-    case Phase::Covered: return covered;
-    case Phase::Waiting: return waiting;
-    case Phase::Exiting: return exiting;
+    case Phase::kIdle: return kIdle;
+    case Phase::kEntering: return kEntering;
+    case Phase::kCovered: return kCovered;
+    case Phase::kWaiting: return kWaiting;
+    case Phase::kExiting: return kExiting;
     }
-    return idle;
+    return kIdle;
 }
 
-TitleCloudTransition::TitleCloudTransition() : state_(&State::For(Phase::Idle)) {}
+TitleCloudTransition::TitleCloudTransition() : state_(&State::For(Phase::kIdle)) {}
 TitleCloudTransition::~TitleCloudTransition() = default;
-TitleCloudTransition::Settings& TitleCloudTransition::GetSettings() { static Settings s; return s; }
+TitleCloudTransition::Settings& TitleCloudTransition::GetSettings() { static Settings sSettings; return sSettings; }
 bool TitleCloudTransition::LoadSettings(const char* path) {
     std::ifstream file(path);
     if (!file) return false;
@@ -264,14 +264,14 @@ bool TitleCloudTransition::SaveSettings(const char* path) {
     return static_cast<bool>(file);
 }
 
-void TitleCloudTransition::Initialize(SpriteCommon* common) {
+void TitleCloudTransition::Initialize(ReepEngine::SpriteCommon* common) {
     if (common_) return;
     common_ = common;
-    static const bool loaded = LoadSettings(kSettingsPath); (void)loaded;
-    backing_ = std::make_unique<Sprite>();
+    static const bool sLoaded = LoadSettings(kSettingsPath); (void)sLoaded;
+    backing_ = std::make_unique<ReepEngine::Sprite>();
     backing_->Initialize(common_);
     backing_->SetTexture("resources/human/white.png");
-    Sprite::WhiteGradientSettings gradient;
+    ReepEngine::Sprite::WhiteGradientSettings gradient;
     gradient.enabled = true;
     gradient.startColor = {Linear(230.0f/255), Linear(240.0f/255), Linear(253.0f/255)};
     gradient.endColor = {Linear(217.0f/255), Linear(233.0f/255), Linear(252.0f/255)};
@@ -288,7 +288,7 @@ void TitleCloudTransition::Initialize(SpriteCommon* common) {
     }
     if (imagesAvailable_) {
         for (size_t i = 0; i < clouds_.size(); ++i) {
-            clouds_[i] = std::make_unique<Sprite>();
+            clouds_[i] = std::make_unique<ReepEngine::Sprite>();
             clouds_[i]->Initialize(common_);
             clouds_[i]->SetTexture(kTextures[i]);
             clouds_[i]->SetTextureSampling(true);
@@ -300,7 +300,7 @@ bool TitleCloudTransition::Start() {
     if (IsActive()) return false;
     activeSettings_ = GetSettings();
     Fields(activeSettings_, [](const std::string&, float& v, float low, float high) { v = std::isfinite(v) ? std::clamp(v, low, high) : low; });
-    state_ = &State::For(Phase::Entering);
+    state_ = &State::For(Phase::kEntering);
     ResetProgress();
     enterAtLowerEdge_ = false;
     return true;
@@ -311,7 +311,7 @@ bool TitleCloudTransition::StartAtLowerEdge() {
     return true;
 }
 void TitleCloudTransition::Cancel() {
-    state_ = &State::For(Phase::Idle);
+    state_ = &State::For(Phase::kIdle);
     ResetProgress();
 }
 void TitleCloudTransition::ResetProgress() {
@@ -328,9 +328,9 @@ bool TitleCloudTransition::CanSwitch() const {
     return state_->CanSwitch(*this);
 }
 bool TitleCloudTransition::CanFinishTestLoad() const {
-    return CanSwitch() && elapsed_ >= activeSettings_.holdSeconds * 0.5 + testLoadDelay;
+    return CanSwitch() && elapsed_ >= activeSettings_.holdSeconds * 0.5 + gTestLoadDelay;
 }
-bool TitleCloudTransition::IsCovering() const { return GetPhase() == Phase::Entering; }
+bool TitleCloudTransition::IsCovering() const { return GetPhase() == Phase::kEntering; }
 TitleCloudTransition::Phase TitleCloudTransition::GetPhase() const { return state_->GetPhase(); }
 void TitleCloudTransition::OnSceneChanged() {
     state_ = &state_->OnSceneChanged(*this);
@@ -343,11 +343,12 @@ void TitleCloudTransition::OnFramePresented() {
 float TitleCloudTransition::GetBackingAlpha() const {
     return state_->GetBackingAlpha(*this);
 }
-TitleCloudTransition::LayerPose TitleCloudTransition::GetLayerPose(size_t i, Vector2 viewport) const {
+TitleCloudTransition::LayerPose TitleCloudTransition::GetLayerPose(size_t i, ReepEngine::Vector2 viewport) const {
     const auto& l = activeSettings_.layers.at(i);
     const float w = (std::max)(viewport.x, 1.0f), h = (std::max)(viewport.y, 1.0f);
-    const float cover = (std::max)(w / 1672.0f, h / 941.0f) * l.width;
-    const Vector2 size{1672.0f * cover, 941.0f * cover};
+    constexpr ReepEngine::Vector2 kCloudImageSizePixels{1672.0f, 941.0f};
+    const float cover = (std::max)(w / kCloudImageSizePixels.x, h / kCloudImageSizePixels.y) * l.width;
+    const ReepEngine::Vector2 size{kCloudImageSizePixels.x * cover, kCloudImageSizePixels.y * cover};
     // Keep both endpoints outside even for very wide aspect ratios and rotated corners.
     const float margin = (size.y + std::abs(l.rotation) * size.x) / (2 * h) + 2 / h;
     const auto motion = state_->GetLayerMotion(*this, {l, size.y, h, margin});
@@ -365,9 +366,9 @@ bool TitleCloudTransition::DrawLayers() {
     if (viewport.Width <= 0 || viewport.Height <= 0) return false;
     cmd->RSSetViewports(1, &viewport);
     cmd->RSSetScissorRects(1, &scissor);
-    SrvManager::GetInstance()->PreDraw();
+    ReepEngine::SrvManager::GetInstance()->PreDraw();
     common_->CommonDrawSetting(true);
-    const Vector2 canvas{viewport.Width, viewport.Height};
+    const ReepEngine::Vector2 canvas{viewport.Width, viewport.Height};
     backing_->SetCanvasSize(canvas);
     backing_->SetPosition({-2, -2});
     backing_->SetSize({canvas.x+4, canvas.y+4});
@@ -391,20 +392,20 @@ bool TitleCloudTransition::DrawLayers() {
     return true;
 }
 
-void TitleCloudTransition::ShowSettings() { settingsVisible = true; }
+void TitleCloudTransition::ShowSettings() { gSettingsVisible = true; }
 bool TitleCloudTransition::DrawImGui() {
     bool test = false;
 #ifdef USE_IMGUI
-    if (!settingsVisible) return false;
-    DebugUiWorkspace::TrackWindow("titleTransition", "雲の画面遷移・調整");
-    if (ImGui::Begin("雲の画面遷移・調整", &settingsVisible)) {
+    if (!gSettingsVisible) return false;
+    ReepEngine::debugUiWorkspace::TrackWindow("titleTransition", "雲の画面遷移・調整");
+    if (ImGui::Begin("雲の画面遷移・調整", &gSettingsVisible)) {
         auto& s = GetSettings();
-        if (ImGui::Button("設定を保存")) status = SaveSettings(kSettingsPath) ? "保存しました。" : "保存できませんでした。";
+        if (ImGui::Button("設定を保存")) gStatus = SaveSettings(kSettingsPath) ? "保存しました。" : "保存できませんでした。";
         ImGui::SameLine();
-        if (ImGui::Button("設定を読み込む")) status = LoadSettings(kSettingsPath) ? "読み込みました。" : "ファイルがないか読み込めませんでした。";
+        if (ImGui::Button("設定を読み込む")) gStatus = LoadSettings(kSettingsPath) ? "読み込みました。" : "ファイルがないか読み込めませんでした。";
         ImGui::SameLine();
         if (ImGui::Button("採用値へ戻す")) s = Settings{};
-        ImGui::TextWrapped("%s", status);
+        ImGui::TextWrapped("%s", gStatus);
         ImGui::Text("画像: %s / 状態: %s", imagesAvailable_ ? "3枚を読み込み済み" : "欠落のため全画面Fade", state_->GetName());
         ImGui::SliderFloat("進入時間(実秒)", &s.enterSeconds, .2f, 8);
         ImGui::SliderFloat("最低保持時間(実秒)", &s.holdSeconds, .05f, 8);
@@ -428,7 +429,7 @@ bool TitleCloudTransition::DrawImGui() {
             ImGui::PopID();
         }
         ImGui::BeginDisabled(IsActive());
-        ImGui::SliderFloat("テストの追加ロード待ち(実秒)", &testLoadDelay, 0, 5);
+        ImGui::SliderFloat("テストの追加ロード待ち(実秒)", &gTestLoadDelay, 0, 5);
         test = ImGui::Button("テスト再生(シーン交換なし)");
         ImGui::EndDisabled();
     }

@@ -11,11 +11,11 @@ namespace {
     constexpr float kMinRailLength = 0.0001f;
     constexpr float kDegToRad = 3.14159265358979323846f / 180.0f;
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 LerpVector3(const Vector3& from, const Vector3& to, float t) {
+    ReepEngine::Vector3 LerpVector3(const ReepEngine::Vector3& from, const ReepEngine::Vector3& to, float t) {
         return {
             from.x + (to.x - from.x) * t,
             from.y + (to.y - from.y) * t,
@@ -23,15 +23,15 @@ namespace {
         };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength ||
             !std::isfinite(value.x) ||
@@ -42,11 +42,11 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    float Dot(const Vector3& lhs, const Vector3& rhs) {
+    float Dot(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
     }
 
-    Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Cross(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return {
             lhs.y * rhs.z - lhs.z * rhs.y,
             lhs.z * rhs.x - lhs.x * rhs.z,
@@ -76,32 +76,32 @@ namespace {
         return std::clamp(distance / totalLength, 0.0f, 1.0f);
     }
 
-    Vector3 GetCameraRight(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraRight(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[0][0], matrix.m[0][1], matrix.m[0][2] }, { 1.0f, 0.0f, 0.0f });
     }
 
-    Vector3 GetCameraUp(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraUp(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[1][0], matrix.m[1][1], matrix.m[1][2] }, { 0.0f, 1.0f, 0.0f });
     }
 
-    Vector3 GetCameraForward(const Camera& camera) {
-        const Matrix4x4& matrix = camera.GetWorldMatrix();
+    ReepEngine::Vector3 GetCameraForward(const ReepEngine::Camera& camera) {
+        const ReepEngine::Matrix4x4& matrix = camera.GetWorldMatrix();
         return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, { 0.0f, 0.0f, 1.0f });
     }
 
-    Vector3 MakeCameraRotationFromForward(const Vector3& forward) {
-        const Vector3 normalized = Normalize(forward, { 0.0f, 0.0f, 1.0f });
+    ReepEngine::Vector3 MakeCameraRotationFromForward(const ReepEngine::Vector3& forward) {
+        const ReepEngine::Vector3 normalized = Normalize(forward, { 0.0f, 0.0f, 1.0f });
         const float yaw = std::atan2(normalized.x, normalized.z);
         const float horizontal = std::sqrt(normalized.x * normalized.x + normalized.z * normalized.z);
         const float pitch = std::atan2(-normalized.y, horizontal);
         return { pitch, yaw, 0.0f };
     }
 
-    void BuildBasis(const Vector3& forward, const Vector3& preferredUp, Vector3& outRight, Vector3& outUp) {
-        const Vector3 safeForward = Normalize(forward, { 0.0f, 0.0f, 1.0f });
-        Vector3 up = Normalize(preferredUp, { 0.0f, 1.0f, 0.0f });
+    void BuildBasis(const ReepEngine::Vector3& forward, const ReepEngine::Vector3& preferredUp, ReepEngine::Vector3& outRight, ReepEngine::Vector3& outUp) {
+        const ReepEngine::Vector3 safeForward = Normalize(forward, { 0.0f, 0.0f, 1.0f });
+        ReepEngine::Vector3 up = Normalize(preferredUp, { 0.0f, 1.0f, 0.0f });
         if (std::fabs(Dot(safeForward, up)) > 0.98f) {
             up = { 0.0f, 0.0f, 1.0f };
             if (std::fabs(Dot(safeForward, up)) > 0.98f) {
@@ -123,6 +123,15 @@ public:
 
     Mode GetMode() const { return mode_; }
     virtual const ModeState& Update(RailShooterCameraRig& rig, float deltaTime) const = 0;
+    virtual bool IsEnabled() const { return true; }
+    virtual bool IsRailPosePending(const RailShooterCameraRig&) const { return false; }
+    virtual void CaptureDebugCameraOnActivation(RailShooterCameraRig& rig) const {
+        rig.SaveDebugHomeCameraIfNeeded();
+        rig.CaptureCameraPose();
+    }
+    virtual void ApplyAfterUpdate(RailShooterCameraRig& rig) const {
+        if (rig.IsCameraRigActive()) rig.ApplyToCamera();
+    }
     static const ModeState& For(Mode mode);
 
 private:
@@ -135,7 +144,9 @@ private:
 
 class RailShooterCameraRig::ModeState::Disabled final : public ModeState {
 public:
-    Disabled() : ModeState(Mode::Disabled) {}
+    Disabled() : ModeState(Mode::kDisabled) {}
+    bool IsEnabled() const override { return false; }
+    void ApplyAfterUpdate(RailShooterCameraRig&) const override {}
 
     const ModeState& Update(RailShooterCameraRig& rig, float) const override {
         rig.currentEvaluationValid_ = false;
@@ -155,7 +166,7 @@ public:
 
 class RailShooterCameraRig::ModeState::Straight final : public ModeState {
 public:
-    Straight() : ModeState(Mode::Straight) {}
+    Straight() : ModeState(Mode::kStraight) {}
 
     const ModeState& Update(RailShooterCameraRig& rig, float deltaTime) const override {
         rig.UpdateStraight(deltaTime);
@@ -165,7 +176,11 @@ public:
 
 class RailShooterCameraRig::RailMode final : public ModeState {
 public:
-    RailMode() : ModeState(Mode::Rail) {}
+    RailMode() : ModeState(Mode::kRail) {}
+
+    bool IsRailPosePending(const RailShooterCameraRig& rig) const override { return !rig.currentEvaluationValid_; }
+    void CaptureDebugCameraOnActivation(RailShooterCameraRig&) const override {}
+    void ApplyAfterUpdate(RailShooterCameraRig&) const override {}
 
     const ModeState& Update(RailShooterCameraRig& rig, float deltaTime) const override {
         if (!rig.railBlendActive_) return Advance(rig, deltaTime);
@@ -174,36 +189,36 @@ public:
     }
 
     static const RailMode& Instance() {
-        static const RailMode rail;
-        return rail;
+        static const RailMode kRail;
+        return kRail;
     }
 
     const ModeState& Advance(RailShooterCameraRig& rig, float deltaTime) const {
         if (!rig.AdvanceRailPose(deltaTime)) return *this;
 
-        if (rig.railEndBehavior_ == RailEndBehavior::RestoreCamera) {
+        if (rig.railEndBehavior_ == RailEndBehavior::kRestoreCamera) {
             rig.enableCameraRig_ = false;
             rig.lastStartResult_ = "Rail end reached: restored saved camera pose.";
             rig.RestoreDebugHomeCamera();
             rig.wasCameraRigActive_ = false;
-            return For(Mode::Disabled);
+            return For(Mode::kDisabled);
         }
 
         // Publish the rail endpoint before the context applies the next mode.
         // Straight motion starts on the next update, as it did before.
         rig.ApplyToCamera();
-        if (rig.railEndBehavior_ == RailEndBehavior::ContinueStraight) {
+        if (rig.railEndBehavior_ == RailEndBehavior::kContinueStraight) {
             rig.lastStartResult_ = "Rail end reached: continue straight.";
-            return For(Mode::RailFinishedStraight);
+            return For(Mode::kRailFinishedStraight);
         }
         rig.lastStartResult_ = "Rail end reached: stopped at end.";
-        return For(Mode::RailEndStopped);
+        return For(Mode::kRailEndStopped);
     }
 };
 
 class RailShooterCameraRig::ModeState::RailFinishedStraight final : public ModeState {
 public:
-    RailFinishedStraight() : ModeState(Mode::RailFinishedStraight) {}
+    RailFinishedStraight() : ModeState(Mode::kRailFinishedStraight) {}
 
     const ModeState& Update(RailShooterCameraRig& rig, float deltaTime) const override {
         rig.UpdateRailFinishedStraight(deltaTime);
@@ -213,7 +228,7 @@ public:
 
 class RailShooterCameraRig::ModeState::RailEndStopped final : public ModeState {
 public:
-    RailEndStopped() : ModeState(Mode::RailEndStopped) {}
+    RailEndStopped() : ModeState(Mode::kRailEndStopped) {}
 
     const ModeState& Update(RailShooterCameraRig& rig, float) const override {
         rig.currentEvaluationValid_ = true;
@@ -223,22 +238,22 @@ public:
 };
 
 const RailShooterCameraRig::ModeState& RailShooterCameraRig::ModeState::For(Mode mode) {
-    static const Disabled disabled;
-    static const Straight straight;
-    static const RailFinishedStraight railFinishedStraight;
-    static const RailEndStopped railEndStopped;
+    static const Disabled kDisabled;
+    static const Straight kStraight;
+    static const RailFinishedStraight kRailFinishedStraight;
+    static const RailEndStopped kRailEndStopped;
 
     switch (mode) {
-    case Mode::Straight: return straight;
-    case Mode::Rail: return RailMode::Instance();
-    case Mode::RailFinishedStraight: return railFinishedStraight;
-    case Mode::RailEndStopped: return railEndStopped;
-    case Mode::Disabled: return disabled;
+    case Mode::kStraight: return kStraight;
+    case Mode::kRail: return RailMode::Instance();
+    case Mode::kRailFinishedStraight: return kRailFinishedStraight;
+    case Mode::kRailEndStopped: return kRailEndStopped;
+    case Mode::kDisabled: return kDisabled;
     }
-    return disabled;
+    return kDisabled;
 }
 
-RailShooterCameraRig::RailShooterCameraRig() : modeState_(&ModeState::For(Mode::Disabled)) {}
+RailShooterCameraRig::RailShooterCameraRig() : modeState_(&ModeState::For(Mode::kDisabled)) {}
 
 RailShooterCameraRig::Mode RailShooterCameraRig::GetMode() const { return modeState_->GetMode(); }
 
@@ -246,7 +261,7 @@ void RailShooterCameraRig::SetMode(Mode mode) { modeState_ = &ModeState::For(mod
 
 RailShooterCameraRig::~RailShooterCameraRig() = default;
 
-void RailShooterCameraRig::Initialize(Camera* camera, LevelRailRuntime* railRuntime) {
+void RailShooterCameraRig::Initialize(ReepEngine::Camera* camera, ReepEngine::LevelRailRuntime* railRuntime) {
     stageStartPresentationActive_ = false;
     gameplayStartRailAttempted_ = false;
     ResetGameplayInputHistory();
@@ -258,11 +273,11 @@ void RailShooterCameraRig::Initialize(Camera* camera, LevelRailRuntime* railRunt
     camera_ = camera;
     if (camera_) gameplayBaseFovY_ = camera_->GetFovY();
     railRuntime_ = railRuntime;
-    runtimeV2Trial_ = std::make_unique<RailPathRuntimeV2>();
+    runtimeV2Trial_ = std::make_unique<ReepEngine::RailPathRuntimeV2>();
     CaptureCameraPose();
 }
 
-void RailShooterCameraRig::SetLevelSceneRuntime(const LevelSceneRuntime* levelSceneRuntime) {
+void RailShooterCameraRig::SetLevelSceneRuntime(const ReepEngine::LevelSceneRuntime* levelSceneRuntime) {
     levelSceneRuntime_ = levelSceneRuntime;
 }
 
@@ -299,7 +314,7 @@ void RailShooterCameraRig::Update(float deltaTime) {
     PrepareForPresentation();
     if (gameplayStartRailActive_ && runtimeContextInitialized_ && !gameModeActive_) return;
     if (UsesGameplayComposition() && !gameplayBaseInitialized_) {
-        if (!IsCameraRigActive() || (GetMode() == Mode::Rail && !currentEvaluationValid_)) {
+        if (!IsCameraRigActive() || modeState_->IsRailPosePending(*this)) {
             // Initialize/initial-camera loading already captured the logical
             // basis. The live camera may now contain editor or visual offsets.
             currentPosition_ = AddVector3(currentPosition_, ScaleVector3(currentUp_, -cameraHeightOffset_));
@@ -308,27 +323,28 @@ void RailShooterCameraRig::Update(float deltaTime) {
     }
     if (!IsCameraRigActive()) {
         // Temporarily disabling the rig keeps the selected mode for resume.
-        ModeState::For(Mode::Disabled).Update(*this, 0.0f);
+        ModeState::For(Mode::kDisabled).Update(*this, 0.0f);
         return;
     }
 
-    if (!wasCameraRigActive_ && GetMode() != Mode::Rail && !UsesGameplayComposition()) {
-        SaveDebugHomeCameraIfNeeded();
-        CaptureCameraPose();
+    if (!wasCameraRigActive_ && !UsesGameplayComposition()) {
+        modeState_->CaptureDebugCameraOnActivation(*this);
     }
     wasCameraRigActive_ = true;
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxRailMovementStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxRailMovementStepSeconds);
     modeState_ = &modeState_->Update(*this, safeDeltaTime);
 
-    if (UsesGameplayComposition() ||
-        (IsCameraRigActive() && GetMode() != Mode::Rail && GetMode() != Mode::Disabled)) {
+    if (UsesGameplayComposition()) {
         ApplyToCamera();
+    } else {
+        modeState_->ApplyAfterUpdate(*this);
     }
 }
 
 bool RailShooterCameraRig::IsCameraRigActive() const {
-    return camera_ && enableCameraRig_ && useCameraRig_ && GetMode() != Mode::Disabled;
+    return camera_ && enableCameraRig_ && useCameraRig_ && modeState_->IsEnabled();
 }
 
 void RailShooterCameraRig::SyncSelectedRailDefaults() {
@@ -357,7 +373,7 @@ bool RailShooterCameraRig::FetchSelectedRailInfo() {
     }
 
     selectedRailIndex_ = std::clamp(selectedRailIndex_, 0, (std::max)(0, static_cast<int>(railCount_) - 1));
-    LevelRailRuntimeRailInfo info;
+    ReepEngine::LevelRailRuntimeRailInfo info;
     if (!railRuntime_->GetRailInfo(static_cast<size_t>(selectedRailIndex_), info)) {
         return false;
     }
@@ -420,7 +436,7 @@ bool RailShooterCameraRig::AdvanceRailPose(float deltaTime) {
         } else if (railDistance_ >= activeTotalLength) {
             railDistance_ = activeTotalLength;
             railT_ = 1.0f;
-            const LevelRailEvaluation endEvaluation = railRuntime_->EvaluateByDistance(selectedRailId_, railDistance_, false);
+            const ReepEngine::LevelRailEvaluation endEvaluation = railRuntime_->EvaluateByDistance(selectedRailId_, railDistance_, false);
             if (!endEvaluation.valid) {
                 currentEvaluationValid_ = false;
                 autoPlay_ = false;
@@ -452,7 +468,7 @@ bool RailShooterCameraRig::AdvanceRailPose(float deltaTime) {
         : ClampDistance(railDistance_, activeTotalLength);
     railT_ = NormalizeT(railDistance_, activeTotalLength);
 
-    const LevelRailEvaluation evaluation = railRuntime_->EvaluateByDistance(selectedRailId_, railDistance_, shouldLoop);
+    const ReepEngine::LevelRailEvaluation evaluation = railRuntime_->EvaluateByDistance(selectedRailId_, railDistance_, shouldLoop);
     currentEvaluationValid_ = evaluation.valid;
     if (!evaluation.valid) {
         autoPlay_ = false;
@@ -543,7 +559,7 @@ void RailShooterCameraRig::ApplyToCamera(float followDeltaTime) {
             AddVector3(currentPosition_, ScaleVector3(currentUp_, cameraHeightOffset_)),
             ScaleVector3(currentRight_, cameraSideOffset_));
 
-        const Vector3 lookTarget = AddVector3(
+        const ReepEngine::Vector3 lookTarget = AddVector3(
             AddVector3(currentPosition_, ScaleVector3(currentForward_, (std::max)(0.1f, compositionLookAhead_))),
             ScaleVector3(currentUp_, lookAtYOffset_ + playerScreenYOffset_));
         visualCameraForward_ = Normalize({
@@ -611,8 +627,8 @@ void RailShooterCameraRig::SaveDebugHomeCameraIfNeeded() {
     }
 }
 
-Vector3 RailShooterCameraRig::SmoothCameraForward(const Vector3& targetForward, float deltaTime) {
-    const Vector3 safeTarget = Normalize(targetForward, currentForward_);
+ReepEngine::Vector3 RailShooterCameraRig::SmoothCameraForward(const ReepEngine::Vector3& targetForward, float deltaTime) {
+    const ReepEngine::Vector3 safeTarget = Normalize(targetForward, currentForward_);
     if (!enableCameraForwardSmoothing_ || forwardSmoothStrength_ <= 0.0f || !hasSmoothedForward_ || deltaTime <= 0.0f) {
         hasSmoothedForward_ = true;
         return safeTarget;
@@ -657,7 +673,7 @@ void RailShooterCameraRig::ResetCameraRigAndRestoreCamera() {
     currentEvaluationValid_ = false;
     railEndReached_ = false;
     autoPlay_ = false;
-    SetMode(Mode::Disabled);
+    SetMode(Mode::kDisabled);
     enableCameraRig_ = false;
     previousRailId_.clear();
     previousSelectedRailIndex_ = -1;
@@ -701,7 +717,7 @@ void RailShooterCameraRig::StartRail() {
     railT_ = 0.0f;
     enableCameraRig_ = true;
     useCameraRig_ = true;
-    SetMode(Mode::Rail);
+    SetMode(Mode::kRail);
     hasSmoothedForward_ = false;
     railBlendActive_ = false;
     railBlendElapsed_ = 0.0f;
@@ -711,7 +727,7 @@ void RailShooterCameraRig::StartRail() {
 
 void RailShooterCameraRig::StopRail() {
     InvalidateProjectileRailContinuity();
-    SetMode(Mode::Disabled);
+    SetMode(Mode::kDisabled);
     autoPlay_ = false;
     currentEvaluationValid_ = false;
     railEndReached_ = false;

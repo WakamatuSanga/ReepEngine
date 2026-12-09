@@ -11,8 +11,9 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
-    constexpr uint16_t kDefaultPort = 50000;
     constexpr size_t kJsonPreviewMaxLength = 2048;
 }
 
@@ -60,8 +61,8 @@ void BlenderLiveSync::DrawImGui() {
 
     const BlenderUdpReceiverStatus& status = receiver_->GetStatus();
     ImGui::SetNextWindowSize(ImVec2(680.0f, 720.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("ブレンダーライブ同期 (Blender Live Sync)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!debugUiWorkspace::BeginPanel("ブレンダーライブ同期 (Blender Live Sync)")) {
+        debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -137,7 +138,7 @@ void BlenderLiveSync::DrawImGui() {
 
     ImGui::Text("受信状態 (Receiver Status): %s", status.isRunning ? "Running" : "Stopped");
     if (ImGui::Button("受信開始 (Start Receiver)")) {
-        if (receiver_->Start(kDefaultPort)) {
+        if (receiver_->Start()) {
             lastApplyStatus_ = "受信を開始しました。 (Receiver started.)";
         }
     }
@@ -172,7 +173,7 @@ void BlenderLiveSync::DrawImGui() {
     ImGui::TextUnformatted(lastJsonPreview_.empty() ? "(none)" : lastJsonPreview_.c_str());
     ImGui::EndChild();
 
-    DebugUiWorkspace::EndPanel();
+    debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -185,13 +186,13 @@ void BlenderLiveSync::OpenBlender() {
     SyncLauncherPathsFromBuffers();
     autoApply_ = true;
 
-    if (!receiver_->IsRunning() && !receiver_->Start(kDefaultPort)) {
+    if (!receiver_->IsRunning() && !receiver_->Start()) {
         lastError_ = receiver_->GetStatus().lastError;
         lastApplyStatus_ = "BlenderOpenに失敗しました。受信を開始できません。 (Receiver could not start.)";
         return;
     }
 
-    if (!launcher_->Launch(BlenderLaunchMode::BlendWithStartupScript)) {
+    if (!launcher_->Launch(BlenderLaunchMode::kBlendWithStartupScript)) {
         lastError_ = launcher_->GetLastError();
         lastApplyStatus_ = "BlenderOpenに失敗しました。 (BlenderOpen failed.)";
         return;
@@ -208,7 +209,7 @@ void BlenderLiveSync::TestOpenBlenderOnly() {
     }
 
     SyncLauncherPathsFromBuffers();
-    if (!launcher_->Launch(BlenderLaunchMode::BlenderOnly)) {
+    if (!launcher_->Launch(BlenderLaunchMode::kBlenderOnly)) {
         lastError_ = launcher_->GetLastError();
         lastApplyStatus_ = "Blender単体起動テストに失敗しました。 (Test Open Blender Only failed.)";
         return;
@@ -225,7 +226,7 @@ void BlenderLiveSync::TestOpenBlendOnly() {
     }
 
     SyncLauncherPathsFromBuffers();
-    if (!launcher_->Launch(BlenderLaunchMode::BlendOnly)) {
+    if (!launcher_->Launch(BlenderLaunchMode::kBlendOnly)) {
         lastError_ = launcher_->GetLastError();
         lastApplyStatus_ = "Blendファイル起動テストに失敗しました。 (Test Open Blend Only failed.)";
         return;
@@ -290,7 +291,7 @@ void BlenderLiveSync::ApplyPendingScene() {
     levelSceneRuntime_->ApplySceneData(
         pendingSceneData_,
         status,
-        "UDP 127.0.0.1:50000 packet=" + std::to_string(pendingPacketCount_));
+        "UDP 127.0.0.1:" + std::to_string(kDefaultBlenderLiveSyncPort) + " packet=" + std::to_string(pendingPacketCount_));
     lastAppliedJsonText_ = pendingJsonText_;
     appliedPacketCount_ = pendingPacketCount_;
     lastApplyStatus_ = status;
@@ -340,3 +341,4 @@ void BlenderLiveSync::CopyPathToBuffer(
     std::copy_n(text.c_str(), copyLength, buffer.data());
 }
 
+} // namespace ReepEngine

@@ -22,9 +22,9 @@
 #endif
 
 namespace {
-    using namespace TitleForegroundMotion;
+    using namespace titleForegroundMotion;
     constexpr const char* kLayoutPath = "resources/ui/title_foreground.json";
-    const char* layoutStatus = "タイトル専用です。保存で次回起動にも適用します。";
+    const char* gLayoutStatus = "タイトル専用です。保存で次回起動にも適用します。";
     std::string AssetPath() {
         for (const char* base : { "", "project/", "../project/", "../../project/", "../../../project/" }) {
             const auto path = std::filesystem::path(base) / "resources/midboss/kraken_midboss_tentacles.gltf";
@@ -35,19 +35,19 @@ namespace {
 }
 
 struct TitleForegroundPresentation::Impl {
-    Camera* camera = nullptr;
-    Object3dCommon* objects = nullptr;
-    std::unique_ptr<Skeleton> skeleton;
-    std::unique_ptr<GltfSkinnedModel> model;
-    std::unique_ptr<Object3d> object;
-    std::unique_ptr<CloudVolume> cloud;
-    std::unique_ptr<VolumetricCloudPass> cloudPass;
-    Camera cloudCamera;
-    Matrix4x4 frame = MatrixMath::MakeIdentity4x4();
+    ReepEngine::Camera* camera = nullptr;
+    ReepEngine::Object3dCommon* objects = nullptr;
+    std::unique_ptr<ReepEngine::Skeleton> skeleton;
+    std::unique_ptr<ReepEngine::GltfSkinnedModel> model;
+    std::unique_ptr<ReepEngine::Object3d> object;
+    std::unique_ptr<ReepEngine::CloudVolume> cloud;
+    std::unique_ptr<ReepEngine::VolumetricCloudPass> cloudPass;
+    ReepEngine::Camera cloudCamera;
+    ReepEngine::Matrix4x4 frame = ReepEngine::matrixMath::MakeIdentity4x4();
     float cloudAlpha = 1.0f;
-    std::vector<Transform> rest;
+    std::vector<ReepEngine::Transform> rest;
     std::vector<KrakenTentacleChain> chains;
-    Vector3 framePosition{}, frameRotation{};
+    ReepEngine::Vector3 framePosition{}, frameRotation{};
     float aspect = 1.0f, fov = 0.65f, time = 0.0f, departure = -1.0f;
     std::array<float, 2> rise{}, departingRise{};
     bool poseVisible = false;
@@ -66,35 +66,35 @@ struct TitleForegroundPresentation::Impl {
 TitleForegroundPresentation::TitleForegroundPresentation() = default;
 TitleForegroundPresentation::~TitleForegroundPresentation() = default;
 
-bool TitleForegroundPresentation::Initialize(ModelCommon* modelCommon, Object3dCommon* objects,
-    Camera* camera, const CloudVolume* background) {
+bool TitleForegroundPresentation::Initialize(ReepEngine::ModelCommon* modelCommon, ReepEngine::Object3dCommon* objects,
+    ReepEngine::Camera* camera, const ReepEngine::CloudVolume* background) {
     impl_ = std::make_unique<Impl>();
     auto& p = *impl_;
     if (!modelCommon || !objects || !camera || !background) return false;
     p.camera = camera; p.objects = objects;
-    static const bool loaded = LoadTitleForegroundLayoutSettings(kLayoutPath); (void)loaded;
+    static const bool sLoaded = LoadTitleForegroundLayoutSettings(kLayoutPath); (void)sLoaded;
     const auto path = AssetPath();
-    p.skeleton = GltfSkeletonLoader::LoadFromFile(path);
+    p.skeleton = ReepEngine::GltfSkeletonLoader::LoadFromFile(path);
     std::string error;
     if (!p.skeleton || !DetectKrakenTentacleChains(*p.skeleton, p.chains, error) || p.chains.size() != 4) {
-        Logger::Log("[TitleForeground] Skeleton initialization failed: " + error);
+        ReepEngine::logger::Log("[TitleForeground] Skeleton initialization failed: " + error);
         impl_.reset(); return false;
     }
     for (const auto& j : p.skeleton->GetJoints()) p.rest.push_back({ j.localScale, j.localRotate, j.localTranslate });
-    p.model = std::make_unique<GltfSkinnedModel>();
+    p.model = std::make_unique<ReepEngine::GltfSkinnedModel>();
     if (!p.model->Initialize(modelCommon, p.skeleton.get(), path)) {
-        Logger::Log("[TitleForeground] Model initialization failed.");
+        ReepEngine::logger::Log("[TitleForeground] Model initialization failed.");
         impl_.reset(); return false;
     }
     p.model->SetUseComputeOutputVertices(true);
-    p.object = std::make_unique<Object3d>();
+    p.object = std::make_unique<ReepEngine::Object3d>();
     p.object->Initialize(objects);
     p.object->SetModel(p.model->GetModel());
     p.object->SetCamera(camera);
     p.object->SetEnvironmentMapEnabled(false);
-    p.cloud = std::make_unique<CloudVolume>();
-    p.cloudPass = std::make_unique<VolumetricCloudPass>();
-    p.cloudPass->Initialize(objects->GetDxCommon(), SrvManager::GetInstance());
+    p.cloud = std::make_unique<ReepEngine::CloudVolume>();
+    p.cloudPass = std::make_unique<ReepEngine::VolumetricCloudPass>();
+    p.cloudPass->Initialize(objects->GetDxCommon(), ReepEngine::SrvManager::GetInstance());
     p.cloudPass->ConfigureTitleForegroundCopy(camera, background, p.cloud.get());
     p.cloudAlpha = p.cloud->GetParameters().color.w;
     p.CaptureFrame();
@@ -109,7 +109,7 @@ void TitleForegroundPresentation::BeginDeparture() {
     impl_->departingRise = impl_->rise;
 }
 
-void TitleForegroundPresentation::Update(float deltaTime, const Transform& aircraft) {
+void TitleForegroundPresentation::Update(float deltaTime, const ReepEngine::Transform& aircraft) {
     if (!impl_) return;
     auto& p = *impl_;
     const float dt = std::isfinite(deltaTime) ? (std::max)(0.0f, deltaTime) : 0.0f;
@@ -144,15 +144,15 @@ void TitleForegroundPresentation::ShowSettings() { if (impl_) impl_->settingsVis
 void TitleForegroundPresentation::DrawImGui() {
 #ifdef USE_IMGUI
     if (!impl_ || !impl_->settingsVisible) return;
-    if (DebugUiWorkspace::BeginPanel("タイトルの触手・調整", &impl_->settingsVisible)) {
-        if (ImGui::Button("設定を保存")) layoutStatus = SaveTitleForegroundLayoutSettings(kLayoutPath) ? "保存しました。" : "保存できませんでした。";
+    if (ReepEngine::debugUiWorkspace::BeginPanel("タイトルの触手・調整", &impl_->settingsVisible)) {
+        if (ImGui::Button("設定を保存")) gLayoutStatus = SaveTitleForegroundLayoutSettings(kLayoutPath) ? "保存しました。" : "保存できませんでした。";
         ImGui::SameLine();
-        if (ImGui::Button("設定を読み込む")) layoutStatus = LoadTitleForegroundLayoutSettings(kLayoutPath) ? "読み込みました。" : "ファイルがないか読み込めませんでした。";
+        if (ImGui::Button("設定を読み込む")) gLayoutStatus = LoadTitleForegroundLayoutSettings(kLayoutPath) ? "読み込みました。" : "ファイルがないか読み込めませんでした。";
         ImGui::SameLine();
         if (ImGui::Button("初期値へ戻す")) SetTitleForegroundLayoutSettings({});
         auto settings = GetTitleForegroundLayoutSettings();
         bool edited = false;
-        ImGui::TextWrapped("%s", layoutStatus);
+        ImGui::TextWrapped("%s", gLayoutStatus);
         ImGui::TextWrapped("根元は下の雲へ隠し、左右端に配置します。狭い画面では横幅を補正します。調整後はロゴ・機体・開始文字の見え方を確認してください。");
         for (int side = 0; side < 2; ++side) {
             auto& s = settings.sides[side];
@@ -168,7 +168,7 @@ void TitleForegroundPresentation::DrawImGui() {
         }
         if (edited) SetTitleForegroundLayoutSettings(settings);
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -176,7 +176,7 @@ void TitleForegroundPresentation::DrawTentacles() {
     if (!impl_ || !impl_->poseVisible) return;
     auto& p = *impl_;
     p.model->DispatchComputeSkinning(p.objects->GetDxCommon()->GetCommandList());
-    p.objects->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
+    p.objects->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kNormal);
     p.object->Draw();
 }
 
@@ -187,7 +187,7 @@ void TitleForegroundPresentation::DrawClouds() {
     if (p.cloud->GetParameters().color.w <= 0.0f) { p.cloudPass->RecordGpuSkipped(true); return; }
     auto bounds = p.cloudPass->BuildProjectedBounds(&p.cloudCamera, p.cloud.get());
     if (!bounds.isVisible || bounds.isPassSkipped) {
-        p.cloudPass->RecordGpuSkipped(!p.cloudPass->IsEnabled() || p.cloudPass->GetForceMode() == VolumetricCloudPass::ForceMode::ForceSkip);
+        p.cloudPass->RecordGpuSkipped(!p.cloudPass->IsEnabled() || p.cloudPass->GetForceMode() == ReepEngine::VolumetricCloudPass::ForceMode::kForceSkip);
         return;
     }
     if (p.departure < 0.0f) {
@@ -196,11 +196,11 @@ void TitleForegroundPresentation::DrawClouds() {
         const auto& volume = p.cloud->GetParameters();
         const float top = volume.center.y + volume.halfExtents.y - p.cloudCamera.GetTranslate().y;
         const float edge = 0.5f - top / (2.0f*kCloudFarFace*std::tan(p.fov*0.5f));
-        const LONG firstRow = std::clamp(static_cast<LONG>(std::floor(edge*WinApp::kClientHeight))-2,
-            0L, static_cast<LONG>(WinApp::kClientHeight-1));
-        bounds.scissorRect = { 0, firstRow, WinApp::kClientWidth, WinApp::kClientHeight };
+        const LONG firstRow = std::clamp(static_cast<LONG>(std::floor(edge*ReepEngine::WinApp::kClientHeight))-2,
+            0L, static_cast<LONG>(ReepEngine::WinApp::kClientHeight-1));
+        bounds.scissorRect = { 0, firstRow, ReepEngine::WinApp::kClientWidth, ReepEngine::WinApp::kClientHeight };
         bounds.useFullScreenScissor = false;
-        bounds.scissorAreaRatio = 1.0f - static_cast<float>(firstRow)/WinApp::kClientHeight;
+        bounds.scissorAreaRatio = 1.0f - static_cast<float>(firstRow)/ReepEngine::WinApp::kClientHeight;
     }
     auto* dx = p.objects->GetDxCommon();
     dx->TransitionDepthBuffer(D3D12_RESOURCE_STATE_DEPTH_WRITE, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);

@@ -1,12 +1,14 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
+
+namespace ReepEngine {
 
 class BlenderRailPipelineVerificationRenderer;
 class Camera;
@@ -50,8 +52,8 @@ public:
     void SetLiveSyncDiagnostics(const BlenderRailLiveSyncDiagnostics& diagnostics);
 
 private:
-    enum class DataSource { Unknown, StageJson, UdpLiveSync };
-    enum class PipelineState { Unknown, Ok, Warning, Error };
+    enum class DataSource { kUnknown, kStageJson, kUdpLiveSync };
+    enum class PipelineState { kUnknown, kOk, kWarning, kError };
 
     struct PointSummary {
         bool valid = false;
@@ -101,7 +103,7 @@ private:
     std::unique_ptr<RailPathRuntimeV2> previewRuntime_;
     std::unique_ptr<BlenderRailPipelineVerificationRenderer> renderer_;
     Camera* camera_ = nullptr;
-    DataSource dataSource_ = DataSource::Unknown;
+    DataSource dataSource_ = DataSource::kUnknown;
     BlenderRailLiveSyncDiagnostics liveSync_{};
     RailStatistics statistics_{};
     std::vector<Vector3> convertedPoints_;
@@ -139,3 +141,5 @@ private:
     bool adapterSucceeded_ = false;
     bool buildSucceeded_ = false;
 };
+
+} // namespace ReepEngine

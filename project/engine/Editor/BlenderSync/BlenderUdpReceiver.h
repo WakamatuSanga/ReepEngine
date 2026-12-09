@@ -4,12 +4,14 @@
 #include <cstdint>
 #include <string>
 
+namespace ReepEngine {
+
 class BlenderUdpReceiver {
 public:
     BlenderUdpReceiver();
     ~BlenderUdpReceiver();
 
-    bool Start(uint16_t port = 50000);
+    bool Start(uint16_t port = kDefaultBlenderLiveSyncPort);
     void Stop();
     void Update();
 
@@ -31,3 +33,5 @@ private:
     std::string lastPacket_;
     BlenderUdpReceiverStatus status_{};
 };
+
+} // namespace ReepEngine

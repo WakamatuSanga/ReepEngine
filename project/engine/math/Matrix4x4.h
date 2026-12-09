@@ -1,5 +1,7 @@
 #pragma once
 
+namespace ReepEngine {
+
 // 2Dベクトル
 struct Vector2 {
     float x, y;
@@ -35,7 +37,7 @@ struct Transform {
     Vector3 translate;
 };
 
-namespace MatrixMath {
+namespace matrixMath {
     // 行列の加法
     Matrix4x4 Add(const Matrix4x4& m1, const Matrix4x4& m2);
     // 行列の減法
@@ -73,6 +75,12 @@ namespace MatrixMath {
     Matrix4x4 Viewport(float left, float top, float width, float height,
         float minDepth, float maxDepth);
 
+    Matrix4x4 MakeRotationFromUnitQuaternion(const Quaternion& q);
+    Vector3 TransformPosition(const Vector3& value, const Matrix4x4& matrix);
+    Vector4 TransformPoint(const Vector3& value, const Matrix4x4& matrix);
+
     // クロス積
     Vector3 Cross(const Vector3& v1, const Vector3& v2);
 }
+
+} // namespace ReepEngine

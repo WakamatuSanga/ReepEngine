@@ -1,10 +1,10 @@
 #pragma once
 
 enum class KrakenTentacleHealthDamageResult {
-    Applied,
-    DefeatStarted,
-    InvalidState,
-    InvalidDamage,
+    kApplied,
+    kDefeatStarted,
+    kInvalidState,
+    kInvalidDamage,
 };
 
 struct KrakenTentacleHealthDamageApplication {
@@ -12,7 +12,7 @@ struct KrakenTentacleHealthDamageApplication {
     float hpAfter = 0.0f;
     float appliedDamage = 0.0f;
     KrakenTentacleHealthDamageResult result =
-        KrakenTentacleHealthDamageResult::InvalidState;
+        KrakenTentacleHealthDamageResult::kInvalidState;
 };
 
 class KrakenTentacleMidbossHealth {

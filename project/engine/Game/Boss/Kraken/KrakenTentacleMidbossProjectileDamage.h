@@ -8,14 +8,14 @@
 #include <vector>
 
 enum class KrakenProjectileHitRole : std::uint8_t {
-    Body,
-    WeakPoint,
+    kBody,
+    kWeakPoint,
 };
 
 enum class KrakenProjectileSnapshotType : std::uint8_t {
-    Unknown,
-    NormalShot,
-    LockedWingShot,
+    kUnknown,
+    kNormalShot,
+    kLockedWingShot,
 };
 
 struct KrakenProjectileEnterEvent {
@@ -24,11 +24,11 @@ struct KrakenProjectileEnterEvent {
     std::uint32_t chainIndex = 0;
     std::uint64_t projectileRuntimeId = 0;
     KrakenProjectileSnapshotType projectileType =
-        KrakenProjectileSnapshotType::Unknown;
-    KrakenProjectileHitRole role = KrakenProjectileHitRole::Body;
+        KrakenProjectileSnapshotType::kUnknown;
+    KrakenProjectileHitRole role = KrakenProjectileHitRole::kBody;
     float projectileDamage = 0.0f;
     float penetrationDepth = 0.0f;
-    Vector3 closestPoint{};
+    ReepEngine::Vector3 closestPoint{};
     bool valid = false;
 };
 

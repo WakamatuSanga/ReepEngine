@@ -4,6 +4,7 @@
 #include "Engine/Core/SrvManager.h"
 #include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Graphics/Effect/LockedWingSmokePass.h"
+#include "Engine/Graphics/Particle/GpuParticleEffectData.h"
 #include "Engine/Graphics/Particle/GpuParticleEffectSerializer.h"
 #include "Engine/Graphics/Particle/GpuParticleSystem.h"
 
@@ -12,33 +13,40 @@
 #include <filesystem>
 
 namespace {
+    constexpr uint32_t kSlotSeedStride = 97u;
+    constexpr uint32_t kTemplateSeedStride = 17u;
+    constexpr float kSmokeTeleportDistance = 8.0f;
+    constexpr unsigned kHandleGenerationShift = 32u;
+    constexpr uint32_t kHandleSlotMask = 0xffffffffu;
+    constexpr float kMinDrainSeconds = 0.01f;
+
 constexpr float kMinimumVectorLength = 0.00001f;
 constexpr float kPlayerJetCoreStartScaleReference = 0.055f;
 
-Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
 }
 
-Vector3 Scale(const Vector3& value, float scale) {
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
     return { value.x * scale, value.y * scale, value.z * scale };
 }
 
-Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return {lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z};
 }
 
-float Length(const Vector3& value) {
+float Length(const ReepEngine::Vector3& value) {
     return std::sqrt(
         value.x * value.x + value.y * value.y + value.z * value.z);
 }
 
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x)
         && std::isfinite(value.y)
         && std::isfinite(value.z);
 }
 
-bool TryNormalize(const Vector3& value, Vector3& normalized) {
+bool TryNormalize(const ReepEngine::Vector3& value, ReepEngine::Vector3& normalized) {
     const float length = Length(value);
     if (!IsFinite(value) || !std::isfinite(length)
         || length <= kMinimumVectorLength) {
@@ -55,9 +63,9 @@ LockedWingMissileExhaustController::~LockedWingMissileExhaustController() =
     default;
 
 bool LockedWingMissileExhaustController::Initialize(
-    DirectXCommon* dxCommon,
-    SrvManager* srvManager,
-    Camera* camera) {
+    ReepEngine::DirectXCommon* dxCommon,
+    ReepEngine::SrvManager* srvManager,
+    ReepEngine::Camera* camera) {
     Finalize();
     dxCommon_ = dxCommon;
     srvManager_ = srvManager;
@@ -67,7 +75,7 @@ bool LockedWingMissileExhaustController::Initialize(
         return false;
     }
 
-    particleSystem_ = std::make_unique<GpuParticleSystem>();
+    particleSystem_ = std::make_unique<ReepEngine::GpuParticleSystem>();
     if (!particleSystem_->Initialize(dxCommon_, srvManager_)) {
         loadStatus_ = "GPU Particle Systemの初期化に失敗しました";
         particleSystem_.reset();
@@ -79,7 +87,7 @@ bool LockedWingMissileExhaustController::Initialize(
         particleSystem_.reset();
         return false;
     }
-    smoke_ = std::make_unique<LockedWingSmokePass>(*dxCommon_, *srvManager_);
+    smoke_ = std::make_unique<ReepEngine::LockedWingSmokePass>(*dxCommon_, *srvManager_);
     return true;
 }
 
@@ -96,7 +104,7 @@ void LockedWingMissileExhaustController::Finalize() {
     camera_ = nullptr;
     emittersPerSlot_ = 0;
     lastHandle_ = 0;
-    lastSlotState_ = SlotState::Free;
+    lastSlotState_ = SlotState::kFree;
     lastExhaustPosition_ = {};
     lastExhaustDirection_ = { 0.0f, 0.0f, -1.0f };
     initialized_ = false;
@@ -109,12 +117,12 @@ bool LockedWingMissileExhaustController::LoadPreset() {
         return false;
     }
 
-    GpuParticle::ParticleEffectData data;
+    ReepEngine::gpuParticle::ParticleEffectData data;
     if (!std::filesystem::exists(std::filesystem::path(presetPath_))) {
         loadStatus_ = "Missile Exhaust JSONが見つかりません";
         return false;
     }
-    if (!GpuParticle::GpuParticleEffectSerializer::Load(presetPath_, data)
+    if (!ReepEngine::gpuParticle::GpuParticleEffectSerializer::Load(presetPath_, data)
         || data.emitters.empty() || data.particleTypes.empty()) {
         loadStatus_ = "Missile Exhaust JSONの読み込みに失敗しました";
         return false;
@@ -125,8 +133,8 @@ bool LockedWingMissileExhaustController::LoadPreset() {
     emittersPerSlot_ = static_cast<uint32_t>(emitterTemplates_.size());
     jsonBaseScale_ = particleTypeTemplates_.front().startScale
         / kPlayerJetCoreStartScaleReference;
-    maxParticleLifetime_ = 0.01f;
-    for (const GpuParticle::ParticleType& type : particleTypeTemplates_) {
+    maxParticleLifetime_ = kMinDrainSeconds;
+    for (const ReepEngine::gpuParticle::ParticleType& type : particleTypeTemplates_) {
         maxParticleLifetime_ =
             (std::max)(maxParticleLifetime_, type.lifeTimeMax);
     }
@@ -138,11 +146,11 @@ bool LockedWingMissileExhaustController::LoadPreset() {
         for (uint32_t templateIndex = 0;
              templateIndex < emittersPerSlot_;
              ++templateIndex) {
-            GpuParticle::Emitter emitter = emitterTemplates_[templateIndex];
+            ReepEngine::gpuParticle::Emitter emitter = emitterTemplates_[templateIndex];
             emitter.enabled = false;
             emitter.position = {};
             emitter.direction = { 0.0f, 0.0f, -1.0f };
-            emitter.randomSeed += slotIndex * 97u + templateIndex * 17u;
+            emitter.randomSeed += slotIndex * kSlotSeedStride + templateIndex * kTemplateSeedStride;
             emitter.emitTimer = 0.0f;
             emitter.emissionAccumulator = 0.0f;
             emitter.pendingEmitCount = 0;
@@ -156,11 +164,11 @@ bool LockedWingMissileExhaustController::LoadPreset() {
     data.runtime.autoRecycleDeadList = true;
     data.runtime.autoReuseDeadParticles = true;
     data.runtime.updateEnabled = true;
-    GpuParticle::NormalizeParticleEffectData(data);
+    ReepEngine::gpuParticle::NormalizeParticleEffectData(data);
     particleSystem_->ApplyEffectData(data);
 
     for (Slot& slot : slots_) {
-        slot.state = SlotState::Free;
+        slot.state = SlotState::kFree;
         slot.drainRemaining = 0.0f;
         slot.position = {};
         slot.direction = { 0.0f, 0.0f, -1.0f };
@@ -176,17 +184,17 @@ bool LockedWingMissileExhaustController::LoadPreset() {
 
 uint64_t LockedWingMissileExhaustController::Start(
     uint64_t existingHandle,
-    const Vector3& projectilePosition,
-    const Vector3& flightDirection) {
+    const ReepEngine::Vector3& projectilePosition,
+    const ReepEngine::Vector3& flightDirection) {
     uint32_t existingSlot = 0;
     if (existingHandle != 0 && DecodeHandle(existingHandle, existingSlot)) {
         ++doubleStartPreventionCount_;
-        return slots_[existingSlot].state == SlotState::Emitting
+        return slots_[existingSlot].state == SlotState::kEmitting
             ? existingHandle
             : 0;
     }
 
-    Vector3 normalizedFlight{};
+    ReepEngine::Vector3 normalizedFlight{};
     if (!initialized_ || !IsFinite(projectilePosition)
         || !TryNormalize(flightDirection, normalizedFlight)) {
         ++invalidTransformStopCount_;
@@ -197,7 +205,7 @@ uint64_t LockedWingMissileExhaustController::Start(
         std::clamp(maxEmitterCount_, 1, static_cast<int>(kHardSlotCapacity));
     uint32_t slotIndex = kHardSlotCapacity;
     for (int index = 0; index < activeLimit; ++index) {
-        if (slots_[index].state == SlotState::Free) {
+        if (slots_[index].state == SlotState::kFree) {
             slotIndex = static_cast<uint32_t>(index);
             break;
         }
@@ -209,35 +217,35 @@ uint64_t LockedWingMissileExhaustController::Start(
     }
 
     Slot& slot = slots_[slotIndex];
-    slot.state = SlotState::Emitting;
+    slot.state = SlotState::kEmitting;
     slot.drainRemaining = 0.0f;
     slot.smokeStarted = false;
     const uint64_t handle = MakeHandle(slotIndex);
     if (!UpdateMissile(handle, projectilePosition, normalizedFlight)) {
-        slot.state = SlotState::Free;
+        slot.state = SlotState::kFree;
         ++emitterShortageCount_;
         return 0;
     }
 
     ++emitterAcquireSuccessCount_;
     lastHandle_ = handle;
-    lastSlotState_ = SlotState::Emitting;
+    lastSlotState_ = SlotState::kEmitting;
     loadStatus_ = "Missile Exhaustを点火しました";
     return handle;
 }
 
 bool LockedWingMissileExhaustController::UpdateMissile(
     uint64_t handle,
-    const Vector3& projectilePosition,
-    const Vector3& flightDirection,
-    std::span<const Vector3> flightPath) {
+    const ReepEngine::Vector3& projectilePosition,
+    const ReepEngine::Vector3& flightDirection,
+    const std::span<const ReepEngine::Vector3>& flightPath) {
     uint32_t slotIndex = 0;
     if (!DecodeHandle(handle, slotIndex)
-        || slots_[slotIndex].state != SlotState::Emitting) {
+        || slots_[slotIndex].state != SlotState::kEmitting) {
         return false;
     }
 
-    Vector3 normalizedFlight{};
+    ReepEngine::Vector3 normalizedFlight{};
     if (!IsFinite(projectilePosition)
         || !TryNormalize(flightDirection, normalizedFlight)) {
         ++invalidTransformStopCount_;
@@ -246,10 +254,10 @@ bool LockedWingMissileExhaustController::UpdateMissile(
         return false;
     }
 
-    const Vector3 exhaustPosition = Add(
+    const ReepEngine::Vector3 exhaustPosition = Add(
         projectilePosition,
         Scale(normalizedFlight, -exhaustRearOffset_));
-    const Vector3 exhaustDirection = Scale(normalizedFlight, -1.0f);
+    const ReepEngine::Vector3 exhaustDirection = Scale(normalizedFlight, -1.0f);
     if (!IsFinite(exhaustPosition) || !IsFinite(exhaustDirection)
         || !SetSlotEmitters(
             slotIndex, true, exhaustPosition, exhaustDirection)) {
@@ -264,15 +272,15 @@ bool LockedWingMissileExhaustController::UpdateMissile(
     slot.position = exhaustPosition;
     slot.direction = exhaustDirection;
     lastHandle_ = handle;
-    lastSlotState_ = SlotState::Emitting;
+    lastSlotState_ = SlotState::kEmitting;
     lastExhaustPosition_ = exhaustPosition;
     lastExhaustDirection_ = exhaustDirection;
     return true;
 }
 
 void LockedWingMissileExhaustController::EmitSmokeTrail(
-    Slot& slot, const Vector3& nozzle, const Vector3& exhaustDirection,
-    std::span<const Vector3> flightPath) {
+    Slot& slot, const ReepEngine::Vector3& nozzle, const ReepEngine::Vector3& exhaustDirection,
+    const std::span<const ReepEngine::Vector3>& flightPath) {
     if (!smoke_ || !smoke_->IsEnabled()) {
         slot.smokeStarted = false;
         return;
@@ -282,22 +290,22 @@ void LockedWingMissileExhaustController::EmitSmokeTrail(
     if (flightPath.empty()) return;
     if (!slot.smokeStarted) {
         slot.smokeStarted = true;
-        slot.smokeDistanceRemaining = LockedWingSmokePass::kSpacing;
+        slot.smokeDistanceRemaining = ReepEngine::LockedWingSmokePass::kSpacing;
         smoke_->Emit(nozzle, exhaustDirection);
         return;
     }
 
-    Vector3 previous = slot.position;
-    const auto emitSegment = [&](const Vector3& endpoint, const Vector3& drift) {
-        const Vector3 step = Subtract(endpoint, previous);
+    ReepEngine::Vector3 previous = slot.position;
+    const auto emitSegment = [&](const ReepEngine::Vector3& endpoint, const ReepEngine::Vector3& drift) {
+        const ReepEngine::Vector3 step = Subtract(endpoint, previous);
         const float length = Length(step);
-        if (length > 8.0f) {
+        if (length > kSmokeTeleportDistance) {
             // A camera/rail reset can reposition the source without flying this segment.
             smoke_->Emit(endpoint, drift);
-            slot.smokeDistanceRemaining = LockedWingSmokePass::kSpacing;
+            slot.smokeDistanceRemaining = ReepEngine::LockedWingSmokePass::kSpacing;
         } else if (length > kMinimumVectorLength) {
             for (; slot.smokeDistanceRemaining <= length;
-                slot.smokeDistanceRemaining += LockedWingSmokePass::kSpacing) {
+                slot.smokeDistanceRemaining += ReepEngine::LockedWingSmokePass::kSpacing) {
                 smoke_->Emit(Add(previous, Scale(step, slot.smokeDistanceRemaining / length)), drift);
             }
             slot.smokeDistanceRemaining -= length;
@@ -305,9 +313,9 @@ void LockedWingMissileExhaustController::EmitSmokeTrail(
         previous = endpoint;
     };
     for (size_t i = 1; i + 1 < flightPath.size(); ++i) {
-        Vector3 tangent{};
+        ReepEngine::Vector3 tangent{};
         if (TryNormalize(Subtract(flightPath[i - 1], flightPath[i + 1]), tangent)) {
-            const Vector3 back = Scale(tangent, -1.0f);
+            const ReepEngine::Vector3 back = Scale(tangent, -1.0f);
             emitSegment(Add(flightPath[i], Scale(back, exhaustRearOffset_)), back);
         }
     }
@@ -317,7 +325,7 @@ void LockedWingMissileExhaustController::EmitSmokeTrail(
 void LockedWingMissileExhaustController::Stop(uint64_t handle) {
     uint32_t slotIndex = 0;
     if (!DecodeHandle(handle, slotIndex)
-        || slots_[slotIndex].state != SlotState::Emitting) {
+        || slots_[slotIndex].state != SlotState::kEmitting) {
         if (handle != 0) {
             ++doubleReleasePreventionCount_;
         }
@@ -326,12 +334,12 @@ void LockedWingMissileExhaustController::Stop(uint64_t handle) {
 
     Slot& slot = slots_[slotIndex];
     SetSlotEmitters(slotIndex, false, slot.position, slot.direction);
-    slot.state = SlotState::Draining;
-    slot.drainRemaining = (std::max)(maxParticleLifetime_, 0.01f);
+    slot.state = SlotState::kDraining;
+    slot.drainRemaining = (std::max)(maxParticleLifetime_, kMinDrainSeconds);
     ++emitterStopCount_;
     ++drainingStartCount_;
     lastHandle_ = handle;
-    lastSlotState_ = SlotState::Draining;
+    lastSlotState_ = SlotState::kDraining;
     loadStatus_ = "Emissionを停止し、自然消滅を待っています";
 }
 
@@ -375,7 +383,7 @@ void LockedWingMissileExhaustController::Reset(bool resetStatistics) {
         if (particleSystem_ && emittersPerSlot_ > 0) {
             SetSlotEmitters(index, false, slot.position, slot.direction);
         }
-        slot.state = SlotState::Free;
+        slot.state = SlotState::kFree;
         slot.drainRemaining = 0.0f;
         slot.smokeStarted = false;
         ++slot.generation;
@@ -387,7 +395,7 @@ void LockedWingMissileExhaustController::Reset(bool resetStatistics) {
         particleSystem_->ResetParticlePool();
     }
     lastHandle_ = 0;
-    lastSlotState_ = SlotState::Free;
+    lastSlotState_ = SlotState::kFree;
     lastExhaustPosition_ = {};
     lastExhaustDirection_ = { 0.0f, 0.0f, -1.0f };
     if (resetStatistics) {
@@ -404,28 +412,28 @@ void LockedWingMissileExhaustController::Reset(bool resetStatistics) {
 
 bool LockedWingMissileExhaustController::DecodeHandle(
     uint64_t handle, uint32_t& slotIndex) const {
-    const uint32_t encodedSlot = static_cast<uint32_t>(handle & 0xffffffffu);
-    const uint32_t generation = static_cast<uint32_t>(handle >> 32u);
+    const uint32_t encodedSlot = static_cast<uint32_t>(handle & kHandleSlotMask);
+    const uint32_t generation = static_cast<uint32_t>(handle >> kHandleGenerationShift);
     if (encodedSlot == 0 || encodedSlot > kHardSlotCapacity) {
         return false;
     }
     slotIndex = encodedSlot - 1u;
     return generation != 0
         && slots_[slotIndex].generation == generation
-        && slots_[slotIndex].state != SlotState::Free;
+        && slots_[slotIndex].state != SlotState::kFree;
 }
 
 uint64_t LockedWingMissileExhaustController::MakeHandle(
     uint32_t slotIndex) const {
-    return (static_cast<uint64_t>(slots_[slotIndex].generation) << 32u)
+    return (static_cast<uint64_t>(slots_[slotIndex].generation) << kHandleGenerationShift)
         | static_cast<uint64_t>(slotIndex + 1u);
 }
 
 bool LockedWingMissileExhaustController::SetSlotEmitters(
     uint32_t slotIndex,
     bool enabled,
-    const Vector3& position,
-    const Vector3& direction) {
+    const ReepEngine::Vector3& position,
+    const ReepEngine::Vector3& direction) {
     if (!particleSystem_ || slotIndex >= kHardSlotCapacity
         || emittersPerSlot_ == 0) {
         return false;
@@ -435,11 +443,11 @@ bool LockedWingMissileExhaustController::SetSlotEmitters(
     for (uint32_t templateIndex = 0;
          templateIndex < emittersPerSlot_;
          ++templateIndex) {
-        GpuParticle::Emitter emitter = emitterTemplates_[templateIndex];
+        ReepEngine::gpuParticle::Emitter emitter = emitterTemplates_[templateIndex];
         emitter.enabled = enabled;
         emitter.position = position;
         emitter.direction = direction;
-        emitter.randomSeed += slotIndex * 97u + templateIndex * 17u;
+        emitter.randomSeed += slotIndex * kSlotSeedStride + templateIndex * kTemplateSeedStride;
         const size_t runtimeIndex =
             static_cast<size_t>(slotIndex) * emittersPerSlot_
             + templateIndex;
@@ -463,7 +471,7 @@ void LockedWingMissileExhaustController::ApplyRuntimeScale() {
     }
 
     for (size_t index = 0; index < particleTypeTemplates_.size(); ++index) {
-        GpuParticle::ParticleType type = particleTypeTemplates_[index];
+        ReepEngine::gpuParticle::ParticleType type = particleTypeTemplates_[index];
         type.startScale *= runtimeScaleMultiplier_;
         type.endScale *= runtimeScaleMultiplier_;
         particleSystem_->SetParticleTypeRuntime(index, type);
@@ -475,7 +483,7 @@ void LockedWingMissileExhaustController::ReleaseDrainedSlots(
     float scaledDeltaTime) {
     for (uint32_t index = 0; index < kHardSlotCapacity; ++index) {
         Slot& slot = slots_[index];
-        if (slot.state != SlotState::Draining) {
+        if (slot.state != SlotState::kDraining) {
             continue;
         }
         slot.drainRemaining =
@@ -485,14 +493,14 @@ void LockedWingMissileExhaustController::ReleaseDrainedSlots(
         }
 
         const uint64_t releasedHandle = MakeHandle(index);
-        slot.state = SlotState::Free;
+        slot.state = SlotState::kFree;
         ++slot.generation;
         if (slot.generation == 0) {
             slot.generation = 1;
         }
         ++slotReleaseCount_;
         if (lastHandle_ == releasedHandle) {
-            lastSlotState_ = SlotState::Free;
+            lastSlotState_ = SlotState::kFree;
         }
     }
 }

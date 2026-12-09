@@ -14,32 +14,32 @@ const char* BoolLabel(bool value) {
 
 const char* StateLabel(KrakenTentacleMidbossState state) {
     switch (state) {
-    case KrakenTentacleMidbossState::Hidden:
+    case KrakenTentacleMidbossState::kHidden:
         return "非表示";
-    case KrakenTentacleMidbossState::Idle:
+    case KrakenTentacleMidbossState::kIdle:
         return "待機";
-    case KrakenTentacleMidbossState::Windup:
+    case KrakenTentacleMidbossState::kWindup:
         return "振りかぶり";
-    case KrakenTentacleMidbossState::WindupHold:
+    case KrakenTentacleMidbossState::kWindupHold:
         return "振りかぶり保持";
-    case KrakenTentacleMidbossState::Slam:
+    case KrakenTentacleMidbossState::kSlam:
         return "叩きつけ";
-    case KrakenTentacleMidbossState::ImpactHold:
+    case KrakenTentacleMidbossState::kImpactHold:
         return "衝撃保持";
-    case KrakenTentacleMidbossState::Recovery:
+    case KrakenTentacleMidbossState::kRecovery:
         return "復帰";
-    case KrakenTentacleMidbossState::Defeated:
+    case KrakenTentacleMidbossState::kDefeated:
         return "撃破直後停止";
-    case KrakenTentacleMidbossState::Retreating:
+    case KrakenTentacleMidbossState::kRetreating:
         return "下方退避中";
-    case KrakenTentacleMidbossState::RetreatCompleted:
+    case KrakenTentacleMidbossState::kRetreatCompleted:
         return "撃破退避完了";
     default:
         return "不明";
     }
 }
 
-void DrawPosition(const char* label, const Vector3& value) {
+void DrawPosition(const char* label, const ReepEngine::Vector3& value) {
     ImGui::Text(
         "%s: %.2f, %.2f, %.2f",
         label, value.x, value.y, value.z);
@@ -115,27 +115,27 @@ void KrakenTentacleMidbossController::Impl::DrawDefeatImGui() {
 
     ImGui::SeparatorText("操作");
     if (ImGui::Button("撃破落下を強制開始##ForceDefeat")) {
-        pendingCommand = KrakenTentacleMidbossPendingCommand::ForceDefeat;
+        pendingCommand = KrakenTentacleMidbossPendingCommand::kForceDefeat;
     }
     if (ImGui::Button("撃破状態を解除して全回復##RecoverDefeat")) {
-        pendingCommand = KrakenTentacleMidbossPendingCommand::RecoverDefeat;
+        pendingCommand = KrakenTentacleMidbossPendingCommand::kRecoverDefeat;
     }
     if (ImGui::Button("撃破前位置へ戻す##RestoreDefeatPosition")) {
         pendingCommand =
-            KrakenTentacleMidbossPendingCommand::RestoreDefeatPosition;
+            KrakenTentacleMidbossPendingCommand::kRestoreDefeatPosition;
     }
     ImGui::SameLine();
     if (ImGui::Button("実行時全体をリセット##DefeatRuntimeReset")) {
-        pendingCommand = KrakenTentacleMidbossPendingCommand::ResetRuntime;
+        pendingCommand = KrakenTentacleMidbossPendingCommand::kResetRuntime;
     }
     if (ImGui::Button("カメラ前方へ再配置##DefeatPlaceInFront")) {
         pendingCommand =
-            KrakenTentacleMidbossPendingCommand::PlaceInFrontOfCamera;
+            KrakenTentacleMidbossPendingCommand::kPlaceInFrontOfCamera;
     }
     if (ImGui::Button(
             "撃破落下診断をリセット##ResetDefeatVisibilityDiagnostics")) {
         pendingCommand = KrakenTentacleMidbossPendingCommand::
-            ResetDefeatVisibilityDiagnostics;
+            kResetDefeatVisibilityDiagnostics;
     }
 
     ImGui::SeparatorText("診断");

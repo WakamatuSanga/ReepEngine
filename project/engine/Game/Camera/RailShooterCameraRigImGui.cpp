@@ -32,11 +32,11 @@ namespace {
         return std::clamp(distance / totalLength, 0.0f, 1.0f);
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= 0.00001f ||
             !std::isfinite(value.x) ||
@@ -47,7 +47,7 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector3 MakeForwardFromRotationDegrees(const Vector3& rotationDegrees) {
+    ReepEngine::Vector3 MakeForwardFromRotationDegrees(const ReepEngine::Vector3& rotationDegrees) {
         const float pitch = rotationDegrees.x * kDegToRad;
         const float yaw = rotationDegrees.y * kDegToRad;
         const float horizontal = std::cos(pitch);
@@ -60,15 +60,15 @@ namespace {
 
     const char* ToModeLabel(RailShooterCameraRig::Mode mode) {
         switch (mode) {
-        case RailShooterCameraRig::Mode::Straight:
+        case RailShooterCameraRig::Mode::kStraight:
             return "Straight";
-        case RailShooterCameraRig::Mode::Rail:
+        case RailShooterCameraRig::Mode::kRail:
             return "Rail";
-        case RailShooterCameraRig::Mode::RailFinishedStraight:
+        case RailShooterCameraRig::Mode::kRailFinishedStraight:
             return "RailFinishedStraight";
-        case RailShooterCameraRig::Mode::RailEndStopped:
+        case RailShooterCameraRig::Mode::kRailEndStopped:
             return "RailEndStopped";
-        case RailShooterCameraRig::Mode::Disabled:
+        case RailShooterCameraRig::Mode::kDisabled:
         default:
             return "Manual / Disabled";
         }
@@ -76,11 +76,11 @@ namespace {
 
     const char* ToStartModeLabel(RailShooterCameraRig::CameraRailStartMode mode) {
         switch (mode) {
-        case RailShooterCameraRig::CameraRailStartMode::FromRailStart:
+        case RailShooterCameraRig::CameraRailStartMode::kFromRailStart:
             return "FromRailStart";
-        case RailShooterCameraRig::CameraRailStartMode::ClosestPointFromCurrentCamera:
+        case RailShooterCameraRig::CameraRailStartMode::kClosestPointFromCurrentCamera:
             return "ClosestPointFromCurrentCamera";
-        case RailShooterCameraRig::CameraRailStartMode::BlendFromCurrentCameraToRail:
+        case RailShooterCameraRig::CameraRailStartMode::kBlendFromCurrentCameraToRail:
         default:
             return "BlendFromCurrentCameraToRail";
         }
@@ -88,11 +88,11 @@ namespace {
 
     const char* ToRailEndBehaviorLabel(RailShooterCameraRig::RailEndBehavior behavior) {
         switch (behavior) {
-        case RailShooterCameraRig::RailEndBehavior::ContinueStraight:
+        case RailShooterCameraRig::RailEndBehavior::kContinueStraight:
             return "ContinueStraight";
-        case RailShooterCameraRig::RailEndBehavior::RestoreCamera:
+        case RailShooterCameraRig::RailEndBehavior::kRestoreCamera:
             return "RestoreCamera";
-        case RailShooterCameraRig::RailEndBehavior::StopAtEnd:
+        case RailShooterCameraRig::RailEndBehavior::kStopAtEnd:
         default:
             return "StopAtEnd";
         }
@@ -100,9 +100,9 @@ namespace {
 
     const char* ToClosestFallbackLabel(RailShooterCameraRig::ClosestPointFallback fallback) {
         switch (fallback) {
-        case RailShooterCameraRig::ClosestPointFallback::DoNotStart:
+        case RailShooterCameraRig::ClosestPointFallback::kDoNotStart:
             return "DoNotStart";
-        case RailShooterCameraRig::ClosestPointFallback::FromRailStart:
+        case RailShooterCameraRig::ClosestPointFallback::kFromRailStart:
         default:
             return "FromRailStart";
         }
@@ -112,8 +112,8 @@ namespace {
 void RailShooterCameraRig::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 520.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("レールシューティングカメラ確認 (Rail Shooter Camera Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("レールシューティングカメラ確認 (Rail Shooter Camera Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -173,10 +173,10 @@ void RailShooterCameraRig::DrawImGui() {
         ApplyInitialCameraFromLevel();
     }
     ImGui::Checkbox("読込後に初期カメラ自動適用 (Auto Apply Initial Camera On Load)", &autoApplyInitialCameraOnLoad_);
-    const LevelCameraStart* cameraStart = levelSceneRuntime_ ? levelSceneRuntime_->GetEngineCameraStart() : nullptr;
+    const ReepEngine::LevelCameraStart* cameraStart = levelSceneRuntime_ ? levelSceneRuntime_->GetEngineCameraStart() : nullptr;
     ImGui::Text("Camera Start Exists: %s", cameraStart ? "true" : "false");
     if (cameraStart) {
-        const Vector3 startForward = MakeForwardFromRotationDegrees(cameraStart->transform.rotation);
+        const ReepEngine::Vector3 startForward = MakeForwardFromRotationDegrees(cameraStart->transform.rotation);
         ImGui::Text("Camera Start Position: %.3f, %.3f, %.3f",
             cameraStart->transform.translation.x,
             cameraStart->transform.translation.y,
@@ -189,10 +189,10 @@ void RailShooterCameraRig::DrawImGui() {
     const char* modeNames[] = { "Manual / Disabled", "Straight", "Rail", "RailFinishedStraight", "RailEndStopped" };
     if (ImGui::Combo("Mode", &modeIndex, modeNames, IM_ARRAYSIZE(modeNames))) {
         SetMode(static_cast<Mode>(modeIndex));
-        if (GetMode() == Mode::Straight) {
+        if (GetMode() == Mode::kStraight) {
             SaveDebugHomeCameraIfNeeded();
             CaptureCameraPose();
-        } else if (GetMode() == Mode::Rail) {
+        } else if (GetMode() == Mode::kRail) {
             StartRail();
         }
     }
@@ -231,11 +231,11 @@ void RailShooterCameraRig::DrawImGui() {
     if (ImGui::Combo("Camera Rail Start Mode", &startModeIndex, startModeNames, IM_ARRAYSIZE(startModeNames))) {
         railStartMode_ = static_cast<CameraRailStartMode>(startModeIndex);
     }
-    bool startFromClosest = railStartMode_ != CameraRailStartMode::FromRailStart;
+    bool startFromClosest = railStartMode_ != CameraRailStartMode::kFromRailStart;
     if (ImGui::Checkbox("現在位置に近いRailから開始 (Start From Closest Point)", &startFromClosest)) {
         railStartMode_ = startFromClosest
-            ? CameraRailStartMode::ClosestPointFromCurrentCamera
-            : CameraRailStartMode::FromRailStart;
+            ? CameraRailStartMode::kClosestPointFromCurrentCamera
+            : CameraRailStartMode::kFromRailStart;
     }
     ImGui::DragFloat("Blend Time", &railBlendTime_, 0.01f, 0.05f, 5.0f, "%.2f");
     ImGui::DragFloat("Max Attach Distance", &maxAttachDistance_, 0.1f, 0.0f, 10000.0f, "%.2f");
@@ -267,7 +267,7 @@ void RailShooterCameraRig::DrawImGui() {
 
     if (railRuntime_ && railCount_ > 0) {
         selectedRailIndex_ = std::clamp(selectedRailIndex_, 0, (std::max)(0, static_cast<int>(railCount_) - 1));
-        LevelRailRuntimeRailInfo selectedInfo;
+        ReepEngine::LevelRailRuntimeRailInfo selectedInfo;
         const bool hasSelectedInfo = railRuntime_->GetRailInfo(static_cast<size_t>(selectedRailIndex_), selectedInfo);
         const std::string currentLabel = hasSelectedInfo
             ? ((selectedInfo.name.empty() ? selectedInfo.railId : selectedInfo.name) + "##camera_rig_current")
@@ -275,7 +275,7 @@ void RailShooterCameraRig::DrawImGui() {
 
         if (ImGui::BeginCombo("Selected Rail", currentLabel.c_str())) {
             for (size_t index = 0; index < railCount_; ++index) {
-                LevelRailRuntimeRailInfo info;
+                ReepEngine::LevelRailRuntimeRailInfo info;
                 if (!railRuntime_->GetRailInfo(index, info)) {
                     continue;
                 }
@@ -301,14 +301,14 @@ void RailShooterCameraRig::DrawImGui() {
         if (ImGui::SliderFloat("Rail Distance", &railDistance_, 0.0f, maxDistance, "%.3f")) {
             railDistance_ = ClampDistance(railDistance_, selectedRailTotalLength_);
             railT_ = NormalizeT(railDistance_, selectedRailTotalLength_);
-            if (GetMode() == Mode::Rail && IsCameraRigActive()) {
+            if (GetMode() == Mode::kRail && IsCameraRigActive()) {
                 UpdateRail(0.0f);
             }
         }
         if (ImGui::SliderFloat("Rail T", &railT_, 0.0f, 1.0f, "%.3f")) {
             railT_ = std::clamp(railT_, 0.0f, 1.0f);
             railDistance_ = railT_ * selectedRailTotalLength_;
-            if (GetMode() == Mode::Rail && IsCameraRigActive()) {
+            if (GetMode() == Mode::kRail && IsCameraRigActive()) {
                 UpdateRail(0.0f);
             }
         }
@@ -381,7 +381,7 @@ void RailShooterCameraRig::DrawImGui() {
     ImGui::Text("Saved Position: %.3f, %.3f, %.3f", savedCameraPosition_.x, savedCameraPosition_.y, savedCameraPosition_.z);
     ImGui::Text("Saved Rotation: %.3f, %.3f, %.3f", savedCameraRotation_.x, savedCameraRotation_.y, savedCameraRotation_.z);
     DrawRuntimeV2TrialImGui();
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 

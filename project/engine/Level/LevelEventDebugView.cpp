@@ -12,6 +12,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     std::string FormatVector3(const Vector3& value) {
         char buffer[96]{};
@@ -165,3 +167,4 @@ bool DrawLevelEventDebugImGui(
 #endif
 }
 
+} // namespace ReepEngine

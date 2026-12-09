@@ -10,8 +10,8 @@
 void AimCorridorVisualController::DrawImGui() {
 #ifdef USE_IMGUI
     // Aim CorridorのImGuiは、表示文言を日本語、隠しIDを英語で統一する。
-    if (!DebugUiWorkspace::BeginPanel("エイムコリドー表示デバッグ###AimCorridorVisualDebug")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("エイムコリドー表示デバッグ###AimCorridorVisualDebug")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -85,11 +85,11 @@ void AimCorridorVisualController::DrawImGui() {
             mainReticleViewportHeightRatio_ = 0.095f;
         }
         if (ImGui::Button("メイン照準だけ表示##ShowMainReticleOnly")) {
-            displayMode_ = DisplayMode::MainReticleOnly;
+            displayMode_ = DisplayMode::kMainReticleOnly;
         }
         ImGui::SameLine();
         if (ImGui::Button("ワールド回廊を表示##ShowWorldCorridor")) {
-            displayMode_ = DisplayMode::WorldCorridorDebug;
+            displayMode_ = DisplayMode::kWorldCorridorDebug;
         }
         if (ImGui::Button("ひし形プレビューを表示##ShowDiamondPreview")) {
             debugDiamondPreview_ = true;
@@ -109,9 +109,9 @@ void AimCorridorVisualController::DrawImGui() {
         if (ImGui::Combo("配置軸モード##AxisMode", &axisMode, axisModeNames, 2)) {
             axisMode_ = static_cast<AxisMode>(axisMode);
         }
-        bool useCameraThroughPlayerRay = axisMode_ == AxisMode::CameraThroughAimOrigin;
+        bool useCameraThroughPlayerRay = axisMode_ == AxisMode::kCameraThroughAimOrigin;
         if (ImGui::Checkbox("カメラからプレイヤーを通る軸を使用##UseCameraThroughPlayerRay", &useCameraThroughPlayerRay)) {
-            axisMode_ = useCameraThroughPlayerRay ? AxisMode::CameraThroughAimOrigin : AxisMode::CameraForward;
+            axisMode_ = useCameraThroughPlayerRay ? AxisMode::kCameraThroughAimOrigin : AxisMode::kCameraForward;
         }
         ImGui::Text("カメラ位置: %.3f, %.3f, %.3f", cameraPosition_.x, cameraPosition_.y, cameraPosition_.z);
         ImGui::Text("プレイヤー描画位置: %.3f, %.3f, %.3f", playerRenderPosition_.x, playerRenderPosition_.y, playerRenderPosition_.z);
@@ -316,10 +316,10 @@ void AimCorridorVisualController::DrawImGui() {
             forceShow_ = false;
         }
         if (ImGui::Button("カメラ前方向軸を強制使用##ForceCameraForwardAxis")) {
-            axisMode_ = AxisMode::CameraForward;
+            axisMode_ = AxisMode::kCameraForward;
         }
         if (ImGui::Button("プレイヤー通過軸を強制使用##ForceCameraThroughPlayerAxis")) {
-            axisMode_ = AxisMode::CameraThroughAimOrigin;
+            axisMode_ = AxisMode::kCameraThroughAimOrigin;
         }
         if (ImGui::Button("左入力を強制##ForceMoveInputLeft")) {
             forceMoveInputForDebug_ = true;
@@ -402,6 +402,6 @@ void AimCorridorVisualController::DrawImGui() {
         }
     }
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

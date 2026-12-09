@@ -10,6 +10,8 @@
 #include <memory>
 #include <unordered_set>
 
+namespace ReepEngine {
+
 #pragma comment(lib, "xaudio2.lib")
 #pragma comment(lib, "mfplat.lib")
 #pragma comment(lib, "mfreadwrite.lib")
@@ -17,7 +19,14 @@
 
 class Audio {
     friend struct std::default_delete<Audio>;
+
+    class ConstructionKey {
+        friend class Audio;
+        ConstructionKey() = default;
+    };
+
 public:
+    explicit Audio(ConstructionKey) {}
     struct SoundData {
         WAVEFORMATEX wfex;
         std::unique_ptr<BYTE[]> pBuffer; // unique_ptrで配列を管理
@@ -34,7 +43,6 @@ public:
     void PlayAudio(const std::string& filename);
 
 private:
-    Audio() = default;
     ~Audio() = default;
     Audio(const Audio&) = delete;
     Audio& operator=(const Audio&) = delete;
@@ -42,12 +50,18 @@ private:
     void UnloadAudio(SoundData* soundData);
 
 private:
-    static std::unique_ptr<Audio> instance_;
+    static std::unique_ptr<Audio> sInstance;
 
     Microsoft::WRL::ComPtr<IXAudio2> xAudio2_;
     IXAudio2MasteringVoice* masterVoice_ = nullptr;
 
     std::map<std::string, SoundData> soundDatas_;
 
-    std::unordered_set<IXAudio2SourceVoice*> sourceVoices_;
+    struct SourceVoiceDeleter {
+        void operator()(IXAudio2SourceVoice* voice) const noexcept;
+    };
+    using SourceVoice = std::unique_ptr<IXAudio2SourceVoice, SourceVoiceDeleter>;
+    std::unordered_set<SourceVoice> sourceVoices_;
 };
+
+} // namespace ReepEngine

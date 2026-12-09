@@ -23,7 +23,7 @@ bool KrakenTentacleWaveEncounterController::Initialize(
     EnemyWaveManager* waveManager,
     KrakenTentacleMidbossController* kraken,
     RailShooterCameraRig* railRig,
-    Camera* camera) {
+    ReepEngine::Camera* camera) {
     waveManager_ = waveManager;
     kraken_ = kraken;
     railRig_ = railRig;
@@ -56,11 +56,11 @@ void KrakenTentacleWaveEncounterController::Reset() {
     HideKraken();
     if (waveManager_ && waveManager_->IsExternalWaveObjectiveConfigured() &&
         waveManager_->GetExternalWaveObjectiveTargetWaveId() ==
-            KrakenTentacleWaveEncounterConfig::kTargetWaveId) {
+            krakenTentacleWaveEncounterConfig::kTargetWaveId) {
         waveManager_->SetExternalWaveObjectiveCompleted(false);
     }
 
-    state_ = KrakenTentacleWaveEncounterState::WaitingForWave4;
+    state_ = KrakenTentacleWaveEncounterState::kWaitingForWave4;
     handledWaveId_.clear();
     observedWaveId_.clear();
     handledWaveRevision_ = 0;
@@ -77,7 +77,7 @@ void KrakenTentacleWaveEncounterController::Reset() {
     currentAttackDelay_ = firstAttackDelay_;
     waitingForWave5Timer_ = 0.0f;
     publishedDefeatSequenceId_ = 0;
-    pendingDebugCommand_ = PendingDebugCommand::None;
+    pendingDebugCommand_ = PendingDebugCommand::kNone;
     spawnWorldPosition_ = {};
     spawnCameraPosition_ = {};
     spawnCameraForward_ = { 0.0f, 0.0f, 1.0f };
@@ -121,7 +121,7 @@ bool KrakenTentacleWaveEncounterController::ValidateObjective() {
     const bool valid = waveManager_ &&
         waveManager_->IsExternalWaveObjectiveConfigured() &&
         waveManager_->GetExternalWaveObjectiveTargetWaveId() ==
-            KrakenTentacleWaveEncounterConfig::kTargetWaveId;
+            krakenTentacleWaveEncounterConfig::kTargetWaveId;
     if (!valid) {
         ++invalidObjectiveCount_;
         lastError_ = "External Objectiveがwave_004へ設定されていません。";
@@ -192,7 +192,7 @@ void KrakenTentacleWaveEncounterController::EnterError(
         (!completionPublished_ || IsTargetWaveCurrent())) {
         waveManager_->SetExternalWaveObjectiveCompleted(false);
     }
-    state_ = KrakenTentacleWaveEncounterState::Error;
+    state_ = KrakenTentacleWaveEncounterState::kError;
     lastError_ = message;
 }
 
@@ -248,9 +248,9 @@ void KrakenTentacleWaveEncounterController::ClearRuntimeDiagnostics() {
     lastReentryOldWaveRevision_ = 0;
     lastReentryNewWaveRevision_ = 0;
     lastReentryStateBefore_ =
-        KrakenTentacleWaveEncounterState::WaitingForWave4;
+        KrakenTentacleWaveEncounterState::kWaitingForWave4;
     lastReentryStateAfter_ =
-        KrakenTentacleWaveEncounterState::WaitingForWave4;
+        KrakenTentacleWaveEncounterState::kWaitingForWave4;
     lastRearmFailureReason_ = "なし";
     lastError_ = "なし";
     lastWarning_ = "なし";
@@ -258,12 +258,12 @@ void KrakenTentacleWaveEncounterController::ClearRuntimeDiagnostics() {
 
 bool KrakenTentacleWaveEncounterController::IsTargetWaveCurrent() const {
     return waveManager_ && waveManager_->IsCurrentWave(
-        KrakenTentacleWaveEncounterConfig::kTargetWaveId);
+        krakenTentacleWaveEncounterConfig::kTargetWaveId);
 }
 
 bool KrakenTentacleWaveEncounterController::IsNextWaveCurrent() const {
     return waveManager_ && waveManager_->IsCurrentWave(
-        KrakenTentacleWaveEncounterConfig::kNextWaveId);
+        krakenTentacleWaveEncounterConfig::kNextWaveId);
 }
 
 bool KrakenTentacleWaveEncounterController::IsNewRevisionWave4() const {
@@ -275,12 +275,12 @@ bool KrakenTentacleWaveEncounterController::IsNewRevisionWave4() const {
 }
 
 bool KrakenTentacleWaveEncounterController::IsRearmRequired() const {
-    return state_ == KrakenTentacleWaveEncounterState::Completed &&
+    return state_ == KrakenTentacleWaveEncounterState::kCompleted &&
         IsNewRevisionWave4();
 }
 
 bool KrakenTentacleWaveEncounterController::IsControllingKraken() const {
-    return state_ == KrakenTentacleWaveEncounterState::Starting ||
-        state_ == KrakenTentacleWaveEncounterState::Active ||
-        state_ == KrakenTentacleWaveEncounterState::Defeating;
+    return state_ == KrakenTentacleWaveEncounterState::kStarting ||
+        state_ == KrakenTentacleWaveEncounterState::kActive ||
+        state_ == KrakenTentacleWaveEncounterState::kDefeating;
 }

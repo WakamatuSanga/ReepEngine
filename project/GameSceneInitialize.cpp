@@ -65,9 +65,9 @@
 
 void GameScene::InitializeSceneResources() {
     FlightTuning::LoadOnce();
-    auto modelManager = ModelManager::GetInstance();
-    auto texManager = TextureManager::GetInstance();
-    auto particleManager = ParticleManager::GetInstance();
+    auto modelManager = ReepEngine::ModelManager::GetInstance();
+    auto texManager = ReepEngine::TextureManager::GetInstance();
+    auto particleManager = ReepEngine::ParticleManager::GetInstance();
     auto object3dCommon = MyGame::GetInstance()->GetObject3dCommon();
     auto spriteCommon = MyGame::GetInstance()->GetSpriteCommon();
 
@@ -76,18 +76,18 @@ void GameScene::InitializeSceneResources() {
 
     modelSphere_ = modelManager->CreateSphere("InternalSphere", 16);
 
-    camera_ = std::make_unique<Camera>();
+    camera_ = std::make_unique<ReepEngine::Camera>();
     camera_->SetTranslate({ 0.0f, 2.0f, -10.0f });
     camera_->SetRotate({ 0.1f, 0.0f, 0.0f });
     camera_->Update();
 
-    gpuParticleSystem_ = std::make_unique<GpuParticleSystem>();
-    gpuParticleSystem_->Initialize(MyGame::GetInstance()->GetDxCommon(), SrvManager::GetInstance());
+    gpuParticleSystem_ = std::make_unique<ReepEngine::GpuParticleSystem>();
+    gpuParticleSystem_->Initialize(MyGame::GetInstance()->GetDxCommon(), ReepEngine::SrvManager::GetInstance());
 
-    cloudVolume_ = std::make_unique<CloudVolume>();
-    cloudVolume_->SetParameters(CloudVolume::RecommendedDefaults());
+    cloudVolume_ = std::make_unique<ReepEngine::CloudVolume>();
+    cloudVolume_->SetParameters(ReepEngine::CloudVolume::RecommendedDefaults());
 
-    skybox_ = std::make_unique<Skybox>();
+    skybox_ = std::make_unique<ReepEngine::Skybox>();
     skybox_->Initialize(MyGame::GetInstance()->GetSkyboxCommon());
     skybox_->SetCamera(camera_.get());
     skybox_->SetScale(skyboxScale_);
@@ -96,7 +96,7 @@ void GameScene::InitializeSceneResources() {
     skyboxTranslate_ = camera_->GetTranslate();
     skybox_->SetTranslate(skyboxTranslate_);
 
-    object3d_ = std::make_unique<Object3d>();
+    object3d_ = std::make_unique<ReepEngine::Object3d>();
     object3d_->Initialize(object3dCommon);
     object3d_->SetModel(modelFence_);
     object3d_->SetTranslate({ -2.0f, 0.0f, 0.0f });
@@ -104,7 +104,7 @@ void GameScene::InitializeSceneResources() {
     object3d_->SetEnvironmentTextureIndex(skyboxTextureIndex_);
     object3d_->SetEnvironmentMapEnabled(false);
 
-    object3dSphere_ = std::make_unique<Object3d>();
+    object3dSphere_ = std::make_unique<ReepEngine::Object3d>();
     object3dSphere_->Initialize(object3dCommon);
     object3dSphere_->SetModel(modelSphere_); // 生成した球体をセット
     object3dSphere_->SetTranslate({ 2.0f, 0.0f, 0.0f });
@@ -129,9 +129,9 @@ void GameScene::InitializeSceneResources() {
     object3dSphere_->SetRandomIntensity(objectRandomIntensity_);
     object3dSphere_->SetRandomTime(objectRandomTime_);
 
-    animatedCubeModel_ = std::make_unique<GltfSkinnedModel>();
+    animatedCubeModel_ = std::make_unique<ReepEngine::GltfSkinnedModel>();
     if (animatedCubeModel_->InitializeStatic(modelManager->GetModelCommon(), "resources/AnimatedCube/AnimatedCube.gltf")) {
-        animatedCubeObject_ = std::make_unique<Object3d>();
+        animatedCubeObject_ = std::make_unique<ReepEngine::Object3d>();
         animatedCubeObject_->Initialize(object3dCommon);
         animatedCubeObject_->SetModel(animatedCubeModel_->GetModel());
         animatedCubeObject_->SetCamera(camera_.get());
@@ -141,7 +141,7 @@ void GameScene::InitializeSceneResources() {
     } else {
         animatedCubeModel_.reset();
     }
-    hasAnimatedCubeAnimation_ = GltfAnimationLoader::LoadFirstNodeClipFromFile(
+    hasAnimatedCubeAnimation_ = ReepEngine::GltfAnimationLoader::LoadFirstNodeClipFromFile(
         "resources/AnimatedCube/AnimatedCube.gltf",
         animatedCubeClip_);
 
@@ -163,12 +163,12 @@ void GameScene::InitializeSceneResources() {
     primitivePreviewObjects_.clear();
     primitivePreviewObjects_.reserve(8);
 
-    auto createPrimitivePreview = [&](Model* model, const Vector3& translate, const Vector3& rotate, const Vector3& scale) {
+    auto createPrimitivePreview = [&](ReepEngine::Model* model, const ReepEngine::Vector3& translate, const ReepEngine::Vector3& rotate, const ReepEngine::Vector3& scale) {
         if (!model) {
             return;
         }
 
-        auto preview = std::make_unique<Object3d>();
+        auto preview = std::make_unique<ReepEngine::Object3d>();
         preview->Initialize(object3dCommon);
         preview->SetModel(model);
         preview->SetCamera(camera_.get());
@@ -181,7 +181,7 @@ void GameScene::InitializeSceneResources() {
 
     createPrimitivePreview(modelManager->CreatePlane("PrimitivePlane"), { -4.5f, -1.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, { 1.4f, 1.4f, 1.4f });
     createPrimitivePreview(modelManager->CreateCircle("PrimitiveCircle", 32), { -1.5f, -1.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, { 1.2f, 1.2f, 1.2f });
-    Model* primitiveRingModel = modelManager->CreateRing("PrimitiveRing", 32, 0.45f, 1.0f);
+    ReepEngine::Model* primitiveRingModel = modelManager->CreateRing("PrimitiveRing", 32, 0.45f, 1.0f);
     if (primitiveRingModel) {
         primitiveRingModel->SetTextureIndex(texManager->GetTextureIndexByFilePath("resources/particle/gradationLine.png"));
     }
@@ -192,12 +192,12 @@ void GameScene::InitializeSceneResources() {
     createPrimitivePreview(modelManager->CreateCone("PrimitiveCone", 32), { 1.5f, 0.9f, 6.0f }, { 0.1f, 0.35f, 0.0f }, { 0.85f, 0.85f, 0.85f });
     createPrimitivePreview(modelManager->CreateTorus("PrimitiveTorus", 32, 16), { 4.5f, 0.9f, 6.0f }, { 0.6f, 0.3f, 0.0f }, { 1.0f, 1.0f, 1.0f });
 
-    primitiveEffectSystem_ = std::make_unique<PrimitiveEffectSystem>();
+    primitiveEffectSystem_ = std::make_unique<ReepEngine::PrimitiveEffectSystem>();
     primitiveEffectSystem_->Initialize(object3dCommon, camera_.get());
     screenSpaceFakeShadowPass_ = std::make_unique<ScreenSpaceFakeShadowPass>();
     screenSpaceFakeShadowPass_->Initialize(spriteCommon);
 
-    debugSprite_ = std::make_unique<Sprite>();
+    debugSprite_ = std::make_unique<ReepEngine::Sprite>();
     debugSprite_->Initialize(spriteCommon);
     debugSprite_->SetTexture("resources/obj/axis/uvChecker.png");
     debugSprite_->SetPosition({ 100.0f, 100.0f });
@@ -205,21 +205,21 @@ void GameScene::InitializeSceneResources() {
 
     particleManager->SetTexture(particleTexturePath_);
 
-    runtimeModeController_ = std::make_unique<RuntimeModeController>();
+    runtimeModeController_ = std::make_unique<ReepEngine::RuntimeModeController>();
     runtimeModeController_->Initialize(MyGame::GetInstance()->GetWinApp(), particleContest_);
-    gameViewport_ = std::make_unique<GameViewport>();
+    gameViewport_ = std::make_unique<ReepEngine::GameViewport>();
     gameViewport_->Initialize(MyGame::GetInstance()->GetWinApp());
     if (particleContest_) gameViewport_->SetAutomatedAim({ 0.5f, 0.5f });
     debugGui_ = std::make_unique<GameSceneDebugGui>();
     debugGui_->Initialize(this);
-    editorCameraController_ = std::make_unique<EditorCameraController>();
+    editorCameraController_ = std::make_unique<ReepEngine::EditorCameraController>();
     editorCameraController_->Initialize(camera_.get());
     player_ = std::make_unique<Player>();
     player_->Initialize(object3dCommon, camera_.get());
     boostController_ = std::make_unique<BoostController>();
     boostController_->Initialize(MyGame::GetInstance()->GetVolumetricCloudPass());
     playerJetExhaustController_ = std::make_unique<PlayerJetExhaustController>();
-    playerJetExhaustController_->Initialize(object3dCommon, camera_.get(), player_.get(), boostController_.get(), MyGame::GetInstance()->GetDxCommon(), SrvManager::GetInstance());
+    playerJetExhaustController_->Initialize(object3dCommon, camera_.get(), player_.get(), boostController_.get(), MyGame::GetInstance()->GetDxCommon(), ReepEngine::SrvManager::GetInstance());
     playerSonicBoostRingController_ = std::make_unique<PlayerSonicBoostRingController>();
     playerSonicBoostRingController_->Initialize(MyGame::GetInstance()->GetDxCommon(), camera_.get(), player_.get(), boostController_.get());
     playerBarrelRollRingController_ = std::make_unique<PlayerBarrelRollRingController>();
@@ -230,7 +230,7 @@ void GameScene::InitializeSceneResources() {
     playerBulletManager_->Initialize(object3dCommon, camera_.get(), player_.get());
     playerBulletManager_->SetGameViewport(gameViewport_.get());
     gpuParticleEffectPlayer_ = std::make_unique<GpuParticleEffectPlayer>();
-    gpuParticleEffectPlayer_->Initialize(MyGame::GetInstance()->GetDxCommon(), SrvManager::GetInstance());
+    gpuParticleEffectPlayer_->Initialize(MyGame::GetInstance()->GetDxCommon(), ReepEngine::SrvManager::GetInstance());
     combatEffectController_ = std::make_unique<CombatEffectController>();
     combatEffectController_->Initialize(primitiveEffectSystem_.get(), gpuParticleEffectPlayer_.get(), player_.get());
     playerDamageFeedbackController_ = std::make_unique<PlayerDamageFeedbackController>();
@@ -241,10 +241,10 @@ void GameScene::InitializeSceneResources() {
     combatSlowMotionController_ = std::make_unique<CombatSlowMotionController>();
     combatSlowMotionController_->Initialize();
     impactDistortionController_ = std::make_unique<ImpactDistortionController>();
-    impactDistortionController_->Initialize(MyGame::GetInstance()->GetDxCommon(), SrvManager::GetInstance(), camera_.get());
+    impactDistortionController_->Initialize(MyGame::GetInstance()->GetDxCommon(), ReepEngine::SrvManager::GetInstance(), camera_.get());
     enemyDefeatEffectController_ = std::make_unique<EnemyDefeatEffectController>();
     enemyDefeatEffectController_->Initialize(
-        MyGame::GetInstance()->GetDxCommon(), SrvManager::GetInstance(), camera_.get(), object3dCommon);
+        MyGame::GetInstance()->GetDxCommon(), ReepEngine::SrvManager::GetInstance(), camera_.get(), object3dCommon);
     combatEffectController_->SetEnemyDefeatEffectController(enemyDefeatEffectController_.get());
     enemyManager_ = std::make_unique<EnemyManager>();
     enemyManager_->Initialize(object3dCommon, camera_.get());
@@ -278,7 +278,7 @@ void GameScene::InitializeSceneResources() {
     }
     playerDeathSequenceController_ = std::make_unique<PlayerDeathSequenceController>();
     playerDeathSequenceController_->Initialize(MyGame::GetInstance()->GetDxCommon(), spriteCommon, cameraShakeController_.get());
-    levelSceneRuntime_ = std::make_unique<LevelSceneRuntime>();
+    levelSceneRuntime_ = std::make_unique<ReepEngine::LevelSceneRuntime>();
     levelSceneRuntime_->Initialize(object3dCommon, camera_.get());
     enemyAttackController_ = std::make_unique<EnemyAttackController>();
     enemyAttackController_->Initialize(enemyManager_.get(), enemyBulletManager_.get(), player_.get(), playerDeathSequenceController_.get(), camera_.get());
@@ -304,7 +304,7 @@ void GameScene::InitializeSceneResources() {
     combatEffectController_->SetRailCameraRig(railShooterCameraRig_.get());
     gameplaySpeedLineController_ = std::make_unique<GameplaySpeedLineController>();
     gameplaySpeedLineController_->Initialize(MyGame::GetInstance()->GetDxCommon(),
-        SrvManager::GetInstance(), camera_.get(), railShooterCameraRig_.get());
+        ReepEngine::SrvManager::GetInstance(), camera_.get(), railShooterCameraRig_.get());
     MyGame::GetInstance()->GetVolumetricCloudPass()->SetFlowReferenceRig(railShooterCameraRig_.get());
     skybox_->SetSceneryReferenceRig(railShooterCameraRig_.get(),MyGame::GetInstance()->GetVolumetricCloudPass());
     railShooterEventActionBridge_ = std::make_unique<RailShooterEventActionBridge>();
@@ -333,7 +333,7 @@ void GameScene::InitializeSceneResources() {
         primitiveEffectSystem_.get(),
         levelSceneRuntime_.get(),
         warningUIController_.get());
-    blenderLiveSync_ = std::make_unique<BlenderLiveSync>();
+    blenderLiveSync_ = std::make_unique<ReepEngine::BlenderLiveSync>();
     blenderLiveSync_->Initialize(levelSceneRuntime_.get());
 
     InitializeKrakenTentacleMidboss();
@@ -354,5 +354,5 @@ void GameScene::InitializeSceneResources() {
     playerDamageFeedbackController_->SetDeathSequence(playerDeathSequenceController_.get());
     playerDeathSequenceController_->BindFlight(player_.get(),camera_.get(),boostController_.get(),
         playerDamageFeedbackController_.get(),gpuParticleEffectPlayer_.get(),combatEffectController_.get(),
-        enemyWaveManager_.get(),krakenTentacleWaveEncounter_.get(),ModelManager::GetInstance()->GetModelCommon(),MyGame::GetInstance()->GetObject3dCommon());
+        enemyWaveManager_.get(),krakenTentacleWaveEncounter_.get(),ReepEngine::ModelManager::GetInstance()->GetModelCommon(),MyGame::GetInstance()->GetObject3dCommon());
 }

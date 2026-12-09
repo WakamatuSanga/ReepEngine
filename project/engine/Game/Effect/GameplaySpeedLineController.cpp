@@ -12,27 +12,25 @@
 namespace {
 constexpr float kSpawnAhead = 8.0f;
 constexpr float kDespawnBehind = 0.5f;
-constexpr uint32_t kMaxParticles = 128;
-constexpr uint32_t kMaxEmitPerFrame = 8;
 }
 
 GameplaySpeedLineController::GameplaySpeedLineController() = default;
 GameplaySpeedLineController::~GameplaySpeedLineController() = default;
 
-bool GameplaySpeedLineController::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager,
-    Camera* camera, RailShooterCameraRig* rig) {
+bool GameplaySpeedLineController::Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::SrvManager* srvManager,
+    ReepEngine::Camera* camera, RailShooterCameraRig* rig) {
     Finalize();
     camera_ = camera;
     rig_ = rig;
-    particles_ = std::make_unique<GpuParticleSystem>();
+    particles_ = std::make_unique<ReepEngine::GpuParticleSystem>();
     if (!particles_->Initialize(dxCommon, srvManager)) {
         Finalize();
         return false;
     }
     dxCommon_ = dxCommon;
     if (!particles_->SetAfterCloudRendering()) { Finalize(); return false; }
-    GpuParticle::ParticleEffectData effect;
-    auto type = GpuParticle::MakeDefaultParticleEffectType(0);
+    ReepEngine::gpuParticle::ParticleEffectData effect;
+    auto type = ReepEngine::gpuParticle::MakeDefaultParticleEffectType(0);
     type.name = "Gameplay wind";
     type.texturePath = "resources/particle/gradationLine.png";
     type.baseColor = { 0.55f, 0.82f, 1.0f, 0.70f };
@@ -49,10 +47,10 @@ bool GameplaySpeedLineController::Initialize(DirectXCommon* dxCommon, SrvManager
     type.streakLength = 0.9f;
     type.streakWidth = 0.012f;
     effect.particleTypes.push_back(type);
-    GpuParticle::Emitter emitter;
+    ReepEngine::gpuParticle::Emitter emitter;
     emitter.position = { 0, 0, kSpawnAhead };
     emitter.direction = { 0, 0, -1 };
-    emitter.shape = GpuParticle::EmitterShape::Box;
+    emitter.shape = ReepEngine::gpuParticle::EmitterShape::kBox;
     emitter.boxSize = { 1.5f, 0.90f, 0.20f };
     emitter.emitCount = 0;
     emitter.emitInterval = 0;
@@ -94,7 +92,7 @@ void GameplaySpeedLineController::Update(float deltaTime, bool ordinaryGameplayA
     }
     active_ = true;
     const float power = rig_->GetAppliedBoostPower();
-    GpuParticle::Emitter emitter = particles_->GetState().emitters.front();
+    ReepEngine::gpuParticle::Emitter emitter = particles_->GetState().emitters.front();
     emitter.randomSeed = seed_++;
     const auto& tuning = FlightTuning::Get();
     const float strength = 1.0f + (tuning.windBoost - 1.0f) * power;
@@ -105,7 +103,7 @@ void GameplaySpeedLineController::Update(float deltaTime, bool ordinaryGameplayA
     particles_->SetEmitterRuntime(0, emitter);
 
     // 加速で増える粒子は四辺に置き、照準と敵弾が集まる中央を覆わない。
-    const std::array<Vector2, 4> edges{{{-0.88f, 0.0f}, {0.88f, 0.0f}, {0.0f, -0.88f}, {0.0f, 0.88f}}};
+    const std::array<ReepEngine::Vector2, 4> edges{{{-0.88f, 0.0f}, {0.88f, 0.0f}, {0.0f, -0.88f}, {0.0f, 0.88f}}};
     emitter.emissionRate = tuning.windRate * (strength - 1.0f) / static_cast<float>(edges.size());
     for (size_t i = 0; i < edges.size(); ++i) {
         const bool side = i < 2;
@@ -122,7 +120,7 @@ void GameplaySpeedLineController::Update(float deltaTime, bool ordinaryGameplayA
     // Simulate within the unshaken rail frame, render through the final camera.
     particles_->SetRailParticleFlow(true, {}, { 0, 0, -1 }, tuning.windSpeed * strength,
         1.0f, kSpawnAhead + 0.2f, kDespawnBehind);
-    particles_->SetDeltaTime(std::clamp(deltaTime, 0.0f, 1.0f / 15.0f));
+    particles_->SetDeltaTime(std::clamp(deltaTime, 0.0f, ReepEngine::gpuParticle::kMaxSimulationStepSeconds));
     particles_->Update(camera_, &rig_->GetGameplayReferenceFrame());
 }
 

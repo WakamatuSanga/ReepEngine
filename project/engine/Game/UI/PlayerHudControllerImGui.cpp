@@ -8,7 +8,7 @@
 #endif
 void PlayerHudController::DrawImGui(){
 #ifdef USE_IMGUI
-    if(DebugUiWorkspace::BeginPanel("HUD・スコア・ロック弾・スロー回避")){
+    if(ReepEngine::debugUiWorkspace::BeginPanel("HUD・スコア・ロック弾・スロー回避")){
         ImGui::Checkbox("HUDを表示",&enabled_);ImGui::Checkbox("動きを抑える（短いフェード）",&reducedMotion_);
         ImGui::PushItemWidth(140.0f);
         ImGui::SliderFloat("下地Alpha倍率",&panelScale_,0,2);
@@ -32,6 +32,6 @@ void PlayerHudController::DrawImGui(){
             ImGui::TextWrapped("通常時は現行の緑色です。描画は事前確保したSpriteと一度読み込む文字素材を使用します。");
             ImGui::PopItemWidth();
         }
-    }DebugUiWorkspace::EndPanel();
+    }ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

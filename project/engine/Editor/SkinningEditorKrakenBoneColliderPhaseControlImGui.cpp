@@ -115,7 +115,7 @@ DrawBoneColliderPhaseControlImGui() {
     ImGui::Text(
         "攻撃モーション有効: %s",
         YesNo(snapshot.motionMode ==
-            KrakenColliderPhaseMotionMode::AttackSlamPreview));
+            KrakenColliderPhaseMotionMode::kAttackSlamPreview));
     ImGui::Text("攻撃再生中: %s", YesNo(snapshot.playing));
     ImGui::Text("一時停止中: %s", YesNo(snapshot.paused));
     ImGui::Text("ループ: %s", YesNo(snapshot.loop));
@@ -334,13 +334,13 @@ DrawBoneColliderPhaseControlImGui() {
         !hierarchyValid_ || !attackMotion_ || chains_.empty();
     ImGui::BeginDisabled(phaseSeekDisabled);
     const auto enterAttackMode = [&]() {
-        mode_ = Mode::AttackSlamPreview;
+        mode_ = Mode::kAttackSlamPreview;
         isPaused_ = true;
         motionTime_ = 0.0f;
     };
     const auto seekSlam = [&](float normalizedTime) {
         if (attackMotion_->SeekPhaseNormalizedTime(
-                KrakenTentacleAttackPreviewPhase::Slam,
+                KrakenTentacleAttackPreviewPhase::kSlam,
                 normalizedTime,
                 chains_.size())) {
             enterAttackMode();
@@ -370,12 +370,12 @@ DrawBoneColliderPhaseControlImGui() {
     };
     if (ImGui::Button(
             "打撃位置停止へ移動##SeekColliderImpactHold")) {
-        jumpToPhase(KrakenTentacleAttackPreviewPhase::ImpactHold);
+        jumpToPhase(KrakenTentacleAttackPreviewPhase::kImpactHold);
     }
     ImGui::SameLine();
     if (ImGui::Button(
             "復帰へ移動##SeekColliderRecovery")) {
-        jumpToPhase(KrakenTentacleAttackPreviewPhase::Recovery);
+        jumpToPhase(KrakenTentacleAttackPreviewPhase::kRecovery);
     }
     ImGui::EndDisabled();
 

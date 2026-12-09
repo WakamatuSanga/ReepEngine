@@ -2,7 +2,9 @@
 
 #include <string>
 
-namespace GpuParticle {
+namespace ReepEngine {
+
+namespace gpuParticle {
 struct ParticleEffectData;
 struct State;
 
@@ -15,4 +17,6 @@ public:
 	static bool Save(const State& state, const std::string& filePath = kDefaultPath);
 	static bool Load(const std::string& filePath, State& state);
 };
-} // namespace GpuParticle
+} // namespace gpuParticle
+
+} // namespace ReepEngine

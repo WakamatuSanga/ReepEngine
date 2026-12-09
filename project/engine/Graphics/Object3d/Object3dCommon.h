@@ -3,8 +3,9 @@
 #include <wrl.h>
 #include <vector>
 
-class Object3dCommon
-{
+namespace ReepEngine {
+
+class Object3dCommon {
 public:
     // ブレンドモード定義
     enum class BlendMode {
@@ -47,3 +48,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12PipelineState> outlineState_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> cloudOccludableState_;
 };
+
+} // namespace ReepEngine

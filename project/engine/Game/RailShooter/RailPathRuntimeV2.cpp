@@ -6,6 +6,8 @@
 #include <cmath>
 #include <limits>
 
+namespace ReepEngine {
+
 namespace {
 constexpr float kMinimumDistance = 0.000001f;
 
@@ -48,7 +50,7 @@ bool RailPathRuntimeV2::Build(const std::vector<RailSplineNode>& nodes) {
         }
         if (!nodes_.empty() && Length(Subtract(nodes[index].position, nodes_.back().position)) <= duplicateNodeDistanceEpsilon_) {
             ++duplicateNodeSkipCount_;
-            Logger::Log("[RailPathV2] Consecutive duplicate node skipped: index=" + std::to_string(index) + "\n");
+            logger::Log("[RailPathV2] Consecutive duplicate node skipped: index=" + std::to_string(index) + "\n");
             continue;
         }
         nodes_.push_back(nodes[index]);
@@ -188,3 +190,5 @@ Vector3 RailPathRuntimeV2::EvaluateTangent(uint32_t segmentIndex, float segmentT
 bool RailPathRuntimeV2::IsFinite(const Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
 }
+
+} // namespace ReepEngine

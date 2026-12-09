@@ -26,29 +26,29 @@ void KrakenTentacleWaveEncounterController::DrawEntranceSettingsImGui() {
         }
     };
     ImGui::SeparatorText("シェイク");
-    edit("揺れる時間（秒）", entranceSettings_.shakeDuration, 0.01f, 10.0f);
-    edit("揺れの強さ（ワールド単位）", entranceSettings_.shakeAmplitude, 0.005f, 5.0f);
+    edit("揺れる時間（秒）", sEntranceSettings.shakeDuration, 0.01f, 10.0f);
+    edit("揺れの強さ（ワールド単位）", sEntranceSettings.shakeAmplitude, 0.005f, 5.0f);
     ImGui::SeparatorText("カメラ");
-    edit("カメラ移行時間（秒）", entranceSettings_.cameraBlendDuration, 0.01f, 10.0f);
+    edit("カメラ移行時間（秒）", sEntranceSettings.cameraBlendDuration, 0.01f, 10.0f);
     ImGui::SeparatorText("せり上がり");
-    edit("せり上がり時間（秒）", entranceSettings_.riseDuration, 0.01f, 10.0f);
-    edit("せり上がり量（ワールド単位）", entranceSettings_.riseDistance, 0.1f, 100.0f);
+    edit("せり上がり時間（秒）", sEntranceSettings.riseDuration, 0.01f, 10.0f);
+    edit("せり上がり量（ワールド単位）", sEntranceSettings.riseDistance, 0.1f, 100.0f);
     ImGui::TextWrapped("時間が0の段階は待ち時間なしで進みます。登場順序は変わりません。");
     if (ImGui::Button("登場演出を初期値に戻す")) {
-        entranceSettings_ = {};
+        sEntranceSettings = {};
     }
 #endif
 }
 
 void KrakenTentacleWaveEncounterController::ClearEntrance() {
     entranceShake_->Reset(camera_);
-    entrancePhase_ = EntrancePhase::None;
+    entrancePhase_ = EntrancePhase::kNone;
     entranceElapsed_ = 0.0f;
 }
 
 void KrakenTentacleWaveEncounterController::UpdateEntrance(float gameplayDeltaTime) {
     switch (entrancePhase_) {
-    case EntrancePhase::Shake:
+    case EntrancePhase::kShake:
         entranceShake_->UpdateAndApply(gameplayDeltaTime, camera_, true);
         if (!entranceShake_->IsPlaying()) {
             // Remove the shake before capturing the composition's base offset.
@@ -58,10 +58,10 @@ void KrakenTentacleWaveEncounterController::UpdateEntrance(float gameplayDeltaTi
                 EnterError("登場用のカメラ構図補間を開始できませんでした。");
                 return;
             }
-            entrancePhase_ = EntrancePhase::CameraPullback;
+            entrancePhase_ = EntrancePhase::kCameraPullback;
         }
         return;
-    case EntrancePhase::CameraPullback:
+    case EntrancePhase::kCameraPullback:
         if (!fovOverrideRequested_ || !fovOverrideActive_) {
             EnterError("登場用のカメラ構図補間が解除されました。");
             return;
@@ -78,9 +78,9 @@ void KrakenTentacleWaveEncounterController::UpdateEntrance(float gameplayDeltaTi
         }
         ++bossShowCount_;
         entranceElapsed_ = 0.0f;
-        entrancePhase_ = EntrancePhase::Tentacles;
+        entrancePhase_ = EntrancePhase::kTentacles;
         return;
-    case EntrancePhase::Tentacles: {
+    case EntrancePhase::kTentacles: {
         entranceElapsed_ += std::clamp(gameplayDeltaTime, 0.0f, 0.1f);
         const float progress = activeEntranceSettings_.riseDuration > 0.0f
             ? std::clamp(entranceElapsed_ / activeEntranceSettings_.riseDuration, 0.0f, 1.0f)
@@ -95,7 +95,7 @@ void KrakenTentacleWaveEncounterController::UpdateEntrance(float gameplayDeltaTi
         }
         return;
     }
-    case EntrancePhase::None:
+    case EntrancePhase::kNone:
         EnterError("登場演出の段階が無効です。");
         return;
     }
@@ -111,11 +111,11 @@ bool KrakenTentacleWaveEncounterController::BeginCombat() {
         return false;
     }
     ++damageEnableCount_;
-    entrancePhase_ = EntrancePhase::None;
+    entrancePhase_ = EntrancePhase::kNone;
     attackTimer_ = 0.0f;
     currentAttackDelay_ = firstAttackDelay_;
     firstAttackPending_ = true;
     schedulerEnabled_ = true;
-    state_ = KrakenTentacleWaveEncounterState::Active;
+    state_ = KrakenTentacleWaveEncounterState::kActive;
     return true;
 }

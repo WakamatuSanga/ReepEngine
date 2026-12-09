@@ -5,10 +5,12 @@
 #include <cassert>
 #include <cmath>
 
-using namespace MatrixMath;
+namespace ReepEngine {
+
+using namespace matrixMath;
 
 // 行列の加法
-Matrix4x4 MatrixMath::Add(const Matrix4x4& m1, const Matrix4x4& m2) {
+Matrix4x4 matrixMath::Add(const Matrix4x4& m1, const Matrix4x4& m2) {
     Matrix4x4 result = {};
 
     for (int row = 0; row < 4; row++) {
@@ -20,7 +22,7 @@ Matrix4x4 MatrixMath::Add(const Matrix4x4& m1, const Matrix4x4& m2) {
     return result;
 }
 // 行列の減法
-Matrix4x4 MatrixMath::Subtract(const Matrix4x4& m1, const Matrix4x4& m2) {
+Matrix4x4 matrixMath::Subtract(const Matrix4x4& m1, const Matrix4x4& m2) {
     Matrix4x4 result = {};
 
     for (int row = 0; row < 4; row++) {
@@ -31,7 +33,7 @@ Matrix4x4 MatrixMath::Subtract(const Matrix4x4& m1, const Matrix4x4& m2) {
     return result;
 }
 // 4x4行列の積
-Matrix4x4 MatrixMath::Multipty(const Matrix4x4& m1, const Matrix4x4& m2) {
+Matrix4x4 matrixMath::Multipty(const Matrix4x4& m1, const Matrix4x4& m2) {
     Matrix4x4 result;
 
     for (int row = 0; row < 4; ++row) {
@@ -46,7 +48,7 @@ Matrix4x4 MatrixMath::Multipty(const Matrix4x4& m1, const Matrix4x4& m2) {
     return result;
 }
 // 4x4行列の逆行列
-Matrix4x4 MatrixMath::Inverse(const Matrix4x4& m) {
+Matrix4x4 matrixMath::Inverse(const Matrix4x4& m) {
     float aug[4][8] = {};
     for (int row = 0; row < 4; row++) {
         for (int col = 0; col < 4; col++) {
@@ -103,7 +105,7 @@ Matrix4x4 MatrixMath::Inverse(const Matrix4x4& m) {
     return result;
 }
 // 転置行列
-Matrix4x4 MatrixMath::Transpoce(const Matrix4x4& m) {
+Matrix4x4 matrixMath::Transpoce(const Matrix4x4& m) {
     Matrix4x4 result = {};
 
     for (int row = 0; row < 4; ++row) {
@@ -115,7 +117,7 @@ Matrix4x4 MatrixMath::Transpoce(const Matrix4x4& m) {
     return result;
 }
 // 単位行列の作成
-Matrix4x4 MatrixMath::MakeIdentity4x4() {
+Matrix4x4 matrixMath::MakeIdentity4x4() {
     Matrix4x4 result = {};
 
     for (int i = 0; i < 4; ++i) {
@@ -125,7 +127,7 @@ Matrix4x4 MatrixMath::MakeIdentity4x4() {
 }
 
 // 平行移動行列
-Matrix4x4 MatrixMath::MakeTranslate(const Vector3& translate) {
+Matrix4x4 matrixMath::MakeTranslate(const Vector3& translate) {
 
     Matrix4x4 result = {};
     // 単位行列の作成
@@ -141,7 +143,7 @@ Matrix4x4 MatrixMath::MakeTranslate(const Vector3& translate) {
     return result;// 完成した平行移動を返す
 }
 // 拡大縮小行列
-Matrix4x4 MatrixMath::MakeScale(const Vector3& scale) {
+Matrix4x4 matrixMath::MakeScale(const Vector3& scale) {
 
     Matrix4x4 result = {};
     // 拡大率の設定
@@ -154,7 +156,7 @@ Matrix4x4 MatrixMath::MakeScale(const Vector3& scale) {
 }
 
 //X軸の回転行列
-Matrix4x4 MatrixMath::MakeRotateX(float radian) {
+Matrix4x4 matrixMath::MakeRotateX(float radian) {
 
     Matrix4x4 result = {};
     // 3次元のX軸周りの回転行列
@@ -168,7 +170,7 @@ Matrix4x4 MatrixMath::MakeRotateX(float radian) {
     return result;// X軸の回転行列を返す
 }
 // Y軸の回転行列
-Matrix4x4 MatrixMath::MakeRotateY(float radian) {
+Matrix4x4 matrixMath::MakeRotateY(float radian) {
 
     Matrix4x4 result = {};
     // 3次元のY軸周りの回転行列
@@ -182,7 +184,7 @@ Matrix4x4 MatrixMath::MakeRotateY(float radian) {
     return result;// Y軸の回転行列を返す
 }
 // Z軸の回転行列
-Matrix4x4 MatrixMath::MakeRotateZ(float radian) {
+Matrix4x4 matrixMath::MakeRotateZ(float radian) {
 
     Matrix4x4 result = {};
     // 3次元のZ軸周りの回転行列
@@ -195,7 +197,7 @@ Matrix4x4 MatrixMath::MakeRotateZ(float radian) {
 
     return result;// Z軸の回転行列を返す
 }
-Vector3 MatrixMath::ExtractEulerXYZ(const Matrix4x4& rotation) {
+Vector3 matrixMath::ExtractEulerXYZ(const Matrix4x4& rotation) {
     const float rotateY = std::asin(std::clamp(-rotation.m[0][2], -1.0f, 1.0f));
     if (std::fabs(std::cos(rotateY)) <= 0.0001f) {
         return {std::atan2(-rotation.m[2][1], rotation.m[1][1]), rotateY, 0.0f};
@@ -205,7 +207,7 @@ Vector3 MatrixMath::ExtractEulerXYZ(const Matrix4x4& rotation) {
 }
 
 // 3次元アフィン変換行列
-Matrix4x4 MatrixMath::MakeAffine(const Vector3& scale, const Vector3& rotate, const Vector3& translate) {
+Matrix4x4 matrixMath::MakeAffine(const Vector3& scale, const Vector3& rotate, const Vector3& translate) {
 
     Matrix4x4 result = {};
     // 拡大縮小を生成
@@ -231,7 +233,7 @@ Matrix4x4 MatrixMath::MakeAffine(const Vector3& scale, const Vector3& rotate, co
     return result;
 }
 // 正射影行列
-Matrix4x4 MatrixMath::Orthographic(float left, float top, float right, float bottom, float nearClip, float farClip) {
+Matrix4x4 matrixMath::Orthographic(float left, float top, float right, float bottom, float nearClip, float farClip) {
 
     Matrix4x4 result = {};
 
@@ -247,7 +249,7 @@ Matrix4x4 MatrixMath::Orthographic(float left, float top, float right, float bot
     return result;
 }
 // 透視投影行列
-Matrix4x4 MatrixMath::PerspectiveFov(float fovY, float aspectRatio, float nearClip, float farClip) {
+Matrix4x4 matrixMath::PerspectiveFov(float fovY, float aspectRatio, float nearClip, float farClip) {
 
     Matrix4x4 result = {};
 
@@ -264,7 +266,7 @@ Matrix4x4 MatrixMath::PerspectiveFov(float fovY, float aspectRatio, float nearCl
     return result;
 }
 // ビューポート変換行列
-Matrix4x4 MatrixMath::Viewport(float left, float top, float width, float height, float minDepth, float maxDepth) {
+Matrix4x4 matrixMath::Viewport(float left, float top, float width, float height, float minDepth, float maxDepth) {
 
     Matrix4x4 result = {};
 
@@ -279,10 +281,56 @@ Matrix4x4 MatrixMath::Viewport(float left, float top, float width, float height,
     return result;
 }
 // クロス積
-Vector3 MatrixMath::Cross(const Vector3& v1, const Vector3& v2) {
+Vector3 matrixMath::Cross(const Vector3& v1, const Vector3& v2) {
     return Vector3{
         v1.y * v2.z - v1.z * v2.y,
         v1.z * v2.x - v1.x * v2.z,
         v1.x * v2.y - v1.y * v2.x
     };
 }
+
+Vector4 matrixMath::TransformPoint(const Vector3& value, const Matrix4x4& matrix) {
+    return {
+        value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
+        value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
+        value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2],
+        value.x * matrix.m[0][3] + value.y * matrix.m[1][3] + value.z * matrix.m[2][3] + matrix.m[3][3]
+    };
+}
+
+Vector3 matrixMath::TransformPosition(const Vector3& value, const Matrix4x4& matrix) {
+    return {
+        value.x * matrix.m[0][0] + value.y * matrix.m[1][0] + value.z * matrix.m[2][0] + matrix.m[3][0],
+        value.x * matrix.m[0][1] + value.y * matrix.m[1][1] + value.z * matrix.m[2][1] + matrix.m[3][1],
+        value.x * matrix.m[0][2] + value.y * matrix.m[1][2] + value.z * matrix.m[2][2] + matrix.m[3][2]
+    };
+}
+
+Matrix4x4 matrixMath::MakeRotationFromUnitQuaternion(const Quaternion& q) {
+    Matrix4x4 result = MakeIdentity4x4();
+
+    const float xx = q.x * q.x;
+    const float yy = q.y * q.y;
+    const float zz = q.z * q.z;
+    const float xy = q.x * q.y;
+    const float xz = q.x * q.z;
+    const float yz = q.y * q.z;
+    const float wx = q.w * q.x;
+    const float wy = q.w * q.y;
+    const float wz = q.w * q.z;
+
+    result.m[0][0] = 1.0f - (2.0f * (yy + zz));
+    result.m[0][1] = 2.0f * (xy + wz);
+    result.m[0][2] = 2.0f * (xz - wy);
+
+    result.m[1][0] = 2.0f * (xy - wz);
+    result.m[1][1] = 1.0f - (2.0f * (xx + zz));
+    result.m[1][2] = 2.0f * (yz + wx);
+
+    result.m[2][0] = 2.0f * (xz + wy);
+    result.m[2][1] = 2.0f * (yz - wx);
+    result.m[2][2] = 1.0f - (2.0f * (xx + yy));
+    return result;
+}
+
+} // namespace ReepEngine

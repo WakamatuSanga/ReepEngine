@@ -20,7 +20,7 @@ namespace {
         return text;
     }
 
-    std::string PickTargetLabel(const FiredEventAction& action) {
+    std::string PickTargetLabel(const ReepEngine::FiredEventAction& action) {
         if (!action.targetObjectId.empty()) {
             return action.targetObjectId;
         }
@@ -35,7 +35,7 @@ EnemySpawnActionBridge::EnemySpawnActionBridge() = default;
 
 EnemySpawnActionBridge::~EnemySpawnActionBridge() = default;
 
-void EnemySpawnActionBridge::Initialize(EnemyManager* enemyManager, LevelSceneRuntime* levelSceneRuntime) {
+void EnemySpawnActionBridge::Initialize(EnemyManager* enemyManager, ReepEngine::LevelSceneRuntime* levelSceneRuntime) {
     enemyManager_ = enemyManager;
     levelSceneRuntime_ = levelSceneRuntime;
 }
@@ -49,8 +49,8 @@ void EnemySpawnActionBridge::Finalize() {
 void EnemySpawnActionBridge::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 360.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("敵出現アクション接続 (Enemy Spawn Action Bridge Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("敵出現アクション接続 (Enemy Spawn Action Bridge Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -76,11 +76,11 @@ void EnemySpawnActionBridge::DrawImGui() {
         }
         ImGui::TreePop();
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
-bool EnemySpawnActionBridge::HandleAction(const FiredEventAction& action, std::string& resultMessage) {
+bool EnemySpawnActionBridge::HandleAction(const ReepEngine::FiredEventAction& action, std::string& resultMessage) {
     lastTarget_ = PickTargetLabel(action);
     if (!enableSpawnEnemyAction_) {
         ++failedSpawnCount_;
@@ -118,7 +118,7 @@ bool EnemySpawnActionBridge::HandleAction(const FiredEventAction& action, std::s
         return false;
     }
 
-    Vector3 spawnPosition{};
+    ReepEngine::Vector3 spawnPosition{};
     if (!levelSceneRuntime_->TryFindObjectWorldPosition(
         action.targetObjectId,
         action.targetObjectId.empty() ? action.targetObjectName : std::string{},

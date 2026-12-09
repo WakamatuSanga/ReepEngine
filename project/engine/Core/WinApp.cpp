@@ -7,6 +7,8 @@
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
     HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 #endif
+namespace ReepEngine {
+
 // --------------------
 // ウィンドウプロシージャ
 // --------------------
@@ -68,46 +70,46 @@ LRESULT CALLBACK WinApp::WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
 void WinApp::Initialize() {
 
     // ウィンドウクラス登録
-    wc = {};
-    wc.lpfnWndProc = WindowProc;
-    wc.lpszClassName = L"CG2WindowClass";
-    wc.hInstance = GetModuleHandle(nullptr);
-    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    RegisterClass(&wc);
+    wc_ = {};
+    wc_.lpfnWndProc = WindowProc;
+    wc_.lpszClassName = L"CG2WindowClass";
+    wc_.hInstance = GetModuleHandle(nullptr);
+    wc_.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    RegisterClass(&wc_);
 
     // クライアント領域サイズ
     RECT wrc{ 0, 0, kClientWidth, kClientHeight };
     AdjustWindowRect(&wrc, WS_OVERLAPPEDWINDOW, FALSE);
 
     // ウィンドウ生成
-    hwnd = CreateWindow(
-        wc.lpszClassName,
+    hwnd_ = CreateWindow(
+        wc_.lpszClassName,
         L"LE2C_26_ワカマツ_サンガ",
         WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT, CW_USEDEFAULT,
         wrc.right - wrc.left,
         wrc.bottom - wrc.top,
         nullptr, nullptr,
-        wc.hInstance,
+        wc_.hInstance,
         this);
 
-    assert(hwnd != nullptr);
+    assert(hwnd_ != nullptr);
 
-    ShowWindow(hwnd, SW_SHOW);
+    ShowWindow(hwnd_, SW_SHOW);
 }
 
 void WinApp::SetFullscreen(bool fullscreen) {
-    if (!hwnd || isFullscreen_ == fullscreen) {
+    if (!hwnd_ || isFullscreen_ == fullscreen) {
         return;
     }
 
     if (fullscreen) {
-        windowedStyle_ = GetWindowLongPtr(hwnd, GWL_STYLE);
-        windowedExStyle_ = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+        windowedStyle_ = GetWindowLongPtr(hwnd_, GWL_STYLE);
+        windowedExStyle_ = GetWindowLongPtr(hwnd_, GWL_EXSTYLE);
         windowedPlacement_.length = sizeof(WINDOWPLACEMENT);
-        GetWindowPlacement(hwnd, &windowedPlacement_);
+        GetWindowPlacement(hwnd_, &windowedPlacement_);
 
-        HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        HMONITOR monitor = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
         MONITORINFO monitorInfo{};
         monitorInfo.cbSize = sizeof(MONITORINFO);
         if (!GetMonitorInfo(monitor, &monitorInfo)) {
@@ -119,33 +121,33 @@ void WinApp::SetFullscreen(bool fullscreen) {
             windowedExStyle_ &
             ~static_cast<LONG_PTR>(WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
 
-        SetWindowLongPtr(hwnd, GWL_STYLE, fullscreenStyle);
-        SetWindowLongPtr(hwnd, GWL_EXSTYLE, fullscreenExStyle);
+        SetWindowLongPtr(hwnd_, GWL_STYLE, fullscreenStyle);
+        SetWindowLongPtr(hwnd_, GWL_EXSTYLE, fullscreenExStyle);
         SetWindowPos(
-            hwnd,
+            hwnd_,
             HWND_TOP,
             monitorInfo.rcMonitor.left,
             monitorInfo.rcMonitor.top,
             monitorInfo.rcMonitor.right - monitorInfo.rcMonitor.left,
             monitorInfo.rcMonitor.bottom - monitorInfo.rcMonitor.top,
             SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
-        ShowWindow(hwnd, SW_SHOW);
+        ShowWindow(hwnd_, SW_SHOW);
         isFullscreen_ = true;
         return;
     }
 
-    SetWindowLongPtr(hwnd, GWL_STYLE, windowedStyle_);
-    SetWindowLongPtr(hwnd, GWL_EXSTYLE, windowedExStyle_);
-    SetWindowPlacement(hwnd, &windowedPlacement_);
+    SetWindowLongPtr(hwnd_, GWL_STYLE, windowedStyle_);
+    SetWindowLongPtr(hwnd_, GWL_EXSTYLE, windowedExStyle_);
+    SetWindowPlacement(hwnd_, &windowedPlacement_);
     SetWindowPos(
-        hwnd,
+        hwnd_,
         nullptr,
         0,
         0,
         0,
         0,
         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
-    ShowWindow(hwnd, SW_SHOW);
+    ShowWindow(hwnd_, SW_SHOW);
     isFullscreen_ = false;
 }
 
@@ -154,31 +156,30 @@ void WinApp::ToggleFullscreen() {
 }
 
 int32_t WinApp::GetClientWidth() const {
-    if (!hwnd) {
+    if (!hwnd_) {
         return kClientWidth;
     }
 
     RECT rect{};
-    if (!GetClientRect(hwnd, &rect)) {
+    if (!GetClientRect(hwnd_, &rect)) {
         return kClientWidth;
     }
     return static_cast<int32_t>(rect.right - rect.left);
 }
 
 int32_t WinApp::GetClientHeight() const {
-    if (!hwnd) {
+    if (!hwnd_) {
         return kClientHeight;
     }
 
     RECT rect{};
-    if (!GetClientRect(hwnd, &rect)) {
+    if (!GetClientRect(hwnd_, &rect)) {
         return kClientHeight;
     }
     return static_cast<int32_t>(rect.bottom - rect.top);
 }
 
-bool WinApp::ProcessMessage()
-{
+bool WinApp::ProcessMessage() {
     clientLeftClick_ = false;
     f8Pressed_ = false;
     MSG msg{};
@@ -196,8 +197,8 @@ bool WinApp::ProcessMessage()
 
 bool WinApp::WasLeftClickInClient() const {
     RECT client{};
-    return clientLeftClick_ && hwnd && GetForegroundWindow() == hwnd &&
-        GetClientRect(hwnd, &client) && PtInRect(&client, clientLeftClickPosition_);
+    return clientLeftClick_ && hwnd_ && GetForegroundWindow() == hwnd_ &&
+        GetClientRect(hwnd_, &client) && PtInRect(&client, clientLeftClickPosition_);
 }
 
 void WinApp::SetGameplayCursorArea(const RECT& clientArea) {
@@ -211,9 +212,9 @@ void WinApp::SetGameplayCursorArea(const RECT& clientArea) {
 bool WinApp::UpdateGameplayCursor() {
     POINT cursor{};
     RECT clientRect{};
-    const bool cursorInClient = hwnd && GetCursorPos(&cursor) && WindowFromPoint(cursor) == hwnd &&
-        ScreenToClient(hwnd, &cursor) && GetClientRect(hwnd, &clientRect) && PtInRect(&clientRect, cursor);
-    const bool hide = cursorInClient && GetForegroundWindow() == hwnd && PtInRect(&gameplayCursorArea_, cursor);
+    const bool cursorInClient = hwnd_ && GetCursorPos(&cursor) && WindowFromPoint(cursor) == hwnd_ &&
+        ScreenToClient(hwnd_, &cursor) && GetClientRect(hwnd_, &clientRect) && PtInRect(&clientRect, cursor);
+    const bool hide = cursorInClient && GetForegroundWindow() == hwnd_ && PtInRect(&gameplayCursorArea_, cursor);
 
     if (hide != gameplayCursorHidden_) {
 #ifdef USE_IMGUI
@@ -230,7 +231,7 @@ bool WinApp::UpdateGameplayCursor() {
         }
 #endif
         if (!hide && cursorInClient) {
-            SetCursor(wc.hCursor);
+            SetCursor(wc_.hCursor);
         }
         gameplayCursorHidden_ = hide;
     }
@@ -246,14 +247,16 @@ bool WinApp::UpdateGameplayCursor() {
 // --------------------
 void WinApp::Finalize() {
 
-    if (hwnd) {
+    if (hwnd_) {
         SetGameplayCursorArea({});
-        SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);
+        SetWindowLongPtr(hwnd_, GWLP_USERDATA, 0);
         clientLeftClick_ = false;
         //CloseWindow(hwnd); // もともと main.cpp の最後にあったやつ
-        hwnd = nullptr;
+        hwnd_ = nullptr;
     }
 
     // CoInitializeEx とペア
     CoUninitialize();
 }
+
+} // namespace ReepEngine

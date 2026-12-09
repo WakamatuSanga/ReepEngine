@@ -11,23 +11,23 @@
 #include <utility>
 
 namespace {
-    Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    Vector3 Scale(const Vector3& value, float scale) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    float Dot(const Vector3& lhs, const Vector3& rhs) {
+    float Dot(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
     }
 
-    Vector3 NormalizeOr(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 NormalizeOr(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float lengthSquared = Dot(value, value);
         if (!std::isfinite(lengthSquared) || lengthSquared <= 0.000001f) {
             return fallback;
@@ -38,15 +38,15 @@ namespace {
 }
 
 bool AimCorridorTargetingController::ProjectWorldToScreen(
-    const Vector3& worldPosition,
-    Vector2& screenUv,
+    const ReepEngine::Vector3& worldPosition,
+    ReepEngine::Vector2& screenUv,
     float& clipW) const {
     screenUv = {};
     clipW = 0.0f;
     if (!camera_) {
         return false;
     }
-    const Matrix4x4& viewProjection = camera_->GetViewProjectionMatrix();
+    const ReepEngine::Matrix4x4& viewProjection = camera_->GetViewProjectionMatrix();
     const float clipX = worldPosition.x * viewProjection.m[0][0]
         + worldPosition.y * viewProjection.m[1][0]
         + worldPosition.z * viewProjection.m[2][0] + viewProjection.m[3][0];
@@ -69,10 +69,10 @@ bool AimCorridorTargetingController::ProjectWorldToScreen(
 }
 
 bool AimCorridorTargetingController::RectsOverlap(
-    const Vector2& lhsMinimum,
-    const Vector2& lhsMaximum,
-    const Vector2& rhsMinimum,
-    const Vector2& rhsMaximum) {
+    const ReepEngine::Vector2& lhsMinimum,
+    const ReepEngine::Vector2& lhsMaximum,
+    const ReepEngine::Vector2& rhsMinimum,
+    const ReepEngine::Vector2& rhsMaximum) {
     return lhsMinimum.x <= rhsMaximum.x && lhsMaximum.x >= rhsMinimum.x
         && lhsMinimum.y <= rhsMaximum.y && lhsMaximum.y >= rhsMinimum.y;
 }
@@ -118,14 +118,14 @@ void AimCorridorTargetingController::ProjectTargets() {
     };
     softRect_.valid = true;
 
-    const Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
-    const Vector3 cameraRight = NormalizeOr(
+    const ReepEngine::Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
+    const ReepEngine::Vector3 cameraRight = NormalizeOr(
         { cameraWorld.m[0][0], cameraWorld.m[0][1], cameraWorld.m[0][2] },
         { 1.0f, 0.0f, 0.0f });
-    const Vector3 cameraUp = NormalizeOr(
+    const ReepEngine::Vector3 cameraUp = NormalizeOr(
         { cameraWorld.m[1][0], cameraWorld.m[1][1], cameraWorld.m[1][2] },
         { 0.0f, 1.0f, 0.0f });
-    const Vector3 cameraForward = NormalizeOr(
+    const ReepEngine::Vector3 cameraForward = NormalizeOr(
         { cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2] },
         { 0.0f, 0.0f, 1.0f });
 
@@ -138,7 +138,7 @@ void AimCorridorTargetingController::ProjectTargets() {
         const PlayerLockOnTargetSnapshot& targetView =
             targetSnapshots_[snapshotIndex];
         KrakenNaturalLockTargetDiagnostic* krakenDiagnostic = nullptr;
-        if (targetView.kind == PlayerLockOnTargetKind::KrakenWeakPoint) {
+        if (targetView.kind == PlayerLockOnTargetKind::kKrakenWeakPoint) {
             KrakenNaturalLockTargetDiagnostic diagnostic{};
             diagnostic.targetId = targetView.id;
             diagnostic.chainIndex = targetView.subTargetIndex;
@@ -189,7 +189,7 @@ void AimCorridorTargetingController::ProjectTargets() {
                 continue;
             }
         } else {
-            const Vector3 cameraOffset =
+            const ReepEngine::Vector3 cameraOffset =
                 Subtract(target.worldPosition, camera_->GetViewTranslate());
             target.cameraDepth = Dot(cameraOffset, cameraForward);
             if (!std::isfinite(target.cameraDepth) || target.cameraDepth < minimumTargetDepth_
@@ -203,8 +203,8 @@ void AimCorridorTargetingController::ProjectTargets() {
             const float worldRadius = std::isfinite(targetView.worldRadius) && targetView.worldRadius > 0.0f
                 ? targetView.worldRadius
                 : fallbackWorldRadius_;
-            Vector2 rightUv{};
-            Vector2 upUv{};
+            ReepEngine::Vector2 rightUv{};
+            ReepEngine::Vector2 upUv{};
             float unusedClipW = 0.0f;
             const bool rightValid = ProjectWorldToScreen(
                 Add(target.worldPosition, Scale(cameraRight, worldRadius)), rightUv, unusedClipW);
@@ -235,9 +235,9 @@ void AimCorridorTargetingController::ProjectTargets() {
                 ? CircleOverlapsBounds(softRect_, target.boundsMinimum, target.boundsMaximum)
                 : RectsOverlap(target.boundsMinimum, target.boundsMaximum, softRect_.minimum, softRect_.maximum);
             const float normalizedX = (target.screenUv.x - visibleRect_.center.x)
-                / (std::max)(softRect_.halfSize.x, 0.00001f);
+                / (std::max)(softRect_.halfSize.x, kMinimumSoftRectUvHalfSize);
             const float normalizedY = (target.screenUv.y - visibleRect_.center.y)
-                / (std::max)(softRect_.halfSize.y, 0.00001f);
+                / (std::max)(softRect_.halfSize.y, kMinimumSoftRectUvHalfSize);
             const float centerScore = std::sqrt(normalizedX * normalizedX + normalizedY * normalizedY);
             const float normalizedDepth = std::clamp(
                 (target.cameraDepth - minimumTargetDepth_) / (maximumTargetDepth_ - minimumTargetDepth_),
@@ -295,7 +295,7 @@ void AimCorridorTargetingController::ProjectTargets() {
 }
 
 bool AimCorridorTargetingController::CircleOverlapsBounds(
-    const ScreenRect& circle, const Vector2& minimum, const Vector2& maximum) {
+    const ScreenRect& circle, const ReepEngine::Vector2& minimum, const ReepEngine::Vector2& maximum) {
     const float x = (std::clamp(circle.center.x, minimum.x, maximum.x) - circle.center.x) / circle.halfSize.x;
     const float y = (std::clamp(circle.center.y, minimum.y, maximum.y) - circle.center.y) / circle.halfSize.y;
     return x * x + y * y <= 1.0f;

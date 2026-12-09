@@ -1,7 +1,9 @@
 ﻿#pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <optional>
 #include <string>
+
+namespace ReepEngine {
 
 class Camera;
 class WinApp;
@@ -9,8 +11,8 @@ class WinApp;
 class GameViewport {
 public:
     enum class Mode {
-        ImGuiGameView,
-        FullscreenGame,
+        kImGuiGameView,
+        kFullscreenGame,
     };
 
     struct Rect {
@@ -64,10 +66,12 @@ private:
     Vector2 mouseNormalizedPosition_{ 0.0f, 0.0f };
     Vector2 mouseNdcPosition_{ 0.0f, 0.0f };
     std::optional<Vector2> automatedAim_;
-    Mode mode_ = Mode::ImGuiGameView;
+    Mode mode_ = Mode::kImGuiGameView;
     bool mouseInGameViewport_ = false;
     bool gameViewHovered_ = false;
     bool gameViewFocused_ = false;
     bool hasImGuiGameViewRect_ = false;
     std::string inputBlockedReason_ = "Not updated";
 };
+
+} // namespace ReepEngine

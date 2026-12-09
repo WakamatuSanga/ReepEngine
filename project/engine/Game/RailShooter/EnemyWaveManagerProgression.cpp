@@ -1,4 +1,5 @@
 ﻿#include "EnemyWaveManager.h"
+#include "EnemyWaveData.h"
 #include "Engine/Game/UI/WarningUIController.h"
 
 #include <algorithm>
@@ -163,15 +164,15 @@ void EnemyWaveManager::UpdateWaveProgression(float deltaTime) {
         activeWave.stopped = true;
         lastCompletedWaveId_ = wave.waveId;
 
-        WaveEnemyEndReason reason = WaveEnemyEndReason::Unknown;
+        WaveEnemyEndReason reason = WaveEnemyEndReason::kUnknown;
         if (activeWave.deadCount > 0 && activeWave.escapedCount == 0) {
-            reason = WaveEnemyEndReason::Dead;
+            reason = WaveEnemyEndReason::kDead;
             lastCompletedReason_ = "AllDead";
         } else if (activeWave.deadCount == 0 && activeWave.escapedCount > 0) {
-            reason = WaveEnemyEndReason::Escaped;
+            reason = WaveEnemyEndReason::kEscaped;
             lastCompletedReason_ = "AllEscaped";
         } else if (activeWave.deadCount > 0 && activeWave.escapedCount > 0) {
-            reason = WaveEnemyEndReason::Dead;
+            reason = WaveEnemyEndReason::kDead;
             lastCompletedReason_ = "Mixed";
         } else {
             lastCompletedReason_ = "Unknown";
@@ -180,7 +181,7 @@ void EnemyWaveManager::UpdateWaveProgression(float deltaTime) {
         AddLog("Wave completed: " + wave.waveId + " reason=" + lastCompletedReason_);
         if (!wave.nextWaveId.empty() && !pendingNextWaveActive_ && !IsWaveCurrentlyActive(wave.nextWaveId)) {
             pendingNextWaveId_ = wave.nextWaveId;
-            pendingNextWaveTimer_ = reason == WaveEnemyEndReason::Escaped ?
+            pendingNextWaveTimer_ = reason == WaveEnemyEndReason::kEscaped ?
                 (std::max)(0.0f, wave.clearDelayAfterAllEscaped) :
                 (std::max)(0.0f, wave.clearDelayAfterAllDead);
             pendingNextWaveActive_ = true;
@@ -217,9 +218,9 @@ void EnemyWaveManager::MarkWaveEnemyEnded(WaveEnemyRuntime& runtime, WaveEnemyEn
 
     if (ActiveWave* activeWave = FindActiveWave(runtime.waveIndex)) {
         ++activeWave->endedCount;
-        if (reason == WaveEnemyEndReason::Dead) {
+        if (reason == WaveEnemyEndReason::kDead) {
             ++activeWave->deadCount;
-        } else if (reason == WaveEnemyEndReason::Escaped) {
+        } else if (reason == WaveEnemyEndReason::kEscaped) {
             ++activeWave->escapedCount;
         }
     }
@@ -258,9 +259,9 @@ void EnemyWaveManager::ClearPendingNextWave() {
 
 const char* EnemyWaveManager::ToWaveEndReasonText(WaveEnemyEndReason reason) {
     switch (reason) {
-    case WaveEnemyEndReason::Dead:
+    case WaveEnemyEndReason::kDead:
         return "Dead";
-    case WaveEnemyEndReason::Escaped:
+    case WaveEnemyEndReason::kEscaped:
         return "Escaped";
     default:
         return "Unknown";

@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
+
 class Camera;
 struct LevelEventLabelItem;
 struct LevelSceneData;
@@ -46,3 +48,5 @@ private:
     mutable size_t lastClippedCount_ = 0;
     mutable size_t lastProjectionFailedCount_ = 0;
 };
+
+} // namespace ReepEngine

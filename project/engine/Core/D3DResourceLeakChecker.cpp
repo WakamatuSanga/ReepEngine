@@ -6,8 +6,9 @@
 #include "DirectXCommon.h"
 
 
-D3DResourceLeakChecker::~D3DResourceLeakChecker()
-{
+namespace ReepEngine {
+
+D3DResourceLeakChecker::~D3DResourceLeakChecker() {
 #if defined(_DEBUG)
     Microsoft::WRL::ComPtr<IDXGIDebug1> debug;
     if (SUCCEEDED(DXGIGetDebugInterface1(0, IID_PPV_ARGS(&debug)))) {
@@ -17,3 +18,5 @@ D3DResourceLeakChecker::~D3DResourceLeakChecker()
     }
 #endif
 }
+
+} // namespace ReepEngine

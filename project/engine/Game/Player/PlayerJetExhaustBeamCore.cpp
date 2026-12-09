@@ -13,23 +13,23 @@
 namespace {
     constexpr float kMinLength = 0.00001f;
 
-    Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    Vector3 Scale(const Vector3& value, float scale) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinLength || !std::isfinite(length)) {
             return fallback;
@@ -37,7 +37,7 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 Cross(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return {
             lhs.y * rhs.z - lhs.z * rhs.y,
             lhs.z * rhs.x - lhs.x * rhs.z,
@@ -49,38 +49,39 @@ namespace {
         return start + (end - start) * t;
     }
 
-    Vector3 ExtractCameraRight(const Camera* camera) {
+    ReepEngine::Vector3 ExtractCameraRight(const ReepEngine::Camera* camera) {
         if (!camera) {
             return { 1.0f, 0.0f, 0.0f };
         }
-        const Matrix4x4 matrix = camera->GetWorldMatrix();
+        const ReepEngine::Matrix4x4 matrix = camera->GetWorldMatrix();
         return Normalize({ matrix.m[0][0], matrix.m[0][1], matrix.m[0][2] }, { 1.0f, 0.0f, 0.0f });
     }
 
-    Vector3 ExtractCameraUp(const Camera* camera) {
+    ReepEngine::Vector3 ExtractCameraUp(const ReepEngine::Camera* camera) {
         if (!camera) {
             return { 0.0f, 1.0f, 0.0f };
         }
-        const Matrix4x4 matrix = camera->GetWorldMatrix();
+        const ReepEngine::Matrix4x4 matrix = camera->GetWorldMatrix();
         return Normalize({ matrix.m[1][0], matrix.m[1][1], matrix.m[1][2] }, { 0.0f, 1.0f, 0.0f });
     }
 }
 
-bool PlayerJetExhaustBeamCore::Initialize(DirectXCommon* dxCommon) {
+bool PlayerJetExhaustBeamCore::Initialize(ReepEngine::DirectXCommon* dxCommon) {
     renderer_ = std::make_unique<PlayerJetExhaustBeamRenderer>();
     glowRenderer_ = std::make_unique<PlayerJetExhaustBeamRenderer>();
     return renderer_->Initialize(dxCommon, true) && glowRenderer_->Initialize(dxCommon);
 }
 
 void PlayerJetExhaustBeamCore::Update(
-    const Vector3& nozzlePosition,
-    const Vector3& exhaustDirection,
-    const Vector3& playerRight,
-    const Camera* camera,
+    const ReepEngine::Vector3& nozzlePosition,
+    const ReepEngine::Vector3& exhaustDirection,
+    const ReepEngine::Vector3& playerRight,
+    const ReepEngine::Camera* camera,
     float boostPower,
     float deltaTime,
     bool exhaustEnabled) {
-    time_ += std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxExhaustBeamStepSeconds = 1.0f / 15.0f;
+    time_ += std::clamp(deltaTime, 0.0f, kMaxExhaustBeamStepSeconds);
     exhaustEnabled_ = exhaustEnabled;
     const float boostT = std::clamp(boostPower, 0.0f, 1.0f);
     currentNozzlePosition_ = nozzlePosition;
@@ -92,12 +93,12 @@ void PlayerJetExhaustBeamCore::Update(
     currentGlowBrightness_ = Lerp(nozzleGlowBrightness_, boostNozzleGlowBrightness_, boostT);
     currentBeamEndPosition_ = Add(currentNozzlePosition_, Scale(currentExhaustDirection_, currentBeamLength_));
 
-    const Vector3 viewDirection = Normalize(Subtract(camera ? camera->GetViewTranslate() : currentNozzlePosition_, currentNozzlePosition_), { 0.0f, 0.0f, 1.0f });
-    Vector3 side = Normalize(Cross(viewDirection, currentExhaustDirection_), playerRight);
+    const ReepEngine::Vector3 viewDirection = Normalize(Subtract(camera ? camera->GetViewTranslate() : currentNozzlePosition_, currentNozzlePosition_), { 0.0f, 0.0f, 1.0f });
+    ReepEngine::Vector3 side = Normalize(Cross(viewDirection, currentExhaustDirection_), playerRight);
     if (Length(side) <= kMinLength) {
         side = Normalize(playerRight, { 1.0f, 0.0f, 0.0f });
     }
-    Vector3 upLike = Normalize(Cross(currentExhaustDirection_, side), ExtractCameraUp(camera));
+    ReepEngine::Vector3 upLike = Normalize(Cross(currentExhaustDirection_, side), ExtractCameraUp(camera));
     if (Length(upLike) <= kMinLength) {
         upLike = ExtractCameraUp(camera);
     }
@@ -113,18 +114,18 @@ void PlayerJetExhaustBeamCore::ResetDisplayHistory() {
     time_ = 0;
 }
 
-Vector2 PlayerJetExhaustBeamCore::GetUnboostedDisplayBounds() const {
+ReepEngine::Vector2 PlayerJetExhaustBeamCore::GetUnboostedDisplayBounds() const {
     return {(std::max)(enableBeamCore_ ? baseBeamLength_ : 0.0f, enableNozzleGlow_ ? nozzleGlowSize_ : 0.0f),
         (std::max)(enableBeamCore_ ? (std::max)(beamStartWidth_, beamEndWidth_) : 0.0f,
             enableNozzleGlow_ ? nozzleGlowSize_ : 0.0f)};
 }
 
-void PlayerJetExhaustBeamCore::Draw(const Camera* camera, float brightnessScale, float alphaScale) {
+void PlayerJetExhaustBeamCore::Draw(const ReepEngine::Camera* camera, float brightnessScale, float alphaScale) {
     if (!renderer_ || !glowRenderer_ || !camera || !exhaustEnabled_) {
         return;
     }
     if (enableBeamCore_ && !beamVertices_.empty()) {
-        const Matrix4x4& viewProjection = camera->GetViewProjectionMatrix();
+        const ReepEngine::Matrix4x4& viewProjection = camera->GetViewProjectionMatrix();
         // Clip Z is proportional to view depth minus the near plane distance.
         const float nozzleClipDepth = currentNozzlePosition_.x * viewProjection.m[0][2]
             + currentNozzlePosition_.y * viewProjection.m[1][2]
@@ -189,7 +190,7 @@ void PlayerJetExhaustBeamCore::DrawImGui() {
 #endif
 }
 
-void PlayerJetExhaustBeamCore::BuildBeamVertices(const Vector3& side, const Vector3& upLike) {
+void PlayerJetExhaustBeamCore::BuildBeamVertices(const ReepEngine::Vector3& side, const ReepEngine::Vector3& upLike) {
     beamVertices_.clear();
     if (!enableBeamCore_) {
         return;
@@ -212,19 +213,19 @@ void PlayerJetExhaustBeamCore::BuildBeamVertices(const Vector3& side, const Vect
     }
 }
 
-void PlayerJetExhaustBeamCore::BuildGlowVertices(const Vector3& cameraRight, const Vector3& cameraUp) {
+void PlayerJetExhaustBeamCore::BuildGlowVertices(const ReepEngine::Vector3& cameraRight, const ReepEngine::Vector3& cameraUp) {
     glowVertices_.clear();
     if (!enableNozzleGlow_) {
         return;
     }
 
     const float halfSize = currentGlowSize_ * 0.5f;
-    const Vector3 right = Scale(cameraRight, halfSize);
-    const Vector3 up = Scale(cameraUp, halfSize);
-    const Vector3 a = Add(Add(currentNozzlePosition_, Scale(right, -1.0f)), Scale(up, -1.0f));
-    const Vector3 b = Add(Add(currentNozzlePosition_, Scale(right, -1.0f)), up);
-    const Vector3 c = Add(Add(currentNozzlePosition_, right), Scale(up, -1.0f));
-    const Vector3 d = Add(Add(currentNozzlePosition_, right), up);
+    const ReepEngine::Vector3 right = Scale(cameraRight, halfSize);
+    const ReepEngine::Vector3 up = Scale(cameraUp, halfSize);
+    const ReepEngine::Vector3 a = Add(Add(currentNozzlePosition_, Scale(right, -1.0f)), Scale(up, -1.0f));
+    const ReepEngine::Vector3 b = Add(Add(currentNozzlePosition_, Scale(right, -1.0f)), up);
+    const ReepEngine::Vector3 c = Add(Add(currentNozzlePosition_, right), Scale(up, -1.0f));
+    const ReepEngine::Vector3 d = Add(Add(currentNozzlePosition_, right), up);
 
     glowVertices_.push_back({ a, { 0.0f, 1.0f } });
     glowVertices_.push_back({ b, { 0.0f, 0.0f } });
@@ -236,10 +237,10 @@ void PlayerJetExhaustBeamCore::BuildGlowVertices(const Vector3& cameraRight, con
 
 void PlayerJetExhaustBeamCore::AddQuad(
     std::vector<BeamVertex>& vertices,
-    const Vector3& startA,
-    const Vector3& startB,
-    const Vector3& endA,
-    const Vector3& endB) {
+    const ReepEngine::Vector3& startA,
+    const ReepEngine::Vector3& startB,
+    const ReepEngine::Vector3& endA,
+    const ReepEngine::Vector3& endB) {
     vertices.push_back({ startA, { 0.0f, 1.0f } });
     vertices.push_back({ startB, { 0.0f, 0.0f } });
     vertices.push_back({ endA, { 1.0f, 1.0f } });

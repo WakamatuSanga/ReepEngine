@@ -2,10 +2,12 @@
 #include <cstdint>
 #include <string>
 
+namespace ReepEngine {
+
 enum class BlenderLaunchMode {
-    BlenderOnly,
-    BlendOnly,
-    BlendWithStartupScript,
+    kBlenderOnly,
+    kBlendOnly,
+    kBlendWithStartupScript,
 };
 
 struct BlenderLaunchDiagnostics {
@@ -23,7 +25,7 @@ struct BlenderLaunchDiagnostics {
     bool startupScriptExists = false;
     bool createProcessSucceeded = false;
     uint32_t win32ErrorCode = 0;
-    BlenderLaunchMode launchMode = BlenderLaunchMode::BlendWithStartupScript;
+    BlenderLaunchMode launchMode = BlenderLaunchMode::kBlendWithStartupScript;
 };
 
 class BlenderLauncher {
@@ -31,8 +33,8 @@ public:
     BlenderLauncher();
     ~BlenderLauncher();
 
-    bool Launch(BlenderLaunchMode mode = BlenderLaunchMode::BlendWithStartupScript);
-    void RefreshDiagnostics(BlenderLaunchMode mode = BlenderLaunchMode::BlendWithStartupScript);
+    bool Launch(BlenderLaunchMode mode = BlenderLaunchMode::kBlendWithStartupScript);
+    void RefreshDiagnostics(BlenderLaunchMode mode = BlenderLaunchMode::kBlendWithStartupScript);
     bool IsRunning();
     void CloseProcessHandle();
 
@@ -58,3 +60,5 @@ private:
     std::string lastCommandLine_;
     BlenderLaunchDiagnostics diagnostics_;
 };
+
+} // namespace ReepEngine

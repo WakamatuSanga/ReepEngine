@@ -1,12 +1,14 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
+
+namespace ReepEngine {
 
 class Camera;
 class Model;
@@ -152,3 +154,5 @@ private:
     int maximumDebugDrawCount_ = 512;
     size_t lastDebugDrawCount_ = 0;
 };
+
+} // namespace ReepEngine

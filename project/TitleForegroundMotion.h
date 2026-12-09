@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace TitleForegroundMotion {
+namespace titleForegroundMotion {
     constexpr float kDepth = 34.0f; // Keep the rotated roots inside the existing lower cloud volume.
     constexpr float kCloudFarFace = 38.0f;
     constexpr float kCloudScreenLift = 0.05f;

@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include "Engine/Animation/Skeleton.h"
 #include "Engine/Game/Player/Player.h"
@@ -26,20 +27,20 @@ namespace {
         "KrakenSuckerInner",
     };
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
     }
 
-    float Distance(const Vector3& lhs, const Vector3& rhs) {
+    float Distance(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         const float x = lhs.x - rhs.x;
         const float y = lhs.y - rhs.y;
         const float z = lhs.z - rhs.z;
         return std::sqrt(x * x + y * y + z * z);
     }
 
-    Vector3 Normalize(const Vector3& value) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value) {
         const float length = Distance(value, {});
         if (!std::isfinite(length) || length <= 0.00001f) {
             return {};
@@ -47,26 +48,13 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector3 TransformPosition(
-        const Vector3& value,
-        const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] + value.y * matrix.m[1][0] +
-                value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] + value.y * matrix.m[1][1] +
-                value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] + value.y * matrix.m[1][2] +
-                value.z * matrix.m[2][2] + matrix.m[3][2],
-        };
-    }
-
-    Vector3 ClosestPointOnSegment(
-        const Vector3& point,
-        const Vector3& start,
-        const Vector3& end) {
-        const Vector3 segment{
+    ReepEngine::Vector3 ClosestPointOnSegment(
+        const ReepEngine::Vector3& point,
+        const ReepEngine::Vector3& start,
+        const ReepEngine::Vector3& end) {
+        const ReepEngine::Vector3 segment{
             end.x - start.x, end.y - start.y, end.z - start.z };
-        const Vector3 fromStart{
+        const ReepEngine::Vector3 fromStart{
             point.x - start.x, point.y - start.y, point.z - start.z };
         const float lengthSquared = segment.x * segment.x +
             segment.y * segment.y + segment.z * segment.z;
@@ -83,7 +71,7 @@ namespace {
     }
 
     KrakenTentacleMidbossBoundsSnapshot ToSnapshot(
-        const GltfSkinnedModel::Bounds& source) {
+        const ReepEngine::GltfSkinnedModel::Bounds& source) {
         return {
             source.isValid,
             source.min,
@@ -134,13 +122,13 @@ namespace {
     }
 
     bool HasExpectedPrimitiveMaterialMap(
-        const GltfSkinnedPrimitiveDiagnostics& diagnostics) {
+        const ReepEngine::GltfSkinnedPrimitiveDiagnostics& diagnostics) {
         if (diagnostics.primitives.size() != kExpectedPrimitiveCount) {
             return false;
         }
         for (std::size_t index = 0;
             index < diagnostics.primitives.size(); ++index) {
-            const GltfSkinnedPrimitiveDiagnosticEntry& primitive =
+            const ReepEngine::GltfSkinnedPrimitiveDiagnosticEntry& primitive =
                 diagnostics.primitives[index];
             if (!primitive.valid ||
                 primitive.sourcePrimitiveIndex != index ||
@@ -152,15 +140,15 @@ namespace {
     }
 
     bool HasExpectedMaterials(
-        const GltfSkinnedMaterialDiagnostics& diagnostics) {
+        const ReepEngine::GltfSkinnedMaterialDiagnostics& diagnostics) {
         if (diagnostics.materials.size() != kExpectedMaterialCount ||
             diagnostics.bindings.size() != kExpectedPrimitiveCount) {
             return false;
         }
         for (std::size_t index = 0; index < kExpectedMaterialCount; ++index) {
-            const GltfSkinnedMaterialData& material =
+            const ReepEngine::GltfSkinnedMaterialData& material =
                 diagnostics.materials[index];
-            const GltfSkinnedMaterialBindingDiagnostic& binding =
+            const ReepEngine::GltfSkinnedMaterialBindingDiagnostic& binding =
                 diagnostics.bindings[index];
             if (!material.valid || material.sourceMaterialIndex !=
                     static_cast<int>(index) ||
@@ -181,11 +169,11 @@ bool KrakenTentacleMidbossController::Impl::ValidateLoadedAsset() {
         lastError = "Skinned ModelまたはSkeletonが無効です。";
         return false;
     }
-    const GltfSkinnedPrimitiveDiagnostics& primitive =
+    const ReepEngine::GltfSkinnedPrimitiveDiagnostics& primitive =
         model->GetPrimitiveDiagnostics();
-    const GltfSkinnedMaterialDiagnostics material =
+    const ReepEngine::GltfSkinnedMaterialDiagnostics material =
         model->GetMaterialDiagnostics();
-    const GltfSkinnedModel::SkinningDiagnostics skinning =
+    const ReepEngine::GltfSkinnedModel::SkinningDiagnostics skinning =
         model->GetSkinningDiagnostics();
 
     const bool primitiveValid = primitive.loadSucceeded &&
@@ -260,11 +248,11 @@ void KrakenTentacleMidbossController::Impl::RefreshSkinningDiagnostics() {
     if (!model) {
         return;
     }
-    const GltfSkinnedPrimitiveDiagnostics& primitive =
+    const ReepEngine::GltfSkinnedPrimitiveDiagnostics& primitive =
         model->GetPrimitiveDiagnostics();
-    const GltfSkinnedMaterialDiagnostics material =
+    const ReepEngine::GltfSkinnedMaterialDiagnostics material =
         model->GetMaterialDiagnostics();
-    const GltfSkinnedModel::SkinningDiagnostics skinning =
+    const ReepEngine::GltfSkinnedModel::SkinningDiagnostics skinning =
         model->GetSkinningDiagnostics();
     diagnostics.meshCount = primitive.sourceMeshCount;
     diagnostics.primitiveCount = primitive.validPrimitiveCount;
@@ -291,7 +279,7 @@ void KrakenTentacleMidbossController::Impl::RefreshDrawDiagnostics() {
     if (!model) {
         return;
     }
-    const GltfSkinnedMaterialDiagnostics material =
+    const ReepEngine::GltfSkinnedMaterialDiagnostics material =
         model->GetMaterialDiagnostics();
     diagnostics.drawCallCount = material.drawCallCount;
     diagnostics.materialBindingCount = material.materialBindingCount;
@@ -318,7 +306,7 @@ void KrakenTentacleMidbossController::Impl::RefreshPlacementDiagnostics() {
     placementDiagnostics.modelForward = Normalize({
         worldMatrix.m[2][0], worldMatrix.m[2][1], worldMatrix.m[2][2] });
     if (camera) {
-        const Matrix4x4& cameraWorld = camera->GetWorldMatrix();
+        const ReepEngine::Matrix4x4& cameraWorld = camera->GetWorldMatrix();
         placementDiagnostics.cameraForward = Normalize({
             cameraWorld.m[2][0], cameraWorld.m[2][1],
             cameraWorld.m[2][2] });
@@ -326,16 +314,16 @@ void KrakenTentacleMidbossController::Impl::RefreshPlacementDiagnostics() {
             Distance(worldPosition, camera->GetTranslate());
     }
     if (collisionPlayer) {
-        const Vector3 playerPosition = collisionPlayer->GetWorldPosition();
-        Vector3 direction{
+        const ReepEngine::Vector3 playerPosition = collisionPlayer->GetWorldPosition();
+        ReepEngine::Vector3 direction{
             playerPosition.x - worldPosition.x,
             0.0f,
             playerPosition.z - worldPosition.z };
         placementDiagnostics.bossPlayerDistance =
             Distance(worldPosition, playerPosition);
         placementDiagnostics.bossToPlayerDirection = Normalize(direction);
-        const Vector3& modelForward = placementDiagnostics.modelForward;
-        const Vector3& toPlayer =
+        const ReepEngine::Vector3& modelForward = placementDiagnostics.modelForward;
+        const ReepEngine::Vector3& toPlayer =
             placementDiagnostics.bossToPlayerDirection;
         placementDiagnostics.forwardDot =
             modelForward.x * toPlayer.x + modelForward.z * toPlayer.z;
@@ -345,9 +333,9 @@ void KrakenTentacleMidbossController::Impl::RefreshPlacementDiagnostics() {
     }
 
     if (diagnostics.skinnedBounds.valid) {
-        const Vector3 localMin = diagnostics.skinnedBounds.minimum;
-        const Vector3 localMax = diagnostics.skinnedBounds.maximum;
-        const std::array<Vector3, 8> corners = {{
+        const ReepEngine::Vector3 localMin = diagnostics.skinnedBounds.minimum;
+        const ReepEngine::Vector3 localMax = diagnostics.skinnedBounds.maximum;
+        const std::array<ReepEngine::Vector3, 8> corners = {{
             { localMin.x, localMin.y, localMin.z },
             { localMax.x, localMin.y, localMin.z },
             { localMin.x, localMax.y, localMin.z },
@@ -357,14 +345,14 @@ void KrakenTentacleMidbossController::Impl::RefreshPlacementDiagnostics() {
             { localMin.x, localMax.y, localMax.z },
             { localMax.x, localMax.y, localMax.z },
         }};
-        Vector3 worldMin = TransformPosition(corners[0], worldMatrix);
-        Vector3 worldMax = worldMin;
-        Vector3 screenMin{ 1280.0f, 720.0f, 1.0f };
-        Vector3 screenMax{};
+        ReepEngine::Vector3 worldMin = ReepEngine::matrixMath::TransformPosition(corners[0], worldMatrix);
+        ReepEngine::Vector3 worldMax = worldMin;
+        ReepEngine::Vector3 screenMin{ 1280.0f, 720.0f, 1.0f };
+        ReepEngine::Vector3 screenMax{};
         float minimumViewDepth = 1000000.0f;
         bool projectedAll = camera != nullptr;
-        for (const Vector3& corner : corners) {
-            const Vector3 world = TransformPosition(corner, worldMatrix);
+        for (const ReepEngine::Vector3& corner : corners) {
+            const ReepEngine::Vector3 world = ReepEngine::matrixMath::TransformPosition(corner, worldMatrix);
             worldMin.x = (std::min)(worldMin.x, world.x);
             worldMin.y = (std::min)(worldMin.y, world.y);
             worldMin.z = (std::min)(worldMin.z, world.z);
@@ -374,10 +362,10 @@ void KrakenTentacleMidbossController::Impl::RefreshPlacementDiagnostics() {
             if (!camera) {
                 continue;
             }
-            const Vector3 view =
-                TransformPosition(world, camera->GetViewMatrix());
+            const ReepEngine::Vector3 view =
+                ReepEngine::matrixMath::TransformPosition(world, camera->GetViewMatrix());
             minimumViewDepth = (std::min)(minimumViewDepth, view.z);
-            const Matrix4x4& viewProjection =
+            const ReepEngine::Matrix4x4& viewProjection =
                 camera->GetViewProjectionMatrix();
             const float clipX = world.x * viewProjection.m[0][0] +
                 world.y * viewProjection.m[1][0] +
@@ -428,7 +416,7 @@ void KrakenTentacleMidbossController::Impl::RefreshPlacementDiagnostics() {
         capsuleSnapshots.begin(), capsuleSnapshots.end(),
         [this](const KrakenTentacleMidbossCapsuleSnapshot& snapshot) {
             return snapshot.valid &&
-                snapshot.role == KrakenColliderPreviewRole::Attack &&
+                snapshot.role == KrakenColliderPreviewRole::kAttack &&
                 snapshot.chainIndex == selectedAttackChainIndex;
         });
     if (attack == capsuleSnapshots.end() ||
@@ -442,7 +430,7 @@ void KrakenTentacleMidbossController::Impl::RefreshPlacementDiagnostics() {
         diagnostics.playerCollisionCenter;
     placementDiagnostics.playerSphereRadius =
         diagnostics.playerCollisionRadius;
-    const Vector3 closest = ClosestPointOnSegment(
+    const ReepEngine::Vector3 closest = ClosestPointOnSegment(
         placementDiagnostics.playerSphereCenter,
         attack->worldStart, attack->worldEnd);
     placementDiagnostics.attackClosestDistance = Distance(

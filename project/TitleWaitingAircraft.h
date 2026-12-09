@@ -1,19 +1,19 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <algorithm>
 #include <cmath>
 
-namespace TitleWaitingAircraft {
+namespace titleWaitingAircraft {
     constexpr float kScreenY = 0.68f;
     constexpr float kDepth = 8.0f;
-    constexpr Vector3 kHullMin{ -0.790591f, -0.232374f, -0.947587f };
-    constexpr Vector3 kHullMax{ 0.790639f, 0.233814f, 0.946203f };
+    constexpr ReepEngine::Vector3 kHullMin{ -0.790591f, -0.232374f, -0.947587f };
+    constexpr ReepEngine::Vector3 kHullMax{ 0.790639f, 0.233814f, 0.946203f };
     constexpr float kOrbitRadius = 12.5f / 1.4f; // Enlarge the projected aircraft, not its model.
     constexpr float kLaunchRadius = 8.0f; // Preserve the existing rear launch composition.
     constexpr float kOrbitPitch = 0.261799388f; // 15-degree elevation above the aircraft.
     constexpr float kOrbitScreenY = 0.70f;
 
-    inline Transform MakeOrbitCamera(const Vector3& center, float yaw,
+    inline ReepEngine::Transform MakeOrbitCamera(const ReepEngine::Vector3& center, float yaw,
         float aspect, float fov, float aircraftScale, float alignmentProgress = 0.0f) {
         // A bounding sphere keeps every heading inside the horizontal frustum,
         // including narrow windows. The aircraft transform itself stays fixed.
@@ -47,7 +47,7 @@ namespace TitleWaitingAircraft {
     }
 
     // Evaluate only on title entry. Subsequent camera rotation never changes this pose.
-    inline Transform MakeInitialPose(const Vector3& cameraPosition, float yaw,
+    inline ReepEngine::Transform MakeInitialPose(const ReepEngine::Vector3& cameraPosition, float yaw,
         float aspect, float fov, float scale) {
         const float depth = InitialDepth(aspect, fov);
         const float startUp = (1.0f - 2.0f * kScreenY) * depth * std::tan(fov * 0.5f);

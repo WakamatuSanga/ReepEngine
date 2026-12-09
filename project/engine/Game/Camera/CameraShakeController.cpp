@@ -11,16 +11,25 @@
 
 namespace {
     constexpr float kPi = 3.14159265358979323846f;
+    constexpr float kMaxShakeStepSeconds = 1.0f / 15.0f;
+    constexpr float kShotPulseSeconds = 0.08f;
+    constexpr float kShotPulseDegrees = 0.04f;
+    constexpr float kImpactMergeSeconds = 0.05f;
+    constexpr float kRotationClockWrapSeconds = 1000.0f;
+    constexpr float kPulseAttackSeconds = 0.012f;
+    constexpr float kAmplitudeResponseSeconds = 0.012f;
+    constexpr float kRotationFrequencyHz = 24.0f;
+    constexpr float kPitchYawNormalization = 0.70710678f;
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 SubtractVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 SubtractVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 }
@@ -46,7 +55,7 @@ void CameraShakeController::Finalize() {
     currentOffset_ = { 0.0f, 0.0f, 0.0f };
 }
 
-void CameraShakeController::BeginFrame(Camera* camera) {
+void CameraShakeController::BeginFrame(ReepEngine::Camera* camera) {
     RemoveAppliedOffset(camera);
 }
 
@@ -61,7 +70,7 @@ void CameraShakeController::Start(float duration, float amplitude, float frequen
     isPlaying_ = true;
 }
 
-void CameraShakeController::UpdateAndApply(float deltaTime, Camera* camera, bool viewOnly) {
+void CameraShakeController::UpdateAndApply(float deltaTime, ReepEngine::Camera* camera, bool viewOnly) {
     if (!camera) {
         return;
     }
@@ -72,7 +81,7 @@ void CameraShakeController::UpdateAndApply(float deltaTime, Camera* camera, bool
         return;
     }
 
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxShakeStepSeconds);
     elapsedTime_ += safeDeltaTime;
     const float progress = std::clamp(elapsedTime_ / duration_, 0.0f, 1.0f);
     const float envelope = 1.0f - progress;
@@ -96,7 +105,7 @@ void CameraShakeController::UpdateAndApply(float deltaTime, Camera* camera, bool
     }
 }
 
-void CameraShakeController::Reset(Camera* camera) {
+void CameraShakeController::Reset(ReepEngine::Camera* camera) {
     RemoveAppliedOffset(camera);
     isPlaying_ = false;
     elapsedTime_ = 0.0f;
@@ -114,46 +123,46 @@ void CameraShakeController::SetGameplayEventsEnabled(bool enabled) {
 
 void CameraShakeController::RequestGameplayShake(GameplayEvent event, float strength) {
     if (!gameplayEventsEnabled_ || isPlaying_) return;
-    if (event == GameplayEvent::Shot) {
+    if (event == GameplayEvent::kShot) {
         // At most 12.5 Hz, including simultaneous missiles. Never stack shots.
         if (shotCooldown_ > 0.0f) return;
-        shotPulse_ = { 0.0f, 0.08f, 0.04f };
-        shotCooldown_ = 0.08f;
+        shotPulse_ = { 0.0f, kShotPulseSeconds, kShotPulseDegrees };
+        shotCooldown_ = kShotPulseSeconds;
         return;
     }
     const auto& tuning = FlightTuning::Get();
-    const float amplitude = (event == GameplayEvent::Explosion ? 0.5f
-        : event == GameplayEvent::BulletCancel ? tuning.cancelAmplitude : tuning.defeatAmplitude) * std::clamp(strength,0.0f,2.0f);
-    const float duration = event == GameplayEvent::Explosion ? 0.20f
-        : event == GameplayEvent::BulletCancel ? tuning.cancelDuration : tuning.defeatDuration;
+    const float amplitude = (event == GameplayEvent::kExplosion ? tuning.explosionAmplitude
+        : event == GameplayEvent::kBulletCancel ? tuning.cancelAmplitude : tuning.defeatAmplitude) * std::clamp(strength,0.0f,2.0f);
+    const float duration = event == GameplayEvent::kExplosion ? tuning.explosionDuration
+        : event == GameplayEvent::kBulletCancel ? tuning.cancelDuration : tuning.defeatDuration;
     // Defeat + explosion and multiple simultaneous defeats share one pulse.
     if (impactCooldown_ > 0.0f && amplitude <= impactPulse_.amplitudeDegrees) return;
     impactPulse_ = { 0.0f, duration, amplitude };
-    impactCooldown_ = 0.05f;
+    impactCooldown_ = kImpactMergeSeconds;
 }
 
-void CameraShakeController::UpdateGameplayShake(float deltaTime, Camera* camera) {
-    const float dt = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+void CameraShakeController::UpdateGameplayShake(float deltaTime, ReepEngine::Camera* camera) {
+    const float dt = std::clamp(deltaTime, 0.0f, kMaxShakeStepSeconds);
     shotCooldown_ = (std::max)(0.0f, shotCooldown_ - dt);
     impactCooldown_ = (std::max)(0.0f, impactCooldown_ - dt);
-    rotationClock_ = std::fmod(rotationClock_ + dt, 1000.0f);
+    rotationClock_ = std::fmod(rotationClock_ + dt, kRotationClockWrapSeconds);
     const auto envelope = [dt](RotationPulse& pulse) {
         pulse.age += dt;
         if (pulse.duration <= 0.0f || pulse.age >= pulse.duration) return 0.0f;
         const float t = std::clamp(pulse.age / pulse.duration, 0.0f, 1.0f);
-        const float attack = std::clamp(pulse.age / 0.012f, 0.0f, 1.0f);
+        const float attack = std::clamp(pulse.age / kPulseAttackSeconds, 0.0f, 1.0f);
         return pulse.amplitudeDegrees * attack * attack * (3.0f - 2.0f * attack)
             * (1.0f - t * t * (3.0f - 2.0f * t));
     };
     const float target = gameplayEventsEnabled_
         ? (std::max)(envelope(shotPulse_), envelope(impactPulse_)) : 0.0f;
-    rotationAmplitude_ += (target - rotationAmplitude_) * (1.0f - std::exp(-dt / 0.012f));
+    rotationAmplitude_ += (target - rotationAmplitude_) * (1.0f - std::exp(-dt / kAmplitudeResponseSeconds));
     if (target == 0.0f && rotationAmplitude_ < 0.00001f) rotationAmplitude_ = 0.0f;
-    const float phase = rotationClock_ * 24.0f * kPi * 2.0f;
+    const float phase = rotationClock_ * kRotationFrequencyHz * kPi * 2.0f;
     const float amplitude = std::clamp(rotationAmplitude_, 0.0f, FlightTuning::Get().shakeLimit) * kPi / 180.0f;
     // sqrt(2) normalization bounds the combined pitch/yaw vector at the configured cap.
-    currentRotationOffset_ = { std::sin(phase * 1.17f) * amplitude * 0.70710678f,
-        std::sin(phase * 1.71f) * amplitude * 0.70710678f, 0.0f };
+    currentRotationOffset_ = { std::sin(phase * 1.17f) * amplitude * kPitchYawNormalization,
+        std::sin(phase * 1.71f) * amplitude * kPitchYawNormalization, 0.0f };
     camera->SetViewRotationOffset(AddVector3(camera->GetViewRotationOffset(), currentRotationOffset_));
     hasAppliedRotation_ = true;
 }
@@ -161,8 +170,8 @@ void CameraShakeController::UpdateGameplayShake(float deltaTime, Camera* camera)
 void CameraShakeController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(320.0f, 220.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("カメラシェイク確認 (Camera Shake Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("カメラシェイク確認 (Camera Shake Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -177,11 +186,11 @@ void CameraShakeController::DrawImGui() {
         Start(duration_, amplitude_, frequency_);
     }
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
-void CameraShakeController::RemoveAppliedOffset(Camera* camera) {
+void CameraShakeController::RemoveAppliedOffset(ReepEngine::Camera* camera) {
     if (camera && hasAppliedRotation_) {
         camera->SetViewRotationOffset(SubtractVector3(camera->GetViewRotationOffset(), currentRotationOffset_));
         currentRotationOffset_ = {};

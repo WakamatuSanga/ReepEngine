@@ -20,20 +20,20 @@ constexpr float kDegreesToRadians = kPi / 180.0f;
 constexpr float kRecommendedTurnRateDegreesPerSecond = 360.0f;
 constexpr float kRecommendedMinimumTargetDistance = 0.05f;
 
-Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 Subtract(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return { lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z };
 }
 
-Vector3 Scale(const Vector3& value, float scale) {
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
     return { value.x * scale, value.y * scale, value.z * scale };
 }
 
-float Length(const Vector3& value) {
+float Length(const ReepEngine::Vector3& value) {
     return std::sqrt(
         value.x * value.x + value.y * value.y + value.z * value.z);
 }
 
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x)
         && std::isfinite(value.y)
         && std::isfinite(value.z);
@@ -44,19 +44,19 @@ const char* ToJapaneseBool(bool value) {
 }
 
 const char* ToJapaneseWing(PlayerBulletManager::WingSide wing) {
-    return wing == PlayerBulletManager::WingSide::Left ? "左翼" : "右翼";
+    return wing == PlayerBulletManager::WingSide::kLeft ? "左翼" : "右翼";
 }
 
 const char* ToJapanesePhase(
     PlayerBulletManager::LockedWingLaunchPhase phase) {
     switch (phase) {
-    case PlayerBulletManager::LockedWingLaunchPhase::EjectionDrop:
+    case PlayerBulletManager::LockedWingLaunchPhase::kEjectionDrop:
         return "下方分離";
-    case PlayerBulletManager::LockedWingLaunchPhase::PreIgnitionHold:
+    case PlayerBulletManager::LockedWingLaunchPhase::kPreIgnitionHold:
         return "点火前待機";
-    case PlayerBulletManager::LockedWingLaunchPhase::IgnitionRamp:
+    case PlayerBulletManager::LockedWingLaunchPhase::kIgnitionRamp:
         return "点火加速";
-    case PlayerBulletManager::LockedWingLaunchPhase::Cruise:
+    case PlayerBulletManager::LockedWingLaunchPhase::kCruise:
         return "巡航";
     default:
         return "不明";
@@ -66,13 +66,13 @@ const char* ToJapanesePhase(
 const char* ToJapaneseLockState(
     AimCorridorTargetingController::AimLockState state) {
     switch (state) {
-    case AimCorridorTargetingController::AimLockState::Candidate:
+    case AimCorridorTargetingController::AimLockState::kCandidate:
         return "候補";
-    case AimCorridorTargetingController::AimLockState::Acquiring:
+    case AimCorridorTargetingController::AimLockState::kAcquiring:
         return "取得中";
-    case AimCorridorTargetingController::AimLockState::Locked:
+    case AimCorridorTargetingController::AimLockState::kLocked:
         return "ロック完了";
-    case AimCorridorTargetingController::AimLockState::None:
+    case AimCorridorTargetingController::AimLockState::kNone:
     default:
         return "対象なし";
     }
@@ -80,25 +80,25 @@ const char* ToJapaneseLockState(
 
 const char* ToJapaneseTargetKind(PlayerLockOnTargetKind kind) {
     switch (kind) {
-    case PlayerLockOnTargetKind::KrakenBody:
+    case PlayerLockOnTargetKind::kKrakenBody:
         return "クラーケン本体";
-    case PlayerLockOnTargetKind::KrakenWeakPoint:
+    case PlayerLockOnTargetKind::kKrakenWeakPoint:
         return "クラーケン触手の弱点";
-    case PlayerLockOnTargetKind::NormalEnemy:
+    case PlayerLockOnTargetKind::kNormalEnemy:
     default:
         return "通常敵";
     }
 }
 
 const char* ToJapaneseTargetSource(PlayerLockOnTargetKind kind) {
-    return kind == PlayerLockOnTargetKind::NormalEnemy ? "通常敵管理" : "クラーケン実行";
+    return kind == PlayerLockOnTargetKind::kNormalEnemy ? "通常敵管理" : "クラーケン実行";
 }
 } // namespace
 
 void PlayerBulletManager::UpdateLockedWingHoming(
     PlayerBulletInstance& instance,
     float cruiseDeltaTime) {
-    if (instance.projectileType != PlayerProjectileType::LockedWingShot
+    if (instance.projectileType != PlayerProjectileType::kLockedWingShot
         || !instance.lockedWingLaunch || !instance.bullet) {
         return;
     }
@@ -113,7 +113,7 @@ void PlayerBulletManager::UpdateLockedWingHoming(
     state.angleErrorDegrees = 0.0f;
     state.frameTurnDegrees = 0.0f;
     state.maximumFrameTurnDegrees = 0.0f;
-    if (state.phase != LockedWingLaunchPhase::Cruise) {
+    if (state.phase != LockedWingLaunchPhase::kCruise) {
         return;
     }
 
@@ -132,13 +132,13 @@ void PlayerBulletManager::UpdateLockedWingHoming(
     }
     if (state.lockedTargetId.empty()) {
         ++lockedWingTargetQueryFailureCount_;
-        markTargetLost(LockedWingTargetLostReason::MissingTargetId);
+        markTargetLost(LockedWingTargetLostReason::kMissingTargetId);
         return;
     }
     if (!targetProvider_) {
         ++lockedWingTargetQueryFailureCount_;
         markTargetLost(
-            LockedWingTargetLostReason::TargetProviderUnavailable);
+            LockedWingTargetLostReason::kTargetProviderUnavailable);
         return;
     }
 
@@ -147,7 +147,7 @@ void PlayerBulletManager::UpdateLockedWingHoming(
             state.lockedTargetId, targetSnapshot)) {
         ++lockedWingTargetQueryFailureCount_;
         ++lockedWingTargetRemovalCount_;
-        markTargetLost(LockedWingTargetLostReason::TargetRemoved);
+        markTargetLost(LockedWingTargetLostReason::kTargetRemoved);
         return;
     }
 
@@ -156,30 +156,30 @@ void PlayerBulletManager::UpdateLockedWingHoming(
     if (!IsFinite(targetSnapshot.worldPosition)) {
         ++lockedWingTargetQueryFailureCount_;
         ++lockedWingNonFiniteTargetCount_;
-        markTargetLost(LockedWingTargetLostReason::NonFiniteTarget);
+        markTargetLost(LockedWingTargetLostReason::kNonFiniteTarget);
         return;
     }
     if (!targetSnapshot.alive) {
         ++lockedWingTargetQueryFailureCount_;
         ++lockedWingTargetDeathCount_;
-        markTargetLost(LockedWingTargetLostReason::TargetDead);
+        markTargetLost(LockedWingTargetLostReason::kTargetDead);
         return;
     }
     if (!targetSnapshot.valid) {
         ++lockedWingTargetQueryFailureCount_;
         ++lockedWingTargetRemovalCount_;
-        markTargetLost(LockedWingTargetLostReason::TargetInactive);
+        markTargetLost(LockedWingTargetLostReason::kTargetInactive);
         return;
     }
 
     state.targetQuerySucceeded = true;
     ++lockedWingTargetQuerySuccessCount_;
-    const Vector3 toTarget = Subtract(
+    const ReepEngine::Vector3 toTarget = Subtract(
         targetSnapshot.worldPosition, state.centerPosition);
     const float targetDistance = Length(toTarget);
     if (!IsFinite(toTarget) || !std::isfinite(targetDistance)) {
         ++lockedWingNonFiniteDirectionCount_;
-        markTargetLost(LockedWingTargetLostReason::NonFiniteDirection);
+        markTargetLost(LockedWingTargetLostReason::kNonFiniteDirection);
         return;
     }
     state.targetDistance = targetDistance;
@@ -216,8 +216,8 @@ void PlayerBulletManager::UpdateLockedWingHoming(
     state.maximumFrameTurnDegrees =
         maximumTurnRadians * kRadiansToDegrees;
 
-    const PlayerLockedWingHomingMath::RotateDirectionResult rotateResult =
-        PlayerLockedWingHomingMath::RotateDirectionTowards(
+    const playerLockedWingHomingMath::RotateDirectionResult rotateResult =
+        playerLockedWingHomingMath::RotateDirectionTowards(
             state.currentFlightDirection,
             state.desiredDirection,
             maximumTurnRadians,
@@ -228,7 +228,7 @@ void PlayerBulletManager::UpdateLockedWingHoming(
     state.frameTurnDegrees =
         rotateResult.appliedTurnRadians * kRadiansToDegrees;
     if (rotateResult.status
-        != PlayerLockedWingHomingMath::RotateDirectionStatus::Success) {
+        != playerLockedWingHomingMath::RotateDirectionStatus::kSuccess) {
         if (!IsFinite(state.currentFlightDirection)
             || !IsFinite(state.desiredDirection)) {
             ++lockedWingNonFiniteDirectionCount_;
@@ -253,7 +253,7 @@ void PlayerBulletManager::UpdateLockedWingHoming(
 
 void PlayerBulletManager::RecordLockedWingHomingHit(
     const PlayerBulletInstance& instance) {
-    if (instance.projectileType == PlayerProjectileType::LockedWingShot
+    if (instance.projectileType == PlayerProjectileType::kLockedWingShot
         && instance.lockedWingLaunch
         && instance.lockedWingLaunch->homingEnabled) {
         ++lockedWingHomingHitCount_;
@@ -340,7 +340,7 @@ void PlayerBulletManager::DrawLockOnTargetProviderImGui() {
     const bool missileHomingConnected = providerConnected;
     const auto lockState = aimCorridorTargetingController_
         ? aimCorridorTargetingController_->GetLockState()
-        : AimCorridorTargetingController::AimLockState::None;
+        : AimCorridorTargetingController::AimLockState::kNone;
     const std::string currentTargetId = aimCorridorTargetingController_
         ? aimCorridorTargetingController_->GetLockedTargetId()
         : std::string{};
@@ -451,7 +451,7 @@ void PlayerBulletManager::DrawLockedWingHomingImGui() {
     ImGui::SeparatorText("現在のミサイル");
     size_t activeMissileCount = 0;
     for (const PlayerBulletInstance& instance : bullets_) {
-        if (instance.projectileType != PlayerProjectileType::LockedWingShot
+        if (instance.projectileType != PlayerProjectileType::kLockedWingShot
             || !instance.lockedWingLaunch || !instance.bullet
             || instance.bullet->IsDead()) {
             continue;
@@ -468,34 +468,34 @@ void PlayerBulletManager::DrawLockedWingHomingImGui() {
 
         const auto targetLostReasonLabel = [&]() -> const char* {
             switch (state.targetLostReason) {
-            case LockedWingTargetLostReason::MissingTargetId:
+            case LockedWingTargetLostReason::kMissingTargetId:
                 return "対象IDなし";
-            case LockedWingTargetLostReason::TargetProviderUnavailable:
+            case LockedWingTargetLostReason::kTargetProviderUnavailable:
                 return "対象プロバイダーが未接続";
-            case LockedWingTargetLostReason::TargetRemoved:
+            case LockedWingTargetLostReason::kTargetRemoved:
                 return "対象が削除済み";
-            case LockedWingTargetLostReason::TargetDead:
+            case LockedWingTargetLostReason::kTargetDead:
                 return "対象が死亡";
-            case LockedWingTargetLostReason::TargetInactive:
+            case LockedWingTargetLostReason::kTargetInactive:
                 return "対象が非アクティブ";
-            case LockedWingTargetLostReason::NonFiniteTarget:
+            case LockedWingTargetLostReason::kNonFiniteTarget:
                 return "対象位置が非有限値";
-            case LockedWingTargetLostReason::NonFiniteDirection:
+            case LockedWingTargetLostReason::kNonFiniteDirection:
                 return "対象への方向が非有限値";
-            case LockedWingTargetLostReason::None:
+            case LockedWingTargetLostReason::kNone:
             default:
                 return "なし";
             }
         };
         float phaseElapsed = state.totalElapsed;
-        if (state.phase != LockedWingLaunchPhase::EjectionDrop) {
+        if (state.phase != LockedWingLaunchPhase::kEjectionDrop) {
             phaseElapsed -= state.ejectionDropDuration;
         }
-        if (state.phase == LockedWingLaunchPhase::IgnitionRamp
-            || state.phase == LockedWingLaunchPhase::Cruise) {
+        if (state.phase == LockedWingLaunchPhase::kIgnitionRamp
+            || state.phase == LockedWingLaunchPhase::kCruise) {
             phaseElapsed -= state.preIgnitionHoldDuration;
         }
-        if (state.phase == LockedWingLaunchPhase::Cruise) {
+        if (state.phase == LockedWingLaunchPhase::kCruise) {
             phaseElapsed -= state.ignitionRampDuration;
         }
         phaseElapsed = (std::max)(phaseElapsed, 0.0f);
@@ -517,7 +517,7 @@ void PlayerBulletManager::DrawLockedWingHomingImGui() {
             state.targetWorldPosition.x,
             state.targetWorldPosition.y,
             state.targetWorldPosition.z);
-        const Vector3& projectilePosition = instance.bullet->GetPosition();
+        const ReepEngine::Vector3& projectilePosition = instance.bullet->GetPosition();
         ImGui::Text(
             "弾ワールド位置: %.3f, %.3f, %.3f",
             projectilePosition.x,

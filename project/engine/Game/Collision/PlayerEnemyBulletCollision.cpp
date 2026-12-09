@@ -30,15 +30,15 @@ namespace {
     constexpr ImU32 kContactBoxColor = IM_COL32(255, 240, 114, 255);
     constexpr std::array<const char*, 3> kPartNames{"胴体", "左翼", "右翼"};
 
-    Vector3 Scale(const Vector3& value, float factor) {
+    ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float factor) {
         return {value.x * factor, value.y * factor, value.z * factor};
     }
 
-    float LengthSquared(const Vector3& value) {
+    float LengthSquared(const ReepEngine::Vector3& value) {
         return value.x * value.x + value.y * value.y + value.z * value.z;
     }
 
-    Vector3 ToViewPoint(const Vector3& world, const Matrix4x4& view) {
+    ReepEngine::Vector3 ToViewPoint(const ReepEngine::Vector3& world, const ReepEngine::Matrix4x4& view) {
         const auto component = [&](int axis) {
             return world.x * view.m[0][axis] + world.y * view.m[1][axis]
                 + world.z * view.m[2][axis] + view.m[3][axis];
@@ -47,11 +47,11 @@ namespace {
     }
 
     struct ViewProjection {
-        const Camera& camera;
-        Vector2 origin;
-        Vector2 size;
+        const ReepEngine::Camera& camera;
+        ReepEngine::Vector2 origin;
+        ReepEngine::Vector2 size;
 
-        bool Project(const Vector3& viewPoint, ImVec2& screen) const {
+        bool Project(const ReepEngine::Vector3& viewPoint, ImVec2& screen) const {
             if (viewPoint.z < camera.GetNearClip() || viewPoint.z > camera.GetFarClip()) return false;
             const auto& projection = camera.GetProjectionMatrix();
             const float x = viewPoint.x * projection.m[0][0] / viewPoint.z;
@@ -61,22 +61,22 @@ namespace {
         }
     };
 
-    void DrawBoxOutline(ImDrawList& draw, const ViewProjection& projection, const ProjectileHitBox& box, ImU32 color) {
+    void DrawBoxOutline(ImDrawList& draw, const ViewProjection& projection, const ReepEngine::ProjectileHitBox& box, ImU32 color) {
         const float nearDepth = projection.camera.GetNearClip();
         const float farDepth = projection.camera.GetFarClip();
-        std::array<Vector3, 8> corners{};
+        std::array<ReepEngine::Vector3, 8> corners{};
         for (unsigned index = 0; index < corners.size(); ++index) {
             corners[index] = ToViewPoint(box.GetCorner(index), projection.camera.GetViewMatrix());
         }
-        const auto clipDepth = [](const Vector3& a, const Vector3& b, float depth) {
+        const auto clipDepth = [](const ReepEngine::Vector3& a, const ReepEngine::Vector3& b, float depth) {
             const float fraction = (depth - a.z) / (b.z - a.z);
-            return Vector3{std::lerp(a.x, b.x, fraction), std::lerp(a.y, b.y, fraction), depth};
+            return ReepEngine::Vector3{std::lerp(a.x, b.x, fraction), std::lerp(a.y, b.y, fraction), depth};
         };
         for (unsigned index = 0; index < corners.size(); ++index) {
             for (unsigned bit : {1u, 2u, 4u}) {
                 if (index & bit) continue;
-                Vector3 a = corners[index];
-                Vector3 b = corners[index | bit];
+                ReepEngine::Vector3 a = corners[index];
+                ReepEngine::Vector3 b = corners[index | bit];
                 if (a.z > b.z) std::swap(a, b);
                 if (b.z < nearDepth || a.z > farDepth) continue;
                 if (a.z < nearDepth) a = clipDepth(a, b, nearDepth);
@@ -89,7 +89,7 @@ namespace {
         }
     }
 
-    void DrawSphereOutline(ImDrawList& draw, const ViewProjection& projection, const Vector3& center,
+    void DrawSphereOutline(ImDrawList& draw, const ViewProjection& projection, const ReepEngine::Vector3& center,
         float radius, ImU32 color, bool dashed) {
         const float distanceSquared = LengthSquared(center);
         if (radius <= 0.0f || !std::isfinite(distanceSquared) || center.z + radius <= projection.camera.GetNearClip()) return;
@@ -103,21 +103,21 @@ namespace {
 
         // カメラから球に接する円を投影して、画面端でも球の輪郭を正しく重ねる。
         const float tangentScale = radius * radius / distanceSquared;
-        const Vector3 ringCenter = Scale(center, 1.0f - tangentScale);
+        const ReepEngine::Vector3 ringCenter = Scale(center, 1.0f - tangentScale);
         const float ringRadius = radius * std::sqrt(1.0f - tangentScale);
-        const Vector3 normal = Scale(center, 1.0f / std::sqrt(distanceSquared));
-        const Vector3 axis = std::abs(normal.y) < 0.9f ? Vector3{0, 1, 0} : Vector3{1, 0, 0};
-        const Vector3 right = MatrixMath::Cross(axis, normal);
-        const Vector3 u = Scale(right, 1.0f / std::sqrt(LengthSquared(right)));
-        const Vector3 v = MatrixMath::Cross(normal, u);
+        const ReepEngine::Vector3 normal = Scale(center, 1.0f / std::sqrt(distanceSquared));
+        const ReepEngine::Vector3 axis = std::abs(normal.y) < 0.9f ? ReepEngine::Vector3{0, 1, 0} : ReepEngine::Vector3{1, 0, 0};
+        const ReepEngine::Vector3 right = ReepEngine::matrixMath::Cross(axis, normal);
+        const ReepEngine::Vector3 u = Scale(right, 1.0f / std::sqrt(LengthSquared(right)));
+        const ReepEngine::Vector3 v = ReepEngine::matrixMath::Cross(normal, u);
 
         constexpr int kSegments = 64;
         std::array<ImVec2, kSegments> points{};
         std::array<bool, kSegments> visible{};
         for (int i = 0; i < kSegments; ++i) {
             const float angle = (2.0f * std::numbers::pi_v<float> / kSegments) * i;
-            const Vector3 a = Scale(u, ringRadius * std::cos(angle));
-            const Vector3 b = Scale(v, ringRadius * std::sin(angle));
+            const ReepEngine::Vector3 a = Scale(u, ringRadius * std::cos(angle));
+            const ReepEngine::Vector3 b = Scale(v, ringRadius * std::sin(angle));
             visible[i] = projection.Project({ringCenter.x + a.x + b.x,
                 ringCenter.y + a.y + b.y, ringCenter.z + a.z + b.z}, points[i]);
         }
@@ -188,7 +188,7 @@ void PlayerEnemyBulletCollision::SetDamageFeedbackController(PlayerDamageFeedbac
     damageFeedbackController_ = controller;
 }
 void PlayerEnemyBulletCollision::Update() {
-    FrameTimer::BulletScope measurement(FrameTimer::BulletMetric::PlayerHitMs);
+    ReepEngine::FrameTimer::BulletScope measurement(ReepEngine::FrameTimer::BulletMetric::kPlayerHitMs);
     lastHit_ = false;
     lastBlockedByBarrelRoll_ = false;
     lastBlockedByDamageInvincible_ = false;
@@ -209,8 +209,8 @@ void PlayerEnemyBulletCollision::Update() {
     lastPlayerPosition_ = player_->GetWorldPosition();
     const bool evading = evadeController_ && evadeController_->IsEvadeActive();
     const float evadeFraction = evading ? 1.0f : (evadeController_ ? evadeController_->GetEvadeSweepFraction() : 0.0f);
-    const Vector3 playerStart = hasPreviousPlayerPosition_ ? previousPlayerPosition_ : lastPlayerPosition_;
-    const Vector3 evadeEnd{std::lerp(playerStart.x, lastPlayerPosition_.x, evadeFraction),
+    const ReepEngine::Vector3 playerStart = hasPreviousPlayerPosition_ ? previousPlayerPosition_ : lastPlayerPosition_;
+    const ReepEngine::Vector3 evadeEnd{std::lerp(playerStart.x, lastPlayerPosition_.x, evadeFraction),
         std::lerp(playerStart.y, lastPlayerPosition_.y, evadeFraction),
         std::lerp(playerStart.z, lastPlayerPosition_.z, evadeFraction)};
     const auto currentBoxes = player_->GetProjectileHitBoxes();
@@ -218,7 +218,7 @@ void PlayerEnemyBulletCollision::Update() {
     if (!evading && evadeFraction > 0.0f) {
         // 終了フレームは、実時間の無敵区間が終わった位置から判定を再開する。
         for (size_t i = 0; i < boxSweep.start.parts.size(); ++i) {
-            boxSweep.start.parts[i] = InterpolateProjectileHitBox(boxSweep.start.parts[i], boxSweep.end.parts[i], evadeFraction);
+            boxSweep.start.parts[i] = ReepEngine::InterpolateProjectileHitBox(boxSweep.start.parts[i], boxSweep.end.parts[i], evadeFraction);
         }
     }
     previousPlayerBoxes_ = currentBoxes;
@@ -241,7 +241,7 @@ void PlayerEnemyBulletCollision::Update() {
 #ifdef USE_IMGUI
         if (hit.playerPart >= 0) {
             lastBoxContact_ = hit;
-            lastBoxContactFrame_ = FrameTimer::GetInstance().GetFrameIndex();
+            lastBoxContactFrame_ = ReepEngine::FrameTimer::GetInstance().GetFrameIndex();
         }
 #endif
         lastHit_ = true;
@@ -288,12 +288,12 @@ void PlayerEnemyBulletCollision::Update() {
     }
 }
 
-bool PlayerEnemyBulletCollision::TryDamageFromCarrierBeam(const ProjectileHitBox& first,
-    const ProjectileHitBox& last, float liveStart, float liveEnd, bool damageAllowed) {
+bool PlayerEnemyBulletCollision::TryDamageFromCarrierBeam(const ReepEngine::ProjectileHitBox& first,
+    const ReepEngine::ProjectileHitBox& last, float liveStart, float liveEnd, bool damageAllowed) {
 #ifdef USE_IMGUI
     // 照射中だけ現フレームの芯を表示する。無敵中や一度命中した後も表示は継続する。
     carrierBeamBox_ = last;
-    carrierBeamFrame_ = FrameTimer::GetInstance().GetFrameIndex();
+    carrierBeamFrame_ = ReepEngine::FrameTimer::GetInstance().GetFrameIndex();
 #endif
     if (!damageAllowed || !enableCollision_ || !player_ || !damageFeedbackController_
         || liveEnd <= liveStart || player_->IsInvincible() || damageFeedbackController_->IsInvincible()
@@ -307,22 +307,22 @@ bool PlayerEnemyBulletCollision::TryDamageFromCarrierBeam(const ProjectileHitBox
     const auto& previous = hasPreviousPlayerPosition_ ? previousPlayerBoxes_ : current;
     PlayerProjectileBoxSweep sweep;
     for (size_t i = 0; i < current.parts.size(); ++i) {
-        sweep.start.parts[i] = InterpolateProjectileHitBox(previous.parts[i], current.parts[i], start);
-        sweep.end.parts[i] = InterpolateProjectileHitBox(previous.parts[i], current.parts[i], liveEnd);
+        sweep.start.parts[i] = ReepEngine::InterpolateProjectileHitBox(previous.parts[i], current.parts[i], start);
+        sweep.end.parts[i] = ReepEngine::InterpolateProjectileHitBox(previous.parts[i], current.parts[i], liveEnd);
     }
-    const auto beamStart = InterpolateProjectileHitBox(first, last, (start - liveStart) / (liveEnd - liveStart));
+    const auto beamStart = ReepEngine::InterpolateProjectileHitBox(first, last, (start - liveStart) / (liveEnd - liveStart));
     const auto contact = SweepProjectileAgainstPlayer(sweep.start, sweep.end, beamStart, last);
     if (!contact) return false;
 
-    const auto beamAtHit = InterpolateProjectileHitBox(beamStart, last, contact->fraction);
-    const auto playerAtHit = InterpolateProjectileHitBox(
+    const auto beamAtHit = ReepEngine::InterpolateProjectileHitBox(beamStart, last, contact->fraction);
+    const auto playerAtHit = ReepEngine::InterpolateProjectileHitBox(
         sweep.start.parts[contact->part], sweep.end.parts[contact->part], contact->fraction);
     const auto& axis = beamAtHit.axis[2];
-    const Vector3 offset{playerAtHit.center.x - beamAtHit.center.x, playerAtHit.center.y - beamAtHit.center.y,
+    const ReepEngine::Vector3 offset{playerAtHit.center.x - beamAtHit.center.x, playerAtHit.center.y - beamAtHit.center.y,
         playerAtHit.center.z - beamAtHit.center.z};
     const float depth = std::clamp(offset.x * axis.x + offset.y * axis.y + offset.z * axis.z,
         -beamAtHit.halfSize.z, beamAtHit.halfSize.z);
-    const Vector3 hit{beamAtHit.center.x + axis.x * depth, beamAtHit.center.y + axis.y * depth,
+    const ReepEngine::Vector3 hit{beamAtHit.center.x + axis.x * depth, beamAtHit.center.y + axis.y * depth,
         beamAtHit.center.z + axis.z * depth};
     if (!damageFeedbackController_->ApplyDamage(hit)) return false;
 #ifdef USE_IMGUI
@@ -335,8 +335,8 @@ bool PlayerEnemyBulletCollision::TryDamageFromCarrierBeam(const ProjectileHitBox
 }
 
 #ifdef USE_IMGUI
-void PlayerEnemyBulletCollision::DrawHitboxOverlay(const Camera& camera, ImDrawList& drawList,
-    const Vector2& viewOrigin, const Vector2& viewSize) const {
+void PlayerEnemyBulletCollision::DrawHitboxOverlay(const ReepEngine::Camera& camera, ImDrawList& drawList,
+    const ReepEngine::Vector2& viewOrigin, const ReepEngine::Vector2& viewSize) const {
     if (!player_ || !player_->IsEnabled() || viewSize.x <= 4.0f || viewSize.y <= 4.0f) return;
     const bool showSphere = player_->IsHitRadiusOverlayEnabled();
     if (!showSphere && !showPlayerHitBoxes_ && !showEnemyHitBoxes_ && !showCarrierBeamHitBox_) return;
@@ -347,7 +347,7 @@ void PlayerEnemyBulletCollision::DrawHitboxOverlay(const Camera& camera, ImDrawL
     if (showSphere) {
         // 球判定は比較表示と、球を使う攻撃の確認に引き続き使う。
         const float radius = (std::max)(0.0f, player_->GetHitRadius());
-        const Vector3 center = ToViewPoint(player_->GetWorldPosition(), camera.GetViewMatrix());
+        const ReepEngine::Vector3 center = ToViewPoint(player_->GetWorldPosition(), camera.GetViewMatrix());
         if (showBulletCenterBoundary_ && bulletManager_) {
             DrawSphereOutline(drawList, projection, center,
                 radius + bulletManager_->GetDefaultRadius(), kBulletBoundaryColor, true);
@@ -366,11 +366,11 @@ void PlayerEnemyBulletCollision::DrawHitboxOverlay(const Camera& camera, ImDrawL
         }
     }
     if (showEnemyHitBoxes_ && bulletManager_) {
-        std::vector<ProjectileHitBox> boxes;
+        std::vector<ReepEngine::ProjectileHitBox> boxes;
         bulletManager_->CollectNormalBulletHitBoxes(boxes);
         for (const auto& box : boxes) DrawBoxOutline(drawList, projection, box, kEnemyBoxColor);
     }
-    const auto frame = FrameTimer::GetInstance().GetFrameIndex();
+    const auto frame = ReepEngine::FrameTimer::GetInstance().GetFrameIndex();
     if (showCarrierBeamHitBox_ && carrierBeamFrame_ != 0 && carrierBeamFrame_ == frame) {
         DrawBoxOutline(drawList, projection, carrierBeamBox_, kCarrierBeamBoxColor);
     }
@@ -379,7 +379,7 @@ void PlayerEnemyBulletCollision::DrawHitboxOverlay(const Camera& camera, ImDrawL
         if (showPlayerHitBoxes_) DrawBoxOutline(drawList, projection, lastCarrierBeamContact_.playerBox, kContactBoxColor);
     }
     // 弾が接触直後に消費されても、接触時点の双方の箱を約30フレーム残す。
-    if (lastBoxContact_.playerPart >= 0 && FrameTimer::GetInstance().GetFrameIndex() - lastBoxContactFrame_ < 30) {
+    if (lastBoxContact_.playerPart >= 0 && ReepEngine::FrameTimer::GetInstance().GetFrameIndex() - lastBoxContactFrame_ < 30) {
         if (showPlayerHitBoxes_) DrawBoxOutline(drawList, projection, lastBoxContact_.playerBox, kContactBoxColor);
         if (showEnemyHitBoxes_) DrawBoxOutline(drawList, projection, lastBoxContact_.bulletBox, kContactBoxColor);
     }
@@ -390,8 +390,8 @@ void PlayerEnemyBulletCollision::DrawHitboxOverlay(const Camera& camera, ImDrawL
 void PlayerEnemyBulletCollision::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(340.0f, 240.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("Player被弾確認 (Player Enemy Bullet Collision)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("Player被弾確認 (Player Enemy Bullet Collision)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -443,7 +443,7 @@ void PlayerEnemyBulletCollision::DrawImGui() {
     ImGui::Text("Last Hit Position: %.2f, %.2f, %.2f", lastHitPosition_.x, lastHitPosition_.y, lastHitPosition_.z);
     ImGui::TextWrapped("Blocked Reason: %s", lastBlockedReason_);
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 

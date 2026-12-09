@@ -1,6 +1,8 @@
 #pragma once
 #include "Model.h"
 
+namespace ReepEngine {
+
 class PrimitiveGenerator {
 public:
     static Model::ModelData CreateRingData(
@@ -12,3 +14,5 @@ public:
         float startRadius = 1.0f,
         float endRadius = 1.0f);
 };
+
+} // namespace ReepEngine

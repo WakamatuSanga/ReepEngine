@@ -19,13 +19,13 @@ namespace {
     constexpr float kMinimumTipBias = 0.10f;
     constexpr float kMaximumTipBias = 8.00f;
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
     }
 
-    bool IsFinite(const Quaternion& value) {
+    bool IsFinite(const ReepEngine::Quaternion& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z) &&
@@ -53,16 +53,16 @@ namespace {
         KrakenTentacleAttackLocalAxis axis,
         KrakenTentacleAttackLocalAxis fallback) {
         switch (axis) {
-        case KrakenTentacleAttackLocalAxis::X:
-        case KrakenTentacleAttackLocalAxis::Y:
-        case KrakenTentacleAttackLocalAxis::Z:
+        case KrakenTentacleAttackLocalAxis::kX:
+        case KrakenTentacleAttackLocalAxis::kY:
+        case KrakenTentacleAttackLocalAxis::kZ:
             return axis;
         default:
             return fallback;
         }
     }
 
-    Quaternion NormalizeQuaternion(const Quaternion& value) {
+    ReepEngine::Quaternion NormalizeQuaternion(const ReepEngine::Quaternion& value) {
         if (!IsFinite(value)) {
             return {};
         }
@@ -82,7 +82,7 @@ namespace {
         };
     }
 
-    Quaternion Multiply(const Quaternion& lhs, const Quaternion& rhs) {
+    ReepEngine::Quaternion Multiply(const ReepEngine::Quaternion& lhs, const ReepEngine::Quaternion& rhs) {
         return NormalizeQuaternion({
             (lhs.w * rhs.x) + (lhs.x * rhs.w) +
                 (lhs.y * rhs.z) - (lhs.z * rhs.y),
@@ -95,31 +95,31 @@ namespace {
         });
     }
 
-    Quaternion EulerXyzToQuaternion(const Vector3& eulerRadians) {
+    ReepEngine::Quaternion EulerXyzToQuaternion(const ReepEngine::Vector3& eulerRadians) {
         const float halfX = eulerRadians.x * 0.5f;
         const float halfY = eulerRadians.y * 0.5f;
         const float halfZ = eulerRadians.z * 0.5f;
-        const Quaternion rotateX{
+        const ReepEngine::Quaternion rotateX{
             std::sin(halfX), 0.0f, 0.0f, std::cos(halfX) };
-        const Quaternion rotateY{
+        const ReepEngine::Quaternion rotateY{
             0.0f, std::sin(halfY), 0.0f, std::cos(halfY) };
-        const Quaternion rotateZ{
+        const ReepEngine::Quaternion rotateZ{
             0.0f, 0.0f, std::sin(halfZ), std::cos(halfZ) };
         return Multiply(Multiply(rotateZ, rotateY), rotateX);
     }
 
-    Quaternion MakeAxisRotation(
+    ReepEngine::Quaternion MakeAxisRotation(
         KrakenTentacleAttackLocalAxis axis,
         float radians) {
         const float halfAngle = radians * 0.5f;
         const float sine = std::sin(halfAngle);
         const float cosine = std::cos(halfAngle);
         switch (axis) {
-        case KrakenTentacleAttackLocalAxis::X:
+        case KrakenTentacleAttackLocalAxis::kX:
             return NormalizeQuaternion({ sine, 0.0f, 0.0f, cosine });
-        case KrakenTentacleAttackLocalAxis::Y:
+        case KrakenTentacleAttackLocalAxis::kY:
             return NormalizeQuaternion({ 0.0f, sine, 0.0f, cosine });
-        case KrakenTentacleAttackLocalAxis::Z:
+        case KrakenTentacleAttackLocalAxis::kZ:
             return NormalizeQuaternion({ 0.0f, 0.0f, sine, cosine });
         default:
             return {};
@@ -309,9 +309,9 @@ KrakenTentacleAttackPreviewSettings SanitizeKrakenTentacleAttackSettings(
     result.fixedLeadingBoneCount = (std::min)(
         settings.fixedLeadingBoneCount, std::uint32_t{ 1024 });
     result.primaryAxis = SanitizeAxis(
-        settings.primaryAxis, KrakenTentacleAttackLocalAxis::X);
+        settings.primaryAxis, KrakenTentacleAttackLocalAxis::kX);
     result.secondaryAxis = SanitizeAxis(
-        settings.secondaryAxis, KrakenTentacleAttackLocalAxis::Z);
+        settings.secondaryAxis, KrakenTentacleAttackLocalAxis::kZ);
     result.primarySign = NormalizeSign(settings.primarySign);
     result.secondarySign = NormalizeSign(settings.secondarySign);
     return result;
@@ -328,17 +328,17 @@ float GetKrakenTentacleAttackPhaseDuration(
     const KrakenTentacleAttackPreviewSettings& settings,
     KrakenTentacleAttackPreviewPhase phase) {
     switch (phase) {
-    case KrakenTentacleAttackPreviewPhase::Windup:
+    case KrakenTentacleAttackPreviewPhase::kWindup:
         return settings.windupDuration;
-    case KrakenTentacleAttackPreviewPhase::WindupHold:
+    case KrakenTentacleAttackPreviewPhase::kWindupHold:
         return settings.windupHoldDuration;
-    case KrakenTentacleAttackPreviewPhase::Slam:
+    case KrakenTentacleAttackPreviewPhase::kSlam:
         return settings.slamDuration;
-    case KrakenTentacleAttackPreviewPhase::ImpactHold:
+    case KrakenTentacleAttackPreviewPhase::kImpactHold:
         return settings.impactHoldDuration;
-    case KrakenTentacleAttackPreviewPhase::Recovery:
+    case KrakenTentacleAttackPreviewPhase::kRecovery:
         return settings.recoveryDuration;
-    case KrakenTentacleAttackPreviewPhase::Completed:
+    case KrakenTentacleAttackPreviewPhase::kCompleted:
     default:
         return 0.0f;
     }
@@ -348,19 +348,19 @@ float GetKrakenTentacleAttackPhaseStartTime(
     const KrakenTentacleAttackPreviewSettings& settings,
     KrakenTentacleAttackPreviewPhase phase) {
     switch (phase) {
-    case KrakenTentacleAttackPreviewPhase::Windup:
+    case KrakenTentacleAttackPreviewPhase::kWindup:
         return 0.0f;
-    case KrakenTentacleAttackPreviewPhase::WindupHold:
+    case KrakenTentacleAttackPreviewPhase::kWindupHold:
         return settings.windupDuration;
-    case KrakenTentacleAttackPreviewPhase::Slam:
+    case KrakenTentacleAttackPreviewPhase::kSlam:
         return settings.windupDuration + settings.windupHoldDuration;
-    case KrakenTentacleAttackPreviewPhase::ImpactHold:
+    case KrakenTentacleAttackPreviewPhase::kImpactHold:
         return settings.windupDuration + settings.windupHoldDuration +
             settings.slamDuration;
-    case KrakenTentacleAttackPreviewPhase::Recovery:
+    case KrakenTentacleAttackPreviewPhase::kRecovery:
         return settings.windupDuration + settings.windupHoldDuration +
             settings.slamDuration + settings.impactHoldDuration;
-    case KrakenTentacleAttackPreviewPhase::Completed:
+    case KrakenTentacleAttackPreviewPhase::kCompleted:
     default:
         return GetKrakenTentacleAttackMotionDuration(settings);
     }
@@ -377,7 +377,7 @@ KrakenTentacleAttackPoseTotals EvaluateKrakenTentacleAttackPoseTotals(
         ? std::clamp(phaseElapsedTime / duration, 0.0f, 1.0f)
         : 1.0f;
     switch (phase) {
-    case KrakenTentacleAttackPreviewPhase::Windup: {
+    case KrakenTentacleAttackPreviewPhase::kWindup: {
         const float smoothT = SmoothStep(t);
         result.primaryDegrees = Lerp(
             0.0f, settings.windupPrimaryTotalDegrees, smoothT);
@@ -385,11 +385,11 @@ KrakenTentacleAttackPoseTotals EvaluateKrakenTentacleAttackPoseTotals(
             0.0f, settings.windupSecondaryTotalDegrees, smoothT);
         break;
     }
-    case KrakenTentacleAttackPreviewPhase::WindupHold:
+    case KrakenTentacleAttackPreviewPhase::kWindupHold:
         result.primaryDegrees = settings.windupPrimaryTotalDegrees;
         result.secondaryDegrees = settings.windupSecondaryTotalDegrees;
         break;
-    case KrakenTentacleAttackPreviewPhase::Slam: {
+    case KrakenTentacleAttackPreviewPhase::kSlam: {
         const float cubicT = t * t * t;
         result.primaryDegrees = Lerp(
             settings.windupPrimaryTotalDegrees,
@@ -401,11 +401,11 @@ KrakenTentacleAttackPoseTotals EvaluateKrakenTentacleAttackPoseTotals(
             cubicT);
         break;
     }
-    case KrakenTentacleAttackPreviewPhase::ImpactHold:
+    case KrakenTentacleAttackPreviewPhase::kImpactHold:
         result.primaryDegrees = settings.slamPrimaryTotalDegrees;
         result.secondaryDegrees = settings.slamSecondaryTotalDegrees;
         break;
-    case KrakenTentacleAttackPreviewPhase::Recovery: {
+    case KrakenTentacleAttackPreviewPhase::kRecovery: {
         const float smoothT = SmoothStep(t);
         result.primaryDegrees = Lerp(
             settings.slamPrimaryTotalDegrees, 0.0f, smoothT);
@@ -413,7 +413,7 @@ KrakenTentacleAttackPoseTotals EvaluateKrakenTentacleAttackPoseTotals(
             settings.slamSecondaryTotalDegrees, 0.0f, smoothT);
         break;
     }
-    case KrakenTentacleAttackPreviewPhase::Completed:
+    case KrakenTentacleAttackPreviewPhase::kCompleted:
     default:
         break;
     }
@@ -430,7 +430,7 @@ bool BuildKrakenTentacleAttackPose(
     const KrakenTentacleAttackPreviewSettings& settings,
     const KrakenTentacleAttackPoseTotals& totals,
     const std::vector<int>& chainJoints,
-    const std::vector<Vector3>& bindLocalEulerRadians,
+    const std::vector<ReepEngine::Vector3>& bindLocalEulerRadians,
     int skeletonRootJointIndex,
     KrakenTentacleAttackPoseResult& outResult) {
     outResult = {};
@@ -525,7 +525,7 @@ bool BuildKrakenTentacleAttackPose(
         chainBoneIndex < chainJoints.size();
         ++chainBoneIndex) {
         const int jointIndex = chainJoints[chainBoneIndex];
-        const Vector3& bindEuler = bindLocalEulerRadians[
+        const ReepEngine::Vector3& bindEuler = bindLocalEulerRadians[
             static_cast<std::size_t>(jointIndex)];
         KrakenTentacleAttackJointPose pose{};
         pose.jointIndex = jointIndex;
@@ -553,10 +553,10 @@ bool BuildKrakenTentacleAttackPose(
                     EulerXyzToQuaternion(bindEuler);
                 pose.absoluteLocalEulerRadians = bindEuler;
             } else {
-                const Quaternion primaryRotation = MakeAxisRotation(
+                const ReepEngine::Quaternion primaryRotation = MakeAxisRotation(
                     settings.primaryAxis,
                     pose.primaryDegrees * kDegreesToRadians);
-                const Quaternion secondaryRotation = MakeAxisRotation(
+                const ReepEngine::Quaternion secondaryRotation = MakeAxisRotation(
                     settings.secondaryAxis,
                     pose.secondaryDegrees * kDegreesToRadians);
                 pose.attackOffset = Multiply(
@@ -566,7 +566,7 @@ bool BuildKrakenTentacleAttackPose(
                     EulerXyzToQuaternion(bindEuler),
                     pose.attackOffset);
                 pose.absoluteLocalEulerRadians =
-                    ConvertQuaternionToEulerXYZ(
+                    ReepEngine::ConvertQuaternionToEulerXYZ(
                         pose.absoluteLocalRotation);
             }
         }

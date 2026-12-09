@@ -14,6 +14,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     constexpr size_t kMaxEventLogCount = 128;
 
@@ -113,11 +115,11 @@ namespace {
 #ifdef USE_IMGUI
     const char* ToTriggerSourceLabel(LevelEventTriggerSource source) {
         switch (source) {
-        case LevelEventTriggerSource::Player:
+        case LevelEventTriggerSource::kPlayer:
             return "Player";
-        case LevelEventTriggerSource::Both:
+        case LevelEventTriggerSource::kBoth:
             return "Both";
-        case LevelEventTriggerSource::DebugActor:
+        case LevelEventTriggerSource::kDebugActor:
         default:
             return "DebugActor";
         }
@@ -258,12 +260,12 @@ void LevelEventRuntime::Update(uint64_t frameCounter) {
     }
 
     const bool useDebugActor =
-        triggerSource_ == LevelEventTriggerSource::DebugActor ||
-        triggerSource_ == LevelEventTriggerSource::Both;
+        triggerSource_ == LevelEventTriggerSource::kDebugActor ||
+        triggerSource_ == LevelEventTriggerSource::kBoth;
     const bool usePlayer =
         playerTriggerAvailable_ &&
-        (triggerSource_ == LevelEventTriggerSource::Player ||
-            triggerSource_ == LevelEventTriggerSource::Both);
+        (triggerSource_ == LevelEventTriggerSource::kPlayer ||
+            triggerSource_ == LevelEventTriggerSource::kBoth);
 
     for (const auto& flagPtr : flags_) {
         if (!flagPtr) {
@@ -326,9 +328,9 @@ void LevelEventRuntime::DrawImGui() {
     if (ImGui::Combo("Trigger Source", &triggerSourceIndex, triggerSourceNames, IM_ARRAYSIZE(triggerSourceNames))) {
         triggerSource_ = static_cast<LevelEventTriggerSource>(triggerSourceIndex);
     }
-    bool usePlayerAsTrigger = triggerSource_ == LevelEventTriggerSource::Player || triggerSource_ == LevelEventTriggerSource::Both;
+    bool usePlayerAsTrigger = triggerSource_ == LevelEventTriggerSource::kPlayer || triggerSource_ == LevelEventTriggerSource::kBoth;
     if (ImGui::Checkbox("PlayerをEvent判定に使う (Use Player As Event Trigger)", &usePlayerAsTrigger)) {
-        triggerSource_ = usePlayerAsTrigger ? LevelEventTriggerSource::Player : LevelEventTriggerSource::DebugActor;
+        triggerSource_ = usePlayerAsTrigger ? LevelEventTriggerSource::kPlayer : LevelEventTriggerSource::kDebugActor;
     }
     ImGui::DragFloat3("Debug Actor Position", &debugActorPosition_.x, 0.05f);
     ImGui::DragFloat("Player Trigger Radius", &playerTriggerRadius_, 0.01f, 0.0f, 10.0f, "%.2f");
@@ -510,7 +512,8 @@ bool LevelEventRuntime::TestFlagSweep(const LevelEventRuntimeFlagState& flag) co
     // 線分上の箱への距離は凸。角でも広げた箱の近似を使わず、球の半径で判定する。
     float left = 0.0f;
     float right = 1.0f;
-    for (int i = 0; i < 28; ++i) {
+    constexpr int kSweepSearchIterations = 28;
+    for (int i = 0; i < kSweepSearchIterations; ++i) {
         const float first = std::lerp(left, right, 1.0f / 3.0f);
         const float second = std::lerp(left, right, 2.0f / 3.0f);
         if (squaredDistance(first) < squaredDistance(second)) right = second;
@@ -570,3 +573,4 @@ void LevelEventRuntime::EnsureDebugActorVisual() {
     }
 }
 
+} // namespace ReepEngine

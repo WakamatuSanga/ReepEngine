@@ -15,7 +15,7 @@
 namespace {
     constexpr float kTwoPi = 6.28318530717958647692f;
 
-    Vector3 NormalizeOr(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 NormalizeOr(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float lengthSquared = value.x * value.x + value.y * value.y + value.z * value.z;
         if (!std::isfinite(lengthSquared) || lengthSquared <= 0.000001f) {
             return fallback;
@@ -35,7 +35,7 @@ namespace {
 AimCorridorTargetMarkerRenderer::AimCorridorTargetMarkerRenderer() = default;
 AimCorridorTargetMarkerRenderer::~AimCorridorTargetMarkerRenderer() = default;
 
-bool AimCorridorTargetMarkerRenderer::Initialize(DirectXCommon* dxCommon, Camera* camera) {
+bool AimCorridorTargetMarkerRenderer::Initialize(ReepEngine::DirectXCommon* dxCommon, ReepEngine::Camera* camera) {
     Finalize();
     dxCommon_ = dxCommon;
     camera_ = camera;
@@ -75,8 +75,8 @@ void AimCorridorTargetMarkerRenderer::Reset() {
 void AimCorridorTargetMarkerRenderer::Update(
     float unscaledDeltaTime,
     bool targetVisible,
-    const Vector3& targetWorldPosition,
-    const Vector2& targetScreenRadius,
+    const ReepEngine::Vector3& targetWorldPosition,
+    const ReepEngine::Vector2& targetScreenRadius,
     float cameraDepth) {
     lastDrawCount_ = 0;
     const float deltaTime = std::clamp(
@@ -123,7 +123,7 @@ void AimCorridorTargetMarkerRenderer::Update(
     worldHeight_ = visibleWorldHeight * (currentPixelSize_ / viewport.Height);
     const float markerAspect = renderer_ ? renderer_->GetNearAspectRatio() : 1.0f;
     worldWidth_ = worldHeight_ * ((std::isfinite(markerAspect) && markerAspect > 0.0f) ? markerAspect : 1.0f);
-    const Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
+    const ReepEngine::Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
     cameraRight_ = NormalizeOr(
         { cameraWorld.m[0][0], cameraWorld.m[0][1], cameraWorld.m[0][2] },
         { 1.0f, 0.0f, 0.0f });

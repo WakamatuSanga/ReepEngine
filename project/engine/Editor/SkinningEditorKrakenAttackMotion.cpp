@@ -24,7 +24,7 @@ void SkinningEditorKrakenAttackMotion::Reset() {
 }
 
 void SkinningEditorKrakenAttackMotion::SetStoppedState() {
-    phase_ = KrakenTentacleAttackPreviewPhase::Windup;
+    phase_ = KrakenTentacleAttackPreviewPhase::kWindup;
     elapsedTime_ = 0.0f;
     phaseElapsedTime_ = 0.0f;
     loopWaitElapsedTime_ = 0.0f;
@@ -55,7 +55,7 @@ bool SkinningEditorKrakenAttackMotion::Restart(
 void SkinningEditorKrakenAttackMotion::SetLoopEnabled(bool enabled) {
     loop_ = enabled;
     if (!loop_ &&
-        phase_ == KrakenTentacleAttackPreviewPhase::Completed) {
+        phase_ == KrakenTentacleAttackPreviewPhase::kCompleted) {
         playing_ = false;
         paused_ = false;
         waitingForLoop_ = false;
@@ -79,7 +79,7 @@ bool SkinningEditorKrakenAttackMotion::Start(
 }
 
 void SkinningEditorKrakenAttackMotion::BeginCycle() {
-    phase_ = KrakenTentacleAttackPreviewPhase::Windup;
+    phase_ = KrakenTentacleAttackPreviewPhase::kWindup;
     elapsedTime_ = 0.0f;
     phaseElapsedTime_ = 0.0f;
     loopWaitElapsedTime_ = 0.0f;
@@ -140,16 +140,16 @@ bool SkinningEditorKrakenAttackMotion::JumpToPhase(
     if (!RevalidateSelectedChain(detectedChainCount)) {
         return false;
     }
-    if (phase == KrakenTentacleAttackPreviewPhase::Completed) {
+    if (phase == KrakenTentacleAttackPreviewPhase::kCompleted) {
         SetError("Completed Phaseへ直接移動することはできません。");
         return false;
     }
     switch (phase) {
-    case KrakenTentacleAttackPreviewPhase::Windup:
-    case KrakenTentacleAttackPreviewPhase::WindupHold:
-    case KrakenTentacleAttackPreviewPhase::Slam:
-    case KrakenTentacleAttackPreviewPhase::ImpactHold:
-    case KrakenTentacleAttackPreviewPhase::Recovery:
+    case KrakenTentacleAttackPreviewPhase::kWindup:
+    case KrakenTentacleAttackPreviewPhase::kWindupHold:
+    case KrakenTentacleAttackPreviewPhase::kSlam:
+    case KrakenTentacleAttackPreviewPhase::kImpactHold:
+    case KrakenTentacleAttackPreviewPhase::kRecovery:
         break;
     default:
         SetError("移動先の攻撃Phaseが不正です。");
@@ -162,7 +162,7 @@ bool SkinningEditorKrakenAttackMotion::JumpToPhase(
     loopWaitElapsedTime_ = 0.0f;
     waitingForLoop_ = false;
     lastError_.clear();
-    if (phase == KrakenTentacleAttackPreviewPhase::ImpactHold) {
+    if (phase == KrakenTentacleAttackPreviewPhase::kImpactHold) {
         EnterImpactHold();
     }
     return true;
@@ -215,7 +215,7 @@ void SkinningEditorKrakenAttackMotion::Update(
         kMaximumDeltaTime);
     int transitionGuard = 0;
     while (transitionGuard++ < 16) {
-        if (phase_ == KrakenTentacleAttackPreviewPhase::Completed) {
+        if (phase_ == KrakenTentacleAttackPreviewPhase::kCompleted) {
             if (!loop_) {
                 playing_ = false;
                 paused_ = false;
@@ -270,23 +270,23 @@ void SkinningEditorKrakenAttackMotion::Update(
 
 void SkinningEditorKrakenAttackMotion::AdvancePhase() {
     switch (phase_) {
-    case KrakenTentacleAttackPreviewPhase::Windup:
-        phase_ = KrakenTentacleAttackPreviewPhase::WindupHold;
+    case KrakenTentacleAttackPreviewPhase::kWindup:
+        phase_ = KrakenTentacleAttackPreviewPhase::kWindupHold;
         break;
-    case KrakenTentacleAttackPreviewPhase::WindupHold:
-        phase_ = KrakenTentacleAttackPreviewPhase::Slam;
+    case KrakenTentacleAttackPreviewPhase::kWindupHold:
+        phase_ = KrakenTentacleAttackPreviewPhase::kSlam;
         break;
-    case KrakenTentacleAttackPreviewPhase::Slam:
-        phase_ = KrakenTentacleAttackPreviewPhase::ImpactHold;
+    case KrakenTentacleAttackPreviewPhase::kSlam:
+        phase_ = KrakenTentacleAttackPreviewPhase::kImpactHold;
         EnterImpactHold();
         break;
-    case KrakenTentacleAttackPreviewPhase::ImpactHold:
-        phase_ = KrakenTentacleAttackPreviewPhase::Recovery;
+    case KrakenTentacleAttackPreviewPhase::kImpactHold:
+        phase_ = KrakenTentacleAttackPreviewPhase::kRecovery;
         break;
-    case KrakenTentacleAttackPreviewPhase::Recovery:
+    case KrakenTentacleAttackPreviewPhase::kRecovery:
         CompleteCycle();
         return;
-    case KrakenTentacleAttackPreviewPhase::Completed:
+    case KrakenTentacleAttackPreviewPhase::kCompleted:
     default:
         return;
     }
@@ -297,11 +297,11 @@ void SkinningEditorKrakenAttackMotion::AdvancePhase() {
 void SkinningEditorKrakenAttackMotion::EnterImpactHold() {
     ++impactStartCount_;
     lastImpactStartTime_ = GetPhaseStartTime(
-        KrakenTentacleAttackPreviewPhase::ImpactHold);
+        KrakenTentacleAttackPreviewPhase::kImpactHold);
 }
 
 void SkinningEditorKrakenAttackMotion::CompleteCycle() {
-    phase_ = KrakenTentacleAttackPreviewPhase::Completed;
+    phase_ = KrakenTentacleAttackPreviewPhase::kCompleted;
     phaseElapsedTime_ = 0.0f;
     elapsedTime_ = GetMotionDuration();
     loopWaitElapsedTime_ = 0.0f;
@@ -324,17 +324,17 @@ SkinningEditorKrakenAttackMotion::EvaluatePoseTotals() const {
 const char* GetKrakenTentacleAttackPhaseJapaneseLabel(
     KrakenTentacleAttackPreviewPhase phase) {
     switch (phase) {
-    case KrakenTentacleAttackPreviewPhase::Windup:
+    case KrakenTentacleAttackPreviewPhase::kWindup:
         return "振りかぶり";
-    case KrakenTentacleAttackPreviewPhase::WindupHold:
+    case KrakenTentacleAttackPreviewPhase::kWindupHold:
         return "振りかぶり停止";
-    case KrakenTentacleAttackPreviewPhase::Slam:
+    case KrakenTentacleAttackPreviewPhase::kSlam:
         return "振り下ろし";
-    case KrakenTentacleAttackPreviewPhase::ImpactHold:
+    case KrakenTentacleAttackPreviewPhase::kImpactHold:
         return "打撃位置停止";
-    case KrakenTentacleAttackPreviewPhase::Recovery:
+    case KrakenTentacleAttackPreviewPhase::kRecovery:
         return "復帰";
-    case KrakenTentacleAttackPreviewPhase::Completed:
+    case KrakenTentacleAttackPreviewPhase::kCompleted:
         return "完了";
     default:
         return "不明";
@@ -344,11 +344,11 @@ const char* GetKrakenTentacleAttackPhaseJapaneseLabel(
 const char* GetKrakenTentacleAttackAxisLabel(
     KrakenTentacleAttackLocalAxis axis) {
     switch (axis) {
-    case KrakenTentacleAttackLocalAxis::X:
+    case KrakenTentacleAttackLocalAxis::kX:
         return "X";
-    case KrakenTentacleAttackLocalAxis::Y:
+    case KrakenTentacleAttackLocalAxis::kY:
         return "Y";
-    case KrakenTentacleAttackLocalAxis::Z:
+    case KrakenTentacleAttackLocalAxis::kZ:
         return "Z";
     default:
         return "不明";

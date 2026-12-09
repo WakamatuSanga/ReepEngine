@@ -23,6 +23,7 @@ struct FlightTuning {
     float ghostAlpha = 0.27f;
     float boostDuration = 3.80f;
     float boostRampSeconds = 0.18f;
+    float boostCooldown = 3.0f;
     float vignette = 0.48f;
     // 前進速度の引き上げに合わせ、通常飛行で横を流れる雲の速さを上げる。
     float cloudSpeed = 68.0f;
@@ -30,11 +31,14 @@ struct FlightTuning {
     float defeatDuration = 0.28f;
     float cancelAmplitude = 0.30f;
     float cancelDuration = 0.18f;
+    float explosionAmplitude = 0.5f;
+    float explosionDuration = 0.20f;
     float shakeLimit = 0.65f;
 
     static const FlightTuning& Get();
     static void LoadOnce();
     static void DrawImGui();
+    static void DrawBoostCooldownImGui();
     static bool Load(const char* path);
     static bool Save(const char* path);
 };

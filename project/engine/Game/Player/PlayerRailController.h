@@ -1,9 +1,9 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstddef>
 #include <string>
 
-class LevelRailRuntime;
+namespace ReepEngine { class LevelRailRuntime; }
 class Player;
 
 class PlayerRailController {
@@ -11,7 +11,7 @@ public:
     PlayerRailController();
     ~PlayerRailController();
 
-    void Initialize(Player* player, LevelRailRuntime* railRuntime);
+    void Initialize(Player* player, ReepEngine::LevelRailRuntime* railRuntime);
     void Finalize();
     void Update(float deltaTime);
     void DrawImGui();
@@ -24,13 +24,13 @@ private:
     void ResetRailPosition();
 
     Player* player_ = nullptr;
-    LevelRailRuntime* railRuntime_ = nullptr;
+    ReepEngine::LevelRailRuntime* railRuntime_ = nullptr;
     std::string selectedRailId_;
     std::string selectedRailName_;
     std::string selectedRailType_;
     std::string previousRailId_;
-    Vector3 currentRailPosition_{ 0.0f, 0.0f, 0.0f };
-    Vector3 currentRailForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 currentRailPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 currentRailForward_{ 0.0f, 0.0f, 1.0f };
     size_t currentSegmentIndex_ = 0;
     size_t selectedRailPointCount_ = 0;
     size_t railCount_ = 0;

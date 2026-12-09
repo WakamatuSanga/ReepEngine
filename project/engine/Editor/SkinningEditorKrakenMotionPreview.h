@@ -8,29 +8,31 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
 class Camera;
 class GltfSkinnedModel;
+}
 class SkinningEditorKrakenAttackMotion;
 class SkinningEditorKrakenBoneColliderPhaseControl;
 class SkinningEditorKrakenBoneColliderPreviewCollection;
 struct KrakenTentacleAttackPoseResult;
-struct Skeleton;
+namespace ReepEngine { struct Skeleton; }
 
 class SkinningEditorKrakenMotionPreview {
 public:
     enum class Mode {
-        Manual,
-        IdleSway,
-        AttackSlamPreview,
+        kManual,
+        kIdleSway,
+        kAttackSlamPreview,
     };
 
     using Chain = KrakenTentacleChain;
 
     struct BoundsSnapshot {
         bool isValid = false;
-        Vector3 min{};
-        Vector3 max{};
-        Vector3 size{};
+        ReepEngine::Vector3 min{};
+        ReepEngine::Vector3 max{};
+        ReepEngine::Vector3 size{};
     };
 
     struct Diagnostics {
@@ -59,40 +61,40 @@ public:
 
     ~SkinningEditorKrakenMotionPreview();
 
-    void SetTarget(Skeleton* skeleton, GltfSkinnedModel* model);
+    void SetTarget(ReepEngine::Skeleton* skeleton, ReepEngine::GltfSkinnedModel* model);
     void ClearTarget();
     void Update(
         float unscaledDeltaTime,
         int selectedJointIndex,
-        const Matrix4x4& previewWorldMatrix);
+        const ReepEngine::Matrix4x4& previewWorldMatrix);
     void DrawImGui(int selectedJointIndex);
     void RefreshDiagnosticsAndRecover();
     void ReturnToBindPoseFromEditor();
     bool ShouldDrawBoneColliderDebugOverlay() const;
     void DrawBoneColliderDebugOverlay(
-        const Camera* camera,
+        const ReepEngine::Camera* camera,
         float viewX,
         float viewY,
         float viewWidth,
         float viewHeight) const;
 
-    bool IsTarget(const Skeleton* skeleton) const;
+    bool IsTarget(const ReepEngine::Skeleton* skeleton) const;
     bool IsProceduralActive() const;
 
 private:
     struct BindLocalPose {
-        Vector3 translate{};
-        Vector3 rotate{};
-        Vector3 scale{ 1.0f, 1.0f, 1.0f };
+        ReepEngine::Vector3 translate{};
+        ReepEngine::Vector3 rotate{};
+        ReepEngine::Vector3 scale{ 1.0f, 1.0f, 1.0f };
     };
 
     struct AttackTipDiagnostics {
         bool valid = false;
         int jointIndex = -1;
-        Vector3 skeletonPosition{};
-        Vector3 worldPosition{};
-        Vector3 bindSkeletonPosition{};
-        Vector3 bindWorldPosition{};
+        ReepEngine::Vector3 skeletonPosition{};
+        ReepEngine::Vector3 worldPosition{};
+        ReepEngine::Vector3 bindSkeletonPosition{};
+        ReepEngine::Vector3 bindWorldPosition{};
         float distanceFromBind = 0.0f;
     };
 
@@ -126,19 +128,19 @@ private:
     void ResetIdleSettings();
     void CaptureBindPalette();
     void RefreshDiagnostics();
-    uint32_t CountChangedPaletteMatrices(const std::vector<Matrix4x4>& palette) const;
+    uint32_t CountChangedPaletteMatrices(const std::vector<ReepEngine::Matrix4x4>& palette) const;
     bool IsBoundsAbnormal(const BoundsSnapshot& source, const BoundsSnapshot& skinned) const;
     void SetHierarchyError(const std::string& message);
 
-    Skeleton* skeleton_ = nullptr;
-    GltfSkinnedModel* model_ = nullptr;
+    ReepEngine::Skeleton* skeleton_ = nullptr;
+    ReepEngine::GltfSkinnedModel* model_ = nullptr;
     std::vector<BindLocalPose> bindPose_;
-    std::vector<Vector3> bindLocalEulerRadians_;
-    std::vector<Vector3> manualRotationDegrees_;
+    std::vector<ReepEngine::Vector3> bindLocalEulerRadians_;
+    std::vector<ReepEngine::Vector3> manualRotationDegrees_;
     KrakenTentacleIdlePoseResult idlePoseResult_{};
-    std::vector<Matrix4x4> bindPalette_;
-    std::vector<Vector3> bindChainTipSkeletonPositions_;
-    std::vector<Vector3> bindChainWeakPointSkeletonPositions_;
+    std::vector<ReepEngine::Matrix4x4> bindPalette_;
+    std::vector<ReepEngine::Vector3> bindChainTipSkeletonPositions_;
+    std::vector<ReepEngine::Vector3> bindChainWeakPointSkeletonPositions_;
     std::vector<Chain> chains_;
     std::unique_ptr<SkinningEditorKrakenAttackMotion> attackMotion_;
     std::unique_ptr<KrakenTentacleAttackPoseResult> attackPoseResult_;
@@ -150,7 +152,7 @@ private:
     AttackTipDiagnostics attackTipDiagnostics_{};
     std::string hierarchyError_;
     std::string runtimeError_;
-    Mode mode_ = Mode::Manual;
+    Mode mode_ = Mode::kManual;
     bool isPaused_ = true;
     bool rootRotationAllowed_ = false;
     bool applyAllChains_ = true;
@@ -165,5 +167,5 @@ private:
     float secondaryAmplitudeDegrees_ = 6.0f;
     float chainPhaseRadians_ = 0.75f;
     float phaseAlongChainRadians_ = 0.55f;
-    Matrix4x4 previewWorldMatrix_ = MatrixMath::MakeIdentity4x4();
+    ReepEngine::Matrix4x4 previewWorldMatrix_ = ReepEngine::matrixMath::MakeIdentity4x4();
 };

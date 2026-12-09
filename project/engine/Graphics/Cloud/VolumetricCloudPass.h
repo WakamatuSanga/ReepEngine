@@ -2,6 +2,7 @@
 
 #include "VolumetricCloudSettings.h"
 #include "CloudResolutionComparison.h"
+#include "Engine/Game/Field/InfluenceField.h"
 
 #include <array>
 #include <memory>
@@ -10,11 +11,14 @@
 #include <cstdint>
 #include <wrl.h>
 
+class RailShooterCameraRig;
+
+namespace ReepEngine {
+
 class Camera;
 class CloudVolume;
 class DirectXCommon;
 class SrvManager;
-class RailShooterCameraRig;
 class VolumetricCloudPipelineResources;
 
 class VolumetricCloudPass {
@@ -55,18 +59,18 @@ public:
     void DrawImGui();
     // The scene only asks whether diagnostic presentation owns this update.
     bool UpdateResolutionComparison();
-    bool BeginResolutionComparison(bool trial = false, AppearanceMode appearance = AppearanceMode::Legacy);
+    bool BeginResolutionComparison(bool trial = false, AppearanceMode appearance = AppearanceMode::kLegacy);
     void EndResolutionComparison();
     bool IsResolutionComparisonActive() const { return comparison_.IsActive(); }
     void RecordGpuSkipped(bool disabled);
     void MarkGpuScene();
 
-    void SetDebugViewMode(DebugViewMode mode) { settings_.debugViewMode_ = mode; }
-    DebugViewMode GetDebugViewMode() const { return settings_.debugViewMode_; }
-    void SetEnabled(bool isEnabled) { settings_.isEnabled_ = isEnabled; }
-    bool IsEnabled() const { return settings_.isEnabled_; }
-    void SetForceMode(ForceMode mode) { settings_.forceMode_ = mode; }
-    ForceMode GetForceMode() const { return settings_.forceMode_; }
+    void SetDebugViewMode(DebugViewMode mode) { settings_.debugViewMode = mode; }
+    DebugViewMode GetDebugViewMode() const { return settings_.debugViewMode; }
+    void SetEnabled(bool isEnabled) { settings_.isEnabled = isEnabled; }
+    bool IsEnabled() const { return settings_.isEnabled; }
+    void SetForceMode(ForceMode mode) { settings_.forceMode = mode; }
+    ForceMode GetForceMode() const { return settings_.forceMode; }
     void SetExternalFlowMultiplier(float multiplier);
     void SetFlowReferenceRig(const RailShooterCameraRig* rig) {
         if (flowReferenceRig_ != rig) sideBankTravel_ = 0.0f;
@@ -88,9 +92,9 @@ public:
     float GetCurrentCloudFlowSpeed() const { return currentCloudFlowSpeed_; }
     float GetCloudFlowPhase() const { return cloudFlowPhase_; }
     float GetCloudResolutionScale() const;
-    bool IsLowResolutionCloudEnabled() const { return settings_.useLowResolutionCloud_; }
-    bool IsCloudCompositeEnabled() const { return settings_.enableCloudComposite_ && !diagnosticDisableCloudComposite_; }
-    bool IsDepthAwareUpsampleEnabled() const { return settings_.enableDepthAwareUpsample_ && !diagnosticDisableDepthAwareUpsample_; }
+    bool IsLowResolutionCloudEnabled() const { return settings_.useLowResolutionCloud; }
+    bool IsCloudCompositeEnabled() const { return settings_.enableCloudComposite && !diagnosticDisableCloudComposite_; }
+    bool IsDepthAwareUpsampleEnabled() const { return settings_.enableDepthAwareUpsample && !diagnosticDisableDepthAwareUpsample_; }
 
 private:
     struct CloudPassConstants {
@@ -145,8 +149,8 @@ private:
         Vector4 cloudSeaShape;
         Vector4 cloudSeaFlow;
         Vector4 cloudSeaColor;
-        std::array<Vector4, 16> influenceCentersAndRadius{};
-        std::array<Vector4, 16> influenceParams{};
+        std::array<Vector4, kMaxInfluenceFields> influenceCentersAndRadius{};
+        std::array<Vector4, kMaxInfluenceFields> influenceParams{};
         Vector4 influenceSettings;
         Vector4 cameraTunnelStartLength;
         Vector4 cameraTunnelDirectionRadius;
@@ -191,7 +195,10 @@ private:
     void UpdateQualityConstantBuffer();
     void ApplyUserPreferredCloudPreset();
     void ApplyQualityPreset(VolumetricCloudSettings::QualityPreset preset);
-    static constexpr size_t AlignConstantBufferSize(size_t size) { return (size + 0xff) & ~size_t{0xff}; }
+    static constexpr size_t AlignConstantBufferSize(size_t size) {
+        constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+        return (size + kAlignmentMask) & ~kAlignmentMask;
+    }
     void DrawQualityImGuiControls();
     void UpdateCompositeConstantBuffer();
     void RenderDirect(const Camera* camera, const CloudVolume* cloudVolume, const ProjectedBounds& projectedBounds);
@@ -204,7 +211,6 @@ private:
     void UpdateCloudFlow(const Camera* camera, const CloudVolume* cloudVolume);
 
     static Vector3 Normalize(const Vector3& value);
-    static Vector4 TransformPoint(const Vector3& value, const Matrix4x4& matrix);
     static Vector3 GetCameraForward(const Camera* camera);
     static bool ContainsPoint(const ResolvedCloudVolume& volume, const Vector3& point);
     static std::array<Vector3, 8> GetCorners(const ResolvedCloudVolume& volume);
@@ -221,10 +227,10 @@ private:
 
     std::shared_ptr<VolumetricCloudPipelineResources> pipelineResources_;
     VolumetricCloudSettings settings_;
-    enum class PassKind { Game, TitleBackground, TitleForeground };
-    PassKind passKind_ = PassKind::Game;
+    enum class PassKind { kGame, kTitleBackground, kTitleForeground };
+    PassKind passKind_ = PassKind::kGame;
     bool titleUsesGameplayAppearance_ = false;
-    bool UsesGameplayAppearance() const { return passKind_ == PassKind::Game || titleUsesGameplayAppearance_; }
+    bool UsesGameplayAppearance() const { return passKind_ == PassKind::kGame || titleUsesGameplayAppearance_; }
     uint64_t diagnosticInvocation_ = 0;
     bool diagnosticReallocated_ = false;
     bool comparisonSavedProfilerEnabled_ = false;
@@ -264,10 +270,12 @@ private:
     bool hasPreviousCloudElapsedTime_ = false;
     bool cloudFlowPhaseIncreasing_ = true;
     bool cloudFlowPhaseDecreasedWarning_ = false;
-    std::array<Vector4, 16> influenceCentersAndRadius_{};
-    std::array<Vector4, 16> influenceParams_{};
+    std::array<Vector4, kMaxInfluenceFields> influenceCentersAndRadius_{};
+    std::array<Vector4, kMaxInfluenceFields> influenceParams_{};
     uint32_t influenceFieldCount_ = 0;
     uint32_t frameCounter_ = 0;
     uint32_t renderedFrameCount_ = 0;
     uint32_t skippedFrameCount_ = 0;
 };
+
+} // namespace ReepEngine

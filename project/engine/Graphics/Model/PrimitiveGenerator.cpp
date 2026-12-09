@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace ReepEngine {
+
 namespace {
     constexpr float kPi = 3.14159265359f;
 
@@ -85,7 +87,7 @@ Model::ModelData PrimitiveGenerator::CreateRingData(
         float innerX1 = -std::sin(angle1) * (innerRadius * radiusScale1);
         float innerY1 = std::cos(angle1) * (innerRadius * radiusScale1);
 
-        auto MakeRingVertex = [](float x, float y, float u, float v) {
+        auto makeRingVertex = [](float x, float y, float u, float v) {
             return MakeVertex(
                 x, y, 0.0f,
                 u, v,
@@ -93,11 +95,13 @@ Model::ModelData PrimitiveGenerator::CreateRingData(
             };
 
         PushQuad(data,
-            MakeRingVertex(innerX0, innerY0, t0, 1.0f),
-            MakeRingVertex(outerX0, outerY0, t0, 0.0f),
-            MakeRingVertex(innerX1, innerY1, t1, 1.0f),
-            MakeRingVertex(outerX1, outerY1, t1, 0.0f));
+            makeRingVertex(innerX0, innerY0, t0, 1.0f),
+            makeRingVertex(outerX0, outerY0, t0, 0.0f),
+            makeRingVertex(innerX1, innerY1, t1, 1.0f),
+            makeRingVertex(outerX1, outerY1, t1, 0.0f));
     }
 
     return data;
 }
+
+} // namespace ReepEngine

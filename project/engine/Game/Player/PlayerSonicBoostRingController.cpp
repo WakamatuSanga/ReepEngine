@@ -13,41 +13,32 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
     constexpr int kRingSegments = 48;
 
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    Vector3 NegateVector3(const Vector3& value) {
+    ReepEngine::Vector3 NegateVector3(const ReepEngine::Vector3& value) {
         return { -value.x, -value.y, -value.z };
     }
 
-    Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
-        return {
-            lhs.y * rhs.z - lhs.z * rhs.y,
-            lhs.z * rhs.x - lhs.x * rhs.z,
-            lhs.x * rhs.y - lhs.y * rhs.x,
-        };
-    }
-
-    float Dot(const Vector3& lhs, const Vector3& rhs) {
+    float Dot(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -69,17 +60,17 @@ namespace {
         return 1.0f - inv * inv * inv;
     }
 
-    Matrix4x4 MakeRotationMatrix(const Vector3& rotation) {
-        return MatrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, rotation, { 0.0f, 0.0f, 0.0f });
+    ReepEngine::Matrix4x4 MakeRotationMatrix(const ReepEngine::Vector3& rotation) {
+        return ReepEngine::matrixMath::MakeAffine({ 1.0f, 1.0f, 1.0f }, rotation, { 0.0f, 0.0f, 0.0f });
     }
 
-    Vector3 ExtractForwardFromRotation(const Vector3& rotation, const Vector3& fallback) {
-        const Matrix4x4 matrix = MakeRotationMatrix(rotation);
+    ReepEngine::Vector3 ExtractForwardFromRotation(const ReepEngine::Vector3& rotation, const ReepEngine::Vector3& fallback) {
+        const ReepEngine::Matrix4x4 matrix = MakeRotationMatrix(rotation);
         return Normalize({ matrix.m[2][0], matrix.m[2][1], matrix.m[2][2] }, fallback);
     }
 
-    Vector3 ExtractUpFromRotation(const Vector3& rotation, const Vector3& fallback) {
-        const Matrix4x4 matrix = MakeRotationMatrix(rotation);
+    ReepEngine::Vector3 ExtractUpFromRotation(const ReepEngine::Vector3& rotation, const ReepEngine::Vector3& fallback) {
+        const ReepEngine::Matrix4x4 matrix = MakeRotationMatrix(rotation);
         return Normalize({ matrix.m[1][0], matrix.m[1][1], matrix.m[1][2] }, fallback);
     }
 }
@@ -88,8 +79,8 @@ PlayerSonicBoostRingController::PlayerSonicBoostRingController() = default;
 PlayerSonicBoostRingController::~PlayerSonicBoostRingController() = default;
 
 bool PlayerSonicBoostRingController::Initialize(
-    DirectXCommon* dxCommon,
-    Camera* camera,
+    ReepEngine::DirectXCommon* dxCommon,
+    ReepEngine::Camera* camera,
     Player* player,
     BoostController* boostController) {
     initialized_ = false;
@@ -127,7 +118,8 @@ void PlayerSonicBoostRingController::Update(float deltaTime) {
         return;
     }
     ClampSettings();
-    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+    constexpr float kMaxSonicBoostRingStepSeconds = 1.0f / 15.0f;
+    const float safeDeltaTime = std::clamp(deltaTime, 0.0f, kMaxSonicBoostRingStepSeconds);
     time_ += safeDeltaTime;
     currentBoostPower_ = boostController_ ? Saturate(boostController_->GetCurrentBoostPower()) : 0.0f;
 
@@ -220,13 +212,13 @@ void PlayerSonicBoostRingController::SpawnRing(float initialAge) {
         rings_.erase(rings_.begin());
     }
 
-    const Vector3 normal = ResolveRingForward();
+    const ReepEngine::Vector3 normal = ResolveRingForward();
     SonicBoostRing ring;
     ring.center = ResolveRingCenter(normal);
     ring.normal = normal;
     lastRingFlowDirection_ = ResolveRingFlowDirection();
     currentRingBackwardSpeed_ = ResolveRingBackwardSpeed(currentBoostPower_);
-    ring.velocity = enableRingBackwardFlow_ ? ScaleVector3(lastRingFlowDirection_, currentRingBackwardSpeed_) : Vector3{ 0.0f, 0.0f, 0.0f };
+    ring.velocity = enableRingBackwardFlow_ ? ScaleVector3(lastRingFlowDirection_, currentRingBackwardSpeed_) : ReepEngine::Vector3{ 0.0f, 0.0f, 0.0f };
     ring.age = initialAge;
     ring.lifetime = (std::max)(ringLifetime_, 0.05f);
     ring.startRadius = (std::max)(ringStartRadius_, 0.01f);
@@ -251,38 +243,9 @@ void PlayerSonicBoostRingController::DrawLayer(bool afterCloudLayer) {
 
     std::vector<PlayerJetExhaustBeamRenderer::Vertex> vertices;
     vertices.reserve(kRingSegments * 6);
-    auto appendRing = [&](const Vector3& center, const Vector3& normal, float radius, float thickness) {
+    auto appendRing = [&](const ReepEngine::Vector3& center, const ReepEngine::Vector3& normal, float radius, float thickness) {
         vertices.clear();
-        const Vector3 safeNormal = Normalize(normal, { 0.0f, 0.0f, 1.0f });
-        const Vector3 preferredUp = ResolveRingUp();
-        Vector3 right = Normalize(Cross(preferredUp, safeNormal), { 1.0f, 0.0f, 0.0f });
-        Vector3 up = Normalize(Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
-        if (Length(right) <= kMinVectorLength || Length(up) <= kMinVectorLength) {
-            right = Normalize(Cross({ 0.0f, 1.0f, 0.0f }, safeNormal), { 1.0f, 0.0f, 0.0f });
-            up = Normalize(Cross(safeNormal, right), { 0.0f, 1.0f, 0.0f });
-        }
-
-        const float halfThickness = (std::max)(thickness * 0.5f, 0.001f);
-        const float innerRadius = (std::max)(radius - halfThickness, 0.001f);
-        const float outerRadius = (std::max)(radius + halfThickness, innerRadius + 0.001f);
-        for (int segment = 0; segment < kRingSegments; ++segment) {
-            const float u0 = static_cast<float>(segment) / static_cast<float>(kRingSegments);
-            const float u1 = static_cast<float>(segment + 1) / static_cast<float>(kRingSegments);
-            const float angle0 = u0 * std::numbers::pi_v<float> * 2.0f;
-            const float angle1 = u1 * std::numbers::pi_v<float> * 2.0f;
-            const Vector3 dir0 = AddVector3(ScaleVector3(right, std::cos(angle0)), ScaleVector3(up, std::sin(angle0)));
-            const Vector3 dir1 = AddVector3(ScaleVector3(right, std::cos(angle1)), ScaleVector3(up, std::sin(angle1)));
-            const Vector3 inner0 = AddVector3(center, ScaleVector3(dir0, innerRadius));
-            const Vector3 outer0 = AddVector3(center, ScaleVector3(dir0, outerRadius));
-            const Vector3 inner1 = AddVector3(center, ScaleVector3(dir1, innerRadius));
-            const Vector3 outer1 = AddVector3(center, ScaleVector3(dir1, outerRadius));
-            vertices.push_back({ inner0, { u0, 0.0f } });
-            vertices.push_back({ outer0, { u0, 1.0f } });
-            vertices.push_back({ outer1, { u1, 1.0f } });
-            vertices.push_back({ inner0, { u0, 0.0f } });
-            vertices.push_back({ outer1, { u1, 1.0f } });
-            vertices.push_back({ inner1, { u1, 0.0f } });
-        }
+        ReepEngine::BeamBatchRenderer::AppendRingVertices(vertices, center, normal, ResolveRingUp(), radius, thickness, kRingSegments);
     };
 
     for (const SonicBoostRing& ring : rings_) {
@@ -303,8 +266,8 @@ void PlayerSonicBoostRingController::DrawLayer(bool afterCloudLayer) {
     }
 
     if (debugVisualsEnabled_ && showRingDebug_) {
-        const Vector3 normal = ResolveRingForward();
-        const Vector3 center = ResolveRingCenter(normal);
+        const ReepEngine::Vector3 normal = ResolveRingForward();
+        const ReepEngine::Vector3 center = ResolveRingCenter(normal);
         appendRing(center, normal, (std::max)(ringStartRadius_, 0.01f), (std::max)(ringThickness_, 0.005f));
         renderer_->Draw(vertices, camera_, 0.55f, 0.24f, 0.0f, 1.2f, 1.0f, time_, 2u);
         lastRingCenter_ = center;
@@ -313,8 +276,8 @@ void PlayerSonicBoostRingController::DrawLayer(bool afterCloudLayer) {
     }
 }
 
-Vector3 PlayerSonicBoostRingController::ResolveRingForward() const {
-    const Vector3 fallback = player_ ? player_->GetBaseForward() : Vector3{ 0.0f, 0.0f, 1.0f };
+ReepEngine::Vector3 PlayerSonicBoostRingController::ResolveRingForward() const {
+    const ReepEngine::Vector3 fallback = player_ ? player_->GetBaseForward() : ReepEngine::Vector3{ 0.0f, 0.0f, 1.0f };
     if (usePlayerForward_ && player_) {
         return Normalize(player_->GetBaseForward(), { 0.0f, 0.0f, 1.0f });
     }
@@ -324,14 +287,14 @@ Vector3 PlayerSonicBoostRingController::ResolveRingForward() const {
     return Normalize(fallback, { 0.0f, 0.0f, 1.0f });
 }
 
-Vector3 PlayerSonicBoostRingController::ResolveRingUp() const {
+ReepEngine::Vector3 PlayerSonicBoostRingController::ResolveRingUp() const {
     if (camera_) {
         return ExtractUpFromRotation(camera_->GetRotate(), { 0.0f, 1.0f, 0.0f });
     }
     return { 0.0f, 1.0f, 0.0f };
 }
 
-Vector3 PlayerSonicBoostRingController::ResolveRingCenter(const Vector3& normal) const {
+ReepEngine::Vector3 PlayerSonicBoostRingController::ResolveRingCenter(const ReepEngine::Vector3& normal) const {
     if (!player_) {
         return { 0.0f, 0.0f, 0.0f };
     }
@@ -340,8 +303,8 @@ Vector3 PlayerSonicBoostRingController::ResolveRingCenter(const Vector3& normal)
         ScaleVector3(ResolveRingUp(), ringVerticalOffset_));
 }
 
-Vector3 PlayerSonicBoostRingController::ResolveRingFlowDirection() const {
-    Vector3 forward = ResolveRingForward();
+ReepEngine::Vector3 PlayerSonicBoostRingController::ResolveRingFlowDirection() const {
+    ReepEngine::Vector3 forward = ResolveRingForward();
     if (useCameraForwardForRingFlow_ && camera_) {
         forward = ExtractForwardFromRotation(camera_->GetRotate(), forward);
     } else if (useRailFlowDirectionForRing_) {
@@ -424,8 +387,8 @@ void PlayerSonicBoostRingController::ApplyStrongPreset() {
 void PlayerSonicBoostRingController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(460.0f, 620.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("ソニックブーストリング確認 (Sonic Boost Ring Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("ソニックブーストリング確認 (Sonic Boost Ring Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -492,7 +455,7 @@ void PlayerSonicBoostRingController::DrawImGui() {
     ImGui::Checkbox("発生時の速度を固定 (Lock Ring Velocity On Spawn)", &lockRingVelocityOnSpawn_);
     ImGui::DragFloat("後方流速 (Ring Backward Speed)", &ringBackwardSpeed_, 0.1f, 0.0f, 32.0f, "%.1f");
     ImGui::DragFloat("Boost流速倍率 (Boost Ring Backward Speed Multiplier)", &boostRingBackwardSpeedMultiplier_, 0.01f, 0.0f, 4.0f, "%.2f");
-    const Vector3 cameraForward = camera_ ? ExtractForwardFromRotation(camera_->GetRotate(), { 0.0f, 0.0f, 1.0f }) : Vector3{ 0.0f, 0.0f, 1.0f };
+    const ReepEngine::Vector3 cameraForward = camera_ ? ExtractForwardFromRotation(camera_->GetRotate(), { 0.0f, 0.0f, 1.0f }) : ReepEngine::Vector3{ 0.0f, 0.0f, 1.0f };
     ImGui::Text("Camera Forward: %.2f, %.2f, %.2f", cameraForward.x, cameraForward.y, cameraForward.z);
     ImGui::Text("Current Ring Flow Direction: %.2f, %.2f, %.2f", lastRingFlowDirection_.x, lastRingFlowDirection_.y, lastRingFlowDirection_.z);
     ImGui::Text("Current Ring Backward Speed: %.2f", currentRingBackwardSpeed_);
@@ -505,11 +468,11 @@ void PlayerSonicBoostRingController::DrawImGui() {
     ImGui::Text("Last Ring Normal: %.2f, %.2f, %.2f", lastRingNormal_.x, lastRingNormal_.y, lastRingNormal_.z);
     ImGui::Text("Current Ring Radius: %.2f", lastRingRadius_);
     ImGui::Text("Draw Layer: %s", drawSonicRingAfterCloud_ ? "After Cloud" : "Before Cloud");
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
-bool PlayerSonicBoostRingController::InitializeDisplay(DirectXCommon* dxCommon, Camera* camera) {
+bool PlayerSonicBoostRingController::InitializeDisplay(ReepEngine::DirectXCommon* dxCommon, ReepEngine::Camera* camera) {
     Finalize();
     if (!dxCommon || !camera) return false;
     camera_ = camera;
@@ -521,8 +484,8 @@ bool PlayerSonicBoostRingController::InitializeDisplay(DirectXCommon* dxCommon, 
     return initialized_;
 }
 
-void PlayerSonicBoostRingController::EmitDisplayRing(const Vector3& center, const Vector3& normal,
-    const Vector3& velocity, float lifetime, float startRadius, float endRadius,
+void PlayerSonicBoostRingController::EmitDisplayRing(const ReepEngine::Vector3& center, const ReepEngine::Vector3& normal,
+    const ReepEngine::Vector3& velocity, float lifetime, float startRadius, float endRadius,
     float thickness, float brightness, float alpha) {
     if (!initialized_ || player_ || boostController_ || !rings_.empty()) return;
     SonicBoostRing ring;

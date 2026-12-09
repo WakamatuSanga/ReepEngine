@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include "KrakenTentacleWaveEncounterConfig.h"
 
 #include <array>
@@ -9,21 +9,21 @@
 #include <memory>
 #include <string>
 
-class Camera;
+namespace ReepEngine { class Camera; }
 class CameraShakeController;
 class EnemyWaveManager;
 class KrakenTentacleMidbossController;
 class RailShooterCameraRig;
 
 enum class KrakenTentacleWaveEncounterState : std::uint8_t {
-    WaitingForWave4,
-    Starting,
-    Active,
-    Defeating,
-    CompletionPublished,
-    WaitingForWave5,
-    Completed,
-    Error,
+    kWaitingForWave4,
+    kStarting,
+    kActive,
+    kDefeating,
+    kCompletionPublished,
+    kWaitingForWave5,
+    kCompleted,
+    kError,
 };
 
 class KrakenTentacleWaveEncounterController {
@@ -34,7 +34,7 @@ public:
         EnemyWaveManager* waveManager,
         KrakenTentacleMidbossController* kraken,
         RailShooterCameraRig* railRig,
-        Camera* camera);
+        ReepEngine::Camera* camera);
     void Reset();
     void Finalize();
 
@@ -46,30 +46,30 @@ public:
     bool IsControllingKraken() const;
     bool IsCameraFramingActive() const { return fovOverrideActive_; }
     bool IsDedicatedCameraPresentationActive() const {
-        return state_ == KrakenTentacleWaveEncounterState::Starting
-            || state_ == KrakenTentacleWaveEncounterState::Defeating
-            || (IsCameraFramingActive() && state_ != KrakenTentacleWaveEncounterState::Active);
+        return state_ == KrakenTentacleWaveEncounterState::kStarting
+            || state_ == KrakenTentacleWaveEncounterState::kDefeating
+            || (IsCameraFramingActive() && state_ != KrakenTentacleWaveEncounterState::kActive);
     }
     bool ShouldSuppressPlayerAttitude() const {
-        return IsCameraFramingActive() && state_ != KrakenTentacleWaveEncounterState::Active;
+        return IsCameraFramingActive() && state_ != KrakenTentacleWaveEncounterState::kActive;
     }
     KrakenTentacleWaveEncounterState GetState() const { return state_; }
 
 private:
-    enum class EntrancePhase : std::uint8_t { None, Shake, CameraPullback, Tentacles };
-    enum class FollowupPhase : std::uint8_t { None, AwaitRecovery, Interval };
+    enum class EntrancePhase : std::uint8_t { kNone, kShake, kCameraPullback, kTentacles };
+    enum class FollowupPhase : std::uint8_t { kNone, kAwaitRecovery, kInterval };
     enum class PendingDebugCommand : std::uint8_t {
-        None,
-        Refresh,
-        ForceStart,
-        SchedulerOn,
-        SchedulerOff,
-        AttackNow,
-        RailResync,
-        ObjectiveResync,
-        Reset,
-        ClearError,
-        SimulateCompletion,
+        kNone,
+        kRefresh,
+        kForceStart,
+        kSchedulerOn,
+        kSchedulerOff,
+        kAttackNow,
+        kRailResync,
+        kObjectiveResync,
+        kReset,
+        kClearError,
+        kSimulateCompletion,
     };
 
     bool ValidateContexts();
@@ -104,16 +104,16 @@ private:
     EnemyWaveManager* waveManager_ = nullptr;
     KrakenTentacleMidbossController* kraken_ = nullptr;
     RailShooterCameraRig* railRig_ = nullptr;
-    Camera* camera_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     std::unique_ptr<CameraShakeController> entranceShake_;
-    EntrancePhase entrancePhase_ = EntrancePhase::None;
+    EntrancePhase entrancePhase_ = EntrancePhase::kNone;
     float entranceElapsed_ = 0.0f;
     // Session settings survive controller recreation on Restart; active values are frozen.
-    inline static KrakenTentacleWaveEncounterConfig::EntranceSettings entranceSettings_{};
-    KrakenTentacleWaveEncounterConfig::EntranceSettings activeEntranceSettings_{};
+    inline static krakenTentacleWaveEncounterConfig::EntranceSettings sEntranceSettings{};
+    krakenTentacleWaveEncounterConfig::EntranceSettings activeEntranceSettings_{};
 
     KrakenTentacleWaveEncounterState state_ =
-        KrakenTentacleWaveEncounterState::WaitingForWave4;
+        KrakenTentacleWaveEncounterState::kWaitingForWave4;
     std::string handledWaveId_;
     std::string observedWaveId_;
     std::string lastReentryOldWaveId_ = "なし";
@@ -122,9 +122,9 @@ private:
     std::string lastError_ = "なし";
     std::string lastWarning_ = "なし";
 
-    Vector3 spawnWorldPosition_{};
-    Vector3 spawnCameraPosition_{};
-    Vector3 spawnCameraForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 spawnWorldPosition_{};
+    ReepEngine::Vector3 spawnCameraPosition_{};
+    ReepEngine::Vector3 spawnCameraForward_{ 0.0f, 0.0f, 1.0f };
 
     std::uint64_t handledWaveRevision_ = 0;
     std::uint64_t observedWaveRevision_ = 0;
@@ -175,7 +175,7 @@ private:
 
     std::size_t nextAttackChain_ = 0;
     std::size_t firstAttackChain_ = 0;
-    FollowupPhase followupPhase_ = FollowupPhase::None;
+    FollowupPhase followupPhase_ = FollowupPhase::kNone;
     bool nextAttackIsDouble_ = false;
     bool nextAttackIsSweep_ = false;
     std::size_t detectedChainCount_ = 0;
@@ -196,12 +196,12 @@ private:
     float wave4VerticalViewOffset_ = 0.0f;
     float wave4BackwardViewOffset_ = 2.0f;
     float framingCameraForwardDot_ = 1.0f;
-    Vector3 baseViewTranslationOffset_{};
-    Vector3 wave4ViewTranslationOffset_{};
-    Vector3 viewBlendStartTranslationOffset_{};
-    Vector3 compositionCameraForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 framingScreenMinimum_{};
-    Vector3 framingScreenMaximum_{};
+    ReepEngine::Vector3 baseViewTranslationOffset_{};
+    ReepEngine::Vector3 wave4ViewTranslationOffset_{};
+    ReepEngine::Vector3 viewBlendStartTranslationOffset_{};
+    ReepEngine::Vector3 compositionCameraForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 framingScreenMinimum_{};
+    ReepEngine::Vector3 framingScreenMaximum_{};
     std::array<bool, 4> visibleTentacleChains_{};
     std::size_t visibleWeakPointCount_ = 0;
     std::size_t visibleTentacleCount_ = 0;
@@ -231,8 +231,8 @@ private:
     bool framingNearPlaneWarning_ = false;
     float framingScreenHeightOccupancy_ = 0.0f;
     KrakenTentacleWaveEncounterState lastReentryStateBefore_ =
-        KrakenTentacleWaveEncounterState::WaitingForWave4;
+        KrakenTentacleWaveEncounterState::kWaitingForWave4;
     KrakenTentacleWaveEncounterState lastReentryStateAfter_ =
-        KrakenTentacleWaveEncounterState::WaitingForWave4;
-    PendingDebugCommand pendingDebugCommand_ = PendingDebugCommand::None;
+        KrakenTentacleWaveEncounterState::kWaitingForWave4;
+    PendingDebugCommand pendingDebugCommand_ = PendingDebugCommand::kNone;
 };

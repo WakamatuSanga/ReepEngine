@@ -5,7 +5,7 @@
 #include "externals/imgui/imgui.h"
 
 namespace {
-void DrawVector3(const char* label, const Vector3& value) {
+void DrawVector3(const char* label, const ReepEngine::Vector3& value) {
     ImGui::Text("%s: (%.3f, %.3f, %.3f)", label, value.x, value.y, value.z);
 }
 
@@ -20,9 +20,9 @@ void ProjectileRailMotionAdapter::DrawImGui(
     size_t playerActiveCount,
     size_t enemyActiveCount) {
 #ifdef USE_IMGUI
-    if (!DebugUiWorkspace::BeginPanel(
+    if (!ReepEngine::debugUiWorkspace::BeginPanel(
             "レール弾道整合性デバッグ###ProjectileRailMotionDebug")) {
-        DebugUiWorkspace::EndPanel();
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -82,7 +82,7 @@ void ProjectileRailMotionAdapter::DrawImGui(
         ResetDiagnostics();
     }
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #else
     (void)playerActiveCount;
     (void)enemyActiveCount;

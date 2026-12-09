@@ -1,3 +1,13 @@
+// Matches GpuParticle::kThreadsPerGroup on the CPU.
+// Matches GpuParticle::EmitterShape in GpuParticleTypes.h.
+static const uint kEmitterShapeBox = 1u;
+static const uint kEmitterShapeCone = 2u;
+
+static const int kDeterministicSampleCount = 16;
+static const float kDeterministicSampleDivisor = float(kDeterministicSampleCount - 1);
+
+#define GPU_PARTICLE_THREADS_PER_GROUP 1024
+
 struct Particle
 {
     float3 translate;

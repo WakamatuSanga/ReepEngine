@@ -1,4 +1,5 @@
 #include "SkinningEditorKrakenMotionPreview.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include "SkinningEditorKrakenBoneColliderPreviewCollection.h"
 #include "Engine/Graphics/Camera/Camera.h"
@@ -13,35 +14,16 @@
 
 namespace {
 #ifdef USE_IMGUI
-    Vector4 TransformPoint(
-        const Vector3& value,
-        const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] +
-                value.y * matrix.m[1][0] +
-                value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] +
-                value.y * matrix.m[1][1] +
-                value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] +
-                value.y * matrix.m[1][2] +
-                value.z * matrix.m[2][2] + matrix.m[3][2],
-            value.x * matrix.m[0][3] +
-                value.y * matrix.m[1][3] +
-                value.z * matrix.m[2][3] + matrix.m[3][3],
-        };
-    }
-
     bool ProjectToScreen(
-        const Vector3& worldPosition,
-        const Camera* camera,
+        const ReepEngine::Vector3& worldPosition,
+        const ReepEngine::Camera* camera,
         const ImVec2& viewTopLeft,
         const ImVec2& viewSize,
         ImVec2& outScreen) {
         if (!camera || viewSize.x <= 0.0f || viewSize.y <= 0.0f) {
             return false;
         }
-        const Vector4 clipPosition = TransformPoint(
+        const ReepEngine::Vector4 clipPosition = ReepEngine::matrixMath::TransformPoint(
             worldPosition,
             camera->GetViewProjectionMatrix());
         if (!std::isfinite(clipPosition.x) ||
@@ -72,23 +54,23 @@ namespace {
     }
 
     float ProjectRadiusToPixels(
-        const Vector3& worldCenter,
+        const ReepEngine::Vector3& worldCenter,
         float worldRadius,
-        const Camera* camera,
+        const ReepEngine::Camera* camera,
         const ImVec2& viewTopLeft,
         const ImVec2& viewSize,
         const ImVec2& centerScreen) {
         if (!std::isfinite(worldRadius) || worldRadius <= 0.0f) {
             return 0.0f;
         }
-        constexpr std::array<Vector3, 3> kAxes = {{
+        constexpr std::array<ReepEngine::Vector3, 3> kAxes = {{
             { 1.0f, 0.0f, 0.0f },
             { 0.0f, 1.0f, 0.0f },
             { 0.0f, 0.0f, 1.0f },
         }};
         float radiusPixels = 0.0f;
-        for (const Vector3& axis : kAxes) {
-            const Vector3 radiusPoint = {
+        for (const ReepEngine::Vector3& axis : kAxes) {
+            const ReepEngine::Vector3 radiusPoint = {
                 worldCenter.x + axis.x * worldRadius,
                 worldCenter.y + axis.y * worldRadius,
                 worldCenter.z + axis.z * worldRadius,
@@ -123,15 +105,15 @@ namespace {
             return { IM_COL32(145, 145, 145, 220), 2.5f, 2.0f };
         }
         switch (role) {
-        case KrakenColliderPreviewRole::Attack:
+        case KrakenColliderPreviewRole::kAttack:
             return phaseActive
                 ? ColliderDrawStyle{
                     IM_COL32(255, 51, 5, 242), 3.5f, 3.0f }
                 : ColliderDrawStyle{
                     IM_COL32(115, 20, 8, 71), 1.5f, 1.25f };
-        case KrakenColliderPreviewRole::Damage:
+        case KrakenColliderPreviewRole::kDamage:
             return { IM_COL32(70, 145, 255, 235), 2.5f, 2.0f };
-        case KrakenColliderPreviewRole::WeakPoint:
+        case KrakenColliderPreviewRole::kWeakPoint:
             return { IM_COL32(255, 220, 55, 240), 2.5f, 2.0f };
         default:
             return {};
@@ -144,7 +126,7 @@ namespace {
         bool valid,
         bool phaseActive) {
         if (!enabled || !valid ||
-            (role == KrakenColliderPreviewRole::Attack && !phaseActive)) {
+            (role == KrakenColliderPreviewRole::kAttack && !phaseActive)) {
             return IM_COL32(225, 228, 232, 230);
         }
         return IM_COL32(255, 255, 215, 255);
@@ -153,7 +135,7 @@ namespace {
     bool DrawCapsule(
         ImDrawList* drawList,
         const KrakenBoneColliderPreview& collider,
-        const Camera* camera,
+        const ReepEngine::Camera* camera,
         const ImVec2& viewTopLeft,
         const ImVec2& viewSize,
         bool selected) {
@@ -257,7 +239,7 @@ namespace {
     bool DrawTipSphere(
         ImDrawList* drawList,
         const KrakenTipSphereColliderPreview& sphere,
-        const Camera* camera,
+        const ReepEngine::Camera* camera,
         const ImVec2& viewTopLeft,
         const ImVec2& viewSize,
         bool selected) {
@@ -310,7 +292,7 @@ namespace {
 }
 
 void SkinningEditorKrakenMotionPreview::DrawBoneColliderDebugOverlay(
-    const Camera* camera,
+    const ReepEngine::Camera* camera,
     float viewX,
     float viewY,
     float viewWidth,

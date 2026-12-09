@@ -8,7 +8,7 @@
 struct KrakenTentacleWeakPointAnchorSnapshot {
     std::uint64_t colliderId = 0;
     std::uint32_t chainIndex = 0;
-    Vector3 worldCenter{};
+    ReepEngine::Vector3 worldCenter{};
     float worldRadius = 0.0f;
     bool enabled = false;
     bool valid = false;
@@ -16,12 +16,12 @@ struct KrakenTentacleWeakPointAnchorSnapshot {
 
 // Selection/display geometry is separate from the weak-point homing anchor.
 struct KrakenTentacleLockOnSegment {
-    Vector3 worldStart{};
-    Vector3 worldEnd{};
+    ReepEngine::Vector3 worldStart{};
+    ReepEngine::Vector3 worldEnd{};
     float worldRadius = 0.0f;
 };
 
 struct KrakenTentacleLockOnGeometrySnapshot {
     std::vector<KrakenTentacleLockOnSegment> segments;
-    Vector3 markerWorldPosition{};
+    ReepEngine::Vector3 markerWorldPosition{};
 };

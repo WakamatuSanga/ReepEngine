@@ -37,7 +37,7 @@ bool SkinningEditorKrakenBoneColliderPreviewCollection::Rebuild(
     const std::vector<std::vector<int>>& chainJoints,
     int skeletonRootJointIndex,
     std::size_t skeletonJointCount,
-    const std::vector<Vector3>& bindTipSkeletonPositions) {
+    const std::vector<ReepEngine::Vector3>& bindTipSkeletonPositions) {
     connected_ = false;
     if (chainJoints.empty() ||
         bindTipSkeletonPositions.size() != chainJoints.size() ||
@@ -90,8 +90,8 @@ bool SkinningEditorKrakenBoneColliderPreviewCollection::Rebuild(
 }
 
 void SkinningEditorKrakenBoneColliderPreviewCollection::Update(
-    const Skeleton& skeleton,
-    const Matrix4x4& previewWorldMatrix) {
+    const ReepEngine::Skeleton& skeleton,
+    const ReepEngine::Matrix4x4& previewWorldMatrix) {
     for (const auto& preview : chainPreviews_) {
         if (!preview) {
             continue;
@@ -148,7 +148,7 @@ void SkinningEditorKrakenBoneColliderPreviewCollection::SetAllEnabled(
 }
 
 void SkinningEditorKrakenBoneColliderPreviewCollection::RunDiagnostics(
-    const Skeleton& skeleton) {
+    const ReepEngine::Skeleton& skeleton) {
     for (const auto& preview : chainPreviews_) {
         if (preview) {
             preview->RunDiagnostics(skeleton);

@@ -30,11 +30,11 @@ namespace {
 
     const char* GetRoleLabel(KrakenColliderPreviewRole role) {
         switch (role) {
-        case KrakenColliderPreviewRole::Attack:
+        case KrakenColliderPreviewRole::kAttack:
             return "攻撃";
-        case KrakenColliderPreviewRole::Damage:
+        case KrakenColliderPreviewRole::kDamage:
             return "胴体";
-        case KrakenColliderPreviewRole::WeakPoint:
+        case KrakenColliderPreviewRole::kWeakPoint:
             return "弱点";
         default:
             return "不明";
@@ -43,9 +43,9 @@ namespace {
 
     const char* GetTargetLabel(KrakenTentacleCollisionTargetKind target) {
         switch (target) {
-        case KrakenTentacleCollisionTargetKind::Player:
+        case KrakenTentacleCollisionTargetKind::kPlayer:
             return "プレイヤー";
-        case KrakenTentacleCollisionTargetKind::PlayerBullet:
+        case KrakenTentacleCollisionTargetKind::kPlayerBullet:
             return "プレイヤー弾";
         default:
             return "不明";
@@ -55,11 +55,11 @@ namespace {
     const char* GetTransitionLabel(
         KrakenTentacleCollisionTransition transition) {
         switch (transition) {
-        case KrakenTentacleCollisionTransition::Enter:
+        case KrakenTentacleCollisionTransition::kEnter:
             return "開始";
-        case KrakenTentacleCollisionTransition::Stay:
+        case KrakenTentacleCollisionTransition::kStay:
             return "継続";
-        case KrakenTentacleCollisionTransition::Exit:
+        case KrakenTentacleCollisionTransition::kExit:
             return "終了";
         default:
             return "不明";
@@ -69,11 +69,11 @@ namespace {
     const char* GetProjectileTypeLabel(
         KrakenTentacleCollisionProjectileType type) {
         switch (type) {
-        case KrakenTentacleCollisionProjectileType::NormalShot:
+        case KrakenTentacleCollisionProjectileType::kNormalShot:
             return "通常弾";
-        case KrakenTentacleCollisionProjectileType::LockedWingShot:
+        case KrakenTentacleCollisionProjectileType::kLockedWingShot:
             return "ロックドウィング弾";
-        case KrakenTentacleCollisionProjectileType::None:
+        case KrakenTentacleCollisionProjectileType::kNone:
         default:
             return "該当なし";
         }
@@ -98,7 +98,7 @@ namespace {
         diagnostics.lastIntersectionRuntimeTime = 0.0f;
         diagnostics.lastPenetrationDepth = 0.0f;
         diagnostics.lastProjectileType =
-            KrakenTentacleCollisionProjectileType::None;
+            KrakenTentacleCollisionProjectileType::kNone;
         diagnostics.hasLastIntersection = false;
     }
 
@@ -145,7 +145,7 @@ namespace {
                 std::string("めり込み深度: ") +
                 FormatFloat(diagnostics.lastPenetrationDepth));
             if (diagnostics.lastProjectileType !=
-                KrakenTentacleCollisionProjectileType::None) {
+                KrakenTentacleCollisionProjectileType::kNone) {
                 DrawText(
                     std::string("弾種: ") +
                     GetProjectileTypeLabel(

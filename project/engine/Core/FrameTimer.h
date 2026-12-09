@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace ReepEngine {
+
 class FrameTimer {
 public:
     static FrameTimer& GetInstance();
@@ -23,14 +25,14 @@ public:
     uint64_t GetFrameIndex() const { return frameIndex_; }
 
     enum class BulletMetric : size_t {
-        FrameMs, PlayerAlive, EnemyAlive, PlayerSpawnCount, EnemySpawnCount,
-        PlayerSpawnMs, EnemySpawnMs, PlayerUpdateMs, EnemyUpdateMs,
-        EnemyHitMs, PlayerHitMs, KrakenHitMs, CancelHitMs,
-        PlayerDrawMs, EnemyDrawMs, PlayerDrawCount, EnemyDrawCount,
-        GameUpdateMs, RenderCommandsMs, SubmitMs, PresentMs, GpuWaitMs,
-        FixedFpsMs, CommandResetMs, MessagesMs, UnaccountedMs, Count
+        kFrameMs, kPlayerAlive, kEnemyAlive, kPlayerSpawnCount, kEnemySpawnCount,
+        kPlayerSpawnMs, kEnemySpawnMs, kPlayerUpdateMs, kEnemyUpdateMs,
+        kEnemyHitMs, kPlayerHitMs, kKrakenHitMs, kCancelHitMs,
+        kPlayerDrawMs, kEnemyDrawMs, kPlayerDrawCount, kEnemyDrawCount,
+        kGameUpdateMs, kRenderCommandsMs, kSubmitMs, kPresentMs, kGpuWaitMs,
+        kFixedFpsMs, kCommandResetMs, kMessagesMs, kUnaccountedMs, kCount
     };
-    using BulletValues = std::array<double, static_cast<size_t>(BulletMetric::Count)>;
+    using BulletValues = std::array<double, static_cast<size_t>(BulletMetric::kCount)>;
     struct BulletReport {
         BulletValues last{};
         BulletValues average{};
@@ -48,7 +50,7 @@ public:
     private:
         FrameTimer* timer_ = nullptr;
         BulletMetric metric_;
-        BulletMetric previousDraw_ = BulletMetric::Count;
+        BulletMetric previousDraw_ = BulletMetric::kCount;
         std::chrono::steady_clock::time_point start_{};
     };
     bool IsBulletMeasurementEnabled() const { return bulletMeasurementEnabled_; }
@@ -62,13 +64,15 @@ public:
     const BulletReport& GetLastGameBulletReport() const { return lastGameBulletReport_; }
 
 private:
+    static constexpr float kFallbackStepSeconds = 1.0f / 60.0f;
+
     FrameTimer() = default;
 
     using Clock = std::chrono::steady_clock;
 
     Clock::time_point previousTime_{};
-    float rawDeltaTime_ = 1.0f / 60.0f;
-    float gameplayDeltaTime_ = 1.0f / 60.0f;
+    float rawDeltaTime_ = kFallbackStepSeconds;
+    float gameplayDeltaTime_ = kFallbackStepSeconds;
     float maxDeltaTime_ = 1.0f / 15.0f;
     uint64_t frameIndex_ = 0;
     bool hasPreviousTime_ = false;
@@ -76,7 +80,7 @@ private:
     bool bulletMeasurementEnabled_ = false;
     bool bulletMeasurementGameMode_ = false;
     bool bulletFrameActive_ = false;
-    BulletMetric activeBulletDraw_ = BulletMetric::Count;
+    BulletMetric activeBulletDraw_ = BulletMetric::kCount;
     BulletValues bulletFrame_{};
     BulletValues bulletSum_{};
     BulletValues bulletMaximum_{};
@@ -87,3 +91,5 @@ private:
     void FinishBulletFrame();
     void ResetBulletWindow();
 };
+
+} // namespace ReepEngine

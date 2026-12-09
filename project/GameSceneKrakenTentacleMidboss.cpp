@@ -12,7 +12,7 @@ void GameScene::InitializeKrakenTentacleMidboss() {
     FinalizeKrakenTentacleMidboss();
 
     auto* game = MyGame::GetInstance();
-    auto* modelManager = ModelManager::GetInstance();
+    auto* modelManager = ReepEngine::ModelManager::GetInstance();
     if (!game || !modelManager) {
         return;
     }

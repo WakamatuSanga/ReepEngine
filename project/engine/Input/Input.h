@@ -17,6 +17,8 @@
 // dinput.h の前にバージョン定義が必要
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
+namespace ReepEngine {
+
 class WinApp;
 
 // ------------------------------------------------------------
@@ -29,11 +31,11 @@ public:
 
     // マウスボタン識別（DIMOUSESTATE2::rgbButtons のインデックス）
     enum MouseButton : int {
-        MouseLeft = 0,
-        MouseRight = 1,
-        MouseMiddle = 2,
-        MouseX1 = 3,
-        MouseX2 = 4,
+        kMouseLeft = 0,
+        kMouseRight = 1,
+        kMouseMiddle = 2,
+        kMouseX1 = 3,
+        kMouseX2 = 4,
         // rgbButtons は 8 要素あるので 5～7 も使えるデバイスあり
     };
 
@@ -113,6 +115,8 @@ private:
     DIJOYSTATE2 padNow_ = {}; // 今回
     DIJOYSTATE2 padPrev_ = {}; // 前回
 };
+
+} // namespace ReepEngine
 
 // ライブラリ（プロジェクト設定でもOK）
 #pragma comment(lib, "dinput8.lib")

@@ -35,7 +35,7 @@ bool GameScene::TryBeginStageClear() {
     }
     const bool bodyDefeated = krakenBodyBattle_ && krakenBodyBattle_->IsComplete();
     const bool tentaclesDefeated = StageClearSequenceController::IsMidbossClearEnabled() &&
-        krakenTentacleWaveEncounter_ && krakenTentacleWaveEncounter_->GetState() == KrakenTentacleWaveEncounterState::Active &&
+        krakenTentacleWaveEncounter_ && krakenTentacleWaveEncounter_->GetState() == KrakenTentacleWaveEncounterState::kActive &&
         krakenTentacleMidboss_ && krakenTentacleMidboss_->IsDefeatStarted();
     if (!bodyDefeated && !tentaclesDefeated) return false;
 
@@ -62,7 +62,7 @@ bool GameScene::TryBeginStageClear() {
 }
 
 void GameScene::UpdateStageClearPresentation() {
-    const float dt = FrameTimer::GetInstance().GetGameplayDeltaTime();
+    const float dt = ReepEngine::FrameTimer::GetInstance().GetGameplayDeltaTime();
     if (gameViewport_) gameViewport_->BeginFrame(true);
     const bool bodyDefeated = krakenBodyBattle_ && krakenBodyBattle_->IsComplete();
     if (stageClear_->NeedsTentacleUpdate() && !bodyDefeated) UpdateKrakenTentacleMidboss(dt);

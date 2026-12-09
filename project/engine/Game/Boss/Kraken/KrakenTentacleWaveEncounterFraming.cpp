@@ -20,46 +20,46 @@ float SmoothStep(float value) {
     return t * t * (3.0f - 2.0f * t);
 }
 
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) &&
         std::isfinite(value.z);
 }
 
-Vector3 Add(const Vector3& lhs, const Vector3& rhs) {
+ReepEngine::Vector3 Add(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
 }
 
-Vector3 Scale(const Vector3& value, float scale) {
+ReepEngine::Vector3 Scale(const ReepEngine::Vector3& value, float scale) {
     return { value.x * scale, value.y * scale, value.z * scale };
 }
 
-float Dot(const Vector3& lhs, const Vector3& rhs) {
+float Dot(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
 }
 
-Vector3 Normalize(const Vector3& value) {
+ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value) {
     const float length = std::sqrt(Dot(value, value));
     return std::isfinite(length) && length > kFovEpsilon
         ? Scale(value, 1.0f / length)
-        : Vector3{};
+        : ReepEngine::Vector3{};
 }
 
-Vector3 Lerp(const Vector3& begin, const Vector3& end, float t) {
+ReepEngine::Vector3 Lerp(const ReepEngine::Vector3& begin, const ReepEngine::Vector3& end, float t) {
     return {
         begin.x + (end.x - begin.x) * t,
         begin.y + (end.y - begin.y) * t,
         begin.z + (end.z - begin.z) * t };
 }
 
-bool NearlyEqual(const Vector3& lhs, const Vector3& rhs) {
+bool NearlyEqual(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
     return std::fabs(lhs.x - rhs.x) <= kFovEpsilon &&
         std::fabs(lhs.y - rhs.y) <= kFovEpsilon &&
         std::fabs(lhs.z - rhs.z) <= kFovEpsilon;
 }
 
 bool IsVisibleInCamera(
-    const Vector3& worldPosition,
-    const Matrix4x4& viewProjection) {
+    const ReepEngine::Vector3& worldPosition,
+    const ReepEngine::Matrix4x4& viewProjection) {
     if (!IsFinite(worldPosition)) {
         return false;
     }
@@ -97,9 +97,9 @@ void KrakenTentacleWaveEncounterController::BeginFovOverride() {
         return;
     }
     const float currentFov = camera_->GetFovY();
-    const Vector3 currentViewOffset = camera_->GetViewTranslationOffset();
-    const Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
-    const Vector3 cameraForward = Normalize({
+    const ReepEngine::Vector3 currentViewOffset = camera_->GetViewTranslationOffset();
+    const ReepEngine::Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
+    const ReepEngine::Vector3 cameraForward = Normalize({
         cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2] });
     if (!std::isfinite(currentFov) || currentFov < kMinimumFov ||
         currentFov > kMaximumFov || !IsFinite(currentViewOffset) ||
@@ -167,7 +167,7 @@ void KrakenTentacleWaveEncounterController::UpdateFovOverride(
         return;
     }
     const float target = fovOverrideRequested_ ? wave4FovY_ : baseFovY_;
-    const Vector3 targetViewOffset = fovOverrideRequested_
+    const ReepEngine::Vector3 targetViewOffset = fovOverrideRequested_
         ? wave4ViewTranslationOffset_
         : baseViewTranslationOffset_;
     if (fovBlendActive_) {
@@ -233,7 +233,7 @@ void KrakenTentacleWaveEncounterController::RefreshFramingDiagnostics() {
     if (!camera_ || !kraken_) {
         return;
     }
-    const Matrix4x4& viewProjection = camera_->GetViewProjectionMatrix();
+    const ReepEngine::Matrix4x4& viewProjection = camera_->GetViewProjectionMatrix();
     const std::size_t chainCount = kraken_->GetDetectedChainCount();
     for (std::size_t chainIndex = 0;
         chainIndex < chainCount; ++chainIndex) {
@@ -274,8 +274,8 @@ void KrakenTentacleWaveEncounterController::RefreshFramingDiagnostics() {
     }
     visibleTentacleCount_ = static_cast<std::size_t>(std::count(
         visibleTentacleChains_.begin(), visibleTentacleChains_.end(), true));
-    const Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
-    const Vector3 currentForward = Normalize({
+    const ReepEngine::Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
+    const ReepEngine::Vector3 currentForward = Normalize({
         cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2] });
     framingCameraForwardDot_ = Dot(
         currentForward, compositionCameraForward_);

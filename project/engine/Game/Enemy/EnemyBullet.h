@@ -1,21 +1,23 @@
 ﻿#pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstdint>
 #include <memory>
 #include <string>
 
+namespace ReepEngine {
 class Camera;
 class Model;
 class Object3d;
 class Object3dCommon;
 struct ProjectileHitBox;
+}
 
 class EnemyBullet {
 public:
     EnemyBullet();
     ~EnemyBullet();
 
-    bool Initialize(Object3dCommon* object3dCommon, Camera* camera);
+    bool Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera);
     // Shared model/texture resources only; never creates or activates a projectile.
     static bool PrepareSharedVisualResources(const std::string& modelPath = "resources/EnemyBullet/EnemyBullet.obj");
     void Finalize();
@@ -24,26 +26,26 @@ public:
     void DrawRadius();
     void DrawImGui();
 
-    void SetPosition(const Vector3& position);
-    void SetVelocity(const Vector3& velocity);
-    void SetRotation(const Vector3& rotation);
-    void SetModelRotationOffset(const Vector3& rotationOffset);
-    void SetVisualForwardOverride(const Vector3& forward, bool composeModelRotation = false);
+    void SetPosition(const ReepEngine::Vector3& position);
+    void SetVelocity(const ReepEngine::Vector3& velocity);
+    void SetRotation(const ReepEngine::Vector3& rotation);
+    void SetModelRotationOffset(const ReepEngine::Vector3& rotationOffset);
+    void SetVisualForwardOverride(const ReepEngine::Vector3& forward, bool composeModelRotation = false);
     void ClearVisualForwardOverride();
-    void SetScale(const Vector3& scale);
+    void SetScale(const ReepEngine::Vector3& scale);
     void SetRadius(float radius);
     void SetLifeTime(float lifeTime);
     void SetUseLightweightVisual(bool useLightweightVisual);
     void SetModelPath(const std::string& modelPath);
     void Kill(const std::string& reason = "外部処理");
-    const Vector3& GetPreviousPosition() const { return previousPosition_; }
-    Vector3 GetStepPosition(float fraction) const;
+    const ReepEngine::Vector3& GetPreviousPosition() const { return previousPosition_; }
+    ReepEngine::Vector3 GetStepPosition(float fraction) const;
     float GetStepElapsedTime(float fraction) const;
-    ProjectileHitBox GetModelHitBox(float fraction) const;
+    ReepEngine::ProjectileHitBox GetModelHitBox(float fraction) const;
     void SetUsesBodyHitBox(bool enabled) { useBodyHitBox_ = enabled; }
     bool UsesBodyHitBox() const { return useBodyHitBox_; }
-    float GetClosestStepFraction(const Vector3& startCenter, const Vector3& endCenter,
-        const Vector3& axes, float startFraction = 0.0f) const;
+    float GetClosestStepFraction(const ReepEngine::Vector3& startCenter, const ReepEngine::Vector3& endCenter,
+        const ReepEngine::Vector3& axes, float startFraction = 0.0f) const;
     bool TryClaimScore() { if (scoreClaimed_) return false; scoreClaimed_ = true; return true; }
     bool HasScoreClaim() const { return scoreClaimed_; }
     bool IsCancelable() const { return cancelable_; }
@@ -56,10 +58,10 @@ public:
     bool IsActive() const { return isActive_; }
     bool IsDead() const { return isDead_; }
     bool IsInitialized() const { return initialized_; }
-    const Vector3& GetPosition() const { return position_; }
-    const Vector3& GetVelocity() const { return velocity_; }
-    const Vector3& GetVisualModelRotation() const { return visualModelRotation_; }
-    const Vector3& GetVisualForwardOverride() const { return visualForwardOverride_; }
+    const ReepEngine::Vector3& GetPosition() const { return position_; }
+    const ReepEngine::Vector3& GetVelocity() const { return velocity_; }
+    const ReepEngine::Vector3& GetVisualModelRotation() const { return visualModelRotation_; }
+    const ReepEngine::Vector3& GetVisualForwardOverride() const { return visualForwardOverride_; }
     const std::string& GetDeathReason() const { return deathReason_; }
     bool HasVisualForwardOverride() const { return hasVisualForwardOverride_; }
     float GetRadius() const { return radius_; }
@@ -70,12 +72,12 @@ private:
     void LoadModel();
     void UpdateObjectTransform();
 
-    Object3dCommon* object3dCommon_ = nullptr;
-    Camera* camera_ = nullptr;
-    std::unique_ptr<Object3d> object_;
-    std::unique_ptr<Object3d> radiusObject_;
-    Model* model_ = nullptr;
-    Model* radiusModel_ = nullptr;
+    ReepEngine::Object3dCommon* object3dCommon_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
+    std::unique_ptr<ReepEngine::Object3d> object_;
+    std::unique_ptr<ReepEngine::Object3d> radiusObject_;
+    ReepEngine::Model* model_ = nullptr;
+    ReepEngine::Model* radiusModel_ = nullptr;
 
     std::string modelPath_ = "resources/EnemyBullet/EnemyBullet.obj";
     std::string resolvedModelPath_;
@@ -83,15 +85,15 @@ private:
     std::string loadStatus_ = "Not initialized";
     std::string deathReason_ = "未生成";
 
-    Vector3 position_{ 0.0f, 0.0f, 0.0f };
-    Vector3 velocity_{ 0.0f, 0.0f, 0.0f };
-    Vector3 rotation_{ 0.0f, 0.0f, 0.0f };
-    Vector3 modelRotationOffset_{ 0.0f, 4.71238899f, 0.0f };
-    Vector3 visualBaseRotation_{ 0.0f, 0.0f, 0.0f };
-    Vector3 visualModelRotation_{ 0.0f, 0.0f, 0.0f };
-    Vector3 lastVisualForward_{ 0.0f, 0.0f, 1.0f };
-    Vector3 visualForwardOverride_{ 0.0f, 0.0f, 1.0f };
-    Vector3 scale_{ 0.35f, 0.35f, 0.35f };
+    ReepEngine::Vector3 position_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 velocity_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 rotation_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 modelRotationOffset_{ 0.0f, 4.71238899f, 0.0f };
+    ReepEngine::Vector3 visualBaseRotation_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 visualModelRotation_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastVisualForward_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 visualForwardOverride_{ 0.0f, 0.0f, 1.0f };
+    ReepEngine::Vector3 scale_{ 0.35f, 0.35f, 0.35f };
     float radius_ = 0.15f;
     float lifeTime_ = 6.0f;
     float currentTime_ = 0.0f;
@@ -104,7 +106,7 @@ private:
     bool hasVisualForwardOverride_ = false;
     bool composeOverrideModelRotation_ = false;
     bool initialized_ = false;
-    Vector3 previousPosition_{};
+    ReepEngine::Vector3 previousPosition_{};
     uint64_t combatLifetimeId_ = 0;
     bool scoreClaimed_ = false;
     bool nearMissArmed_ = false;

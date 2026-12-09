@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
+
 struct AnimationClip;
 
 using EulerTransform = Transform;
@@ -44,11 +46,11 @@ struct Joint {
 struct Skeleton {
     Skeleton(std::string name, std::vector<Joint> joints);
 
-    const std::string& GetName() const { return name_; }
-    int32_t GetRootIndex() const { return root_; }
-    const std::vector<Joint>& GetJoints() const { return joints_; }
+    const std::string& GetName() const { return skeletonName; }
+    int32_t GetRootIndex() const { return rootIndex; }
+    const std::vector<Joint>& GetJoints() const { return jointList; }
     int32_t FindJointIndex(const std::string& name) const;
-    size_t GetNamedJointCount() const { return jointMap_.size(); }
+    size_t GetNamedJointCount() const { return jointIndexByName.size(); }
 
     void SetJointLocalTransform(size_t index, const Transform& transform);
     void SetJointLocalRotation(size_t index, const Vector3& rotation);
@@ -58,11 +60,13 @@ struct Skeleton {
     void UpdateWorldTransforms();
 
 private:
-    std::string name_;
-    int32_t root_ = -1;
-    std::map<std::string, int32_t> jointMap_;
-    std::vector<Joint> joints_;
+    std::string skeletonName;
+    int32_t rootIndex = -1;
+    std::map<std::string, int32_t> jointIndexByName;
+    std::vector<Joint> jointList;
 };
 
 Skeleton CreateSkeleton(const Node& rootNode);
 void ApplyAnimation(Skeleton& skeleton, const AnimationClip& animation, float animationTime);
+
+} // namespace ReepEngine

@@ -21,21 +21,21 @@ const char* BoolText(bool value) {
 
 const char* EncounterStateText(KrakenTentacleWaveEncounterState state) {
     switch (state) {
-    case KrakenTentacleWaveEncounterState::WaitingForWave4:
+    case KrakenTentacleWaveEncounterState::kWaitingForWave4:
         return "ウェーブ4待機";
-    case KrakenTentacleWaveEncounterState::Starting:
+    case KrakenTentacleWaveEncounterState::kStarting:
         return "開始処理中";
-    case KrakenTentacleWaveEncounterState::Active:
+    case KrakenTentacleWaveEncounterState::kActive:
         return "交戦中";
-    case KrakenTentacleWaveEncounterState::Defeating:
+    case KrakenTentacleWaveEncounterState::kDefeating:
         return "撃破演出中";
-    case KrakenTentacleWaveEncounterState::CompletionPublished:
+    case KrakenTentacleWaveEncounterState::kCompletionPublished:
         return "完了通知済み";
-    case KrakenTentacleWaveEncounterState::WaitingForWave5:
+    case KrakenTentacleWaveEncounterState::kWaitingForWave5:
         return "ウェーブ5待機";
-    case KrakenTentacleWaveEncounterState::Completed:
+    case KrakenTentacleWaveEncounterState::kCompleted:
         return "完了";
-    case KrakenTentacleWaveEncounterState::Error:
+    case KrakenTentacleWaveEncounterState::kError:
         return "エラー";
     }
     return "不明";
@@ -43,22 +43,22 @@ const char* EncounterStateText(KrakenTentacleWaveEncounterState state) {
 
 const char* KrakenStateText(KrakenTentacleMidbossState state) {
     switch (state) {
-    case KrakenTentacleMidbossState::Hidden: return "非表示";
-    case KrakenTentacleMidbossState::Idle: return "待機";
-    case KrakenTentacleMidbossState::Windup: return "振りかぶり";
-    case KrakenTentacleMidbossState::WindupHold: return "振りかぶり保持";
-    case KrakenTentacleMidbossState::Slam: return "振り下ろし";
-    case KrakenTentacleMidbossState::ImpactHold: return "衝撃保持";
-    case KrakenTentacleMidbossState::Recovery: return "復帰中";
-    case KrakenTentacleMidbossState::SweepPull: return "横薙ぎ引き込み";
-    case KrakenTentacleMidbossState::SweepWarning: return "横薙ぎ予告";
-    case KrakenTentacleMidbossState::SweepStrike: return "横薙ぎ";
-    case KrakenTentacleMidbossState::SweepWithdraw: return "横薙ぎ後の退避";
-    case KrakenTentacleMidbossState::SweepCounter: return "横薙ぎ後の反撃";
-    case KrakenTentacleMidbossState::SweepReturn: return "横薙ぎ復帰";
-    case KrakenTentacleMidbossState::Defeated: return "撃破済み";
-    case KrakenTentacleMidbossState::Retreating: return "退場中";
-    case KrakenTentacleMidbossState::RetreatCompleted: return "退場完了";
+    case KrakenTentacleMidbossState::kHidden: return "非表示";
+    case KrakenTentacleMidbossState::kIdle: return "待機";
+    case KrakenTentacleMidbossState::kWindup: return "振りかぶり";
+    case KrakenTentacleMidbossState::kWindupHold: return "振りかぶり保持";
+    case KrakenTentacleMidbossState::kSlam: return "振り下ろし";
+    case KrakenTentacleMidbossState::kImpactHold: return "衝撃保持";
+    case KrakenTentacleMidbossState::kRecovery: return "復帰中";
+    case KrakenTentacleMidbossState::kSweepPull: return "横薙ぎ引き込み";
+    case KrakenTentacleMidbossState::kSweepWarning: return "横薙ぎ予告";
+    case KrakenTentacleMidbossState::kSweepStrike: return "横薙ぎ";
+    case KrakenTentacleMidbossState::kSweepWithdraw: return "横薙ぎ後の退避";
+    case KrakenTentacleMidbossState::kSweepCounter: return "横薙ぎ後の反撃";
+    case KrakenTentacleMidbossState::kSweepReturn: return "横薙ぎ復帰";
+    case KrakenTentacleMidbossState::kDefeated: return "撃破済み";
+    case KrakenTentacleMidbossState::kRetreating: return "退場中";
+    case KrakenTentacleMidbossState::kRetreatCompleted: return "退場完了";
     }
     return "不明";
 }
@@ -66,10 +66,10 @@ const char* KrakenStateText(KrakenTentacleMidbossState state) {
 
 void KrakenTentacleWaveEncounterController::DrawImGui() {
 #ifdef USE_IMGUI
-    if (!DebugUiWorkspace::BeginPanel(
+    if (!ReepEngine::debugUiWorkspace::BeginPanel(
             "クラーケン中ボス ウェーブ4連携"
             "###KrakenTentacleWave4Encounter")) {
-        DebugUiWorkspace::EndPanel();
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -86,11 +86,11 @@ void KrakenTentacleWaveEncounterController::DrawImGui() {
     const std::size_t currentIndex = hasManager
         ? waveManager_->GetCurrentWaveIndex()
         : EnemyWaveManager::kInvalidWaveIndex;
-    const bool canAttack = state_ == KrakenTentacleWaveEncounterState::Active &&
+    const bool canAttack = state_ == KrakenTentacleWaveEncounterState::kActive &&
         schedulerEnabled_ && hasKraken && kraken_->IsVisible() &&
         kraken_->GetCurrentHp() > 0.0f && !kraken_->IsDefeatPending() &&
         !kraken_->IsDefeatStarted() && !kraken_->IsDefeatCompleted() &&
-        kraken_->GetRuntimeState() == KrakenTentacleMidbossState::Idle &&
+        kraken_->GetRuntimeState() == KrakenTentacleMidbossState::kIdle &&
         kraken_->IsAttackDamageEnabled() &&
         kraken_->IsProjectileDamageEnabled() && detectedChainCount_ > 0;
 
@@ -107,7 +107,7 @@ void KrakenTentacleWaveEncounterController::DrawImGui() {
             static_cast<unsigned long long>(hasManager ?
                 waveManager_->GetCurrentWaveRevision() : 0));
         ImGui::Text("対象ウェーブID: %s",
-            KrakenTentacleWaveEncounterConfig::kTargetWaveId.data());
+            krakenTentacleWaveEncounterConfig::kTargetWaveId.data());
         ImGui::Text("対象ウェーブ改訂番号: %llu",
             static_cast<unsigned long long>(targetWaveRevision_));
         ImGui::Text("ウェーブ4検出: %s", BoolText(IsTargetWaveCurrent()));
@@ -121,8 +121,8 @@ void KrakenTentacleWaveEncounterController::DrawImGui() {
     if (ImGui::CollapsingHeader("中ボス戦状態##Encounter", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::Text("中ボス戦状態: %s", EncounterStateText(state_));
         ImGui::Text("交戦開始済み: %s", BoolText(encounterStartedForRevision_));
-        ImGui::Text("交戦完了: %s", BoolText(state_ == KrakenTentacleWaveEncounterState::Completed));
-        ImGui::Text("交戦エラー: %s", BoolText(state_ == KrakenTentacleWaveEncounterState::Error));
+        ImGui::Text("交戦完了: %s", BoolText(state_ == KrakenTentacleWaveEncounterState::kCompleted));
+        ImGui::Text("交戦エラー: %s", BoolText(state_ == KrakenTentacleWaveEncounterState::kError));
         ImGui::Text("中ボス自動制御中: %s", BoolText(IsControllingKraken()));
         ImGui::Text("中ボス実行状態: %s", hasKraken ?
             KrakenStateText(kraken_->GetRuntimeState()) : "未接続");
@@ -174,9 +174,9 @@ void KrakenTentacleWaveEncounterController::DrawImGui() {
         constexpr float kRadiansToDegrees =
             180.0f / std::numbers::pi_v<float>;
         const float currentFov = camera_ ? camera_->GetFovY() : 0.0f;
-        const Vector3 currentViewOffset = camera_
+        const ReepEngine::Vector3 currentViewOffset = camera_
             ? camera_->GetViewTranslationOffset()
-            : Vector3{};
+            : ReepEngine::Vector3{};
         ImGui::Text("通常画角: %.2f 度",
             baseFovY_ * kRadiansToDegrees);
         ImGui::Text("ウェーブ4画角: %.2f 度",
@@ -388,45 +388,45 @@ void KrakenTentacleWaveEncounterController::DrawImGui() {
 
     if (ImGui::CollapsingHeader("操作##Controls")) {
         if (ImGui::Button("中ボス戦状態を再取得##Refresh")) {
-            pendingDebugCommand_ = PendingDebugCommand::Refresh;
+            pendingDebugCommand_ = PendingDebugCommand::kRefresh;
         }
         ImGui::SameLine();
-        const bool canForceStart = state_ == KrakenTentacleWaveEncounterState::WaitingForWave4 && IsTargetWaveCurrent();
+        const bool canForceStart = state_ == KrakenTentacleWaveEncounterState::kWaitingForWave4 && IsTargetWaveCurrent();
         ImGui::BeginDisabled(!canForceStart);
         if (ImGui::Button("ウェーブ4交戦を強制開始##ForceStart")) {
-            pendingDebugCommand_ = PendingDebugCommand::ForceStart;
+            pendingDebugCommand_ = PendingDebugCommand::kForceStart;
         }
         ImGui::EndDisabled();
-        if (ImGui::Button("自動攻撃を有効化##SchedulerOn") && state_ == KrakenTentacleWaveEncounterState::Active) {
-            pendingDebugCommand_ = PendingDebugCommand::SchedulerOn;
+        if (ImGui::Button("自動攻撃を有効化##SchedulerOn") && state_ == KrakenTentacleWaveEncounterState::kActive) {
+            pendingDebugCommand_ = PendingDebugCommand::kSchedulerOn;
         }
         ImGui::SameLine();
         if (ImGui::Button("自動攻撃を無効化##SchedulerOff")) {
-            pendingDebugCommand_ = PendingDebugCommand::SchedulerOff;
+            pendingDebugCommand_ = PendingDebugCommand::kSchedulerOff;
         }
         ImGui::BeginDisabled(!canAttack);
         if (ImGui::Button("次の攻撃を即時開始##AttackNow")) {
-            pendingDebugCommand_ = PendingDebugCommand::AttackNow;
+            pendingDebugCommand_ = PendingDebugCommand::kAttackNow;
         }
         ImGui::EndDisabled();
         if (ImGui::Button("レール停止を再同期##RailResync")) {
-            pendingDebugCommand_ = PendingDebugCommand::RailResync;
+            pendingDebugCommand_ = PendingDebugCommand::kRailResync;
         }
         ImGui::SameLine();
         if (ImGui::Button("外部完了条件を再同期##ObjectiveResync") && hasManager) {
-            pendingDebugCommand_ = PendingDebugCommand::ObjectiveResync;
+            pendingDebugCommand_ = PendingDebugCommand::kObjectiveResync;
         }
         if (ImGui::Button("中ボス戦状態を初期化##Reset")) {
-            pendingDebugCommand_ = PendingDebugCommand::Reset;
+            pendingDebugCommand_ = PendingDebugCommand::kReset;
         }
         ImGui::SameLine();
-        ImGui::BeginDisabled(state_ != KrakenTentacleWaveEncounterState::Error);
+        ImGui::BeginDisabled(state_ != KrakenTentacleWaveEncounterState::kError);
         if (ImGui::Button("エラーを解除##ClearError")) {
-            pendingDebugCommand_ = PendingDebugCommand::ClearError;
+            pendingDebugCommand_ = PendingDebugCommand::kClearError;
         }
         ImGui::EndDisabled();
         if (ImGui::Button("ウェーブ4完了を模擬##SimulateCompletion")) {
-            pendingDebugCommand_ = PendingDebugCommand::SimulateCompletion;
+            pendingDebugCommand_ = PendingDebugCommand::kSimulateCompletion;
         }
     }
 
@@ -452,6 +452,6 @@ void KrakenTentacleWaveEncounterController::DrawImGui() {
         ImGui::TextWrapped("最後の警告: %s", lastWarning_.c_str());
     }
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

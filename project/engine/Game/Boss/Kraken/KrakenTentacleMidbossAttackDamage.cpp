@@ -12,9 +12,9 @@ namespace {
 
     bool IsAttackPlayerEvent(
         const KrakenTentacleCollisionEventSnapshot& event) {
-        return event.pair.key.role == KrakenColliderPreviewRole::Attack &&
+        return event.pair.key.role == KrakenColliderPreviewRole::kAttack &&
             event.pair.key.targetKind ==
-                KrakenTentacleCollisionTargetKind::Player;
+                KrakenTentacleCollisionTargetKind::kPlayer;
     }
 }
 
@@ -38,7 +38,7 @@ GetAttackPlayerEnterEventsThisFrame() const {
     for (const KrakenTentacleCollisionEventSnapshot& collisionEvent :
         collisionFrameEvents) {
         if (collisionEvent.transition !=
-                KrakenTentacleCollisionTransition::Enter ||
+                KrakenTentacleCollisionTransition::kEnter ||
             !IsAttackPlayerEvent(collisionEvent)) {
             continue;
         }
@@ -72,14 +72,14 @@ IsAttackDamagePhaseActive() const {
     if (IsSweepState()) {
         return sweep.damageEnd > sweep.damageStart;
     }
-    if (state != KrakenTentacleMidbossState::Slam &&
-        state != KrakenTentacleMidbossState::ImpactHold) {
+    if (state != KrakenTentacleMidbossState::kSlam &&
+        state != KrakenTentacleMidbossState::kImpactHold) {
         return false;
     }
     return std::any_of(
         capsuleSnapshots.begin(), capsuleSnapshots.end(),
         [this](const KrakenTentacleMidbossCapsuleSnapshot& collider) {
-            return collider.role == KrakenColliderPreviewRole::Attack &&
+            return collider.role == KrakenColliderPreviewRole::kAttack &&
                 collider.chainIndex == selectedAttackChainIndex &&
                 collider.phaseActive;
         });
@@ -101,7 +101,7 @@ void KrakenTentacleMidbossController::Impl::BeginAttackDamageSequence() {
     attackDamageDiagnostics.lastClosestPoint = {};
     attackDamageDiagnostics.hpBefore = -1;
     attackDamageDiagnostics.hpAfter = -1;
-    attackDamageDiagnostics.lastResult = KrakenAttackDamageResult::None;
+    attackDamageDiagnostics.lastResult = KrakenAttackDamageResult::kNone;
     ++attackDamageDiagnostics.attackStartCount;
 }
 
@@ -175,10 +175,10 @@ void KrakenTentacleMidbossController::Impl::UpdateAttackDamage() {
             if (!IsAttackPlayerEvent(event)) {
                 continue;
             }
-            if (event.transition == KrakenTentacleCollisionTransition::Stay) {
+            if (event.transition == KrakenTentacleCollisionTransition::kStay) {
                 ++attackDamageDiagnostics.stayDamageSuppressionCount;
             } else if (
-                event.transition == KrakenTentacleCollisionTransition::Exit) {
+                event.transition == KrakenTentacleCollisionTransition::kExit) {
                 ++attackDamageDiagnostics.exitDamageSuppressionCount;
                 exitObservedAfterHitAttempt |= hitAttemptConsumedThisAttack;
             }
@@ -208,7 +208,7 @@ void KrakenTentacleMidbossController::Impl::UpdateAttackDamage() {
     if (!selection.ready) {
         attackDamageDiagnostics.lastResult = selection.result;
         if (selection.result ==
-            KrakenAttackDamageResult::HitAlreadyConsumed) {
+            KrakenAttackDamageResult::kHitAlreadyConsumed) {
             ++attackDamageDiagnostics.sameAttackHitSuppressionCount;
             if (exitObservedAfterHitAttempt) {
                 ++attackDamageDiagnostics.reenterDamageSuppressionCount;
@@ -232,24 +232,24 @@ void KrakenTentacleMidbossController::Impl::UpdateAttackDamage() {
         damageBlockedThisAttack = true;
         ++attackDamageDiagnostics.contextUnavailableCount;
         attackDamageDiagnostics.lastResult =
-            KrakenAttackDamageResult::ContextUnavailable;
+            KrakenAttackDamageResult::kContextUnavailable;
     } else if (!attackDamageDiagnostics.playerAlive) {
         damageBlockedThisAttack = true;
         ++attackDamageDiagnostics.playerDeathRejectionCount;
         attackDamageDiagnostics.lastResult =
-            KrakenAttackDamageResult::BlockedByDeath;
+            KrakenAttackDamageResult::kBlockedByDeath;
     } else if (attackDamageDiagnostics.barrelRollInvincible) {
         damageBlockedThisAttack = true;
         ++attackDamageDiagnostics.invincibilityRejectionCount;
         ++attackDamageDiagnostics.barrelRollRejectionCount;
         attackDamageDiagnostics.lastResult =
-            KrakenAttackDamageResult::BlockedByBarrelRoll;
+            KrakenAttackDamageResult::kBlockedByBarrelRoll;
     } else if (attackDamageDiagnostics.damageInvincible) {
         damageBlockedThisAttack = true;
         ++attackDamageDiagnostics.invincibilityRejectionCount;
         ++attackDamageDiagnostics.damageInvincibilityRejectionCount;
         attackDamageDiagnostics.lastResult =
-            KrakenAttackDamageResult::BlockedByDamageInvincibility;
+            KrakenAttackDamageResult::kBlockedByDamageInvincibility;
     } else {
         const int damageAmount = std::clamp(
             attackDamage, 1, damageFeedbackController->GetMaxHp());
@@ -259,7 +259,7 @@ void KrakenTentacleMidbossController::Impl::UpdateAttackDamage() {
             damageBlockedThisAttack = true;
             ++attackDamageDiagnostics.damageApiRejectionCount;
             attackDamageDiagnostics.lastResult =
-                KrakenAttackDamageResult::DamageApiRejected;
+                KrakenAttackDamageResult::kDamageApiRejected;
         } else {
             damageAppliedThisAttack = true;
             ++attackDamageDiagnostics.damageAppliedCount;
@@ -269,7 +269,7 @@ void KrakenTentacleMidbossController::Impl::UpdateAttackDamage() {
                     attackDamageDiagnostics.maximumDamageCountPerAttack,
                     attackDamageDiagnostics.currentDamageCount);
             attackDamageDiagnostics.lastResult =
-                KrakenAttackDamageResult::Applied;
+                KrakenAttackDamageResult::kApplied;
             if (damageFeedbackController->IsDead()) {
                 if (attackDamageEffectController && collisionPlayer) {
                     attackDamageEffectController->PlayPlayerDeathExplosion(

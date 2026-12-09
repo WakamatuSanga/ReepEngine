@@ -1,14 +1,14 @@
 ﻿#pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <cstdint>
 #include <string>
 
-class Camera;
+namespace ReepEngine { class Camera; }
 class CameraShakeController;
 class EnemyDefeatEffectController;
 class GpuParticleEffectPlayer;
 class Player;
-class PrimitiveEffectSystem;
+namespace ReepEngine { class PrimitiveEffectSystem; }
 class RailShooterCameraRig;
 struct EnemyBreakupPose;
 
@@ -17,54 +17,54 @@ public:
     CombatEffectController();
     ~CombatEffectController();
 
-    void Initialize(PrimitiveEffectSystem* primitiveEffectSystem, GpuParticleEffectPlayer* gpuParticleEffectPlayer, Player* player);
+    void Initialize(ReepEngine::PrimitiveEffectSystem* primitiveEffectSystem, GpuParticleEffectPlayer* gpuParticleEffectPlayer, Player* player);
     void Finalize();
     bool PrepareForPresentation();
     void SetCameraShakeController(CameraShakeController* controller) { cameraShakeController_ = controller; }
     void SetRailCameraRig(const RailShooterCameraRig* rig) { railCameraRig_ = rig; }
     void SetEnemyDefeatEffectController(EnemyDefeatEffectController* controller) { enemyDefeatEffectController_ = controller; }
-    void Update(float deltaTime, const Camera* camera);
+    void Update(float deltaTime, const ReepEngine::Camera* camera);
     void Draw();
     void DrawAfterCloud();
     void DrawImGui();
 
-    void PlayStage1EnemyHit(const Vector3& hitPosition, const EnemyBreakupPose* defeatedEnemy = nullptr);
-    void PlayPlayerBulletHitEnemy(const Vector3& position);
-    void PlayPlayerBulletHitEnemy(const Vector3& position, bool lethalHit);
+    void PlayStage1EnemyHit(const ReepEngine::Vector3& hitPosition, const EnemyBreakupPose* defeatedEnemy = nullptr);
+    void PlayPlayerBulletHitEnemy(const ReepEngine::Vector3& position);
+    void PlayPlayerBulletHitEnemy(const ReepEngine::Vector3& position, bool lethalHit);
     void PlayPlayerBulletHitEnemy(
-        const Vector3& position,
+        const ReepEngine::Vector3& position,
         bool lethalHit,
         float runtimeScale);
     bool TryPlayPlayerBulletHitEnemy(
-        const Vector3& position,
+        const ReepEngine::Vector3& position,
         bool lethalHit,
         float runtimeScale);
-    void PlayEnemyBulletHitPlayer(const Vector3& position, float runtimeScale = 1);
-    void PlayPlayerDeathExplosion(const Vector3& position, float scale = 1,
+    void PlayEnemyBulletHitPlayer(const ReepEngine::Vector3& position, float runtimeScale = 1);
+    void PlayPlayerDeathExplosion(const ReepEngine::Vector3& position, float scale = 1,
         float brightness = 1, float amount = 1, float lifetime = 1);
-    void PlayEnemyDeathExplosion(const Vector3& position);
+    void PlayEnemyDeathExplosion(const ReepEngine::Vector3& position);
 
     bool IsEnabled() const { return enableCombatEffects_; }
 
 private:
     bool PlayHitRing(
-        const Vector3& position,
+        const ReepEngine::Vector3& position,
         const char* effectType,
         float ringScale,
         float ringAlpha,
         bool ringEnabled, float particleScale = 1);
-    void PlayExplosion(const Vector3& position, const char* effectType,
+    void PlayExplosion(const ReepEngine::Vector3& position, const char* effectType,
         float scale = 1, float brightness = 1, float amount = 1, float lifetime = 1);
-    bool PlayGpuEffectAt(const std::string& jsonPath, const Vector3& position, const char* label);
-    void RecordEffect(const char* effectType, const Vector3& position, const char* result);
+    bool PlayGpuEffectAt(const std::string& jsonPath, const ReepEngine::Vector3& position, const char* label);
+    void RecordEffect(const char* effectType, const ReepEngine::Vector3& position, const char* result);
 
-    PrimitiveEffectSystem* primitiveEffectSystem_ = nullptr;
+    ReepEngine::PrimitiveEffectSystem* primitiveEffectSystem_ = nullptr;
     GpuParticleEffectPlayer* gpuParticleEffectPlayer_ = nullptr;
     Player* player_ = nullptr;
     CameraShakeController* cameraShakeController_ = nullptr;
     const RailShooterCameraRig* railCameraRig_ = nullptr;
     EnemyDefeatEffectController* enemyDefeatEffectController_ = nullptr;
-    Vector3 lastEffectPosition_{ 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 lastEffectPosition_{ 0.0f, 0.0f, 0.0f };
     std::string lastEffectType_ = "None";
     std::string lastEffectResult_ = "Not initialized";
     uint64_t playerHitEffectCount_ = 0;

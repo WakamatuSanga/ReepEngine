@@ -18,7 +18,7 @@ public:
     static constexpr float kPeakDuration = 1.30f;
     static constexpr float kRecoveryDuration = 0.95f;
 
-    enum class RoarPhase { Idle, Windup, Peak, Recovery };
+    enum class RoarPhase { kIdle, kWindup, kPeak, kRecovery };
 
     bool CanAcceptDamage(bool exposed) const { return exposed && hp_ > 0; }
 
@@ -38,29 +38,29 @@ public:
         staggerTime_ = (std::max)(0.0f, staggerTime_ - dt);
         staggerCooldown_ = (std::max)(0.0f, staggerCooldown_ - dt);
 
-        if (phase_ == RoarPhase::Idle) return false;
+        if (phase_ == RoarPhase::kIdle) return false;
         roarTime_ += dt;
         switch (phase_) {
-        case RoarPhase::Windup:
+        case RoarPhase::kWindup:
             if (roarTime_ >= kWindupDuration) {
                 roarTime_ -= kWindupDuration;
-                phase_ = RoarPhase::Peak;
+                phase_ = RoarPhase::kPeak;
                 return true;
             }
             break;
-        case RoarPhase::Peak:
+        case RoarPhase::kPeak:
             if (roarTime_ >= kPeakDuration) {
                 roarTime_ -= kPeakDuration;
-                phase_ = RoarPhase::Recovery;
+                phase_ = RoarPhase::kRecovery;
             }
             break;
-        case RoarPhase::Recovery:
+        case RoarPhase::kRecovery:
             if (roarTime_ >= kRecoveryDuration) {
                 roarTime_ = 0.0f;
-                phase_ = RoarPhase::Idle;
+                phase_ = RoarPhase::kIdle;
             }
             break;
-        case RoarPhase::Idle:
+        case RoarPhase::kIdle:
             break;
         }
         return false;
@@ -75,7 +75,7 @@ public:
             return;
         }
 
-        if (phase_ != RoarPhase::Idle) return;
+        if (phase_ != RoarPhase::kIdle) return;
         hitGap_ = kHitGap;
         if (!roared_) {
             roarDamage_ += lost;
@@ -85,7 +85,7 @@ public:
                 roarHitCount_ = 0;
                 staggerDamage_ = 0;
                 staggerTime_ = 0.0f;
-                phase_ = RoarPhase::Windup;
+                phase_ = RoarPhase::kWindup;
                 roarTime_ = 0.0f;
                 return;
             }
@@ -102,7 +102,7 @@ public:
     }
 
     bool ConfirmRoar() {
-        if (phase_ != RoarPhase::Peak || roared_) return false;
+        if (phase_ != RoarPhase::kPeak || roared_) return false;
         roared_ = true;
         return true;
     }
@@ -113,22 +113,22 @@ public:
     }
 
     float GetWindupProgress() const {
-        return phase_ == RoarPhase::Windup ? roarTime_ / kWindupDuration : 0.0f;
+        return phase_ == RoarPhase::kWindup ? roarTime_ / kWindupDuration : 0.0f;
     }
 
     float GetPeakProgress() const {
-        return phase_ == RoarPhase::Peak ? roarTime_ / kPeakDuration : 0.0f;
+        return phase_ == RoarPhase::kPeak ? roarTime_ / kPeakDuration : 0.0f;
     }
 
     float GetRoarSpread() const {
         switch (phase_) {
-        case RoarPhase::Windup: return GetWindupProgress();
-        case RoarPhase::Peak: return 1.0f;
-        case RoarPhase::Recovery: {
+        case RoarPhase::kWindup: return GetWindupProgress();
+        case RoarPhase::kPeak: return 1.0f;
+        case RoarPhase::kRecovery: {
             const float t = roarTime_ / kRecoveryDuration;
             return 1.0f - t * t * (3.0f - 2.0f * t);
         }
-        case RoarPhase::Idle: return 0.0f;
+        case RoarPhase::kIdle: return 0.0f;
         }
         return 0.0f;
     }
@@ -147,7 +147,7 @@ private:
     void ClearTransient() {
         staggerDamage_ = roarDamage_ = roarHitCount_ = 0;
         hitGap_ = staggerTime_ = staggerCooldown_ = roarTime_ = 0.0f;
-        phase_ = RoarPhase::Idle;
+        phase_ = RoarPhase::kIdle;
     }
 
     int hp_ = kMaxHp;
@@ -159,6 +159,6 @@ private:
     float staggerTime_ = 0.0f;
     float staggerCooldown_ = 0.0f;
     float roarTime_ = 0.0f;
-    RoarPhase phase_ = RoarPhase::Idle;
+    RoarPhase phase_ = RoarPhase::kIdle;
     bool roared_ = false;
 };

@@ -1,5 +1,7 @@
 #pragma once
 
+namespace ReepEngine {
+
 // シーンの基底クラス（Stateパターンのインターフェース）
 class IScene {
 public:
@@ -26,3 +28,5 @@ public:
     // Fullscreen scenes are presented behind their overlay UI instead of a docked Game View.
     virtual bool UsesFullscreenScenePresentation() const { return false; }
 };
+
+} // namespace ReepEngine

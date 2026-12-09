@@ -2,13 +2,15 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace ReepEngine {
+
 class Camera;
 class Input;
 class WinApp;
 
 enum class RuntimeMode {
-    Debug,
-    Game,
+    kDebug,
+    kGame,
 };
 
 class RuntimeModeController {
@@ -89,6 +91,8 @@ public:
     static void DrawActiveMenuBarImGui();
 
 private:
+    class ModeState;
+
     struct CameraPoseSnapshot {
         float position[3]{};
         float rotation[3]{};
@@ -100,7 +104,8 @@ private:
         bool valid = false;
     };
 
-    void SetMode(RuntimeMode mode);
+    void ChangeMode(const ModeState& state);
+    void DrawDebugImGui();
     CameraPoseSnapshot CaptureCameraPose(const Camera* camera) const;
     bool HasCameraPoseChanged(const CameraPoseSnapshot& before, const CameraPoseSnapshot& after) const;
     void RestoreCameraPose(Camera* camera, const CameraPoseSnapshot& pose) const;
@@ -108,7 +113,7 @@ private:
 
     WinApp* winApp_ = nullptr;
     PerformanceStats performanceStats_{};
-    RuntimeMode mode_ = RuntimeMode::Game;
+    const ModeState* modeState_;
     float gameModeRenderScale_ = 1.0f;
     bool requestedWindowFullscreen_ = false;
     bool useGameModeRenderScale_ = true;
@@ -118,10 +123,12 @@ private:
     bool cameraModeSwitchChangedThisFrame_ = false;
     bool cameraProjectionUpdatedOnModeSwitch_ = false;
     bool cameraPoseRestoredOnModeSwitch_ = false;
-    RuntimeMode modeBeforeCameraDiagnostics_ = RuntimeMode::Debug;
+    RuntimeMode modeBeforeCameraDiagnostics_ = RuntimeMode::kDebug;
     CameraPoseSnapshot cameraPoseBeforeModeSwitch_{};
     CameraPoseSnapshot cameraPoseAfterModeSwitch_{};
     ShadowLikeDebugSettings shadowLikeDebugSettings_{};
 
-    static RuntimeModeController* activeController_;
+    static RuntimeModeController* sActiveController;
 };
+
+} // namespace ReepEngine

@@ -10,7 +10,7 @@
 #include <cmath>
 
 namespace {
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) &&
         std::isfinite(value.z);
 }
@@ -18,7 +18,7 @@ bool IsFinite(const Vector3& value) {
 
 bool KrakenTentacleWaveEncounterController::BeginEncounter() {
     ClearEntrance();
-    state_ = KrakenTentacleWaveEncounterState::Starting;
+    state_ = KrakenTentacleWaveEncounterState::kStarting;
     if (!ValidateContexts() || !ValidateObjective()) {
         EnterError("Wave 4 Encounterの開始Contextが無効です。");
         return false;
@@ -60,7 +60,7 @@ bool KrakenTentacleWaveEncounterController::BeginEncounter() {
         return false;
     }
 
-    const Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
+    const ReepEngine::Matrix4x4& cameraWorld = camera_->GetWorldMatrix();
     spawnCameraPosition_ = camera_->GetTranslate();
     spawnCameraForward_ = {
         cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2] };
@@ -93,14 +93,14 @@ bool KrakenTentacleWaveEncounterController::BeginEncounter() {
     publishedDefeatSequenceId_ = 0;
     encounterStartedForRevision_ = true;
     ++wave4StartCount_;
-    activeEntranceSettings_ = entranceSettings_;
+    activeEntranceSettings_ = sEntranceSettings;
     fovBlendDuration_ = activeEntranceSettings_.cameraBlendDuration;
-    entrancePhase_ = EntrancePhase::Shake;
+    entrancePhase_ = EntrancePhase::kShake;
     if (activeEntranceSettings_.shakeDuration > 0.0f) {
         entranceShake_->Start(
             activeEntranceSettings_.shakeDuration,
             activeEntranceSettings_.shakeAmplitude,
-            KrakenTentacleWaveEncounterConfig::kEntranceShakeFrequency);
+            krakenTentacleWaveEncounterConfig::kEntranceShakeFrequency);
     }
     return true;
 }
@@ -161,7 +161,7 @@ bool KrakenTentacleWaveEncounterController::RearmForNewWave4Revision() {
     nextWaveRevision_ = 0;
     encounterStartedForRevision_ = false;
     railStopSucceeded_ = false;
-    state_ = KrakenTentacleWaveEncounterState::WaitingForWave4;
+    state_ = KrakenTentacleWaveEncounterState::kWaitingForWave4;
     ++rearmSuccessCount_;
     lastRearmSucceeded_ = true;
     lastRearmFailureReason_ = "なし";
@@ -186,7 +186,7 @@ bool KrakenTentacleWaveEncounterController::PrepareWave4Reentry(
     observedWaveId_ = currentWaveId;
     observedWaveRevision_ = currentRevision;
     if (!observationChanged ||
-        currentWaveId != KrakenTentacleWaveEncounterConfig::kTargetWaveId) {
+        currentWaveId != krakenTentacleWaveEncounterConfig::kTargetWaveId) {
         return true;
     }
 
@@ -200,7 +200,7 @@ bool KrakenTentacleWaveEncounterController::PrepareWave4Reentry(
         lastReentryStateAfter_ = state_;
     };
 
-    if (state_ == KrakenTentacleWaveEncounterState::Completed) {
+    if (state_ == KrakenTentacleWaveEncounterState::kCompleted) {
         recordReentry();
         lastRearmAttempted_ = false;
         lastRearmSucceeded_ = false;
@@ -248,7 +248,7 @@ bool KrakenTentacleWaveEncounterController::PrepareWave4Reentry(
         return true;
     }
 
-    if (state_ == KrakenTentacleWaveEncounterState::WaitingForWave4) {
+    if (state_ == KrakenTentacleWaveEncounterState::kWaitingForWave4) {
         return true;
     }
 
@@ -258,7 +258,7 @@ bool KrakenTentacleWaveEncounterController::PrepareWave4Reentry(
     lastRearmSucceeded_ = false;
     lastRearmFailureReason_ =
         "完了状態以外でのウェーブ4再入場は自動処理しません。";
-    if (state_ == KrakenTentacleWaveEncounterState::Error) {
+    if (state_ == KrakenTentacleWaveEncounterState::kError) {
         lastWarning_ = lastRearmFailureReason_;
         return false;
     }
@@ -292,7 +292,7 @@ void KrakenTentacleWaveEncounterController::PreRailUpdate(
 
     if (waveManager_->GetCurrentWaveRevision() == 0 &&
         waveManager_->GetCurrentWaveId().empty() &&
-        state_ != KrakenTentacleWaveEncounterState::WaitingForWave4 &&
+        state_ != KrakenTentacleWaveEncounterState::kWaitingForWave4 &&
         waveManager_->IsExternalWaveObjectiveConfigured() &&
         !waveManager_->IsExternalWaveObjectiveCompleted()) {
         Reset();
@@ -307,11 +307,11 @@ void KrakenTentacleWaveEncounterController::PreRailUpdate(
         return;
     }
 
-    if (state_ == KrakenTentacleWaveEncounterState::WaitingForWave4) {
+    if (state_ == KrakenTentacleWaveEncounterState::kWaitingForWave4) {
         // 通常進行では母艦の本戦を経てWave 5へ進む。ここでは旧触手戦の指名を待つ。
         if (!IsTargetWaveCurrent()) {
             const bool warningPending = waveManager_->IsWaitingForStartWarning(
-                KrakenTentacleWaveEncounterConfig::kTargetWaveId);
+                krakenTentacleWaveEncounterConfig::kTargetWaveId);
             if (railHoldEnabled_ != warningPending && !SetRailHold(warningPending)) {
                 EnterError("WARNING中のレール停止を設定できませんでした。");
             }
@@ -324,13 +324,13 @@ void KrakenTentacleWaveEncounterController::PreRailUpdate(
             return;
         }
         if (encounterStartedForRevision_ && handledWaveId_ ==
-            KrakenTentacleWaveEncounterConfig::kTargetWaveId &&
+            krakenTentacleWaveEncounterConfig::kTargetWaveId &&
             handledWaveRevision_ == revision) {
             ++duplicateStartSuppressionCount_;
             return;
         }
         handledWaveId_ = std::string(
-            KrakenTentacleWaveEncounterConfig::kTargetWaveId);
+            krakenTentacleWaveEncounterConfig::kTargetWaveId);
         handledWaveRevision_ = revision;
         targetWaveRevision_ = revision;
         const bool started = BeginEncounter();
@@ -347,19 +347,19 @@ void KrakenTentacleWaveEncounterController::PreRailUpdate(
         return;
     }
 
-    if ((state_ == KrakenTentacleWaveEncounterState::Starting ||
-         state_ == KrakenTentacleWaveEncounterState::Active ||
-         state_ == KrakenTentacleWaveEncounterState::Defeating) &&
+    if ((state_ == KrakenTentacleWaveEncounterState::kStarting ||
+         state_ == KrakenTentacleWaveEncounterState::kActive ||
+         state_ == KrakenTentacleWaveEncounterState::kDefeating) &&
         !IsTargetWaveCurrent()) {
         ++unexpectedWaveChangeCount_;
         EnterError("中ボス撃破完了前にWaveが変更されました。");
         return;
     }
-    if (state_ == KrakenTentacleWaveEncounterState::Starting) {
+    if (state_ == KrakenTentacleWaveEncounterState::kStarting) {
         UpdateEntrance(gameplayDeltaTime);
         return;
     }
-    if (state_ == KrakenTentacleWaveEncounterState::Active) {
+    if (state_ == KrakenTentacleWaveEncounterState::kActive) {
         if (!kraken_->IsVisible()) {
             ++duplicateSpawnSuppressionCount_;
             EnterError("Encounter中に中ボスが非表示になりました。");
@@ -378,28 +378,28 @@ void KrakenTentacleWaveEncounterController::PreRailUpdate(
 
 bool KrakenTentacleWaveEncounterController::ProcessPendingDebugCommand() {
     const PendingDebugCommand command = pendingDebugCommand_;
-    pendingDebugCommand_ = PendingDebugCommand::None;
+    pendingDebugCommand_ = PendingDebugCommand::kNone;
     switch (command) {
-    case PendingDebugCommand::None:
+    case PendingDebugCommand::kNone:
         return false;
-    case PendingDebugCommand::Reset:
-    case PendingDebugCommand::ClearError:
+    case PendingDebugCommand::kReset:
+    case PendingDebugCommand::kClearError:
         Reset();
         return true;
-    case PendingDebugCommand::Refresh: {
+    case PendingDebugCommand::kRefresh: {
         const bool valid = ValidateContexts() && ValidateObjective();
         lastWarning_ = valid
             ? "交戦状態を再確認しました。"
             : "再確認で無効な状態を検出しました。";
         return false;
     }
-    case PendingDebugCommand::ForceStart:
-        if (state_ == KrakenTentacleWaveEncounterState::WaitingForWave4 &&
+    case PendingDebugCommand::kForceStart:
+        if (state_ == KrakenTentacleWaveEncounterState::kWaitingForWave4 &&
             IsTargetWaveCurrent() && waveManager_ &&
             waveManager_->GetCurrentWaveRevision() != 0 &&
             !encounterStartedForRevision_) {
             handledWaveId_ = std::string(
-                KrakenTentacleWaveEncounterConfig::kTargetWaveId);
+                krakenTentacleWaveEncounterConfig::kTargetWaveId);
             handledWaveRevision_ = waveManager_->GetCurrentWaveRevision();
             targetWaveRevision_ = handledWaveRevision_;
             BeginEncounter();
@@ -408,34 +408,34 @@ bool KrakenTentacleWaveEncounterController::ProcessPendingDebugCommand() {
             lastWarning_ = "現在の状態ではウェーブ4交戦を強制開始できません。";
         }
         return true;
-    case PendingDebugCommand::SchedulerOn:
-        if (state_ == KrakenTentacleWaveEncounterState::Active) {
+    case PendingDebugCommand::kSchedulerOn:
+        if (state_ == KrakenTentacleWaveEncounterState::kActive) {
             schedulerEnabled_ = true;
         }
         return false;
-    case PendingDebugCommand::SchedulerOff:
+    case PendingDebugCommand::kSchedulerOff:
         schedulerEnabled_ = false;
         CancelFollowupAttack();
         return false;
-    case PendingDebugCommand::AttackNow:
-        if (state_ == KrakenTentacleWaveEncounterState::Active &&
+    case PendingDebugCommand::kAttackNow:
+        if (state_ == KrakenTentacleWaveEncounterState::kActive &&
             schedulerEnabled_) {
             attackTimer_ = currentAttackDelay_;
             UpdateAttackScheduler(0.0f);
         }
         return false;
-    case PendingDebugCommand::RailResync:
+    case PendingDebugCommand::kRailResync:
         if (!SetRailHold(IsControllingKraken())) {
             lastWarning_ = "レール停止の再同期に失敗しました。";
         }
         return false;
-    case PendingDebugCommand::ObjectiveResync:
+    case PendingDebugCommand::kObjectiveResync:
         if (!waveManager_ || !waveManager_->SetExternalWaveObjectiveCompleted(
                 completionPublished_)) {
             lastWarning_ = "外部目標の再同期に失敗しました。";
         }
         return false;
-    case PendingDebugCommand::SimulateCompletion:
+    case PendingDebugCommand::kSimulateCompletion:
         lastWarning_ =
             "デバッグ模擬では実際の完了通知を行いません。";
         return false;
@@ -447,15 +447,15 @@ void KrakenTentacleWaveEncounterController::PostKrakenUpdate() {
     if (!initialized_ || !kraken_) {
         return;
     }
-    if (state_ == KrakenTentacleWaveEncounterState::Active &&
+    if (state_ == KrakenTentacleWaveEncounterState::kActive &&
         kraken_->IsDefeatStarted()) {
         schedulerEnabled_ = false;
         CancelFollowupAttack();
         ++defeatAttackSuppressionCount_;
-        state_ = KrakenTentacleWaveEncounterState::Defeating;
+        state_ = KrakenTentacleWaveEncounterState::kDefeating;
     }
-    if ((state_ == KrakenTentacleWaveEncounterState::Active ||
-         state_ == KrakenTentacleWaveEncounterState::Defeating) &&
+    if ((state_ == KrakenTentacleWaveEncounterState::kActive ||
+         state_ == KrakenTentacleWaveEncounterState::kDefeating) &&
         kraken_->IsDefeatCompleted()) {
         PublishCompletion();
     }
@@ -464,17 +464,17 @@ void KrakenTentacleWaveEncounterController::PostKrakenUpdate() {
 void KrakenTentacleWaveEncounterController::PostWaveUpdate(
     float gameplayDeltaTime) {
     RefreshFramingDiagnostics();
-    if (!initialized_ || state_ == KrakenTentacleWaveEncounterState::Error) {
+    if (!initialized_ || state_ == KrakenTentacleWaveEncounterState::kError) {
         return;
     }
     if (!std::isfinite(gameplayDeltaTime) || gameplayDeltaTime < 0.0f) {
         EnterError("Wave移行待機時間が有限値ではありません。");
         return;
     }
-    if (state_ == KrakenTentacleWaveEncounterState::CompletionPublished) {
-        state_ = KrakenTentacleWaveEncounterState::WaitingForWave5;
+    if (state_ == KrakenTentacleWaveEncounterState::kCompletionPublished) {
+        state_ = KrakenTentacleWaveEncounterState::kWaitingForWave5;
     }
-    if (state_ == KrakenTentacleWaveEncounterState::WaitingForWave5) {
+    if (state_ == KrakenTentacleWaveEncounterState::kWaitingForWave5) {
         if (IsNextWaveCurrent() && waveManager_->GetCurrentWaveRevision() != 0) {
             CompleteWave5Transition();
             return;

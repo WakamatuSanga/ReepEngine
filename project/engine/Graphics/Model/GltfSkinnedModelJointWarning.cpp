@@ -6,6 +6,8 @@
 #include <cmath>
 #include <cstddef>
 
+namespace ReepEngine {
+
 void GltfSkinnedModel::SetOpacity(float opacity) {
     if (!materialState_) return;
     opacity = std::isfinite(opacity) ? std::clamp(opacity, 0.0f, 1.0f) : 0.0f;
@@ -58,3 +60,5 @@ void GltfSkinnedModel::SetJointWarning(
     }
     inputVerticesResource_->Unmap(0, nullptr);
 }
+
+} // namespace ReepEngine

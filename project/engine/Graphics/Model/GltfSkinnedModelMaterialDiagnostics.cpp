@@ -3,6 +3,8 @@
 #include "GltfSkinnedModelMaterialData.h"
 #include "Model.h"
 
+namespace ReepEngine {
+
 GltfSkinnedMaterialDiagnostics
 GltfSkinnedModel::GetMaterialDiagnostics() const {
     if (!materialState_) {
@@ -36,3 +38,5 @@ GltfSkinnedModel::GetMaterialDiagnostics() const {
     }
     return diagnostics;
 }
+
+} // namespace ReepEngine

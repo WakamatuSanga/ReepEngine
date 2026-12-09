@@ -4,8 +4,8 @@
 
 // Private storage for the existing FX owner's bounded following instances.
 struct GpuParticleEffectPlayer::FollowingEffect {
-    std::unique_ptr<GpuParticleSystem> system;
-    GpuParticle::ParticleEffectData data;
+    std::unique_ptr<ReepEngine::GpuParticleSystem> system;
+    ReepEngine::gpuParticle::ParticleEffectData data;
     DamageSource source;
     FollowHandle handle = 0;
     float age = 0;

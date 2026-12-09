@@ -7,61 +7,63 @@
 #include <vector>
 
 class BoostController;
-class Camera;
+namespace ReepEngine { class Camera; }
 class EnemyManager;
+namespace ReepEngine {
 class GpuParticleSystem;
 class Model;
 class Object3d;
 class Object3dCommon;
+}
 class Player;
-class VolumetricCloudPass;
+namespace ReepEngine { class VolumetricCloudPass; }
 
 class InfluenceFieldManager {
 public:
     InfluenceFieldManager();
     ~InfluenceFieldManager();
 
-    void Initialize(Object3dCommon* object3dCommon, Camera* camera);
+    void Initialize(ReepEngine::Object3dCommon* object3dCommon, ReepEngine::Camera* camera);
     void Finalize();
     void SetTargets(Player* player, const EnemyManager* enemyManager, BoostController* boostController);
-    void SetConsumers(GpuParticleSystem* gpuParticleSystem, VolumetricCloudPass* cloudPass);
+    void SetConsumers(ReepEngine::GpuParticleSystem* gpuParticleSystem, ReepEngine::VolumetricCloudPass* cloudPass);
     void SetDebugVisualsEnabled(bool enabled);
     void Update(float deltaTime);
     void DrawDebug();
     void DrawImGui();
 
-    const std::vector<InfluenceField>& GetFields() const { return fields_; }
+    const std::vector<ReepEngine::InfluenceField>& GetFields() const { return fields_; }
     uint32_t GetFieldCount() const { return fieldCount_; }
 
 private:
     void BuildFields();
-    void AddField(const InfluenceField& field);
+    void AddField(const ReepEngine::InfluenceField& field);
     void PackFields();
     void PushToConsumers();
     void UpdateDebugObjects();
     void EnsureDebugObjects(size_t count);
     void EnsureTunnelDebugObject();
-    uint32_t BuildFlags(const InfluenceField& field) const;
+    uint32_t BuildFlags(const ReepEngine::InfluenceField& field) const;
     float GetBoostPower() const;
 
-    Object3dCommon* object3dCommon_ = nullptr;
-    Camera* camera_ = nullptr;
+    ReepEngine::Object3dCommon* object3dCommon_ = nullptr;
+    ReepEngine::Camera* camera_ = nullptr;
     Player* player_ = nullptr;
     const EnemyManager* enemyManager_ = nullptr;
     BoostController* boostController_ = nullptr;
-    GpuParticleSystem* gpuParticleSystem_ = nullptr;
-    VolumetricCloudPass* cloudPass_ = nullptr;
+    ReepEngine::GpuParticleSystem* gpuParticleSystem_ = nullptr;
+    ReepEngine::VolumetricCloudPass* cloudPass_ = nullptr;
 
-    std::vector<InfluenceField> fields_;
-    std::array<Vector4, kMaxInfluenceFields> centersAndRadius_{};
-    std::array<Vector4, kMaxInfluenceFields> params_{};
+    std::vector<ReepEngine::InfluenceField> fields_;
+    std::array<ReepEngine::Vector4, ReepEngine::kMaxInfluenceFields> centersAndRadius_{};
+    std::array<ReepEngine::Vector4, ReepEngine::kMaxInfluenceFields> params_{};
     uint32_t fieldCount_ = 0;
 
-    Model* debugPlayerSphereModel_ = nullptr;
-    Model* debugEnemySphereModel_ = nullptr;
-    Model* debugTunnelModel_ = nullptr;
-    std::vector<std::unique_ptr<Object3d>> debugSphereObjects_;
-    std::unique_ptr<Object3d> debugTunnelObject_;
+    ReepEngine::Model* debugPlayerSphereModel_ = nullptr;
+    ReepEngine::Model* debugEnemySphereModel_ = nullptr;
+    ReepEngine::Model* debugTunnelModel_ = nullptr;
+    std::vector<std::unique_ptr<ReepEngine::Object3d>> debugSphereObjects_;
+    std::unique_ptr<ReepEngine::Object3d> debugTunnelObject_;
 
     bool enabled_ = true;
     bool enablePlayerInfluence_ = true;
@@ -91,8 +93,8 @@ private:
     float railFlowScale_ = 1.0f;
     float railSpawnAheadDistance_ = 24.0f;
     float railDespawnBehindDistance_ = 8.0f;
-    Vector3 fixedRailFlowDirection_{0.0f, 0.0f, -1.0f};
-    Vector3 lastRailFlowDirection_{0.0f, 0.0f, -1.0f};
+    ReepEngine::Vector3 fixedRailFlowDirection_{0.0f, 0.0f, -1.0f};
+    ReepEngine::Vector3 lastRailFlowDirection_{0.0f, 0.0f, -1.0f};
 
     bool useCameraForwardTunnel_ = true;
     float tunnelLength_ = 18.0f;

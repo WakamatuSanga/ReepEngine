@@ -16,6 +16,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     constexpr float kMinSegmentLength = 0.0001f;
 
@@ -215,7 +217,7 @@ void LevelRailRuntime::Rebuild(const LevelSceneData& sceneData, bool axisConvers
 
         const RailInterpolationMode activeMode = useSmoothedRailEvaluation_
             ? interpolationMode_
-            : RailInterpolationMode::Linear;
+            : RailInterpolationMode::kLinear;
         LevelRailEvaluator::BuildSampleTable(
             rail->sampleTable,
             rail->points,
@@ -306,9 +308,9 @@ bool LevelRailRuntime::DrawImGui() {
         needsRebuild = true;
     }
     const char* interpolationModeNames[] = { "Linear", "CatmullRom" };
-    int interpolationModeIndex = interpolationMode_ == RailInterpolationMode::CatmullRom ? 1 : 0;
+    int interpolationModeIndex = interpolationMode_ == RailInterpolationMode::kCatmullRom ? 1 : 0;
     if (ImGui::Combo("Rail Interpolation Mode", &interpolationModeIndex, interpolationModeNames, 2)) {
-        interpolationMode_ = interpolationModeIndex == 1 ? RailInterpolationMode::CatmullRom : RailInterpolationMode::Linear;
+        interpolationMode_ = interpolationModeIndex == 1 ? RailInterpolationMode::kCatmullRom : RailInterpolationMode::kLinear;
         needsRebuild = true;
     }
     if (ImGui::SliderInt("Smoothing Subdivisions Per Segment", &smoothingSubdivisionsPerSegment_, 1, 32)) {
@@ -594,3 +596,4 @@ void LevelRailRuntime::ResetRailActor() {
     UpdateCurrentEvaluation();
 }
 
+} // namespace ReepEngine

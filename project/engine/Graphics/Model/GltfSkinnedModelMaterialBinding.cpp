@@ -11,10 +11,13 @@
 #include <utility>
 #include <vector>
 
+namespace ReepEngine {
+
 namespace {
     constexpr std::size_t AlignConstantBufferSize(
         std::size_t sizeInBytes) {
-        return (sizeInBytes + 0xffu) & ~std::size_t{ 0xffu };
+        constexpr size_t kAlignmentMask = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1;
+        return (sizeInBytes + kAlignmentMask) & ~kAlignmentMask;
     }
 
     bool FailBinding(
@@ -88,7 +91,7 @@ bool InitializeGltfSkinnedMaterialBindings(
             state.materials[materialIndex];
         Model::Material* mappedMaterial = nullptr;
         const auto& data = runtime.data;
-        const float alphaReference = data.alphaMode == GltfSkinnedAlphaMode::Mask ? data.alphaCutoff : -1.0f;
+        const float alphaReference = data.alphaMode == GltfSkinnedAlphaMode::kMask ? data.alphaCutoff : -1.0f;
 
         if (materialIndex == 0) {
             if (!model.InitializeSkinnedMaterial(data.baseColorFactor, alphaReference, data.metallicFactor, data.roughnessFactor)) {
@@ -314,3 +317,5 @@ bool Model::DrawIndexRangesWithMaterials(
     }
     return true;
 }
+
+} // namespace ReepEngine

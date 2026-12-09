@@ -17,23 +17,23 @@
 namespace {
     constexpr float kMinVectorLength = 0.00001f;
     constexpr float kPi = 3.14159265358979323846f;
-    Vector3 AddVector3(const Vector3& lhs, const Vector3& rhs) {
+    ReepEngine::Vector3 AddVector3(const ReepEngine::Vector3& lhs, const ReepEngine::Vector3& rhs) {
         return { lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z };
     }
 
-    Vector3 ScaleVector3(const Vector3& value, float scale) {
+    ReepEngine::Vector3 ScaleVector3(const ReepEngine::Vector3& value, float scale) {
         return { value.x * scale, value.y * scale, value.z * scale };
     }
 
-    Vector3 NegateVector3(const Vector3& value) {
+    ReepEngine::Vector3 NegateVector3(const ReepEngine::Vector3& value) {
         return { -value.x, -value.y, -value.z };
     }
 
-    float Length(const Vector3& value) {
+    float Length(const ReepEngine::Vector3& value) {
         return std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
     }
 
-    Vector3 Normalize(const Vector3& value, const Vector3& fallback) {
+    ReepEngine::Vector3 Normalize(const ReepEngine::Vector3& value, const ReepEngine::Vector3& fallback) {
         const float length = Length(value);
         if (length <= kMinVectorLength || !std::isfinite(length)) {
             return fallback;
@@ -41,7 +41,7 @@ namespace {
         return { value.x / length, value.y / length, value.z / length };
     }
 
-    Vector4 ScaleColor(const Vector4& value, float brightness) {
+    ReepEngine::Vector4 ScaleColor(const ReepEngine::Vector4& value, float brightness) {
         return {
             std::clamp(value.x * brightness, 0.0f, 4.0f),
             std::clamp(value.y * brightness, 0.0f, 4.0f),
@@ -50,26 +50,26 @@ namespace {
         };
     }
 
-    Vector3 MakeLineRotation(const Vector3& direction) {
-        const Vector3 normalized = Normalize(direction, { 0.0f, 0.0f, 1.0f });
+    ReepEngine::Vector3 MakeLineRotation(const ReepEngine::Vector3& direction) {
+        const ReepEngine::Vector3 normalized = Normalize(direction, { 0.0f, 0.0f, 1.0f });
         const float yaw = std::atan2(normalized.x, normalized.z);
         const float horizontal = std::sqrt(normalized.x * normalized.x + normalized.z * normalized.z);
         const float pitch = std::atan2(-normalized.y, horizontal);
         return { pitch, yaw, 0.0f };
     }
 
-    void ApplyModelMaterial(Model* model, const Vector4& color) {
+    void ApplyModelMaterial(ReepEngine::Model* model, const ReepEngine::Vector4& color) {
         if (!model) {
             return;
         }
         model->SetMaterialAppearance(color, false, 0.0f);
     }
 
-    GpuParticle::ParticleType MakeJetParticleType(
+    ReepEngine::gpuParticle::ParticleType MakeJetParticleType(
         const char* name,
-        const Vector4& baseColor,
-        const Vector4& startColor,
-        const Vector4& endColor,
+        const ReepEngine::Vector4& baseColor,
+        const ReepEngine::Vector4& startColor,
+        const ReepEngine::Vector4& endColor,
         float startScale,
         float endScale,
         float lifeMin,
@@ -78,9 +78,9 @@ namespace {
         float speedMax,
         bool affectedByRailFlow,
         float railFlowScale) {
-        GpuParticle::ParticleType type;
+        ReepEngine::gpuParticle::ParticleType type;
         type.name = name;
-        type.texturePath = GpuParticle::kFallbackParticleTexturePath;
+        type.texturePath = ReepEngine::gpuParticle::kFallbackParticleTexturePath;
         type.baseColor = baseColor;
         type.startColor = startColor;
         type.endColor = endColor;
@@ -99,13 +99,13 @@ namespace {
         type.influenceResponseScale = 0.0f;
         type.affectedByRailFlow = affectedByRailFlow;
         type.railFlowScale = railFlowScale;
-        GpuParticle::NormalizeParticleEffectType(type);
+        ReepEngine::gpuParticle::NormalizeParticleEffectType(type);
         return type;
     }
 
-    GpuParticle::Emitter MakeJetEmitter(
-        const Vector3& position,
-        const Vector3& direction,
+    ReepEngine::gpuParticle::Emitter MakeJetEmitter(
+        const ReepEngine::Vector3& position,
+        const ReepEngine::Vector3& direction,
         float coneAngleDegrees,
         float coneHeight,
         float emissionRate,
@@ -113,11 +113,11 @@ namespace {
         uint32_t particleTypeIndex) {
         const float safeConeHeight = (std::max)(coneHeight, 0.001f);
         const float coneAngleRadians = std::clamp(coneAngleDegrees, 1.0f, 70.0f) * (kPi / 180.0f);
-        GpuParticle::Emitter emitter;
+        ReepEngine::gpuParticle::Emitter emitter;
         emitter.enabled = true;
         emitter.position = position;
         emitter.direction = Normalize(direction, { 0.0f, -1.0f, 0.0f });
-        emitter.shape = GpuParticle::EmitterShape::Cone;
+        emitter.shape = ReepEngine::gpuParticle::EmitterShape::kCone;
         emitter.radius = std::tan(coneAngleRadians) * safeConeHeight;
         emitter.coneHeight = safeConeHeight;
         emitter.boxSize = { 0.05f, 0.05f, 0.05f };
@@ -129,8 +129,8 @@ namespace {
         return emitter;
     }
 
-    GpuParticle::ParticleEffectData MakeDefaultJetEffectData() {
-        GpuParticle::ParticleEffectData data;
+    ReepEngine::gpuParticle::ParticleEffectData MakeDefaultJetEffectData() {
+        ReepEngine::gpuParticle::ParticleEffectData data;
         data.runtime.randomEnabled = true;
         data.runtime.useFreeListEmit = true;
         data.runtime.generateUnusedList = true;
@@ -169,7 +169,7 @@ namespace {
         data.emitters.push_back(MakeJetEmitter({ 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, 10.1f, 0.160f, 0.0f, 101u, 0u));
         data.emitters.back().enabled = false;
         data.emitters.push_back(MakeJetEmitter({ 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, 10.1f, 0.160f, 2003.0f, 211u, 1u));
-        GpuParticle::NormalizeParticleEffectData(data);
+        ReepEngine::gpuParticle::NormalizeParticleEffectData(data);
         return data;
     }
 }
@@ -178,12 +178,12 @@ PlayerJetExhaustController::PlayerJetExhaustController() = default;
 PlayerJetExhaustController::~PlayerJetExhaustController() = default;
 
 bool PlayerJetExhaustController::Initialize(
-    Object3dCommon* object3dCommon,
-    Camera* camera,
+    ReepEngine::Object3dCommon* object3dCommon,
+    ReepEngine::Camera* camera,
     Player* player,
     BoostController* boostController,
-    DirectXCommon* dxCommon,
-    SrvManager* srvManager) {
+    ReepEngine::DirectXCommon* dxCommon,
+    ReepEngine::SrvManager* srvManager) {
     object3dCommon_ = object3dCommon;
     camera_ = camera;
     player_ = player;
@@ -195,7 +195,7 @@ bool PlayerJetExhaustController::Initialize(
         return false;
     }
 
-    particleSystem_ = std::make_unique<GpuParticleSystem>();
+    particleSystem_ = std::make_unique<ReepEngine::GpuParticleSystem>();
     if (!particleSystem_->Initialize(dxCommon_, srvManager_)) {
         loadStatus_ = "Failed to initialize GpuParticleSystem";
         return false;
@@ -233,9 +233,9 @@ bool PlayerJetExhaustController::LoadPreset() {
         return false;
     }
 
-    GpuParticle::ParticleEffectData data;
+    ReepEngine::gpuParticle::ParticleEffectData data;
     if (std::filesystem::exists(std::filesystem::path(presetPath_)) &&
-        GpuParticle::GpuParticleEffectSerializer::Load(presetPath_, data)) {
+        ReepEngine::gpuParticle::GpuParticleEffectSerializer::Load(presetPath_, data)) {
         loadStatus_ = "Loaded preset: " + presetPath_;
     } else {
         data = MakeDefaultJetEffectData();
@@ -263,8 +263,8 @@ bool PlayerJetExhaustController::LoadPreset() {
     generateUnusedList_ = data.runtime.useFreeListEmit || data.runtime.generateUnusedList;
     useDeadList_ = data.runtime.useDeadList;
     autoReuseDeadParticles_ = data.runtime.autoRecycleDeadList || data.runtime.autoReuseDeadParticles;
-    maxActiveExhaustParticles_ = std::clamp(data.runtime.maxActiveParticles, 1u, GpuParticle::kParticleCount);
-    maxEmitPerFrame_ = std::clamp(data.runtime.maxEmitPerFrame, 1u, GpuParticle::kParticleCount);
+    maxActiveExhaustParticles_ = std::clamp(data.runtime.maxActiveParticles, 1u, ReepEngine::gpuParticle::kParticleCount);
+    maxEmitPerFrame_ = std::clamp(data.runtime.maxEmitPerFrame, 1u, ReepEngine::gpuParticle::kParticleCount);
     maxOuterEmitPerFrame_ = (std::min)(maxOuterEmitPerFrame_, maxEmitPerFrame_);
     maxCoreEmitPerFrame_ = (std::min)(maxCoreEmitPerFrame_, maxEmitPerFrame_);
     data.runtime.useFreeListEmit = generateUnusedList_;
@@ -275,7 +275,7 @@ bool PlayerJetExhaustController::LoadPreset() {
     data.runtime.updateEnabled = true;
     data.runtime.maxActiveParticles = maxActiveExhaustParticles_;
     data.runtime.maxEmitPerFrame = maxEmitPerFrame_;
-    GpuParticle::NormalizeParticleEffectData(data);
+    ReepEngine::gpuParticle::NormalizeParticleEffectData(data);
     particleSystem_->ApplyEffectData(data);
     return true;
 }
@@ -297,7 +297,7 @@ void PlayerJetExhaustController::ApplyRuntimeSettings(float deltaTime) {
         ? LimitEmissionRateForFrame(outerSpawnRate_ * currentSpawnRateMultiplier_, maxOuterEmitPerFrame_, deltaTime)
         : 0.0f;
 
-    GpuParticle::ParticleType coreType = MakeJetParticleType(
+    ReepEngine::gpuParticle::ParticleType coreType = MakeJetParticleType(
         "JetCore",
         ScaleColor({ 1.0f, 0.95f, 0.68f, 0.90f }, currentBrightness_),
         ScaleColor({ 1.0f, 0.96f, 0.72f, 0.88f }, currentBrightness_),
@@ -310,7 +310,7 @@ void PlayerJetExhaustController::ApplyRuntimeSettings(float deltaTime) {
         coreSpeed * 1.15f,
         affectedByRailFlow_,
         railFlowScale_);
-    GpuParticle::ParticleType outerType = MakeJetParticleType(
+    ReepEngine::gpuParticle::ParticleType outerType = MakeJetParticleType(
         "JetOuterFlame",
         ScaleColor({ 1.0f, 0.32f, 0.035f, 0.20f * outerParticleAlphaScale_ }, currentBrightness_),
         ScaleColor({ 1.0f, 0.38f, 0.045f, 0.18f * outerParticleAlphaScale_ }, currentBrightness_),
@@ -325,8 +325,8 @@ void PlayerJetExhaustController::ApplyRuntimeSettings(float deltaTime) {
         railFlowScale_);
     // The existing outer flame (not the small nozzle glow) occluded the armor.
     // Only the target player's runtime type is narrowed; source presets/title stay intact.
-    if(player_ && RenderStyleComparison::IsTargetPresentation()) {
-        const auto& target=RenderStyleComparison::GetSettings().presentation;
+    if(player_ && renderStyleComparison::IsTargetPresentation()) {
+        const auto& target=renderStyleComparison::GetSettings().presentation;
         const float scale=std::clamp(target.outerFlameScale,.25f,1.f),alpha=std::clamp(target.outerFlameAlpha,.1f,1.f);
         outerType.startScale*=scale;outerType.endScale*=scale;
         outerType.baseColor.w*=alpha;outerType.startColor.w*=alpha;outerType.endColor.w*=alpha;
@@ -342,7 +342,7 @@ void PlayerJetExhaustController::ApplyRuntimeSettings(float deltaTime) {
     particleSystem_->SetParticleTypeRuntime(0, coreType);
     particleSystem_->SetParticleTypeRuntime(1, outerType);
 
-    GpuParticle::Emitter coreEmitter = MakeJetEmitter(
+    ReepEngine::gpuParticle::Emitter coreEmitter = MakeJetEmitter(
         currentNozzlePosition_,
         currentExhaustDirection_,
         coneAngleDegrees_,
@@ -351,7 +351,7 @@ void PlayerJetExhaustController::ApplyRuntimeSettings(float deltaTime) {
         101u,
         0u);
     coreEmitter.enabled = false;
-    GpuParticle::Emitter outerEmitter = MakeJetEmitter(
+    ReepEngine::gpuParticle::Emitter outerEmitter = MakeJetEmitter(
         currentNozzlePosition_,
         currentExhaustDirection_,
         coneAngleDegrees_ * 1.10f,
@@ -389,7 +389,7 @@ void PlayerJetExhaustController::DrawLayer(bool afterCloudLayer) {
     if (afterCloudLayer || !debugVisualsEnabled_ || !showDebugVisuals_ || !object3dCommon_) {
         return;
     }
-    object3dCommon_->CommonDrawSetting(Object3dCommon::BlendMode::kNormal);
+    object3dCommon_->CommonDrawSetting(ReepEngine::Object3dCommon::BlendMode::kNormal);
     if (nozzleDebugObject_) {
         nozzleDebugObject_->Draw();
     }
@@ -402,7 +402,7 @@ void PlayerJetExhaustController::EnsureDebugObjects() {
     if (!object3dCommon_ || !camera_) {
         return;
     }
-    ModelManager* modelManager = ModelManager::GetInstance();
+    ReepEngine::ModelManager* modelManager = ReepEngine::ModelManager::GetInstance();
     if (!nozzleDebugModel_) {
         nozzleDebugModel_ = modelManager->CreateSphere("PlayerJetExhaustNozzleDebug", 12);
         ApplyModelMaterial(nozzleDebugModel_, { 1.0f, 0.8f, 0.15f, 0.65f });
@@ -412,14 +412,14 @@ void PlayerJetExhaustController::EnsureDebugObjects() {
         ApplyModelMaterial(directionDebugModel_, { 1.0f, 0.35f, 0.05f, 0.42f });
     }
     if (!nozzleDebugObject_) {
-        nozzleDebugObject_ = std::make_unique<Object3d>();
+        nozzleDebugObject_ = std::make_unique<ReepEngine::Object3d>();
         nozzleDebugObject_->Initialize(object3dCommon_);
         nozzleDebugObject_->SetCamera(camera_);
         nozzleDebugObject_->SetEnvironmentMapEnabled(false);
         nozzleDebugObject_->SetModel(nozzleDebugModel_);
     }
     if (!directionDebugObject_) {
-        directionDebugObject_ = std::make_unique<Object3d>();
+        directionDebugObject_ = std::make_unique<ReepEngine::Object3d>();
         directionDebugObject_->Initialize(object3dCommon_);
         directionDebugObject_->SetCamera(camera_);
         directionDebugObject_->SetEnvironmentMapEnabled(false);
@@ -439,8 +439,8 @@ void PlayerJetExhaustController::UpdateDebugObjects() {
         nozzleDebugObject_->Update();
     }
     if (directionDebugObject_) {
-        const Vector3 end = AddVector3(currentNozzlePosition_, ScaleVector3(currentExhaustDirection_, debugDirectionLength_));
-        const Vector3 diff = AddVector3(end, NegateVector3(currentNozzlePosition_));
+        const ReepEngine::Vector3 end = AddVector3(currentNozzlePosition_, ScaleVector3(currentExhaustDirection_, debugDirectionLength_));
+        const ReepEngine::Vector3 diff = AddVector3(end, NegateVector3(currentNozzlePosition_));
         directionDebugObject_->SetTranslate(AddVector3(currentNozzlePosition_, ScaleVector3(diff, 0.5f)));
         directionDebugObject_->SetRotate(MakeLineRotation(diff));
         directionDebugObject_->SetScale({ 0.025f, 0.025f, (std::max)(Length(diff) * 0.5f, 0.001f) });
@@ -466,7 +466,7 @@ float PlayerJetExhaustController::LimitEmissionRateForFrame(float emissionRate, 
         return 0.0f;
     }
     const float safeDeltaTime = (std::max)(deltaTime, 1.0f / 240.0f);
-    const float frameLimitRate = static_cast<float>(std::clamp(maxEmitPerFrame, 1u, GpuParticle::kParticleCount)) / safeDeltaTime;
+    const float frameLimitRate = static_cast<float>(std::clamp(maxEmitPerFrame, 1u, ReepEngine::gpuParticle::kParticleCount)) / safeDeltaTime;
     return (std::min)(emissionRate, frameLimitRate);
 }
 

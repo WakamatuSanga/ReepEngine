@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include "Engine/Graphics/Camera/Camera.h"
 
@@ -12,31 +13,16 @@
 
 namespace {
 #ifdef USE_IMGUI
-    Vector4 TransformPoint(
-        const Vector3& value,
-        const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] + value.y * matrix.m[1][0] +
-                value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] + value.y * matrix.m[1][1] +
-                value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] + value.y * matrix.m[1][2] +
-                value.z * matrix.m[2][2] + matrix.m[3][2],
-            value.x * matrix.m[0][3] + value.y * matrix.m[1][3] +
-                value.z * matrix.m[2][3] + matrix.m[3][3],
-        };
-    }
-
     bool ProjectToScreen(
-        const Vector3& worldPosition,
-        const Camera* camera,
+        const ReepEngine::Vector3& worldPosition,
+        const ReepEngine::Camera* camera,
         const ImVec2& viewTopLeft,
         const ImVec2& viewSize,
         ImVec2& outScreen) {
         if (!camera || viewSize.x <= 0.0f || viewSize.y <= 0.0f) {
             return false;
         }
-        const Vector4 clip = TransformPoint(
+        const ReepEngine::Vector4 clip = ReepEngine::matrixMath::TransformPoint(
             worldPosition, camera->GetViewProjectionMatrix());
         if (!std::isfinite(clip.x) || !std::isfinite(clip.y) ||
             !std::isfinite(clip.z) || !std::isfinite(clip.w) ||
@@ -64,23 +50,23 @@ namespace {
     }
 
     float ProjectRadius(
-        const Vector3& center,
+        const ReepEngine::Vector3& center,
         float radius,
-        const Camera* camera,
+        const ReepEngine::Camera* camera,
         const ImVec2& viewTopLeft,
         const ImVec2& viewSize,
         const ImVec2& centerScreen) {
         if (!std::isfinite(radius) || radius <= 0.0f) {
             return 2.0f;
         }
-        constexpr std::array<Vector3, 3> axes = {{
+        constexpr std::array<ReepEngine::Vector3, 3> kAxes = {{
             { 1.0f, 0.0f, 0.0f },
             { 0.0f, 1.0f, 0.0f },
             { 0.0f, 0.0f, 1.0f },
         }};
         float pixels = 0.0f;
-        for (const Vector3& axis : axes) {
-            const Vector3 point = {
+        for (const ReepEngine::Vector3& axis : kAxes) {
+            const ReepEngine::Vector3 point = {
                 center.x + axis.x * radius,
                 center.y + axis.y * radius,
                 center.z + axis.z * radius,
@@ -110,13 +96,13 @@ namespace {
             return {};
         }
         switch (role) {
-        case KrakenColliderPreviewRole::Attack:
+        case KrakenColliderPreviewRole::kAttack:
             return phaseActive
                 ? DrawStyle{ IM_COL32(255, 51, 5, 242), 3.5f, 3.0f }
                 : DrawStyle{ IM_COL32(115, 20, 8, 90), 1.5f, 1.25f };
-        case KrakenColliderPreviewRole::Damage:
+        case KrakenColliderPreviewRole::kDamage:
             return { IM_COL32(70, 145, 255, 235), 2.5f, 2.0f };
-        case KrakenColliderPreviewRole::WeakPoint:
+        case KrakenColliderPreviewRole::kWeakPoint:
             return { IM_COL32(255, 220, 55, 240), 2.5f, 2.0f };
         default:
             return {};
@@ -129,11 +115,11 @@ namespace {
         bool showDamage,
         bool showWeakPoint) {
         switch (role) {
-        case KrakenColliderPreviewRole::Attack:
+        case KrakenColliderPreviewRole::kAttack:
             return showAttack;
-        case KrakenColliderPreviewRole::Damage:
+        case KrakenColliderPreviewRole::kDamage:
             return showDamage;
-        case KrakenColliderPreviewRole::WeakPoint:
+        case KrakenColliderPreviewRole::kWeakPoint:
             return showWeakPoint;
         default:
             return false;
@@ -143,7 +129,7 @@ namespace {
     void DrawCapsule(
         ImDrawList* drawList,
         const KrakenTentacleMidbossCapsuleSnapshot& collider,
-        const Camera* camera,
+        const ReepEngine::Camera* camera,
         const ImVec2& topLeft,
         const ImVec2& size) {
         ImVec2 start{};
@@ -188,7 +174,7 @@ namespace {
     void DrawSphere(
         ImDrawList* drawList,
         const KrakenTentacleMidbossTipSnapshot& sphere,
-        const Camera* camera,
+        const ReepEngine::Camera* camera,
         const ImVec2& topLeft,
         const ImVec2& size) {
         ImVec2 center{};

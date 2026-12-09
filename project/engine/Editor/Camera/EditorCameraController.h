@@ -1,6 +1,8 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <string>
+
+namespace ReepEngine {
 
 class Camera;
 class Input;
@@ -57,3 +59,5 @@ private:
     float wheelDollySpeed_ = 1.2f;
     float panSpeed_ = 0.015f;
 };
+
+} // namespace ReepEngine

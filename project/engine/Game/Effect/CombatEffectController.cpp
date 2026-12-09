@@ -50,7 +50,7 @@ CombatEffectController::CombatEffectController() = default;
 CombatEffectController::~CombatEffectController() = default;
 
 void CombatEffectController::Initialize(
-    PrimitiveEffectSystem* primitiveEffectSystem,
+    ReepEngine::PrimitiveEffectSystem* primitiveEffectSystem,
     GpuParticleEffectPlayer* gpuParticleEffectPlayer,
     Player* player) {
     primitiveEffectSystem_ = primitiveEffectSystem;
@@ -78,12 +78,12 @@ void CombatEffectController::Finalize() {
     player_ = nullptr;
 }
 
-void CombatEffectController::Update(float deltaTime, const Camera* camera) {
+void CombatEffectController::Update(float deltaTime, const ReepEngine::Camera* camera) {
     const auto rail = railCameraRig_ ? railCameraRig_->GetRailFlightPoseSnapshot(0.1f)
                                     : RailShooterCameraRig::RailFlightPoseSnapshot{};
-    const Vector3 wind = rail.valid
-        ? Vector3{ -rail.currentForward.x, -rail.currentForward.y, -rail.currentForward.z }
-        : Vector3{};
+    const ReepEngine::Vector3 wind = rail.valid
+        ? ReepEngine::Vector3{ -rail.currentForward.x, -rail.currentForward.y, -rail.currentForward.z }
+        : ReepEngine::Vector3{};
     if (enemyDefeatEffectController_) {
         enemyDefeatEffectController_->SetBreakupWind(wind);
     }
@@ -105,7 +105,7 @@ void CombatEffectController::DrawAfterCloud() {
     }
 }
 
-void CombatEffectController::PlayStage1EnemyHit(const Vector3& hitPosition, const EnemyBreakupPose* defeatedEnemy) {
+void CombatEffectController::PlayStage1EnemyHit(const ReepEngine::Vector3& hitPosition, const EnemyBreakupPose* defeatedEnemy) {
     ++enemyHitEffectCount_;
     if (defeatedEnemy) {
         ++enemyDeathEffectCount_;
@@ -125,8 +125,8 @@ void CombatEffectController::PlayStage1EnemyHit(const Vector3& hitPosition, cons
 void CombatEffectController::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(440.0f, 560.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("戦闘エフェクト確認 (Combat Effect Debug)")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("戦闘エフェクト確認 (Combat Effect Debug)")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -178,11 +178,11 @@ void CombatEffectController::DrawImGui() {
     ImGui::Text("Enemy Death Effect Count: %llu", static_cast<unsigned long long>(enemyDeathEffectCount_));
     ImGui::TextWrapped("Last Effect Result: %s", lastEffectResult_.c_str());
 
-    Vector3 testPosition = { 0.0f, 0.0f, 0.0f };
+    ReepEngine::Vector3 testPosition = { 0.0f, 0.0f, 0.0f };
     if (player_) {
         testPosition = player_->GetWorldPosition();
     }
-    const Vector3 stage1TestPosition{testPosition.x, testPosition.y + 0.8f, testPosition.z};
+    const ReepEngine::Vector3 stage1TestPosition{testPosition.x, testPosition.y + 0.8f, testPosition.z};
     if (ImGui::Button("ステージ1 命中テスト (Stage 1 Hit)")) {
         PlayStage1EnemyHit(stage1TestPosition);
     }
@@ -213,27 +213,27 @@ void CombatEffectController::DrawImGui() {
         gpuParticleEffectPlayer_->DrawImGui();
     }
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
-void CombatEffectController::PlayPlayerBulletHitEnemy(const Vector3& position) {
+void CombatEffectController::PlayPlayerBulletHitEnemy(const ReepEngine::Vector3& position) {
     PlayPlayerBulletHitEnemy(position, false, 1.0f);
 }
 
-void CombatEffectController::PlayPlayerBulletHitEnemy(const Vector3& position, bool lethalHit) {
+void CombatEffectController::PlayPlayerBulletHitEnemy(const ReepEngine::Vector3& position, bool lethalHit) {
     PlayPlayerBulletHitEnemy(position, lethalHit, 1.0f);
 }
 
 void CombatEffectController::PlayPlayerBulletHitEnemy(
-    const Vector3& position,
+    const ReepEngine::Vector3& position,
     bool lethalHit,
     float runtimeScale) {
     TryPlayPlayerBulletHitEnemy(position, lethalHit, runtimeScale);
 }
 
 bool CombatEffectController::TryPlayPlayerBulletHitEnemy(
-    const Vector3& position,
+    const ReepEngine::Vector3& position,
     bool lethalHit,
     float runtimeScale) {
     const float safeRuntimeScale = std::isfinite(runtimeScale)
@@ -248,23 +248,23 @@ bool CombatEffectController::TryPlayPlayerBulletHitEnemy(
         lethalHit ? true : enableEnemyHitRing_);
 }
 
-void CombatEffectController::PlayEnemyBulletHitPlayer(const Vector3& position, float runtimeScale) {
+void CombatEffectController::PlayEnemyBulletHitPlayer(const ReepEngine::Vector3& position, float runtimeScale) {
     ++playerHitEffectCount_;
     PlayHitRing(position, "EnemyBulletHitPlayer", playerHitRingScale_*runtimeScale, 1.0f, true, runtimeScale);
 }
 
-void CombatEffectController::PlayPlayerDeathExplosion(const Vector3& position, float scale, float brightness, float amount, float lifetime) {
+void CombatEffectController::PlayPlayerDeathExplosion(const ReepEngine::Vector3& position, float scale, float brightness, float amount, float lifetime) {
     ++playerDeathEffectCount_;
     PlayExplosion(position, "PlayerDeathExplosion", scale, brightness, amount, lifetime);
 }
 
-void CombatEffectController::PlayEnemyDeathExplosion(const Vector3& position) {
+void CombatEffectController::PlayEnemyDeathExplosion(const ReepEngine::Vector3& position) {
     ++enemyDeathEffectCount_;
     PlayExplosion(position, "EnemyDeathExplosion");
 }
 
 bool CombatEffectController::PlayHitRing(
-    const Vector3& position,
+    const ReepEngine::Vector3& position,
     const char* effectType,
     float ringScale,
     float ringAlpha,
@@ -304,7 +304,7 @@ bool CombatEffectController::PlayHitRing(
     return playedSomething;
 }
 
-void CombatEffectController::PlayExplosion(const Vector3& position, const char* effectType, float scale, float brightness, float amount, float lifetime) {
+void CombatEffectController::PlayExplosion(const ReepEngine::Vector3& position, const char* effectType, float scale, float brightness, float amount, float lifetime) {
     if (!enableCombatEffects_) {
         RecordEffect(effectType, position, "Combat effects disabled");
         return;
@@ -350,19 +350,19 @@ void CombatEffectController::PlayExplosion(const Vector3& position, const char* 
     }
 
     if (playedSomething && cameraShakeController_) {
-        cameraShakeController_->RequestGameplayShake(CameraShakeController::GameplayEvent::Explosion);
+        cameraShakeController_->RequestGameplayShake(CameraShakeController::GameplayEvent::kExplosion);
     }
     RecordEffect(effectType, position, playedSomething ? result.c_str() : "No explosion effect enabled");
 }
 
-bool CombatEffectController::PlayGpuEffectAt(const std::string& jsonPath, const Vector3& position, [[maybe_unused]] const char* label) {
+bool CombatEffectController::PlayGpuEffectAt(const std::string& jsonPath, const ReepEngine::Vector3& position, [[maybe_unused]] const char* label) {
     if (!enableGpuParticleEffects_ || !gpuParticleEffectPlayer_) {
         return false;
     }
     return gpuParticleEffectPlayer_->PlayGpuParticleEffectAt(jsonPath, position);
 }
 
-void CombatEffectController::RecordEffect(const char* effectType, const Vector3& position, const char* result) {
+void CombatEffectController::RecordEffect(const char* effectType, const ReepEngine::Vector3& position, const char* result) {
     lastEffectType_ = effectType ? effectType : "Unknown";
     lastEffectPosition_ = position;
     lastEffectResult_ = result ? result : "Unknown";

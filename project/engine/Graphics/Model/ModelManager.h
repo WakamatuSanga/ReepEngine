@@ -3,21 +3,28 @@
 #include <string>
 #include <memory>
 #include "Model.h"
-#include "ModelCommon.h"
 
-class ModelManager
-{
+namespace ReepEngine {
+
+class ModelCommon;
+
+class ModelManager {
     friend struct std::default_delete<ModelManager>;
 
-private:
-    static std::unique_ptr<ModelManager> instance_;
+    class ConstructionKey {
+        friend class ModelManager;
+        ConstructionKey() = default;
+    };
 
-    ModelManager() = default;
-    ~ModelManager() = default;
+private:
+    static std::unique_ptr<ModelManager> sInstance;
+
+    ~ModelManager();
     ModelManager(const ModelManager&) = delete;
     ModelManager& operator=(const ModelManager&) = delete;
 
 public:
+    explicit ModelManager(ConstructionKey);
     static ModelManager* GetInstance();
 
     void Initialize(DirectXCommon* dxCommon);
@@ -52,3 +59,5 @@ private:
     std::map<std::string, std::unique_ptr<Model>> models_;
     std::unique_ptr<ModelCommon> modelCommon_;
 };
+
+} // namespace ReepEngine

@@ -1,12 +1,14 @@
 #pragma once
 
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include <cstdint>
 #include <memory>
 #include <d3d12.h>
 #include <vector>
 #include <wrl.h>
+
+namespace ReepEngine {
 
 class Camera;
 class DirectXCommon;
@@ -26,6 +28,8 @@ public:
 
     bool Initialize(DirectXCommon* dxCommon, bool preserveDestinationAlpha = false, bool normalProjectileBlend = false, size_t initialVertexCapacity = 0);
     bool IsInitialized() const { return initialized_; }
+    static void AppendRingVertices(std::vector<Vertex>& vertices, const Vector3& center,
+        const Vector3& normal, const Vector3& preferredUp, float radius, float thickness, int segments);
     static bool TryProjectWarningEdge(const Matrix4x4& viewProjection, const Vector3& world,
         float& ndcY, float& ndcDepth);
     void DrawSweepWarningBand(const Camera& camera, const Vector2& topYAndDepth,
@@ -76,3 +80,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> normalProjectilePipeline_;
 };
+
+} // namespace ReepEngine

@@ -7,6 +7,8 @@
 #include <string>
 #include <memory>
 
+namespace ReepEngine {
+
 class Camera;
 class DirectXCommon;
 class SrvManager;
@@ -14,7 +16,13 @@ class SrvManager;
 class ParticleManager {
     friend struct std::default_delete<ParticleManager>;
 
+    class ConstructionKey {
+        friend class ParticleManager;
+        ConstructionKey() = default;
+    };
+
 public:
+    explicit ParticleManager(ConstructionKey) {}
     struct Particle {
         Transform transform;
         Vector3 velocity;
@@ -36,8 +44,8 @@ public:
     };
 
     struct ParticleForGPU {
-        Matrix4x4 WVP;
-        Matrix4x4 World;
+        Matrix4x4 wvp;
+        Matrix4x4 world;
         Vector4 color;
     };
 
@@ -61,7 +69,6 @@ public:
     const std::string& GetTexture() const { return textureName_; }
 
 private:
-    ParticleManager() = default;
     ~ParticleManager() = default;
     ParticleManager(const ParticleManager&) = delete;
     ParticleManager& operator=(const ParticleManager&) = delete;
@@ -70,7 +77,7 @@ private:
     void CreatePipelineState();
     void CreateModel();
 
-    static std::unique_ptr<ParticleManager> instance_;
+    static std::unique_ptr<ParticleManager> sInstance;
 
     DirectXCommon* dxCommon_ = nullptr;
     SrvManager* srvManager_ = nullptr;
@@ -98,3 +105,5 @@ private:
     EffectParams fireballEffectParams_{ {0.14f, 0.28f}, {0.18f, 0.36f}, {0.0f, 6.2831853f}, {0.22f, 0.40f}, {0.06f, 0.14f}, {0.95f, 1.0f}, {0.35f, 0.65f}, {0.05f, 0.16f}, 16 };
     EffectParams windEffectParams_{ {0.03f, 0.07f}, {0.7f, 1.5f}, {-0.2f, 0.2f}, {0.35f, 0.70f}, {0.12f, 0.24f}, {0.85f, 1.0f}, {0.90f, 1.0f}, {0.95f, 1.0f}, 20 };
 };
+
+} // namespace ReepEngine

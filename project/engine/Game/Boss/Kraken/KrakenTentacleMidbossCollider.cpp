@@ -1,4 +1,5 @@
 #include "Engine/Game/Boss/Kraken/KrakenTentacleMidbossControllerInternal.h"
+#include "Engine/Math/Matrix4x4.h"
 
 #include "Engine/Animation/Skeleton.h"
 
@@ -9,26 +10,10 @@ namespace {
     constexpr std::size_t kExpectedCapsulesPerChain = 4;
     constexpr std::uint64_t kColliderSlotsPerChain = 5;
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
-    }
-
-    Vector3 TransformPosition(
-        const Vector3& value,
-        const Matrix4x4& matrix) {
-        return {
-            value.x * matrix.m[0][0] +
-                value.y * matrix.m[1][0] +
-                value.z * matrix.m[2][0] + matrix.m[3][0],
-            value.x * matrix.m[0][1] +
-                value.y * matrix.m[1][1] +
-                value.z * matrix.m[2][1] + matrix.m[3][1],
-            value.x * matrix.m[0][2] +
-                value.y * matrix.m[1][2] +
-                value.z * matrix.m[2][2] + matrix.m[3][2],
-        };
     }
 
     std::size_t FindChainIndex(
@@ -60,7 +45,7 @@ bool KrakenTentacleMidbossController::Impl::RebuildColliderDefinitions() {
             lastError = "Collider定義の対象Chainが空です。";
             return false;
         }
-        Vector3 bindWeakPointPosition{};
+        ReepEngine::Vector3 bindWeakPointPosition{};
         if (!TryGetKrakenTentacleWeakPointSkeletonPosition(
                 *skeleton, chain.joints, bindWeakPointPosition)) {
             lastError = "Collider定義の弱点位置を取得できません。";
@@ -77,7 +62,7 @@ bool KrakenTentacleMidbossController::Impl::RebuildColliderDefinitions() {
         if (!result.valid ||
             result.capsules.size() != kExpectedCapsulesPerChain) {
             lastError = result.error ==
-                    KrakenTentacleColliderDefinitionError::None
+                    KrakenTentacleColliderDefinitionError::kNone
                 ? "1 Chainあたり4個のCapsuleを生成できませんでした。"
                 : GetKrakenTentacleColliderDefinitionErrorJapaneseLabel(
                     result.error);
@@ -95,12 +80,12 @@ void KrakenTentacleMidbossController::Impl::RefreshBoneSnapshots() {
         return;
     }
     boneSnapshots.reserve(skeleton->GetJoints().size());
-    for (const Joint& joint : skeleton->GetJoints()) {
+    for (const ReepEngine::Joint& joint : skeleton->GetJoints()) {
         KrakenTentacleMidbossBoneSnapshot snapshot{};
         snapshot.jointIndex = joint.index;
         snapshot.parentIndex = joint.parentIndex;
         snapshot.chainIndex = FindChainIndex(joint.index, chains);
-        snapshot.worldPosition = TransformPosition(
+        snapshot.worldPosition = ReepEngine::matrixMath::TransformPosition(
             joint.worldTranslate, worldMatrix);
         snapshot.isRoot = joint.index == skeleton->GetRootIndex();
         snapshot.valid = IsFinite(snapshot.worldPosition) &&
@@ -143,14 +128,14 @@ void KrakenTentacleMidbossController::Impl::RefreshColliderSnapshots() {
         ? std::clamp(stateElapsedTime / phaseDuration, 0.0f, 1.0f)
         : 0.0f;
     phaseState.slamDuration = GetKrakenTentacleAttackPhaseDuration(
-        attackSettings, KrakenTentacleAttackPreviewPhase::Slam);
+        attackSettings, KrakenTentacleAttackPreviewPhase::kSlam);
     phaseState.connected = IsVisible() && !IsDefeatState() && !entranceActive;
     phaseState.safetyRecovery = safetyStopped;
     phaseState.motionStateValid = IsVisible() && !IsDefeatState() && !entranceActive;
     phaseState.attackMotionActive = IsAttackState();
     phaseState.waitingForLoop = false;
     auto phaseSettings = colliderPhaseSettings;
-    if (state == KrakenTentacleMidbossState::SweepStrike) {
+    if (state == KrakenTentacleMidbossState::kSweepStrike) {
         phaseState.slamDuration = sweep.settings.strike;
         phaseSettings.attackActiveStartRatio = 0.0f;
     }
@@ -172,7 +157,7 @@ void KrakenTentacleMidbossController::Impl::RefreshColliderSnapshots() {
                     definition.recommendedLocalRadius,
                     colliderRadiusScale,
                     colliderGlobalRadiusScale);
-            const bool enabled = definition.role != KrakenColliderPreviewRole::Damage ||
+            const bool enabled = definition.role != KrakenColliderPreviewRole::kDamage ||
                 !SuppressSweepTarget(definition.chainIndex);
             const KrakenTentacleColliderPhaseEvaluation phase =
                 EvaluateKrakenTentacleColliderPhase(
@@ -195,7 +180,7 @@ void KrakenTentacleMidbossController::Impl::RefreshColliderSnapshots() {
             snapshot.worldEnd = evaluation.worldEnd;
             snapshot.worldCenter = evaluation.worldCenter;
             snapshot.worldRadius = evaluation.worldRadius;
-            if (IsSweepState() && definition.role == KrakenColliderPreviewRole::Attack &&
+            if (IsSweepState() && definition.role == KrakenColliderPreviewRole::kAttack &&
                 definition.chainIndex == selectedAttackChainIndex) {
                 snapshot.worldRadius = sweep.settings.bandHalfHeight;
             }
@@ -208,7 +193,7 @@ void KrakenTentacleMidbossController::Impl::RefreshColliderSnapshots() {
             capsuleSnapshots.push_back(snapshot);
 
             ++diagnostics.colliderCount;
-            if (definition.role == KrakenColliderPreviewRole::Attack) {
+            if (definition.role == KrakenColliderPreviewRole::kAttack) {
                 ++diagnostics.attackColliderCount;
                 if (definition.chainIndex == selectedAttackChainIndex) {
                     diagnostics.lastPhaseReason = phase.reason;
@@ -257,7 +242,7 @@ void KrakenTentacleMidbossController::Impl::RefreshColliderSnapshots() {
         snapshot.role = definition.role;
         snapshot.jointIndex = definition.tipJointIndex;
         snapshot.worldPosition = evaluation.worldPosition;
-        snapshot.chainTipWorldPosition = TransformPosition(
+        snapshot.chainTipWorldPosition = ReepEngine::matrixMath::TransformPosition(
             skeleton->GetJoints()[chains[definition.chainIndex].joints.back()].worldTranslate,
             worldMatrix);
         snapshot.bindWorldPosition = evaluation.bindWorldPosition;

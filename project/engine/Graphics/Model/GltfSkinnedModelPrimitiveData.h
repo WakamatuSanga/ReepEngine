@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+namespace ReepEngine {
+
 struct GltfSkinnedPrimitiveAccessors {
     int position = -1;
     int normal = -1;
@@ -93,3 +95,5 @@ struct GltfSkinnedPrimitiveState {
     std::vector<SkinnedPrimitiveRange> ranges;
     GltfSkinnedPrimitiveDiagnostics diagnostics{};
 };
+
+} // namespace ReepEngine

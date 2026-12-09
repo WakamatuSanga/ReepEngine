@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <cassert>
 
+namespace ReepEngine {
+
 namespace {
 
 uint32_t Hash(uint32_t value) {
@@ -31,7 +33,7 @@ float RandomRange(uint32_t seed, float minValue, float maxValue) {
 	return minValue + (maxValue - minValue) * Random01(seed);
 }
 
-uint32_t ConsumeEmissionRateCount(GpuParticle::Emitter& emitter, float deltaTime) {
+uint32_t ConsumeEmissionRateCount(gpuParticle::Emitter& emitter, float deltaTime) {
 	if (emitter.emissionRate <= 0.0f || deltaTime <= 0.0f) {
 		return 0;
 	}
@@ -42,15 +44,15 @@ uint32_t ConsumeEmissionRateCount(GpuParticle::Emitter& emitter, float deltaTime
 		return 0;
 	}
 	emitter.emissionAccumulator -= static_cast<float>(emitCount);
-	return (std::min)(emitCount, GpuParticle::kParticleCount);
+	return (std::min)(emitCount, gpuParticle::kParticleCount);
 }
 
-void QueueEmitterEmit(GpuParticle::State& state, GpuParticle::Emitter& emitter, uint32_t emitCount) {
+void QueueEmitterEmit(gpuParticle::State& state, gpuParticle::Emitter& emitter, uint32_t emitCount) {
 	if (emitCount == 0) {
 		return;
 	}
 	emitter.pendingEmit = true;
-	emitter.pendingEmitCount = (std::min)(emitter.pendingEmitCount + emitCount, GpuParticle::kParticleCount);
+	emitter.pendingEmitCount = (std::min)(emitter.pendingEmitCount + emitCount, gpuParticle::kParticleCount);
 	state.needsEmitDispatch = true;
 }
 
@@ -64,20 +66,23 @@ bool GpuParticleSystem::Initialize(DirectXCommon* dxCommon, SrvManager* srvManag
 	assert(srvManager);
 	dxCommon_ = dxCommon;
 	srvManager_ = srvManager;
-	GpuParticle::EnsureDefaultParticleTypes(state_);
-	GpuParticle::EnsureDefaultEmitter(state_);
+	gpuParticle::EnsureDefaultParticleTypes(state_);
+	gpuParticle::EnsureDefaultEmitter(state_);
 
 	resources_ = std::make_unique<GpuParticleResources>();
 	compute_ = std::make_unique<GpuParticleCompute>();
 	renderer_ = std::make_unique<GpuParticleRenderer>();
 	editor_ = std::make_unique<GpuParticleEditor>();
 	if (!resources_->Initialize(dxCommon_, srvManager_, state_)) {
+		resources_.reset();
 		return false;
 	}
 	if (!compute_->Initialize(dxCommon_, state_)) {
+		resources_.reset();
 		return false;
 	}
 	if (!renderer_->Initialize(dxCommon_)) {
+		resources_.reset();
 		return false;
 	}
 
@@ -86,9 +91,9 @@ bool GpuParticleSystem::Initialize(DirectXCommon* dxCommon, SrvManager* srvManag
 	return true;
 }
 
-void GpuParticleSystem::ApplyEffectData(const GpuParticle::ParticleEffectData& effectData) {
+void GpuParticleSystem::ApplyEffectData(const gpuParticle::ParticleEffectData& effectData) {
 	state_.burstEmitters.clear();
-	GpuParticle::ApplyParticleEffectDataToState(effectData, state_);
+	gpuParticle::ApplyParticleEffectDataToState(effectData, state_);
 	if (renderer_) {
 		renderer_->ReloadParticleTypeTextures(state_);
 	}
@@ -97,35 +102,35 @@ void GpuParticleSystem::ApplyEffectData(const GpuParticle::ParticleEffectData& e
 	}
 }
 
-bool GpuParticleSystem::PlayEffectDataAt(const GpuParticle::ParticleEffectData& effectData, const Vector3& position) {
+bool GpuParticleSystem::PlayEffectDataAt(const gpuParticle::ParticleEffectData& effectData, const Vector3& position) {
 	if (!isInitialized_) {
 		return false;
 	}
 
 	// Restart transient state using the already retained texture descriptors.
 	// Explicit ApplyEffectData/editor reload still invalidates its local cache.
-	GpuParticle::ApplyParticleEffectDataToState(effectData, state_);
-	renderer_->RefreshParticleTypeTextures(state_);
+	gpuParticle::ApplyParticleEffectDataToState(effectData, state_);
+	if (!renderer_->RefreshParticleTypeTextures(state_)) return false;
 	resources_->UploadParticleTypes(state_);
-	for (GpuParticle::Emitter& emitter : state_.emitters) {
+	for (gpuParticle::Emitter& emitter : state_.emitters) {
 		emitter.position = position;
 	}
 	state_.isEnabled = true;
 	state_.isEmitterEnabled = true;
 	state_.isUpdateEnabled = true;
-	GpuParticle::RequestInitialize(state_);
+	gpuParticle::RequestInitialize(state_);
 	if (state_.useFreeListEmit) {
-		GpuParticle::RequestEmit(state_);
+		gpuParticle::RequestEmit(state_);
 	}
 	return true;
 }
 
-bool GpuParticleSystem::QueueBurst(const GpuParticle::ParticleEffectData& effectData, const Vector3& position) {
+bool GpuParticleSystem::QueueBurst(const gpuParticle::ParticleEffectData& effectData, const Vector3& position) {
 	if (!isInitialized_ || !state_.useFreeListEmit) {
 		return false;
 	}
 	const size_t firstEmitter = state_.burstEmitters.size();
-	for (const GpuParticle::Emitter& source : effectData.emitters) {
+	for (const gpuParticle::Emitter& source : effectData.emitters) {
 		if (!source.enabled || source.emitCount == 0) {
 			continue;
 		}
@@ -136,24 +141,24 @@ bool GpuParticleSystem::QueueBurst(const GpuParticle::ParticleEffectData& effect
 	return state_.burstEmitters.size() != firstEmitter;
 }
 
-bool GpuParticleSystem::SetEmitterRuntime(size_t index, const GpuParticle::Emitter& emitter) {
+bool GpuParticleSystem::SetEmitterRuntime(size_t index, const gpuParticle::Emitter& emitter) {
 	if (index >= state_.emitters.size()) {
 		return false;
 	}
 
-	GpuParticle::Emitter& target = state_.emitters[index];
+	gpuParticle::Emitter& target = state_.emitters[index];
 	target.enabled = emitter.enabled;
 	target.position = emitter.position;
 	target.direction = emitter.direction;
 	target.radius = (std::max)(emitter.radius, 0.0f);
-	target.shape = GpuParticle::ClampEmitterShape(emitter.shape);
+	target.shape = gpuParticle::ClampEmitterShape(emitter.shape);
 	target.boxSize = {
 		(std::max)(emitter.boxSize.x, 0.0f),
 		(std::max)(emitter.boxSize.y, 0.0f),
 		(std::max)(emitter.boxSize.z, 0.0f),
 	};
 	target.coneHeight = (std::max)(emitter.coneHeight, 0.001f);
-	target.emitCount = (std::min)(emitter.emitCount, GpuParticle::kParticleCount);
+	target.emitCount = (std::min)(emitter.emitCount, gpuParticle::kParticleCount);
 	target.emitInterval = (std::max)(emitter.emitInterval, 0.0f);
 	target.emissionRate = (std::max)(emitter.emissionRate, 0.0f);
 	target.randomSeed = emitter.randomSeed;
@@ -162,13 +167,13 @@ bool GpuParticleSystem::SetEmitterRuntime(size_t index, const GpuParticle::Emitt
 	return true;
 }
 
-bool GpuParticleSystem::SetParticleTypeRuntime(size_t index, const GpuParticle::ParticleType& type) {
+bool GpuParticleSystem::SetParticleTypeRuntime(size_t index, const gpuParticle::ParticleType& type) {
 	if (index >= state_.particleTypes.size()) {
 		return false;
 	}
 
-	GpuParticle::ParticleType normalizedType = type;
-	GpuParticle::NormalizeParticleEffectType(normalizedType);
+	gpuParticle::ParticleType normalizedType = type;
+	gpuParticle::NormalizeParticleEffectType(normalizedType);
 	const int textureIndex = state_.particleTypes[index].textureIndex;
 	if (normalizedType.texturePath == state_.particleTypes[index].texturePath) {
 		normalizedType.textureIndex = textureIndex;
@@ -179,11 +184,11 @@ bool GpuParticleSystem::SetParticleTypeRuntime(size_t index, const GpuParticle::
 
 bool GpuParticleSystem::SetAfterCloudRendering() { return renderer_ && renderer_->SetAfterCloudRendering(); }
 void GpuParticleSystem::SetDeltaTime(float deltaTime) {
-	state_.deltaTime = std::clamp(deltaTime, 0.0f, 1.0f / 15.0f);
+	state_.deltaTime = std::clamp(deltaTime, 0.0f, gpuParticle::kMaxSimulationStepSeconds);
 }
 
 void GpuParticleSystem::SetInfluenceFields(const Vector4* centersAndRadius, const Vector4* params, uint32_t count) {
-	const uint32_t clampedCount = std::clamp(count, 0u, GpuParticle::kMaxInfluenceFields);
+	const uint32_t clampedCount = std::clamp(count, 0u, gpuParticle::kMaxInfluenceFields);
 	state_.influenceFieldCount = clampedCount;
 	state_.influenceCentersAndRadius.fill({ 0.0f, 0.0f, 0.0f, 0.0f });
 	state_.influenceParams.fill({ 0.0f, 0.0f, 1.0f, 0.0f });
@@ -230,14 +235,14 @@ void GpuParticleSystem::SetRuntimePoolOptions(bool generateUnusedList, bool useD
 	state_.useDeadList = useDeadList;
 	state_.autoRecycleDeadList = autoReuseDeadParticles;
 	if (listModeChanged) {
-		GpuParticle::ResetListsForFreeListMode(state_);
-		GpuParticle::RequestInitialize(state_);
+		gpuParticle::ResetListsForFreeListMode(state_);
+		gpuParticle::RequestInitialize(state_);
 	}
 }
 
 void GpuParticleSystem::SetRuntimeParticleLimits(uint32_t maxActiveParticles, uint32_t maxEmitPerFrame) {
-	state_.maxActiveParticles = std::clamp(maxActiveParticles, 1u, GpuParticle::kParticleCount);
-	state_.maxEmitPerFrame = std::clamp(maxEmitPerFrame, 1u, GpuParticle::kParticleCount);
+	state_.maxActiveParticles = std::clamp(maxActiveParticles, 1u, gpuParticle::kParticleCount);
+	state_.maxEmitPerFrame = std::clamp(maxEmitPerFrame, 1u, gpuParticle::kParticleCount);
 }
 
 void GpuParticleSystem::SetCounterReadbackEnabled(bool enabled) {
@@ -245,13 +250,13 @@ void GpuParticleSystem::SetCounterReadbackEnabled(bool enabled) {
 }
 
 void GpuParticleSystem::RequestCounterReadback() {
-	GpuParticle::RequestCounterReadback(state_);
+	gpuParticle::RequestCounterReadback(state_);
 }
 
 void GpuParticleSystem::ResetParticlePool() {
 	state_.burstEmitters.clear();
-	GpuParticle::ResetListsForFreeListMode(state_);
-	GpuParticle::RequestInitialize(state_);
+	gpuParticle::ResetListsForFreeListMode(state_);
+	gpuParticle::RequestInitialize(state_);
 }
 
 void GpuParticleSystem::Update(const Camera* camera, const Matrix4x4* particleToWorld) {
@@ -260,7 +265,7 @@ void GpuParticleSystem::Update(const Camera* camera, const Matrix4x4* particleTo
 	}
 
 	renderer_->UpdateView(camera, particleToWorld);
-	state_.deltaTime = std::clamp(state_.deltaTime, 0.0f, 1.0f / 15.0f);
+	state_.deltaTime = std::clamp(state_.deltaTime, 0.0f, gpuParticle::kMaxSimulationStepSeconds);
 	state_.lastRequestedEmitCount = 0;
 	state_.lastActualEmitCount = 0;
 	state_.lastSkippedEmitCount = 0;
@@ -269,35 +274,35 @@ void GpuParticleSystem::Update(const Camera* camera, const Matrix4x4* particleTo
 		return;
 	}
 
-	uint32_t frameEmitBudget = std::clamp(state_.maxEmitPerFrame, 1u, GpuParticle::kParticleCount);
-	auto queueLimitedEmit = [this, &frameEmitBudget](GpuParticle::Emitter& emitter, uint32_t requestedEmitCount) {
+	uint32_t frameEmitBudget = std::clamp(state_.maxEmitPerFrame, 1u, gpuParticle::kParticleCount);
+	auto queueLimitedEmit = [this, &frameEmitBudget](gpuParticle::Emitter& emitter, uint32_t requestedEmitCount) {
 		if (requestedEmitCount == 0) {
 			return false;
 		}
 
-		state_.lastRequestedEmitCount = (std::min)(state_.lastRequestedEmitCount + requestedEmitCount, GpuParticle::kParticleCount);
+		state_.lastRequestedEmitCount = (std::min)(state_.lastRequestedEmitCount + requestedEmitCount, gpuParticle::kParticleCount);
 		uint32_t actualEmitCount = (std::min)(requestedEmitCount, frameEmitBudget);
 		if (state_.useFreeListEmit) {
-			const uint32_t maxActive = std::clamp(state_.maxActiveParticles, 1u, GpuParticle::kParticleCount);
+			const uint32_t maxActive = std::clamp(state_.maxActiveParticles, 1u, gpuParticle::kParticleCount);
 			const uint32_t activeRoom = state_.activeCountEstimate >= maxActive ? 0u : maxActive - state_.activeCountEstimate;
 			actualEmitCount = (std::min)(actualEmitCount, activeRoom);
 			actualEmitCount = (std::min)(actualEmitCount, state_.freeListRemainingEstimate);
 		}
 		if (actualEmitCount == 0) {
-			state_.lastSkippedEmitCount = (std::min)(state_.lastSkippedEmitCount + requestedEmitCount, GpuParticle::kParticleCount);
+			state_.lastSkippedEmitCount = (std::min)(state_.lastSkippedEmitCount + requestedEmitCount, gpuParticle::kParticleCount);
 			return false;
 		}
 
 		QueueEmitterEmit(state_, emitter, actualEmitCount);
 		frameEmitBudget -= actualEmitCount;
-		state_.lastActualEmitCount = (std::min)(state_.lastActualEmitCount + actualEmitCount, GpuParticle::kParticleCount);
+		state_.lastActualEmitCount = (std::min)(state_.lastActualEmitCount + actualEmitCount, gpuParticle::kParticleCount);
 		if (requestedEmitCount > actualEmitCount) {
-			state_.lastSkippedEmitCount = (std::min)(state_.lastSkippedEmitCount + requestedEmitCount - actualEmitCount, GpuParticle::kParticleCount);
+			state_.lastSkippedEmitCount = (std::min)(state_.lastSkippedEmitCount + requestedEmitCount - actualEmitCount, gpuParticle::kParticleCount);
 		}
 		return true;
 	};
 
-	for (GpuParticle::Emitter& emitter : state_.emitters) {
+	for (gpuParticle::Emitter& emitter : state_.emitters) {
 		if (!emitter.enabled) {
 			continue;
 		}
@@ -311,7 +316,7 @@ void GpuParticleSystem::Update(const Camera* camera, const Matrix4x4* particleTo
 				queueLimitedEmit(emitter, emitCount);
 			} else {
 				const float remainingAccumulator = emitter.emissionAccumulator;
-				GpuParticle::RequestInitialize(state_);
+				gpuParticle::RequestInitialize(state_);
 				emitter.pendingEmit = true;
 				emitter.pendingEmitCount = emitCount;
 				emitter.emissionAccumulator = remainingAccumulator;
@@ -330,7 +335,7 @@ void GpuParticleSystem::Update(const Camera* camera, const Matrix4x4* particleTo
 		if (state_.useFreeListEmit) {
 			queueLimitedEmit(emitter, emitter.emitCount);
 		} else {
-			GpuParticle::RequestInitialize(state_);
+			gpuParticle::RequestInitialize(state_);
 			break;
 		}
 	}
@@ -340,19 +345,20 @@ void GpuParticleSystem::Draw() {
 	if (!isInitialized_ || !state_.isEnabled) {
 		return;
 	}
-
-    if (simulationPaused_) { renderer_->Draw(dxCommon_->GetCommandList(), *resources_, state_); return; }
+    auto* heap = srvManager_->GetSrvDescriptorHeap();
+    if (!heap) return;
+    if (sSimulationPaused) { renderer_->Draw(dxCommon_->GetCommandList(), *resources_, state_); return; }
 	resources_->RefreshCounterReadbackValues(state_);
-	GpuParticle::ClampEmitterParticleTypeIndices(state_);
-	renderer_->RefreshParticleTypeTextures(state_);
+	gpuParticle::ClampEmitterParticleTypeIndices(state_);
+	if (!renderer_->RefreshParticleTypeTextures(state_)) return;
 	resources_->UploadParticleTypes(state_);
 
 	ID3D12GraphicsCommandList* commandList = dxCommon_->GetCommandList();
-	ID3D12DescriptorHeap* descriptorHeaps[] = { srvManager_->GetSrvDescriptorHeap() };
+	ID3D12DescriptorHeap* descriptorHeaps[] = { heap };
 	commandList->SetDescriptorHeaps(1, descriptorHeaps);
 	// Dispatch is recorded during Draw; this span is nested in scene/AfterCloud.
 	auto& profiler = dxCommon_->GetGpuProfiler();
-	const auto updateToken = profiler.Begin(commandList, GpuTimestampProfiler::Stage::ParticleUpdate, {});
+	const auto updateToken = profiler.Begin(commandList, GpuTimestampProfiler::Stage::kParticleUpdate, {});
 	compute_->Dispatch(commandList, *resources_, state_);
 	profiler.End(commandList, updateToken);
 	if (!state_.useFreeListEmit && state_.isUpdateEnabled && !state_.needsInitializeDispatch) {
@@ -375,13 +381,13 @@ void GpuParticleSystem::DrawImGui() {
 
 uint32_t GpuParticleSystem::EstimateActiveParticleCount() const {
 	constexpr uint32_t kColumns = 32;
-	const GpuParticle::Emitter& primaryEmitter = GpuParticle::GetPrimaryEmitter(state_);
-	const GpuParticle::ParticleType& type = GpuParticle::GetParticleType(state_, primaryEmitter.particleTypeIndex);
+	const gpuParticle::Emitter& primaryEmitter = gpuParticle::GetPrimaryEmitter(state_);
+	const gpuParticle::ParticleType& type = gpuParticle::GetParticleType(state_, primaryEmitter.particleTypeIndex);
 	const uint32_t limit = state_.isEmitterEnabled
-		? (std::min)(primaryEmitter.emitCount, GpuParticle::kParticleCount)
-		: GpuParticle::kParticleCount;
+		? (std::min)(primaryEmitter.emitCount, gpuParticle::kParticleCount)
+		: gpuParticle::kParticleCount;
 	uint32_t activeCount = 0;
-	for (uint32_t index = 0; index < GpuParticle::kParticleCount; ++index) {
+	for (uint32_t index = 0; index < gpuParticle::kParticleCount; ++index) {
 		if (index >= limit) {
 			continue;
 		}
@@ -399,3 +405,4 @@ uint32_t GpuParticleSystem::EstimateActiveParticleCount() const {
 	return activeCount;
 }
 
+} // namespace ReepEngine

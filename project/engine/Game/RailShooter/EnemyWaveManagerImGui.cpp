@@ -1,22 +1,13 @@
 #include "Engine/Core/DebugUiWorkspace.h"
 #include "EnemyWaveManager.h"
+#include "EnemyWaveData.h"
 #include <algorithm>
-#include <cctype>
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui.h"
 #endif
 
 namespace {
-    std::string TrimCopyForWaveImGui(const std::string& value) {
-        const auto begin = std::find_if_not(value.begin(), value.end(), [](unsigned char ch) { return std::isspace(ch) != 0; });
-        const auto end = std::find_if_not(value.rbegin(), value.rend(), [](unsigned char ch) { return std::isspace(ch) != 0; }).base();
-        if (begin >= end) {
-            return {};
-        }
-        return std::string(begin, end);
-    }
-
     const char* WaveCompletionReasonLabel(const std::string& reason) {
         if (reason == "AllDead") {
             return "全滅";
@@ -43,8 +34,8 @@ namespace {
 void EnemyWaveManager::DrawImGui() {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(430.0f, 420.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel("敵ウェーブデバッグ###Enemy Wave Debug")) {
-        DebugUiWorkspace::EndPanel();
+    if (!ReepEngine::debugUiWorkspace::BeginPanel("敵ウェーブデバッグ###Enemy Wave Debug")) {
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
 
@@ -122,7 +113,7 @@ void EnemyWaveManager::DrawImGui() {
     ImGui::InputText("ウェーブID##ManualWaveId", manualWaveIdBuffer_.data(), manualWaveIdBuffer_.size());
     if (ImGui::Button("入力ウェーブを再生##ManualPlayWave")) {
         std::string result;
-        PlayWave(TrimCopyForWaveImGui(manualWaveIdBuffer_.data()), result);
+        PlayWave(TrimWaveText(manualWaveIdBuffer_.data()), result);
         lastResult_ = result;
     }
     ImGui::SameLine();
@@ -168,6 +159,6 @@ void EnemyWaveManager::DrawImGui() {
         ImGui::TreePop();
     }
 
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

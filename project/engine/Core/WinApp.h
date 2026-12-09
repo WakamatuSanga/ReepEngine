@@ -2,6 +2,8 @@
 #include <Windows.h>
 #include <cstdint>
 
+namespace ReepEngine {
+
 class WinApp {
 public:
     static const int32_t kClientWidth = 1280;
@@ -30,14 +32,14 @@ public:
     void SetGameplayCursorArea(const RECT& clientArea);
 
     // getter
-    HWND      GetHwnd()      const { return hwnd; }
-    HINSTANCE GetHInstance() const { return wc.hInstance; }
+    HWND      GetHwnd()      const { return hwnd_; }
+    HINSTANCE GetHInstance() const { return wc_.hInstance; }
 
 private:
     bool UpdateGameplayCursor();
 
-    WNDCLASS wc{};    // ウィンドウクラス
-    HWND     hwnd = nullptr;
+    WNDCLASS wc_{};    // ウィンドウクラス
+    HWND     hwnd_ = nullptr;
     WINDOWPLACEMENT windowedPlacement_{ sizeof(WINDOWPLACEMENT) };
     LONG_PTR windowedStyle_ = WS_OVERLAPPEDWINDOW;
     LONG_PTR windowedExStyle_ = 0;
@@ -51,3 +53,5 @@ private:
     bool restoreImGuiCursorChanges_ = false;
 #endif
 };
+
+} // namespace ReepEngine

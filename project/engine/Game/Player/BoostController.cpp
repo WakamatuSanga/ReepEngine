@@ -17,6 +17,10 @@
 #endif
 
 namespace {
+constexpr float kMinimumGaugeDurationSeconds = 0.001f;
+constexpr float kBoostFinishToleranceSeconds = 0.000001f;
+constexpr float kMaxCloudBoostExtraSpeed = 30.0f;
+constexpr float kBoostEffectNdcMargin = 1.25f;
 // 滑らかな立ち上がりの積分。開始・終了をまたぐフレームでも加速した区間だけを足す。
 float IntegratedRamp(float time, float ramp) {
     const float t = std::clamp(time / ramp, 0.0f, 1.0f);
@@ -55,7 +59,7 @@ private:
 
 class BoostController::Phase::Boosting final : public Phase {
 public:
-    Boosting() : Phase(State::Boosting, "Boosting") {}
+    Boosting() : Phase(State::kBoosting, "Boosting") {}
 
     Transition Update(BoostController& boost, float realDt) const override {
         boost.PollBoostInput(false);
@@ -63,14 +67,14 @@ public:
     }
 
     float GaugeRate(const BoostController& boost) const override {
-        const float duration = (std::max)(boost.boostDuration_, 0.001f);
+        const float duration = (std::max)(boost.boostDuration_, kMinimumGaugeDurationSeconds);
         return 1.0f - Saturate(boost.boostTimer_ / duration);
     }
 
     static Transition Advance(BoostController& boost, float realDt) {
         const float begin = boost.boostTimer_;
         const float remaining = boost.boostDuration_ - begin;
-        const bool finishes = realDt >= remaining - 0.000001f;
+        const bool finishes = realDt >= remaining - kBoostFinishToleranceSeconds;
         const float step = (std::min)(realDt, remaining);
         boost.boostTimer_ = finishes ? boost.boostDuration_ : begin + step;
         boost.boostFrameFraction_ = realDt > 0.0f ? step / realDt : 1.0f;
@@ -86,7 +90,7 @@ public:
             boost.frameAccelerationPower_ = Saturate((integratedPower(begin + step) - integratedPower(begin)) / realDt);
         }
         if (finishes) {
-            boost.boostCooldownTimer_ = (std::max)(0.0f, boost.boostCooldown_ - (realDt - step));
+            boost.boostCooldownTimer_ = (std::max)(0.0f, boost.GetCooldownDuration() - (realDt - step));
             return {boost.boostCooldownTimer_ > 0.0f ? CooldownPhase() : IdlePhase(), true};
         }
         return {BoostingPhase()};
@@ -95,7 +99,7 @@ public:
 
 class BoostController::Phase::Idle final : public Phase {
 public:
-    Idle() : Phase(State::Idle, "Idle") {}
+    Idle() : Phase(State::kIdle, "Idle") {}
 
     Transition Update(BoostController& boost, float realDt) const override {
         if (!boost.PollBoostInput(boost.boostCooldownTimer_ <= 0.0f)) {
@@ -108,7 +112,7 @@ public:
 
 class BoostController::Phase::Cooldown final : public Phase {
 public:
-    Cooldown() : Phase(State::Cooldown, "Cooldown") {}
+    Cooldown() : Phase(State::kCooldown, "Cooldown") {}
 
     Transition Update(BoostController& boost, float realDt) const override {
         boost.boostCooldownTimer_ = (std::max)(0.0f, boost.boostCooldownTimer_ - realDt);
@@ -121,37 +125,37 @@ public:
     }
 
     float GaugeRate(const BoostController& boost) const override {
-        const float duration = (std::max)(boost.boostCooldown_, 0.001f);
+        const float duration = (std::max)(boost.GetCooldownDuration(), kMinimumGaugeDurationSeconds);
         return 1.0f - Saturate(boost.boostCooldownTimer_ / duration);
     }
 };
 
 const BoostController::Phase& BoostController::Phase::IdlePhase() {
-    static const Idle phase;
-    return phase;
+    static const Idle kPhase;
+    return kPhase;
 }
 
 const BoostController::Phase& BoostController::Phase::BoostingPhase() {
-    static const Boosting phase;
-    return phase;
+    static const Boosting kPhase;
+    return kPhase;
 }
 
 const BoostController::Phase& BoostController::Phase::CooldownPhase() {
-    static const Cooldown phase;
-    return phase;
+    static const Cooldown kPhase;
+    return kPhase;
 }
 
 BoostController::BoostController() : phase_(&Phase::IdlePhase()) {}
 
 BoostController::~BoostController() = default;
 
-void BoostController::Initialize(VolumetricCloudPass* cloudPass) {
+void BoostController::Initialize(ReepEngine::VolumetricCloudPass* cloudPass) {
     cloudPass_ = cloudPass;
     currentCloudBoostExtraSpeed_ = 0.0f;
     PushMultiplierToCloud();
 }
 
-void BoostController::SetPostEffectContext(Player* player, Camera* camera, PostEffectController* postEffectController) {
+void BoostController::SetPostEffectContext(Player* player, ReepEngine::Camera* camera, PostEffectController* postEffectController) {
     player_ = player;
     camera_ = camera;
     postEffectController_ = postEffectController;
@@ -175,7 +179,7 @@ void BoostController::BeginFrame(float unscaledDeltaTime, bool ordinaryGameplay,
 }
 
 bool BoostController::PollBoostInput(bool canStart) {
-    Input* input = MyGame::GetInstance()->GetInput();
+    ReepEngine::Input* input = MyGame::GetInstance()->GetInput();
     if (gameViewInputActive_ && input) {
         lastInputTriggered_ = input->TriggerKey(ResolveInputKey());
         lastCanBoost_ = canStart;
@@ -186,7 +190,7 @@ bool BoostController::PollBoostInput(bool canStart) {
 void BoostController::RefreshPresentation(float railAccelerationPower) {
     // 雲と排気などの強調は、このフレームで実際に加速できた場合にだけ出す。
     currentBoostPower_ = Saturate(railAccelerationPower);
-    currentCloudBoostExtraSpeed_ = std::clamp(maxCloudBoostExtraSpeed_, 0.0f, 30.0f) * currentBoostPower_;
+    currentCloudBoostExtraSpeed_ = std::clamp(maxCloudBoostExtraSpeed_, 0.0f, kMaxCloudBoostExtraSpeed) * currentBoostPower_;
     PushMultiplierToCloud();
     UpdateBoostPostEffect();
 }
@@ -194,16 +198,16 @@ void BoostController::Cancel() { ResetBoost(); PushMultiplierToCloud(); }
 
 void BoostController::DrawImGui() {
 #ifdef USE_IMGUI
-    if (DebugUiWorkspace::BeginPanel("ブースト確認 (Boost Debug)")) {
+    if (ReepEngine::debugUiWorkspace::BeginPanel("ブースト確認 (Boost Debug)")) {
         ImGui::Checkbox("ブーストを使う", &enableBoost_);
         int key = static_cast<int>(boostInputKey_);
         const char* keys[] = { "左Shift", "右Shift", "B" };
-        if (ImGui::Combo("発動キー", &key, keys, 3)) boostInputKey_ = static_cast<InputKey>(key);
+        if (ImGui::Combo("発動キー", &key, keys, IM_ARRAYSIZE(keys))) boostInputKey_ = static_cast<InputKey>(key);
         ImGui::Text("状態: %s / 実時間経過 %.2f / 前進加速強度 %.2f", GetStateName(), boostTimer_, currentBoostPower_);
         ImGui::Text("雲の基準 %.1f / 追加 %.1f / 実流速 %.1f", cloudPass_ ? cloudPass_->GetCloudBaseFlowSpeed() : 0,
             currentCloudBoostExtraSpeed_, cloudPass_ ? cloudPass_->GetCurrentCloudFlowSpeed() : 0);
         DrawEvadeSettingsImGui();
-        ImGui::SliderFloat("雲Boost追加速度", &maxCloudBoostExtraSpeed_, 0, 30);
+        ImGui::SliderFloat("雲Boost追加速度", &maxCloudBoostExtraSpeed_, 0, kMaxCloudBoostExtraSpeed);
         ImGui::Text("無敵時間と加減速の長さは飛行調整へ。");
         if (ImGui::Button("テスト発動")) {
             BeginBoost();
@@ -211,7 +215,7 @@ void BoostController::DrawImGui() {
         }
         ImGui::SameLine(); if (ImGui::Button("中断")) Cancel();
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }
 
@@ -219,8 +223,8 @@ void BoostController::DrawEvadeSettingsImGui() {
 #ifdef USE_IMGUI
     ImGui::Text("回避キー: %s / %s / 待ち %.2f 実秒", GetInputKeyName(),
         IsEvadeActive() ? "回避中" : IsCoolingDown() ? "回復待ち" : "READY", GetCooldownRemaining());
-    ImGui::SliderFloat("再発動待ち(実秒)", &boostCooldown_, 0, 5);
-    ImGui::TextWrapped("初期案は終了から3実秒。ワールドのスローでは遅くなりません。");
+    FlightTuning::DrawBoostCooldownImGui();
+    ImGui::TextWrapped("再発動待ちは回避終了時に確定します。設定の保存・読み込みは飛行調整へ。");
 #endif
 }
 
@@ -230,6 +234,10 @@ BoostController::State BoostController::GetState() const {
 
 float BoostController::GetBoostGaugeRate() const {
     return phase_->GaugeRate(*this);
+}
+
+float BoostController::GetCooldownDuration() const {
+    return FlightTuning::Get().boostCooldown;
 }
 
 void BoostController::BeginBoost() {
@@ -277,8 +285,8 @@ bool BoostController::ProjectPlayerToScreen(float& outX, float& outY) const {
     if (!player_ || !camera_) {
         return false;
     }
-    const Vector3& p = player_->GetWorldPosition();
-    const Matrix4x4& vp = camera_->GetViewProjectionMatrix();
+    const ReepEngine::Vector3& p = player_->GetWorldPosition();
+    const ReepEngine::Matrix4x4& vp = camera_->GetViewProjectionMatrix();
     const float clipX = p.x * vp.m[0][0] + p.y * vp.m[1][0] + p.z * vp.m[2][0] + vp.m[3][0];
     const float clipY = p.x * vp.m[0][1] + p.y * vp.m[1][1] + p.z * vp.m[2][1] + vp.m[3][1];
     const float clipW = p.x * vp.m[0][3] + p.y * vp.m[1][3] + p.z * vp.m[2][3] + vp.m[3][3];
@@ -292,7 +300,8 @@ bool BoostController::ProjectPlayerToScreen(float& outX, float& outY) const {
     }
     outX = std::clamp(ndcX * 0.5f + 0.5f, 0.0f, 1.0f);
     outY = std::clamp(-ndcY * 0.5f + 0.5f, 0.0f, 1.0f);
-    return ndcX >= -1.25f && ndcX <= 1.25f && ndcY >= -1.25f && ndcY <= 1.25f;
+    return ndcX >= -kBoostEffectNdcMargin && ndcX <= kBoostEffectNdcMargin &&
+        ndcY >= -kBoostEffectNdcMargin && ndcY <= kBoostEffectNdcMargin;
 }
 
 void BoostController::PushMultiplierToCloud() {
@@ -303,11 +312,11 @@ void BoostController::PushMultiplierToCloud() {
 
 unsigned char BoostController::ResolveInputKey() const {
     switch (boostInputKey_) {
-    case InputKey::RightShift:
+    case InputKey::kRightShift:
         return DIK_RSHIFT;
-    case InputKey::B:
+    case InputKey::kB:
         return DIK_B;
-    case InputKey::LeftShift:
+    case InputKey::kLeftShift:
     default:
         return DIK_LSHIFT;
     }
@@ -319,11 +328,11 @@ const char* BoostController::GetStateName() const {
 
 const char* BoostController::GetInputKeyName() const {
     switch (boostInputKey_) {
-    case InputKey::RightShift:
+    case InputKey::kRightShift:
         return "Right Shift";
-    case InputKey::B:
+    case InputKey::kB:
         return "B";
-    case InputKey::LeftShift:
+    case InputKey::kLeftShift:
     default:
         return "Left Shift";
     }

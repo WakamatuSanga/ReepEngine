@@ -15,6 +15,8 @@
 #include "externals/imgui/imgui.h"
 #endif
 
+namespace ReepEngine {
+
 namespace {
     constexpr float kLineThickness = 0.035f;
     constexpr float kMinLineLength = 0.0001f;
@@ -278,3 +280,4 @@ size_t LevelEventConnectionVisualizer::GetLinkCount() const {
     return links_.size();
 }
 
+} // namespace ReepEngine

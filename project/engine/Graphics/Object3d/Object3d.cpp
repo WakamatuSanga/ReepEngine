@@ -11,7 +11,9 @@
 #include <bit>
 #include <cmath>
 
-using namespace MatrixMath;
+namespace ReepEngine {
+
+using namespace matrixMath;
 
 namespace {
     bool HasSameComponents(const Vector3& left, const Vector3& right) {
@@ -31,25 +33,25 @@ namespace {
             *mappedData = nullptr;
         }
         if (!object3dCommon) {
-            Logger::Log(std::string("[Object3d] ") + label + " failed: object3dCommon_ is null");
+            logger::Log(std::string("[Object3d] ") + label + " failed: object3dCommon_ is null");
             return false;
         }
 
         DirectXCommon* dxCommon = object3dCommon->GetDxCommon();
         if (!dxCommon) {
-            Logger::Log(std::string("[Object3d] ") + label + " failed: dxCommon is null");
+            logger::Log(std::string("[Object3d] ") + label + " failed: dxCommon is null");
             return false;
         }
 
         resource = dxCommon->CreateBufferResource(sizeInBytes);
         if (!resource) {
-            Logger::Log(std::string("[Object3d] ") + label + " failed: CreateBufferResource returned null");
+            logger::Log(std::string("[Object3d] ") + label + " failed: CreateBufferResource returned null");
             return false;
         }
 
         HRESULT hr = resource->Map(0, nullptr, mappedData);
         if (FAILED(hr) || !mappedData || !*mappedData) {
-            Logger::Log(std::string("[Object3d] ") + label + " failed: Map failed hr=" + std::to_string(static_cast<long>(hr)));
+            logger::Log(std::string("[Object3d] ") + label + " failed: Map failed hr=" + std::to_string(static_cast<long>(hr)));
             resource.Reset();
             if (mappedData) {
                 *mappedData = nullptr;
@@ -65,11 +67,11 @@ void Object3d::Initialize(Object3dCommon* object3dCommon) {
     object3dCommon_ = object3dCommon;
 
     if (!object3dCommon_) {
-        Logger::Log("[Object3d] Initialize failed: object3dCommon is null");
+        logger::Log("[Object3d] Initialize failed: object3dCommon is null");
         return;
     }
     if (!object3dCommon_->GetDxCommon()) {
-        Logger::Log("[Object3d] Initialize failed: dxCommon is null");
+        logger::Log("[Object3d] Initialize failed: dxCommon is null");
         return;
     }
 
@@ -85,13 +87,13 @@ void Object3d::Initialize(Object3dCommon* object3dCommon) {
         CreateRingAppearanceResource();
 
     if (!initialized_) {
-        Logger::Log("[Object3d] Initialize failed: one or more resources were not created");
+        logger::Log("[Object3d] Initialize failed: one or more resources were not created");
     }
 }
 
-void Object3d::SetStyleTarget(RenderStyleComparison::Target target) {
+void Object3d::SetStyleTarget(renderStyleComparison::Target target) {
     styleTarget_=target;
-    if(target!=RenderStyleComparison::Target::None && !outlineTransformResource_ && object3dCommon_)
+    if(target!=renderStyleComparison::Target::kNone && !outlineTransformResource_ && object3dCommon_)
         CreateAndMapObject3dBuffer(object3dCommon_,sizeof(TransformationMatrix),outlineTransformResource_,reinterpret_cast<void**>(&outlineTransformData_),"outlineTransformResource_");
 }
 
@@ -161,18 +163,18 @@ void Object3d::Update() {
 
     if (camera_) {
         const Matrix4x4& viewProjection = camera_->GetViewProjectionMatrix();
-        transformationMatrixData_->WVP = Multipty(worldMatrix_, viewProjection);
+        transformationMatrixData_->wvp = Multipty(worldMatrix_, viewProjection);
 
         if (directionalLightData_) {
             directionalLightData_->cameraPosition = camera_->GetTranslate();
         }
     } else {
-        transformationMatrixData_->WVP = MakeIdentity4x4();
+        transformationMatrixData_->wvp = MakeIdentity4x4();
     }
 
     transformationMatrixData_->outline={};
-    transformationMatrixData_->World = worldMatrix_;
-    transformationMatrixData_->WorldInverseTranspose = worldInverseTranspose_;
+    transformationMatrixData_->world = worldMatrix_;
+    transformationMatrixData_->worldInverseTranspose = worldInverseTranspose_;
 }
 
 void Object3d::Draw() {
@@ -189,7 +191,7 @@ void Object3d::Draw() {
         return;
     }
 
-    const auto style=RenderStyleComparison::ResolveSurface(styleTarget_);
+    const auto style=renderStyleComparison::ResolveSurface(styleTarget_);
     directionalLightData_->styleControl=style.control;directionalLightData_->styleShadow=style.shadow;
     directionalLightData_->styleHighlight=style.highlight;directionalLightData_->styleRim=style.rim;
     directionalLightData_->styleBands=style.bands;directionalLightData_->styleSun=style.sun;directionalLightData_->styleSunColor=style.sunColor;
@@ -208,7 +210,7 @@ void Object3d::Draw() {
     }
 
     if (model_) {
-        const float width=RenderStyleComparison::AircraftOutlinePixels(styleTarget_);
+        const float width=renderStyleComparison::AircraftOutlinePixels(styleTarget_);
         if(width>0 && outlineTransformData_ && outlineTransformResource_){
             auto* dx=object3dCommon_->GetDxCommon();*outlineTransformData_=*transformationMatrixData_;
             outlineTransformData_->outline={width,2.f/(std::max)(1u,dx->GetRenderTextureWidth()),2.f/(std::max)(1u,dx->GetRenderTextureHeight()),1};
@@ -232,9 +234,9 @@ bool Object3d::CreateTransformationMatrixResource() {
         return false;
     }
     *transformationMatrixData_={};
-    transformationMatrixData_->WVP = MakeIdentity4x4();
-    transformationMatrixData_->World = MakeIdentity4x4();
-    transformationMatrixData_->WorldInverseTranspose = MakeIdentity4x4();
+    transformationMatrixData_->wvp = MakeIdentity4x4();
+    transformationMatrixData_->world = MakeIdentity4x4();
+    transformationMatrixData_->worldInverseTranspose = MakeIdentity4x4();
     return true;
 }
 
@@ -273,14 +275,12 @@ bool Object3d::CreateEnvironmentMapResource() {
     return true;
 }
 
-void Object3d::SetDissolveMaskTexture(const std::string& path)
-{
+void Object3d::SetDissolveMaskTexture(const std::string& path) {
     TextureManager::GetInstance()->LoadTexture(path);
     dissolveMaskTextureIndex_ = TextureManager::GetInstance()->GetTextureIndexByFilePath(path);
 }
 
-bool Object3d::CreateDissolveResource()
-{
+bool Object3d::CreateDissolveResource() {
     if (!CreateAndMapObject3dBuffer(
         object3dCommon_,
         sizeof(DissolveData),
@@ -302,8 +302,7 @@ bool Object3d::CreateDissolveResource()
     return true;
 }
 
-bool Object3d::CreateRandomNoiseResource()
-{
+bool Object3d::CreateRandomNoiseResource() {
     if (!CreateAndMapObject3dBuffer(
         object3dCommon_,
         sizeof(RandomNoiseData),
@@ -319,8 +318,7 @@ bool Object3d::CreateRandomNoiseResource()
     return true;
 }
 
-bool Object3d::CreateRingAppearanceResource()
-{
+bool Object3d::CreateRingAppearanceResource() {
     if (!CreateAndMapObject3dBuffer(
         object3dCommon_,
         sizeof(RingAppearanceData),
@@ -341,3 +339,5 @@ bool Object3d::CreateRingAppearanceResource()
     ringAppearanceData_->outerColor = { 1.0f, 0.6f, 0.2f, 1.0f };
     return true;
 }
+
+} // namespace ReepEngine

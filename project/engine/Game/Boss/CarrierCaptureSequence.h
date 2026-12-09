@@ -2,6 +2,7 @@
 
 #include <memory>
 
+namespace ReepEngine {
 class Camera;
 class DirectXCommon;
 class Model;
@@ -11,27 +12,28 @@ class SrvManager;
 struct Matrix4x4;
 struct Vector3;
 struct Vector4;
+}
 
 class CarrierCaptureSequence {
 public:
     CarrierCaptureSequence();
     ~CarrierCaptureSequence();
 
-    bool Initialize(Object3dCommon& objects, DirectXCommon& dx, SrvManager& srv,
-        Camera& camera, SpriteCommon& sprites, const Model& hull, float hullScale);
-    void Start(const Vector3& position, const Matrix4x4& rotation);
+    bool Initialize(ReepEngine::Object3dCommon& objects, ReepEngine::DirectXCommon& dx, ReepEngine::SrvManager& srv,
+        ReepEngine::Camera& camera, ReepEngine::SpriteCommon& sprites, const ReepEngine::Model& hull, float hullScale);
+    void Start(const ReepEngine::Vector3& position, const ReepEngine::Matrix4x4& rotation);
     void Reset();
     void Advance(float deltaTime);
-    void Update(const Camera* followCamera);
+    void Update(const ReepEngine::Camera* followCamera);
     void Draw() const;
     void DrawEffects() const;
     void DrawLetterbox() const;
     bool IsLetterboxActive() const;
 
-    Vector3 GetHullPosition() const;
-    Matrix4x4 GetHullRotation() const;
-    Vector3 GetEmergenceOrigin() const;
-    bool GetCloudOpening(Vector4& centerRadius, Vector4& directionStrength) const;
+    ReepEngine::Vector3 GetHullPosition() const;
+    ReepEngine::Matrix4x4 GetHullRotation() const;
+    ReepEngine::Vector3 GetEmergenceOrigin() const;
+    bool GetCloudOpening(ReepEngine::Vector4& centerRadius, ReepEngine::Vector4& directionStrength) const;
     bool HasIntactHull() const;
     bool ShowsAircraft() const;
     bool IsEmergenceDue() const;

@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cassert>
 
+namespace ReepEngine {
+
 namespace {
 
 Microsoft::WRL::ComPtr<ID3D12Resource> CreateUavBufferResource(ID3D12Device* device, size_t sizeInBytes) {
@@ -72,36 +74,39 @@ uint32_t GpuParticleResources::AllocateDescriptor() {
     return index;
 }
 
-bool GpuParticleResources::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, const GpuParticle::State& state) {
+bool GpuParticleResources::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, const gpuParticle::State& state) {
 	assert(dxCommon);
 	assert(srvManager);
+	constexpr uint32_t kParticleResourceDescriptorCount = 5;
+	if (!srvManager->CanAllocate(kParticleResourceDescriptorCount)) return false;
+	descriptors_.reserve(kParticleResourceDescriptorCount);
 	dxCommon_ = dxCommon;
 	srvManager_ = srvManager;
     descriptorGeneration_ = srvManager_->GetGeneration();
 	return CreateParticleResources(state) && CreateFreeListResources() && CreateDeadListResources() && CreateCounterReadbackResources();
 }
 
-bool GpuParticleResources::CreateParticleResources(const GpuParticle::State& state) {
+bool GpuParticleResources::CreateParticleResources(const gpuParticle::State& state) {
 	ID3D12Device* device = dxCommon_->GetDevice();
-	particleResource_ = CreateUavBufferResource(device, sizeof(GpuParticle::Particle) * GpuParticle::kParticleCount);
+	particleResource_ = CreateUavBufferResource(device, sizeof(gpuParticle::Particle) * gpuParticle::kParticleCount);
 	particleResourceState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 
 	particleUavIndex_ = AllocateDescriptor();
-	srvManager_->CreateUAVforStructuredBuffer(particleUavIndex_, particleResource_.Get(), GpuParticle::kParticleCount, sizeof(GpuParticle::Particle));
+	srvManager_->CreateUAVforStructuredBuffer(particleUavIndex_, particleResource_.Get(), gpuParticle::kParticleCount, sizeof(gpuParticle::Particle));
 	particleUavHandle_ = srvManager_->GetGPUDescriptorHandle(particleUavIndex_);
 
 	particleSrvIndex_ = AllocateDescriptor();
-	srvManager_->CreateSRVforStructuredBuffer(particleSrvIndex_, particleResource_.Get(), GpuParticle::kParticleCount, sizeof(GpuParticle::Particle));
+	srvManager_->CreateSRVforStructuredBuffer(particleSrvIndex_, particleResource_.Get(), gpuParticle::kParticleCount, sizeof(gpuParticle::Particle));
 	particleSrvHandle_ = srvManager_->GetGPUDescriptorHandle(particleSrvIndex_);
 
-	particleTypeResource_ = dxCommon_->CreateBufferResource(sizeof(GpuParticle::ParticleTypeForGPU) * GpuParticle::kMaxParticleTypes);
+	particleTypeResource_ = dxCommon_->CreateBufferResource(sizeof(gpuParticle::ParticleTypeForGPU) * gpuParticle::kMaxParticleTypes);
 	particleTypeResource_->Map(0, nullptr, reinterpret_cast<void**>(&particleTypeData_));
 	particleTypeSrvIndex_ = AllocateDescriptor();
 	srvManager_->CreateSRVforStructuredBuffer(
 		particleTypeSrvIndex_,
 		particleTypeResource_.Get(),
-		GpuParticle::kMaxParticleTypes,
-		sizeof(GpuParticle::ParticleTypeForGPU));
+		gpuParticle::kMaxParticleTypes,
+		sizeof(gpuParticle::ParticleTypeForGPU));
 	particleTypeSrvHandle_ = srvManager_->GetGPUDescriptorHandle(particleTypeSrvIndex_);
 	UploadParticleTypes(state);
 	return true;
@@ -109,7 +114,7 @@ bool GpuParticleResources::CreateParticleResources(const GpuParticle::State& sta
 
 bool GpuParticleResources::CreateFreeListResources() {
 	ID3D12Device* device = dxCommon_->GetDevice();
-	freeListResource_ = CreateUavBufferResource(device, sizeof(uint32_t) * GpuParticle::kParticleCount);
+	freeListResource_ = CreateUavBufferResource(device, sizeof(uint32_t) * gpuParticle::kParticleCount);
 	freeListCounterResource_ = CreateUavBufferResource(device, D3D12_UAV_COUNTER_PLACEMENT_ALIGNMENT);
 	freeListCounterResourceState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 
@@ -122,7 +127,7 @@ bool GpuParticleResources::CreateFreeListResources() {
 	D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc{};
 	uavDesc.Format = DXGI_FORMAT_UNKNOWN;
 	uavDesc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
-	uavDesc.Buffer.NumElements = GpuParticle::kParticleCount;
+	uavDesc.Buffer.NumElements = gpuParticle::kParticleCount;
 	uavDesc.Buffer.StructureByteStride = sizeof(uint32_t);
 	device->CreateUnorderedAccessView(
 		freeListResource_.Get(),
@@ -135,7 +140,7 @@ bool GpuParticleResources::CreateFreeListResources() {
 
 bool GpuParticleResources::CreateDeadListResources() {
 	ID3D12Device* device = dxCommon_->GetDevice();
-	deadListResource_ = CreateUavBufferResource(device, sizeof(uint32_t) * GpuParticle::kParticleCount);
+	deadListResource_ = CreateUavBufferResource(device, sizeof(uint32_t) * gpuParticle::kParticleCount);
 	deadListCounterResource_ = CreateUavBufferResource(device, D3D12_UAV_COUNTER_PLACEMENT_ALIGNMENT);
 	deadListCounterResourceState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 
@@ -148,7 +153,7 @@ bool GpuParticleResources::CreateDeadListResources() {
 	D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc{};
 	uavDesc.Format = DXGI_FORMAT_UNKNOWN;
 	uavDesc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
-	uavDesc.Buffer.NumElements = GpuParticle::kParticleCount;
+	uavDesc.Buffer.NumElements = gpuParticle::kParticleCount;
 	uavDesc.Buffer.StructureByteStride = sizeof(uint32_t);
 	device->CreateUnorderedAccessView(
 		deadListResource_.Get(),
@@ -174,14 +179,14 @@ bool GpuParticleResources::CreateCounterReadbackResources() {
 	return true;
 }
 
-void GpuParticleResources::UploadParticleTypes(const GpuParticle::State& state) {
+void GpuParticleResources::UploadParticleTypes(const gpuParticle::State& state) {
 	if (!particleTypeData_ || state.particleTypes.empty()) {
 		return;
 	}
 
-	for (uint32_t index = 0; index < GpuParticle::kMaxParticleTypes; ++index) {
-		const GpuParticle::ParticleType& source = GpuParticle::GetParticleType(state, index);
-		GpuParticle::ParticleTypeForGPU& destination = particleTypeData_[index];
+	for (uint32_t index = 0; index < gpuParticle::kMaxParticleTypes; ++index) {
+		const gpuParticle::ParticleType& source = gpuParticle::GetParticleType(state, index);
+		gpuParticle::ParticleTypeForGPU& destination = particleTypeData_[index];
 		destination.baseColor = source.baseColor;
 		destination.startColor = source.startColor;
 		destination.endColor = source.endColor;
@@ -201,9 +206,9 @@ void GpuParticleResources::UploadParticleTypes(const GpuParticle::State& state) 
 		destination.frameSpeed = (std::max)(source.frameSpeed, 0.0f);
 		destination.loopAtlas = source.loopAtlas ? 1u : 0u;
 		destination.textureIndex = static_cast<uint32_t>((std::max)(source.textureIndex, 0));
-		destination.physicsFlags = (source.enablePhysics ? GpuParticle::kParticlePhysicsEnable : 0u) |
-			(source.enablePlaneCollision ? GpuParticle::kParticlePhysicsPlaneCollision : 0u) |
-			(source.killBelowPlane ? GpuParticle::kParticlePhysicsKillBelowPlane : 0u);
+		destination.physicsFlags = (source.enablePhysics ? gpuParticle::kParticlePhysicsEnable : 0u) |
+			(source.enablePlaneCollision ? gpuParticle::kParticlePhysicsPlaneCollision : 0u) |
+			(source.killBelowPlane ? gpuParticle::kParticlePhysicsKillBelowPlane : 0u);
 		destination.collisionPlaneY = source.collisionPlaneY;
 		destination.restitution = std::clamp(source.restitution, 0.0f, 1.0f);
 		destination.friction = std::clamp(source.friction, 0.0f, 1.0f);
@@ -285,7 +290,7 @@ void GpuParticleResources::CopyCounterResourcesForReadback(ID3D12GraphicsCommand
 	TransitionCounterResource(commandList, deadListCounterResource_.Get(), deadListCounterResourceState_, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 }
 
-void GpuParticleResources::RefreshCounterReadbackValues(GpuParticle::State& state) const {
+void GpuParticleResources::RefreshCounterReadbackValues(gpuParticle::State& state) const {
 	if (!state.isCounterReadbackPending) {
 		return;
 	}
@@ -298,3 +303,5 @@ void GpuParticleResources::RefreshCounterReadbackValues(GpuParticle::State& stat
 	state.isCounterReadbackPending = false;
 	state.isCounterReadbackValid = true;
 }
+
+} // namespace ReepEngine

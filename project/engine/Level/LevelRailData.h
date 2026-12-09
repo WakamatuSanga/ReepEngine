@@ -1,7 +1,9 @@
 #pragma once
-#include "Engine/math/Matrix4x4.h"
+#include "Engine/Math/Matrix4x4.h"
 #include <string>
 #include <vector>
+
+namespace ReepEngine {
 
 struct LevelRail {
     std::string railId;
@@ -13,3 +15,5 @@ struct LevelRail {
     float speed = 1.0f;
     std::vector<Vector3> points;
 };
+
+} // namespace ReepEngine

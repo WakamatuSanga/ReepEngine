@@ -7,7 +7,7 @@
 namespace {
     constexpr float kMinimumColliderLength = 0.00001f;
 
-    bool IsFinite(const Vector3& value) {
+    bool IsFinite(const ReepEngine::Vector3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
             std::isfinite(value.z);
@@ -15,7 +15,7 @@ namespace {
 
     bool IsJointIndexValid(
         int jointIndex,
-        const Skeleton& skeleton,
+        const ReepEngine::Skeleton& skeleton,
         int skeletonRootJointIndex) {
         return jointIndex >= 0 &&
             static_cast<std::size_t>(jointIndex) < skeleton.GetJoints().size() &&
@@ -24,7 +24,7 @@ namespace {
 }
 
 void SkinningEditorKrakenBoneColliderPreview::RefreshDiagnostics(
-    const Skeleton& skeleton) {
+    const ReepEngine::Skeleton& skeleton) {
     diagnostics_.chainCount = detectedChainCount_;
     diagnostics_.selectedChainIndex = selectedChainIndex_;
     diagnostics_.chainBoneCount =
@@ -171,7 +171,7 @@ void SkinningEditorKrakenBoneColliderPreview::RefreshDiagnostics(
 }
 
 void SkinningEditorKrakenBoneColliderPreview::RunDiagnostics(
-    const Skeleton& skeleton) {
+    const ReepEngine::Skeleton& skeleton) {
     RefreshDiagnostics(skeleton);
 }
 

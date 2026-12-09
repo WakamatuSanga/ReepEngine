@@ -7,6 +7,8 @@
 #include <limits>
 #include <utility>
 
+namespace ReepEngine {
+
 namespace {
     constexpr float kMatrixTolerance = 1.0e-5f;
     constexpr float kPositionTolerance = 1.0e-4f;
@@ -191,3 +193,5 @@ SkinningEditorSkeletonComparisonResult CompareSkinningEditorSkeletons(
         result.mismatchJointCount == 0;
     return result;
 }
+
+} // namespace ReepEngine

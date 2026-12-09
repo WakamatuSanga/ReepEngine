@@ -1,16 +1,22 @@
 ﻿#include "TextureManager.h"
+#include "Engine/Core/DirectXCommon.h"
+#include "Engine/Core/SrvManager.h"
+#include "Engine/Utility/StringUtility.h"
+#include <algorithm>
 #include <cassert>
 #include <cctype>
 #include <filesystem>
 #include <stdexcept>
 
-std::unique_ptr<TextureManager> TextureManager::instance_ = nullptr;
+namespace ReepEngine {
+
+std::unique_ptr<TextureManager> TextureManager::sInstance = nullptr;
 
 TextureManager* TextureManager::GetInstance() {
-    if (!instance_) {
-        instance_.reset(new TextureManager());
+    if (!sInstance) {
+        sInstance = std::make_unique<TextureManager>(ConstructionKey{});
     }
-    return instance_.get();
+    return sInstance.get();
 }
 
 void TextureManager::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager) {
@@ -19,37 +25,41 @@ void TextureManager::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager)
     dxCommon_ = dxCommon;
     srvManager_ = srvManager;
 
-    textureDatas.clear();
-    textureDatas.reserve(DirectXCommon::kMaxSRVCount);
+    textureDatas_.clear();
+    textureDatas_.reserve(DirectXCommon::kMaxSRVCount);
 }
 
 void TextureManager::Finalize() {
-    textureDatas.clear();
+    textureDatas_.clear();
     dxCommon_ = nullptr;
     srvManager_ = nullptr;
 }
 
 bool TextureManager::IsLoaded(const std::string& filePath) const {
-    return std::any_of(textureDatas.begin(), textureDatas.end(),
+    return std::any_of(textureDatas_.begin(), textureDatas_.end(),
         [&](const TextureData& data) { return data.filePath == filePath; });
 }
 
 void TextureManager::LoadTexture(const std::string& filePath) {
-    assert(dxCommon_);
+    if (!TryLoadTexture(filePath)) throw SrvDescriptorUnavailable("Texture descriptor capacity: " + filePath);
+}
+
+bool TextureManager::TryLoadTexture(const std::string& filePath) {
+    if (!dxCommon_ || !srvManager_) return false;
 
     auto it = std::find_if(
-        textureDatas.begin(), textureDatas.end(),
+        textureDatas_.begin(), textureDatas_.end(),
         [&](TextureData& data) { return data.filePath == filePath; });
-    if (it != textureDatas.end()) {
-        return;
+    if (it != textureDatas_.end()) {
+        return true;
     }
 
-    if (!srvManager_->CanAllocate()) throw std::runtime_error("Texture descriptor capacity: " + filePath);
+    if (!srvManager_->CanAllocate()) return false;
 
     TextureData textureData{};
     textureData.filePath = filePath;
 
-    std::wstring wFilePath = StringUtility::ConvertString(filePath);
+    std::wstring wFilePath = stringUtility::ConvertString(filePath);
     std::string extension = std::filesystem::path(filePath).extension().string();
     std::transform(extension.begin(), extension.end(), extension.begin(),
         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -109,33 +119,36 @@ void TextureManager::LoadTexture(const std::string& filePath) {
             static_cast<UINT>(textureData.metadata.mipLevels)
         );
     }
-    textureDatas.push_back(std::move(textureData));
+    textureDatas_.push_back(std::move(textureData));
+    return true;
 }
 
 void TextureManager::ReleaseIntermediateResources() {
-    for (auto& data : textureDatas) {
+    for (auto& data : textureDatas_) {
         data.intermediateResource.Reset();
     }
 }
 
 uint32_t TextureManager::GetTextureIndexByFilePath(const std::string& filePath) {
     auto it = std::find_if(
-        textureDatas.begin(), textureDatas.end(),
+        textureDatas_.begin(), textureDatas_.end(),
         [&](TextureData& data) { return data.filePath == filePath; });
 
-    if (it != textureDatas.end()) {
-        return static_cast<uint32_t>(std::distance(textureDatas.begin(), it));
+    if (it != textureDatas_.end()) {
+        return static_cast<uint32_t>(std::distance(textureDatas_.begin(), it));
     }
     assert(false);
     return 0;
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE TextureManager::GetSrvHandleGPU(uint32_t textureIndex) {
-    assert(textureIndex < textureDatas.size());
-    return textureDatas[textureIndex].srvHandleGPU;
+    assert(textureIndex < textureDatas_.size());
+    return textureDatas_[textureIndex].srvHandleGPU;
 }
 
 const DirectX::TexMetadata& TextureManager::GetMetaData(uint32_t textureIndex) {
-    assert(textureIndex < textureDatas.size());
-    return textureDatas[textureIndex].metadata;
+    assert(textureIndex < textureDatas_.size());
+    return textureDatas_[textureIndex].metadata;
 }
+
+} // namespace ReepEngine

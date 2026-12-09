@@ -2,15 +2,18 @@
 
 #include <cstdint>
 #include <d3d12.h>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <wrl.h>
+
+namespace ReepEngine {
 
 class Camera;
 class DirectXCommon;
 class GpuParticleResources;
 struct Matrix4x4;
-namespace GpuParticle {
+namespace gpuParticle {
 struct ParticleDebugInfo;
 struct ParticleType;
 struct PerView;
@@ -21,13 +24,13 @@ class GpuParticleRenderer {
 public:
 	bool Initialize(DirectXCommon* dxCommon);
     bool SetAfterCloudRendering() { afterCloud_ = true; return CreatePipelineState(); }
-	void RefreshParticleTypeTextures(GpuParticle::State& state);
-	void ReloadParticleTypeTextures(GpuParticle::State& state);
+	bool RefreshParticleTypeTextures(gpuParticle::State& state);
+	void ReloadParticleTypeTextures(gpuParticle::State& state);
 	void UpdateView(const Camera* camera, const Matrix4x4* particleToWorld = nullptr);
-	void Draw(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, const GpuParticle::State& state);
+	void Draw(ID3D12GraphicsCommandList* commandList, GpuParticleResources& resources, const gpuParticle::State& state);
 	uint32_t GetTextureIndex() const { return particleTextureIndex_; }
 	uint32_t GetFallbackTextureDescriptorIndex() const { return fallbackTextureDescriptorIndex_; }
-	bool IsUsingFallbackTexture(const GpuParticle::ParticleType& particleType) const;
+	bool IsUsingFallbackTexture(const gpuParticle::ParticleType& particleType) const;
 	bool IsParticleBlendEnabled() const { return particleBlendEnabled_; }
 	D3D12_BLEND GetParticleSrcBlend() const { return particleSrcBlend_; }
 	D3D12_BLEND GetParticleDestBlend() const { return particleDestBlend_; }
@@ -37,18 +40,19 @@ public:
 private:
 	bool CreateRootSignature();
 	bool CreatePipelineState();
-	uint32_t ResolveParticleTextureDescriptorIndex(const std::string& texturePath);
-	uint32_t GetDescriptorIndex(D3D12_GPU_DESCRIPTOR_HANDLE handle) const;
+	std::optional<uint32_t> ResolveParticleTextureDescriptorIndex(const std::string& texturePath);
+	std::optional<uint32_t> GetDescriptorIndex(D3D12_GPU_DESCRIPTOR_HANDLE handle) const;
 
 	DirectXCommon* dxCommon_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12Resource> perViewResource_;
-	GpuParticle::PerView* perViewData_ = nullptr;
+	gpuParticle::PerView* perViewData_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12Resource> particleDebugResource_;
-	GpuParticle::ParticleDebugInfo* particleDebugData_ = nullptr;
+	gpuParticle::ParticleDebugInfo* particleDebugData_ = nullptr;
 	uint32_t particleTextureIndex_ = 0;
 	uint32_t fallbackTextureDescriptorIndex_ = 0;
 	D3D12_GPU_DESCRIPTOR_HANDLE particleTextureTableHandle_{};
 	std::unordered_map<std::string, uint32_t> textureDescriptorIndexCache_;
+	bool particleTexturesReady_ = true;
 	bool particleBlendEnabled_ = true;
     bool afterCloud_ = false;
 	D3D12_BLEND particleSrcBlend_ = D3D12_BLEND_SRC_ALPHA;
@@ -58,3 +62,5 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> drawRootSignature_;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> drawPipelineState_;
 };
+
+} // namespace ReepEngine

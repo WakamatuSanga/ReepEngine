@@ -18,30 +18,30 @@
 #endif
 
 namespace {
-bool IsFinite(const Vector3& value) {
+bool IsFinite(const ReepEngine::Vector3& value) {
     return std::isfinite(value.x) && std::isfinite(value.y) &&
         std::isfinite(value.z);
 }
 
 bool IsCombatState(KrakenTentacleMidbossState state) {
     switch (state) {
-    case KrakenTentacleMidbossState::Idle:
-    case KrakenTentacleMidbossState::Windup:
-    case KrakenTentacleMidbossState::WindupHold:
-    case KrakenTentacleMidbossState::Slam:
-    case KrakenTentacleMidbossState::ImpactHold:
-    case KrakenTentacleMidbossState::Recovery:
-    case KrakenTentacleMidbossState::SweepPull:
-    case KrakenTentacleMidbossState::SweepWarning:
-    case KrakenTentacleMidbossState::SweepStrike:
-    case KrakenTentacleMidbossState::SweepWithdraw:
-    case KrakenTentacleMidbossState::SweepCounter:
-    case KrakenTentacleMidbossState::SweepReturn:
+    case KrakenTentacleMidbossState::kIdle:
+    case KrakenTentacleMidbossState::kWindup:
+    case KrakenTentacleMidbossState::kWindupHold:
+    case KrakenTentacleMidbossState::kSlam:
+    case KrakenTentacleMidbossState::kImpactHold:
+    case KrakenTentacleMidbossState::kRecovery:
+    case KrakenTentacleMidbossState::kSweepPull:
+    case KrakenTentacleMidbossState::kSweepWarning:
+    case KrakenTentacleMidbossState::kSweepStrike:
+    case KrakenTentacleMidbossState::kSweepWithdraw:
+    case KrakenTentacleMidbossState::kSweepCounter:
+    case KrakenTentacleMidbossState::kSweepReturn:
         return true;
-    case KrakenTentacleMidbossState::Hidden:
-    case KrakenTentacleMidbossState::Defeated:
-    case KrakenTentacleMidbossState::Retreating:
-    case KrakenTentacleMidbossState::RetreatCompleted:
+    case KrakenTentacleMidbossState::kHidden:
+    case KrakenTentacleMidbossState::kDefeated:
+    case KrakenTentacleMidbossState::kRetreating:
+    case KrakenTentacleMidbossState::kRetreatCompleted:
         return false;
     }
     return false;
@@ -49,22 +49,22 @@ bool IsCombatState(KrakenTentacleMidbossState state) {
 
 const char* StateText(KrakenTentacleMidbossState state) {
     switch (state) {
-    case KrakenTentacleMidbossState::Hidden: return "非表示";
-    case KrakenTentacleMidbossState::Idle: return "待機";
-    case KrakenTentacleMidbossState::Windup: return "振りかぶり";
-    case KrakenTentacleMidbossState::WindupHold: return "振りかぶり保持";
-    case KrakenTentacleMidbossState::Slam: return "振り下ろし";
-    case KrakenTentacleMidbossState::ImpactHold: return "衝撃保持";
-    case KrakenTentacleMidbossState::Recovery: return "復帰中";
-    case KrakenTentacleMidbossState::SweepPull: return "横薙ぎ引き込み";
-    case KrakenTentacleMidbossState::SweepWarning: return "横薙ぎ予告";
-    case KrakenTentacleMidbossState::SweepStrike: return "横薙ぎ";
-    case KrakenTentacleMidbossState::SweepWithdraw: return "横薙ぎ後の退避";
-    case KrakenTentacleMidbossState::SweepCounter: return "横薙ぎ後の反撃";
-    case KrakenTentacleMidbossState::SweepReturn: return "横薙ぎ復帰";
-    case KrakenTentacleMidbossState::Defeated: return "撃破済み";
-    case KrakenTentacleMidbossState::Retreating: return "退場中";
-    case KrakenTentacleMidbossState::RetreatCompleted: return "退場完了";
+    case KrakenTentacleMidbossState::kHidden: return "非表示";
+    case KrakenTentacleMidbossState::kIdle: return "待機";
+    case KrakenTentacleMidbossState::kWindup: return "振りかぶり";
+    case KrakenTentacleMidbossState::kWindupHold: return "振りかぶり保持";
+    case KrakenTentacleMidbossState::kSlam: return "振り下ろし";
+    case KrakenTentacleMidbossState::kImpactHold: return "衝撃保持";
+    case KrakenTentacleMidbossState::kRecovery: return "復帰中";
+    case KrakenTentacleMidbossState::kSweepPull: return "横薙ぎ引き込み";
+    case KrakenTentacleMidbossState::kSweepWarning: return "横薙ぎ予告";
+    case KrakenTentacleMidbossState::kSweepStrike: return "横薙ぎ";
+    case KrakenTentacleMidbossState::kSweepWithdraw: return "横薙ぎ後の退避";
+    case KrakenTentacleMidbossState::kSweepCounter: return "横薙ぎ後の反撃";
+    case KrakenTentacleMidbossState::kSweepReturn: return "横薙ぎ復帰";
+    case KrakenTentacleMidbossState::kDefeated: return "撃破済み";
+    case KrakenTentacleMidbossState::kRetreating: return "退場中";
+    case KrakenTentacleMidbossState::kRetreatCompleted: return "退場完了";
     }
     return "不明";
 }
@@ -76,22 +76,22 @@ const char* BoolText(bool value) {
 
 class PlayerLockOnTargetProvider::TargetSource {
 public:
-    enum class Match { Missing, Found, Duplicate };
+    enum class Match { kMissing, kFound, kDuplicate };
 
     virtual ~TargetSource() = default;
     virtual std::size_t PrepareCollection(const PlayerLockOnTargetProvider& provider) const = 0;
     virtual void AppendCandidates(const PlayerLockOnTargetProvider& provider,
         std::vector<PlayerLockOnTargetSnapshot>& targets) const = 0;
-    virtual Match Find(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    virtual Match Find(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const = 0;
-    virtual void Resolve(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    virtual void Resolve(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const = 0;
 
     static const std::array<const TargetSource*, 3>& All();
 
 protected:
     static bool RejectDuplicateCandidate(const PlayerLockOnTargetProvider& provider,
-        const std::vector<PlayerLockOnTargetSnapshot>& targets, std::string_view id) {
+        const std::vector<PlayerLockOnTargetSnapshot>& targets, const std::string_view& id) {
         if (!provider.ContainsId(targets, id)) return false;
         ++provider.duplicateIdCount_;
         ++provider.duplicateIdRejectionCount_;
@@ -124,7 +124,7 @@ public:
             target.id = source.runtimeId;
             target.worldPosition = source.worldPosition;
             target.worldRadius = source.worldRadius;
-            target.kind = PlayerLockOnTargetKind::NormalEnemy;
+            target.kind = PlayerLockOnTargetKind::kNormalEnemy;
             target.alive = true;
             target.targetable = true;
             target.valid = !target.id.empty() && IsFinite(target.worldPosition);
@@ -157,12 +157,12 @@ public:
         }
     }
 
-    Match Find(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    Match Find(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const override {
         EnemyTargetSnapshot enemySnapshot{};
         if (!provider.enemyManager_ ||
             !provider.enemyManager_->TryGetEnemyTargetSnapshot(targetId, enemySnapshot)) {
-            return Match::Missing;
+            return Match::kMissing;
         }
 
         provider.normalEnemyViews_.clear();
@@ -170,12 +170,12 @@ public:
         const EnemyTargetView* normalTargetView = nullptr;
         for (const EnemyTargetView& target : provider.normalEnemyViews_) {
             if (target.runtimeId != targetId) continue;
-            if (normalTargetView) return Match::Duplicate;
+            if (normalTargetView) return Match::kDuplicate;
             normalTargetView = &target;
         }
 
         match.worldPosition = enemySnapshot.worldPosition;
-        match.kind = PlayerLockOnTargetKind::NormalEnemy;
+        match.kind = PlayerLockOnTargetKind::kNormalEnemy;
         match.alive = enemySnapshot.alive;
         if (normalTargetView) {
             match.worldPosition = normalTargetView->worldPosition;
@@ -183,10 +183,10 @@ public:
             match.targetable = true;
         }
         match.valid = enemySnapshot.valid && IsFinite(match.worldPosition);
-        return Match::Found;
+        return Match::kFound;
     }
 
-    void Resolve(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    void Resolve(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const override {
         match.id = targetId;
         ++provider.normalEnemyResolveCount_;
@@ -225,16 +225,16 @@ public:
         }
     }
 
-    Match Find(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    Match Find(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const override {
         const auto target = std::find_if(provider.krakenTargetIds_.begin(), provider.krakenTargetIds_.end(),
             [targetId](const KrakenTargetId& source) { return source.id == targetId; });
-        if (target == provider.krakenTargetIds_.end()) return Match::Missing;
+        if (target == provider.krakenTargetIds_.end()) return Match::kMissing;
         match.subTargetIndex = target->chainIndex;
-        return Match::Found;
+        return Match::kFound;
     }
 
-    void Resolve(const PlayerLockOnTargetProvider& provider, std::string_view targetId,
+    void Resolve(const PlayerLockOnTargetProvider& provider, const std::string_view& targetId,
         PlayerLockOnTargetSnapshot& match) const override {
         provider.BuildKrakenSnapshot(targetId, match.subTargetIndex, match);
         ++provider.krakenResolveCount_;
@@ -260,12 +260,12 @@ public:
         }
     }
 
-    Match Find(const PlayerLockOnTargetProvider& provider, std::string_view id,
+    Match Find(const PlayerLockOnTargetProvider& provider, const std::string_view& id,
         PlayerLockOnTargetSnapshot&) const override {
-        return provider.krakenBodyBattle_ && id == kTargetId ? Match::Found : Match::Missing;
+        return provider.krakenBodyBattle_ && id == kTargetId ? Match::kFound : Match::kMissing;
     }
 
-    void Resolve(const PlayerLockOnTargetProvider& provider, std::string_view,
+    void Resolve(const PlayerLockOnTargetProvider& provider, const std::string_view&,
         PlayerLockOnTargetSnapshot& match) const override {
         BuildSnapshot(provider, match);
         ++provider.krakenResolveCount_;
@@ -276,7 +276,7 @@ private:
     static void BuildSnapshot(const PlayerLockOnTargetProvider& provider, PlayerLockOnTargetSnapshot& match) {
         match = {};
         match.id = kTargetId;
-        match.kind = PlayerLockOnTargetKind::KrakenBody;
+        match.kind = PlayerLockOnTargetKind::kKrakenBody;
         // 命中判定と同じ中心を使い、浮上中・撃破後はロック対象にしない。
         match.targetable = provider.krakenBodyBattle_->TryGetTargetSphere(match.worldPosition, match.worldRadius);
         match.alive = provider.krakenBodyBattle_->GetHealthRate() > 0.0f;
@@ -286,11 +286,11 @@ private:
 
 const std::array<const PlayerLockOnTargetProvider::TargetSource*, 3>&
 PlayerLockOnTargetProvider::TargetSource::All() {
-    static const NormalEnemies normalEnemies;
-    static const KrakenWeakPoints krakenWeakPoints;
-    static const KrakenBody krakenBody;
-    static const std::array<const TargetSource*, 3> sources{&normalEnemies, &krakenWeakPoints, &krakenBody};
-    return sources;
+    static const NormalEnemies kNormalEnemies;
+    static const KrakenWeakPoints kKrakenWeakPoints;
+    static const KrakenBody kKrakenBody;
+    static const std::array<const TargetSource*, 3> kSources{&kNormalEnemies, &kKrakenWeakPoints, &kKrakenBody};
+    return kSources;
 }
 
 PlayerLockOnTargetProvider::~PlayerLockOnTargetProvider() = default;
@@ -376,11 +376,11 @@ void PlayerLockOnTargetProvider::SyncKrakenTargetIds() const {
 }
 
 bool PlayerLockOnTargetProvider::BuildKrakenSnapshot(
-    std::string_view targetId, std::uint32_t chainIndex,
+    const std::string_view& targetId, std::uint32_t chainIndex,
     PlayerLockOnTargetSnapshot& outSnapshot) const {
     outSnapshot = {};
     outSnapshot.id = targetId;
-    outSnapshot.kind = PlayerLockOnTargetKind::KrakenWeakPoint;
+    outSnapshot.kind = PlayerLockOnTargetKind::kKrakenWeakPoint;
     outSnapshot.subTargetIndex = chainIndex;
     if (!krakenRuntime_ || !krakenRuntime_->IsInitialized()) {
         return false;
@@ -416,7 +416,7 @@ bool PlayerLockOnTargetProvider::BuildKrakenSnapshot(
 
 bool PlayerLockOnTargetProvider::ContainsId(
     const std::vector<PlayerLockOnTargetSnapshot>& targets,
-    std::string_view id) const {
+    const std::string_view& id) const {
     return std::any_of(
         targets.begin(), targets.end(),
         [id](const PlayerLockOnTargetSnapshot& target) {
@@ -455,7 +455,7 @@ void PlayerLockOnTargetProvider::CollectTargetableTargets(
 }
 
 bool PlayerLockOnTargetProvider::TryGetTargetSnapshot(
-    std::string_view targetId,
+    const std::string_view& targetId,
     PlayerLockOnTargetSnapshot& outSnapshot) const {
     outSnapshot = {};
     ++idQueryCount_;
@@ -472,8 +472,8 @@ bool PlayerLockOnTargetProvider::TryGetTargetSnapshot(
     PlayerLockOnTargetSnapshot match{};
     for (const auto* source : TargetSource::All()) {
         const auto status = source->Find(*this, targetId, match);
-        if (status == TargetSource::Match::Missing) continue;
-        if (status == TargetSource::Match::Duplicate || matchedSource) {
+        if (status == TargetSource::Match::kMissing) continue;
+        if (status == TargetSource::Match::kDuplicate || matchedSource) {
             ++duplicateIdCount_;
             ++duplicateIdRejectionCount_;
             ++idQueryFailureCount_;
@@ -501,9 +501,9 @@ void PlayerLockOnTargetProvider::DrawImGui(
     const PlayerBulletManager* playerBulletManager) {
 #ifdef USE_IMGUI
     ImGui::SetNextWindowSize(ImVec2(480.0f, 620.0f), ImGuiCond_FirstUseEver);
-    if (!DebugUiWorkspace::BeginPanel(
+    if (!ReepEngine::debugUiWorkspace::BeginPanel(
             "ロックオン対象プロバイダー###PlayerLockOnTargetProvider")) {
-        DebugUiWorkspace::EndPanel();
+        ReepEngine::debugUiWorkspace::EndPanel();
         return;
     }
     ImGui::SeparatorText("接続状態");
@@ -604,6 +604,6 @@ void PlayerLockOnTargetProvider::DrawImGui(
     if (ImGui::Button("候補を再取得##RefreshProviderCandidates")) {
         CollectTargetableTargets(debugTargets_);
     }
-    DebugUiWorkspace::EndPanel();
+    ReepEngine::debugUiWorkspace::EndPanel();
 #endif
 }

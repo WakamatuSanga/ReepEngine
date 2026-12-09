@@ -14,12 +14,12 @@ namespace {
     KrakenColliderPhaseMotionMode ToColliderMotionMode(
         SkinningEditorKrakenMotionPreview::Mode mode) {
         switch (mode) {
-        case SkinningEditorKrakenMotionPreview::Mode::Manual:
-            return KrakenColliderPhaseMotionMode::Manual;
-        case SkinningEditorKrakenMotionPreview::Mode::IdleSway:
-            return KrakenColliderPhaseMotionMode::IdleSway;
-        case SkinningEditorKrakenMotionPreview::Mode::AttackSlamPreview:
-            return KrakenColliderPhaseMotionMode::AttackSlamPreview;
+        case SkinningEditorKrakenMotionPreview::Mode::kManual:
+            return KrakenColliderPhaseMotionMode::kManual;
+        case SkinningEditorKrakenMotionPreview::Mode::kIdleSway:
+            return KrakenColliderPhaseMotionMode::kIdleSway;
+        case SkinningEditorKrakenMotionPreview::Mode::kAttackSlamPreview:
+            return KrakenColliderPhaseMotionMode::kAttackSlamPreview;
         default:
             return static_cast<KrakenColliderPhaseMotionMode>(0xff);
         }
@@ -65,7 +65,7 @@ SkinningEditorKrakenMotionPreview::ResolveBoneColliderChainIndex() const {
     }
     std::size_t chainIndex = static_cast<std::size_t>((std::max)(
         selectedChainIndex_, 0));
-    if (mode_ == Mode::AttackSlamPreview && attackMotion_) {
+    if (mode_ == Mode::kAttackSlamPreview && attackMotion_) {
         chainIndex = attackMotion_->GetSelectedChainIndex();
     }
     return (std::min)(chainIndex, chains_.size() - 1);
@@ -151,7 +151,7 @@ RefreshBoneColliderPhaseControl() {
     boneColliderPhaseControl_->Evaluate(
         *boneColliderPreview_,
         snapshot,
-        FrameTimer::GetInstance().GetFrameIndex());
+        ReepEngine::FrameTimer::GetInstance().GetFrameIndex());
 }
 
 bool SkinningEditorKrakenMotionPreview::

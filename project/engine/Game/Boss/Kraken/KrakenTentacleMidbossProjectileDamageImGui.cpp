@@ -14,18 +14,18 @@ const char* BoolLabel(bool value) {
 
 const char* ProjectileTypeLabel(KrakenProjectileSnapshotType type) {
     switch (type) {
-    case KrakenProjectileSnapshotType::NormalShot:
+    case KrakenProjectileSnapshotType::kNormalShot:
         return "通常弾";
-    case KrakenProjectileSnapshotType::LockedWingShot:
+    case KrakenProjectileSnapshotType::kLockedWingShot:
         return "ロック翼弾";
-    case KrakenProjectileSnapshotType::Unknown:
+    case KrakenProjectileSnapshotType::kUnknown:
     default:
         return "不明";
     }
 }
 
 const char* HitRoleLabel(KrakenProjectileHitRole role) {
-    return role == KrakenProjectileHitRole::WeakPoint ? "弱点" : "本体";
+    return role == KrakenProjectileHitRole::kWeakPoint ? "弱点" : "本体";
 }
 
 void DrawHelp(const char* text) {
@@ -282,11 +282,11 @@ DrawProjectileDamageImGui() {
         projectileDamageDiagnostics.lastHit = {};
     }
     if (ImGui::Button("撃破待ちを解除して全回復##RecoverFromDefeat")) {
-        pendingCommand = KrakenTentacleMidbossPendingCommand::RecoverDefeat;
+        pendingCommand = KrakenTentacleMidbossPendingCommand::kRecoverDefeat;
     }
     if (ImGui::Button("標準設定へ戻す##ResetProjectileDamageDefaults")) {
         if (health.IsDefeatPending() || IsDefeatState()) {
-            pendingCommand = KrakenTentacleMidbossPendingCommand::RecoverDefeat;
+            pendingCommand = KrakenTentacleMidbossPendingCommand::kRecoverDefeat;
         } else {
             ResetProjectileDamageState(true);
         }

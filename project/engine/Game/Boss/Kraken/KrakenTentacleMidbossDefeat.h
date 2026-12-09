@@ -16,7 +16,7 @@ struct KrakenTentacleDefeatSettings {
 };
 
 struct KrakenTentacleDefeatMotionSample {
-    Vector3 worldPosition{};
+    ReepEngine::Vector3 worldPosition{};
     float normalizedTime = 0.0f;
     float easedTime = 0.0f;
     bool completed = false;
@@ -24,14 +24,14 @@ struct KrakenTentacleDefeatMotionSample {
 };
 
 enum class KrakenTentacleDefeatMotionPhase : std::uint8_t {
-    Defeated,
-    Retreating,
-    Completed,
+    kDefeated,
+    kRetreating,
+    kCompleted,
 };
 
 struct KrakenTentacleDefeatAdvanceResult {
     KrakenTentacleDefeatMotionPhase phase =
-        KrakenTentacleDefeatMotionPhase::Defeated;
+        KrakenTentacleDefeatMotionPhase::kDefeated;
     KrakenTentacleDefeatMotionSample motion{};
     float stateElapsedTime = 0.0f;
     bool beganRetreat = false;
@@ -68,7 +68,7 @@ KrakenTentacleDefeatSettings SanitizeKrakenTentacleDefeatSettings(
     const KrakenTentacleDefeatSettings& settings);
 
 KrakenTentacleDefeatMotionSample EvaluateKrakenTentacleDefeatMotion(
-    const Vector3& startWorldPosition,
+    const ReepEngine::Vector3& startWorldPosition,
     float elapsedTime,
     const KrakenTentacleDefeatSettings& settings);
 
@@ -76,5 +76,5 @@ KrakenTentacleDefeatAdvanceResult AdvanceKrakenTentacleDefeatMotion(
     KrakenTentacleDefeatMotionPhase phase,
     float stateElapsedTime,
     float deltaTime,
-    const Vector3& startWorldPosition,
+    const ReepEngine::Vector3& startWorldPosition,
     const KrakenTentacleDefeatSettings& settings);

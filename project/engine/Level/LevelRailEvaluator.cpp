@@ -3,6 +3,8 @@
 #include <cmath>
 #include <limits>
 
+namespace ReepEngine {
+
 namespace {
     constexpr float kMinLength = 0.0001f;
 
@@ -223,7 +225,7 @@ void LevelRailEvaluator::BuildSampleTable(
 
     std::vector<Vector3> rawPoints;
     std::vector<size_t> rawSegmentIndices;
-    if (interpolationMode == RailInterpolationMode::CatmullRom && points.size() >= 3) {
+    if (interpolationMode == RailInterpolationMode::kCatmullRom && points.size() >= 3) {
         BuildRawCatmullRomSamples(points, loop, subdivisionsPerSegment, rawPoints, rawSegmentIndices);
     } else {
         BuildRawLinearSamples(points, loop, rawPoints, rawSegmentIndices);
@@ -347,10 +349,12 @@ LevelRailClosestPoint LevelRailEvaluator::FindClosestPoint(
 
 const char* LevelRailEvaluator::GetModeName(RailInterpolationMode mode) {
     switch (mode) {
-    case RailInterpolationMode::Linear:
+    case RailInterpolationMode::kLinear:
         return "Linear";
-    case RailInterpolationMode::CatmullRom:
+    case RailInterpolationMode::kCatmullRom:
     default:
         return "CatmullRom";
     }
 }
+
+} // namespace ReepEngine

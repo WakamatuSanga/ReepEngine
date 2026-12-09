@@ -3,6 +3,8 @@
 #include <functional>
 #include <unordered_set>
 
+namespace ReepEngine {
+
 namespace {
     std::string GetEventFlagId(const LevelObject& object) {
         if (!object.eventFlag.id.empty()) {
@@ -130,3 +132,5 @@ LevelEventValidationResult ValidateLevelEventLinks(const LevelSceneData& sceneDa
 
     return result;
 }
+
+} // namespace ReepEngine

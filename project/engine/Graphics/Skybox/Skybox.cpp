@@ -6,7 +6,9 @@
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include <cassert>
 
-using namespace MatrixMath;
+namespace ReepEngine {
+
+using namespace matrixMath;
 
 void Skybox::Initialize(SkyboxCommon* skyboxCommon) {
     assert(skyboxCommon);
@@ -28,9 +30,9 @@ void Skybox::Update() {
     transformationMatrixData_->blueFraming = { blueFramingStrength_, 0.0f, 0.0f, 0.0f };
     if (camera_) {
         Matrix4x4 worldMatrix = MakeAffine(transform_.scale, transform_.rotate, transform_.translate);
-        transformationMatrixData_->WVP = Multipty(worldMatrix, camera_->GetViewProjectionMatrix());
+        transformationMatrixData_->wvp = Multipty(worldMatrix, camera_->GetViewProjectionMatrix());
     } else {
-        transformationMatrixData_->WVP = MakeIdentity4x4();
+        transformationMatrixData_->wvp = MakeIdentity4x4();
     }
 }
 
@@ -38,7 +40,7 @@ void Skybox::Draw() {
     assert(skyboxCommon_);
 
     ID3D12GraphicsCommandList* commandList = skyboxCommon_->GetDxCommon()->GetCommandList();
-    const auto style=RenderStyleComparison::ResolveBackground();
+    const auto style=renderStyleComparison::ResolveBackground();
     transformationMatrixData_->styleControl=style.control;transformationMatrixData_->styleZenith=style.zenith;transformationMatrixData_->styleHorizon=style.horizon;
     transformationMatrixData_->styleCloudShadow=style.cumulusShadow;transformationMatrixData_->styleCloudHighlight=style.cumulusLight;
     transformationMatrixData_->styleSun=style.sun;transformationMatrixData_->styleSunColor=style.sunColor;transformationMatrixData_->styleCumulus=style.cumulus;
@@ -46,7 +48,7 @@ void Skybox::Draw() {
     transformationMatrixData_->styleCloudRelief=style.cloudRelief;transformationMatrixData_->styleCloudLayout=style.cloudLayout;
     transformationMatrixData_->depthControl=style.depthControl;transformationMatrixData_->depthStyle=style.depthStyle;
     const auto scenery = style.depthControl.x > 0 ? CloudSceneryLayout::Build(camera_, sceneryRig_,
-        RenderStyleComparison::GetCloudSettings(), sceneryCloudPass_ ? sceneryCloudPass_->GetSceneryFlowOffset() : Vector3{},
+        renderStyleComparison::GetCloudSettings(), sceneryCloudPass_ ? sceneryCloudPass_->GetSceneryFlowOffset() : Vector3{},
         0.0f, sceneryCloudPass_ ? sceneryCloudPass_->GetSideBankTravel() : 0.0f) : CloudSceneryLayout{};
     transformationMatrixData_->bankCenters=scenery.centers;transformationMatrixData_->bankRadii=scenery.radii;
     const Vector3 position=camera_?camera_->GetViewTranslate():Vector3{};transformationMatrixData_->styleCamera={position.x,position.y,position.z,0};
@@ -94,6 +96,8 @@ void Skybox::CreateTransformationMatrixResource() {
     transformationMatrixResource_ = skyboxCommon_->GetDxCommon()->CreateBufferResource(sizeof(TransformationMatrix));
     transformationMatrixResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformationMatrixData_));
     *transformationMatrixData_={};
-    transformationMatrixData_->WVP = MakeIdentity4x4();
+    transformationMatrixData_->wvp = MakeIdentity4x4();
     transformationMatrixData_->blueFraming = {};
 }
+
+} // namespace ReepEngine

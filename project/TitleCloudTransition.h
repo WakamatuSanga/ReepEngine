@@ -3,18 +3,20 @@
 #include <memory>
 #include "Matrix4x4.h"
 
+namespace ReepEngine {
 class Sprite;
 class SpriteCommon;
+}
 
 // SceneManager owns the wipe so it survives TitleScene::Finalize.
 class TitleCloudTransition {
 public:
     TitleCloudTransition();
     ~TitleCloudTransition();
-    enum class Phase { Idle, Entering, Covered, Waiting, Exiting };
+    enum class Phase { kIdle, kEntering, kCovered, kWaiting, kExiting };
     struct LayerSettings {
         float enterDelay, exitDelay, width;
-        Vector2 start, covered, end;
+        ReepEngine::Vector2 start, covered, end;
         float rotation;
     };
     struct Settings {
@@ -31,8 +33,8 @@ public:
             {0.0000f, 0.2143f, 1.42f, {0.43f, 2.00f}, {0.52f, 0.52f}, {0.59f, 2.00f}, 0.025f}
         }};
     };
-    struct LayerPose { Vector2 center, size; float rotation; };
-    void Initialize(SpriteCommon* common);
+    struct LayerPose { ReepEngine::Vector2 center, size; float rotation; };
+    void Initialize(ReepEngine::SpriteCommon* common);
     bool Start();
     bool StartAtLowerEdge();
     void Cancel();
@@ -42,10 +44,10 @@ public:
     void OnSceneChanged();
     bool CanSwitch() const;
     bool IsCovering() const;
-    bool IsActive() const { return GetPhase() != Phase::Idle; }
+    bool IsActive() const { return GetPhase() != Phase::kIdle; }
     Phase GetPhase() const;
     float GetBackingAlpha() const;
-    LayerPose GetLayerPose(size_t layer, Vector2 viewportSize) const;
+    LayerPose GetLayerPose(size_t layer, ReepEngine::Vector2 viewportSize) const;
     bool HasCloudImages() const { return imagesAvailable_; }
     static bool LoadSettings(const char* path);
     static bool SaveSettings(const char* path);
@@ -66,7 +68,7 @@ private:
     bool imagesAvailable_ = false;
     bool enterAtLowerEdge_ = false;
     Settings activeSettings_;
-    SpriteCommon* common_ = nullptr;
-    std::array<std::unique_ptr<Sprite>, 3> clouds_;
-    std::unique_ptr<Sprite> backing_;
+    ReepEngine::SpriteCommon* common_ = nullptr;
+    std::array<std::unique_ptr<ReepEngine::Sprite>, 3> clouds_;
+    std::unique_ptr<ReepEngine::Sprite> backing_;
 };
